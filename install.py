@@ -20,6 +20,9 @@ MODULES = (
     "onboarding",
     "exclusions",
     "procedures",
+    "mcp_client",
+    "mcp_commands",
+    "mcp_demo",
 )
 MARKER = b"Continuum Code local CLI"
 

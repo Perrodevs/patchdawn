@@ -1,11 +1,11 @@
 # Continuum Code
 
-**1.1.2 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**1.2.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 1.1.2
+∞  Continuum Code ────────────────────────────── LM Studio · 1.2.0
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -69,6 +69,7 @@ Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter 
 | Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
 | Revertir | `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
 | Continuar | `/new`, `/sessions`, `/resume [número]`, `/history [número]`, `/exit` |
+| Herramientas locales | `/mcp`, `/mcp demo`, `/mcp connect`, `/mcp disconnect` |
 | Consultar contexto | `/context`, `/compact`, `/help` |
 
 Al reanudar una sesión con propuestas pendientes, estas se mantienen aisladas. Los permisos de escritura directa y los proveedores externos no se reactivan automáticamente.
@@ -87,6 +88,20 @@ Escribe `/skills` para ver el catálogo. Con `/skill show revisar` puedes inspec
 Para guardar una instrucción propia escribe `/skill add bordes`. Cuando te lo pida, escribe «Busca casos límite para la función indicada y muestra tres ejemplos con resultado esperado». Pulsa Enter en el permiso de edición para mantenerla en solo lectura. Usa `/skill bordes tienda.py` aquí o en otra carpeta. Para retirarla utiliza `/skill remove bordes` y confirma.
 
 Las habilidades personales son instrucciones de texto de hasta 1200 caracteres, almacenadas en SQLite para los proyectos de tu usuario. Una habilidad de lectura no aplica cambios, ni siquiera en Local. Las de edición requieren que el modo actual lo permita. Plan siempre impide editar. No se cargan instrucciones ejecutables desde el proyecto ni se guardan permisos de una sesión en otra. Si seleccionas un proveedor externo, revisa la instrucción y los fragmentos antes de enviarlos.
+
+## MCP · Herramientas de lectura locales
+
+Una herramienta MCP es un programa aparte al que puedes enviar datos concretos. Para probar el lector de Python, abre el proyecto de práctica `examples/tienda`. Estas operaciones funcionan incluso en Plan. Solo el paso 4 necesita un modelo.
+
+1. Ejecuta `/mcp demo`. Comprueba el origen y confirma el inicio del servidor. `/mcp` muestra las herramientas y sus permisos. Tab completa acciones y nombres.
+2. Usa `/mcp show simbolos` para ver los parámetros. Prueba `/mcp call simbolos {"text":"def saludo(): pass"}`. Al confirmar verás la función y su línea. Se analiza la sintaxis sin ejecutar la función.
+3. Usa `/mcp file simbolos tienda.py` para consultar el archivo completo **en disco**, incluso si hay una propuesta sin aplicar. Comprueba el nombre y el tamaño antes de aceptar. El servidor recibe el contenido en el campo `text`. Si prefieres cancelar, pulsa Enter.
+4. Con LM Studio u Ollama, escribe `/mcp ask ¿Qué funciones aparecen y en qué líneas?`. Confirma para enviar al modelo local tu pregunta y el último resultado. Esta consulta queda separada de la conversación y no permite ediciones.
+5. Prueba `/mcp call guardar {}`. Continuum bloquea la operación antes de enviarla en cualquier modo. Finaliza con `/mcp disconnect`. También se desconecta al cambiar de proyecto, iniciar o recuperar una conversación o salir.
+
+Para conectar tu propio servidor de confianza, usa `/mcp connect` y elige el archivo en Finder o indica su ruta absoluta después del comando. Revisa el código antes de aprobar. Se admite un programa Python en un solo archivo de hasta 256 KiB que use la biblioteca estándar. El servidor incluido en [mcp_demo.py](mcp_demo.py) sirve de ejemplo. No se instalan paquetes ni se cargan configuraciones del repositorio.
+
+**Compatibilidad experimental.** Un servidor local a la vez, transporte stdio con JSON-RPC por línea, inicialización MCP 2025-11-25 y negociación con 2025-06-18 o 2025-03-26. Descubrimiento de hasta 64 herramientas en una página, parámetros JSON y respuestas de texto. Máximo de 256 KiB por mensaje y 8 segundos por solicitud. Se muestran hasta 3000 caracteres de resultado. No admite HTTP, servidores con dependencias externas, recursos, escritura ni invocaciones autónomas. Lee los [límites de seguridad](SECURITY.md).
 
 ## Contexto y archivos
 
@@ -121,6 +136,8 @@ El cliente también lee patrones comunes de `.gitignore`. La comparación no dis
 | La terminal no encuentra el comando | Prueba `"$HOME/.local/bin/continuum"` y revisa la línea de PATH. |
 | No hay modelo o el servidor no responde | Ejecuta `/doctor`, inicia el servidor local y vuelve a seleccionar el modelo con `/setup`. |
 | No aparece el archivo | Revisa `/diff`, el modo y la carpeta de `/status`. Si no hay propuesta, pide explícitamente la ruta y el contenido. |
+| MCP desconectado o sin respuesta | Usa `/doctor` para revisar el entorno y `/mcp demo` para probar el cliente. El servidor debe escribir solo JSON-RPC en stdout y vaciar el búfer después de cada respuesta. Si tarda, cancela con Ctrl+C y conecta de nuevo. |
+| Herramienta bloqueada | Revisa `/mcp show nombre`. Las herramientas sin una declaración explícita de lectura o que indiquen acciones destructivas quedan bloqueadas. Cambiar a Local no habilita escritura MCP. |
 | Conflicto externo | Guarda tus cambios manuales. Revisa `/diff` y descarta la propuesta obsoleta antes de pedir otra. |
 | Falta espacio de contexto | Prueba `/compact`, divide la petición o inicia `/new`. El original permanece en la sesión anterior. |
 

@@ -1,5 +1,12 @@
 # Cambios de Continuum Code
 
+## 1.2.0 · 21 de diciembre de 2026
+
+- Conecta un servidor MCP local de Python con `/mcp connect` o usa el analizador de funciones y clases incluido con `/mcp demo`.
+- Revisa el origen, los permisos y los parámetros. Cada lectura requiere confirmación. El cliente bloquea herramientas de escritura en los tres modos.
+- Consulta un resultado con el modelo local mediante `/mcp ask` sin agregarlo al historial de edición. Usa `/mcp disconnect` para cerrar el servidor.
+- El diagnóstico incluye el estado de MCP. Los fallos del servidor y las cancelaciones durante una llamada conservan la conversación y las propuestas pendientes.
+
 ## 1.1.2 · 21 de diciembre de 2026
 
 - Usa `/skills` y `/skill` para revisar, explicar, proponer casos de prueba y corregir. Admite instrucciones personales reutilizables con solo lectura por defecto.

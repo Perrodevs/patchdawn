@@ -11,6 +11,8 @@ from pathlib import Path
 
 from context_window import Budget, active, condense, percentage, projected
 from exclusions import Exclusions, canonical
+from mcp_client import Client
+from mcp_commands import ACTIONS, mcp_command
 from onboarding import doctor, preferred_model, remember_model
 from procedures import names as skill_names
 from procedures import skill_command
@@ -40,6 +42,7 @@ from workspace import (
 )
 
 COMMANDS = {
+    "/mcp": "Conectar herramientas locales · /mcp demo",
     "/skills": "Listar habilidades incluidas y personales",
     "/skill": "Usar una habilidad · /skill revisar [archivo]",
     "/setup": "Elegir y recordar un modelo local",
@@ -207,6 +210,7 @@ def pick_model(provider):
 
 class Session:
     def __init__(self, root):
+        self.mcp = Client()
         self.root = root.resolve()
         self.model = preferred_model()
         self.mode = "aislado"
@@ -535,6 +539,7 @@ class Session:
         other.interactive = self.interactive
         if self.model.provider in LOCAL:
             other.model = self.model
+        self.mcp.close()
         self.store.db.close()
         self.__dict__.update(other.__dict__)
         self.welcome()
@@ -570,6 +575,7 @@ class Session:
         except BaseException:
             self.store.id, self.store.rev = previous
             raise
+        self.mcp.close()
         self.history = history
         self.mode = "aislado"
         self.model = preferred_model()
@@ -626,6 +632,9 @@ class Session:
                 "pendientes",
             )
             self.context_status(True)
+            mcp_command(self, "list", yes)
+        elif cmd == "/mcp":
+            mcp_command(self, arg, yes)
         elif cmd == "/files":
             print(clean("\n".join(self.files)) or "No hay archivos compatibles.")
         elif cmd == "/git":
@@ -692,6 +701,7 @@ class Session:
             skill_command(self, arg, yes)
         elif cmd == "/doctor":
             doctor(self)
+            mcp_command(self, "list", yes)
         elif cmd == "/setup":
             print("  [1] LM Studio     [2] Ollama (experimental)")
             choice = input("Servidor local [Enter cancela] › ").strip()
@@ -754,6 +764,7 @@ class Session:
                     "Primero usa /apply o /discard. /exit conserva la propuesta."
                 )
             self.reset()
+            self.mcp.close()
             self.store.id = None
             self.history = []
             self.mode = "aislado"
@@ -846,7 +857,11 @@ def main():
     def complete(text, index):
         prefix = readline.get_line_buffer()[: readline.get_begidx()].strip()
         choices = COMMANDS if not prefix else ()
-        if prefix in ("/skill", "/skills"):
+        if prefix == "/mcp":
+            choices = ACTIONS
+        elif prefix in ("/mcp call", "/mcp file", "/mcp show"):
+            choices = s.mcp.tools
+        elif prefix in ("/skill", "/skills"):
             choices = [*skill_names(s.store.db), "add", "show", "remove"]
         elif prefix in ("/skill show", "/skill remove"):
             choices = skill_names(s.store.db)
@@ -863,6 +878,7 @@ def main():
     try:
         return chat(s)
     finally:
+        s.mcp.close()
         s.store.db.close()
 
 
