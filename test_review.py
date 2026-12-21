@@ -22,7 +22,13 @@ REMOTE = ["e", "1", "otro", "s"]
 
 
 def response(**changes):
-    data = {"line": "5", "example": "8 por 3 = 24", "reply": "Cumple", **changes}
+    data = {
+        "line": "5",
+        "example": "8 por 3",
+        "result": "24",
+        "reply": "Cumple",
+        **changes,
+    }
     text = json.dumps(data)
     return {
         "choices": [{"message": {"content": text}}],
@@ -100,6 +106,7 @@ class Review(unittest.TestCase):
             self.assertNotIn(data, str(payload))
         self.assertIn("Línea 5 · return a * b", self.out.getvalue())
         self.assertIn("Completado · 1/1", self.out.getvalue())
+        self.assertIn("Resultado previsto · 24", self.out.getvalue())
         self.intact()
 
     def test_resume_uses_author_even_if_active_model_changes(self):
@@ -244,6 +251,8 @@ class Review(unittest.TestCase):
             response(line="1"),
             response(line=5),
             response(example=""),
+            response(result=None),
+            response(result="  "),
             response(reply=""),
         ):
             self.send.return_value = payload

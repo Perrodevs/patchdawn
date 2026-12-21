@@ -190,6 +190,7 @@ def ask(
             schema = obj(
                 line={**STRING, "enum": list(review_lines)},
                 example=STRING,
+                result=STRING,
                 reply=STRING,
             )
     elif require_creation:
@@ -292,15 +293,14 @@ def ask(
             ):
                 raise ValueError("Respuesta vacía en revisión.")
             if review_lines:
-                if (
-                    res.get("line") not in review_lines
-                    or not isinstance(res.get("example"), str)
-                    or not res["example"].strip()
+                if res.get("line") not in review_lines or any(
+                    not isinstance(res.get(key), str) or not clean(res[key]).strip()
+                    for key in ("example", "result")
                 ):
                     raise ValueError(
-                        "Revisión sin ejemplo o con una línea fuera de la vista previa."
+                        "Falta el ejemplo, el resultado o una línea válida de la vista previa."
                     )
-                return {k: res[k] for k in ("line", "example", "reply")}
+                return {k: res[k] for k in ("line", "example", "result", "reply")}
             return {"reply": res["reply"]}
         # Never let a model supply transport metadata or fake an observed token count.
         if isinstance(res, dict):

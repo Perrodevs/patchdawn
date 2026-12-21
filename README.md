@@ -1,11 +1,11 @@
 # Continuum Code
 
-**1.5.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**1.5.1 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 1.5.0
+∞  Continuum Code ────────────────────────────── LM Studio · 1.5.1
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -102,7 +102,7 @@ En **Aislado**, pide una corrección al modelo de tu chat. Responde **n** cuando
 
 1. Elige el servidor del revisor y un modelo distinto. En LM Studio probamos Qwen3.5-9B para preparar el cambio y Qwen2.5-Coder-7B-Instruct para revisarlo.
 2. Lee la vista previa. El revisor recibe fragmentos numerados de la propuesta, la ruta relativa, el objetivo y las instrucciones de revisión. Pulsa Enter para cancelar o **s** para enviar una vez. La opción **E** permite seleccionar un proveedor externo y requiere confirmar el envío a ese destino.
-3. Compara la línea citada y el ejemplo con `/diff`. El cliente comprueba que la línea exista en la vista previa. La interpretación del modelo puede ser incorrecta. Comprueba el comportamiento con `/test` y decide entre `/apply` y `/discard`. El modelo del chat se conserva.
+3. Compara la línea citada, la entrada del ejemplo y el resultado previsto con `/diff`. El cliente comprueba que la línea exista en la vista previa. La interpretación del modelo puede ser incorrecta. Comprueba el comportamiento con `/test` y decide entre `/apply` y `/discard`. El modelo del chat se conserva.
 
 Si solo hay un archivo pendiente, basta con `/review`. Si hay varios, el comando los lista para que elijas uno. Puedes usarlo también tras `/resume`. La respuesta queda en `/agents last` hasta que otro análisis la sustituya o la retires con `/agents clear`. Cada versión del archivo admite hasta 8000 bytes. El objetivo opcional tiene un límite de 500 caracteres. La revisión hace una consulta de hasta 90 segundos y solicita hasta 700 tokens de respuesta.
 

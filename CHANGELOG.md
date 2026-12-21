@@ -1,5 +1,10 @@
 # Cambios de Continuum Code
 
+## 1.5.1 · 21 de diciembre de 2026
+
+- Una revisión podía citar la fórmula sin dar el resultado. Ahora `/review` solicita la entrada y el resultado previsto por separado. Si falta alguno, el informe queda interrumpido y el cambio sigue pendiente.
+- El recorrido de dos modelos comprueba el resultado en su campo específico, además de la línea citada y la reversión del cambio.
+
 ## 1.5.0 · 21 de diciembre de 2026
 
 - `/review` permite pedir una segunda opinión sobre un archivo pendiente sin cambiar el modelo del chat. La propuesta identifica el modelo que preparó el cambio incluso después de `/resume`.

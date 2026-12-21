@@ -48,7 +48,7 @@ def trial(folder, binary):
         c.expect_exact("❯ ")
         assert path.read_bytes() == old
         c.sendline(
-            "/review tienda.py | El precio y la cantidad son enteros no negativos. ¿Qué da al comprar 3 piezas de 8 pesos?"
+            "/review tienda.py | El precio y la cantidad son enteros no negativos. ¿Qué devuelve importe con precio=8 y cantidad=3?"
         )
         c.expect_exact("Implementación · LM Studio · " + DEFAULT)
         reply("Revisor para este cambio [Enter cancela] › ", "1")
@@ -73,7 +73,9 @@ def trial(folder, binary):
             and "Línea 5 · return precio * cantidad" in result
         ), c.before
         assert (
-            "24" in result and "11" not in result and "no cumple" not in result.lower()
+            "Resultado previsto · 24" in result
+            and "11" not in result
+            and "no cumple" not in result.lower()
         ), result
         assert path.read_bytes() == old
         c.sendline("/agents last")
