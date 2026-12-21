@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.log
+
+.private/
+.v1/
+.ruff_cache/
+dist/
+.DS_Store
+.env
+.env.*
+*.sqlite*
+*.db
+VERIFICACION.md
