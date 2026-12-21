@@ -20,6 +20,7 @@ MODULES = (
     "onboarding",
     "exclusions",
     "procedures",
+    "plugins",
     "mcp_client",
     "mcp_commands",
     "mcp_demo",

@@ -1,11 +1,11 @@
 # Continuum Code
 
-**1.2.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**1.3.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 1.2.0
+∞  Continuum Code ────────────────────────────── LM Studio · 1.3.0
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -69,6 +69,7 @@ Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter 
 | Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
 | Revertir | `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
 | Continuar | `/new`, `/sessions`, `/resume [número]`, `/history [número]`, `/exit` |
+| Plugins del proyecto | `/plugins`, `/plugin demo`, `/plugin install`, `/plugin run` |
 | Herramientas locales | `/mcp`, `/mcp demo`, `/mcp connect`, `/mcp disconnect` |
 | Consultar contexto | `/context`, `/compact`, `/help` |
 
@@ -88,6 +89,33 @@ Escribe `/skills` para ver el catálogo. Con `/skill show revisar` puedes inspec
 Para guardar una instrucción propia escribe `/skill add bordes`. Cuando te lo pida, escribe «Busca casos límite para la función indicada y muestra tres ejemplos con resultado esperado». Pulsa Enter en el permiso de edición para mantenerla en solo lectura. Usa `/skill bordes tienda.py` aquí o en otra carpeta. Para retirarla utiliza `/skill remove bordes` y confirma.
 
 Las habilidades personales son instrucciones de texto de hasta 1200 caracteres, almacenadas en SQLite para los proyectos de tu usuario. Una habilidad de lectura no aplica cambios, ni siquiera en Local. Las de edición requieren que el modo actual lo permita. Plan siempre impide editar. No se cargan instrucciones ejecutables desde el proyecto ni se guardan permisos de una sesión en otra. Si seleccionas un proveedor externo, revisa la instrucción y los fragmentos antes de enviarlos.
+
+## Plugins locales · API 1
+
+Un plugin agrupa comandos para el proyecto actual. Cada comando opera sobre **un solo archivo en disco** elegido por ti. Puedes buscar texto y preparar reemplazos sin iniciar un modelo. Las revisiones requieren un modelo local.
+
+### Prueba el plugin incluido
+
+Abre el proyecto de práctica `examples/tienda` en Aislado. Escribe los comandos de uno en uno dentro de Continuum.
+
+| Comando | Resultado |
+|---|---|
+| `/plugin demo` | Muestra el contenido de **calidad** y pide permiso para instalar una copia desactivada. |
+| `/plugin enable calidad` | Revisa los permisos y confirma la activación en este proyecto. |
+| `/plugin run calidad revisar tienda.py` | Con tu autorización, envía el archivo y la instrucción al modelo local para identificar un caso límite. |
+| `/plugin run calidad buscar tienda.py` | Localiza TODO, FIXME y HACK. Cero coincidencias también es un resultado válido. |
+| `/plugin disable calidad` | Bloquea nuevas ejecuciones. La instalación permanece disponible. |
+| `/plugin remove calidad` | Tras confirmar, retira la copia del proyecto. Conserva el archivo original, las propuestas y los respaldos. |
+
+`/plugins` muestra los plugins instalados en la carpeta. `/plugin show calidad` detalla origen, versión, acciones y permisos. Tab completa los nombres. La activación se recuerda por proyecto. Cada ejecución requiere una confirmación nueva. El modelo no puede invocar plugins.
+
+### Instala un JSON y revisa un cambio
+
+1. Escribe `/plugin install` y selecciona [examples/plugins/notas.json](examples/plugins/notas.json) en Finder. También puedes escribir la ruta absoluta después de `install`, sin comillas aunque tenga espacios. Revisa y confirma.
+2. Usa `/plugin enable notas`. En un archivo de prueba `tareas.md` que contenga `- [X] Hecho`, ejecuta `/plugin run notas normalizar tareas.md`.
+3. Verás el reemplazo de `[X]` por `[x]` antes de escribir. En Aislado y Local puedes usar `/diff`, `/apply`, `/discard` y después de aplicar, `/undo tareas.md`. Plan impide preparar cambios. El reemplazo es literal y afecta todas las coincidencias, incluso dentro de comentarios o cadenas.
+
+Puedes compartir el JSON. Continuum guarda una copia local en SQLite. Editar el JSON original no actualiza instalaciones existentes. Para reemplazar una versión, retira la anterior y revisa la nueva antes de activarla. Consulta el [formato de plugins](CONTRIBUTING.md#formato-de-plugins) y los [límites de privacidad](SECURITY.md).
 
 ## MCP · Herramientas de lectura locales
 
@@ -136,6 +164,8 @@ El cliente también lee patrones comunes de `.gitignore`. La comparación no dis
 | La terminal no encuentra el comando | Prueba `"$HOME/.local/bin/continuum"` y revisa la línea de PATH. |
 | No hay modelo o el servidor no responde | Ejecuta `/doctor`, inicia el servidor local y vuelve a seleccionar el modelo con `/setup`. |
 | No aparece el archivo | Revisa `/diff`, el modo y la carpeta de `/status`. Si no hay propuesta, pide explícitamente la ruta y el contenido. |
+| Plugin ausente o inactivo | Comprueba la carpeta con `/status` y el estado con `/plugins`. Revisa `/plugin show nombre` y activa con `/plugin enable nombre`. |
+| Revisión de plugin bloqueada | Selecciona un modelo local con `/setup`. Elige un archivo de hasta 8000 bytes que quepa en el contexto y revisa las exclusiones. |
 | MCP desconectado o sin respuesta | Usa `/doctor` para revisar el entorno y `/mcp demo` para probar el cliente. El servidor debe escribir solo JSON-RPC en stdout y vaciar el búfer después de cada respuesta. Si tarda, cancela con Ctrl+C y conecta de nuevo. |
 | Herramienta bloqueada | Revisa `/mcp show nombre`. Las herramientas sin una declaración explícita de lectura o que indiquen acciones destructivas quedan bloqueadas. Cambiar a Local no habilita escritura MCP. |
 | Conflicto externo | Guarda tus cambios manuales. Revisa `/diff` y descarta la propuesta obsoleta antes de pedir otra. |

@@ -8,6 +8,14 @@ Las conversaciones, fragmentos, propuestas y copias para deshacer se guardan en 
 
 El cliente contacta los servidores locales por la interfaz de bucle local. Verifica qué servicio escucha en ese puerto y cómo procesa el modelo tus datos. Los servicios externos son opcionales. Examina cada vista previa antes de aceptar. El filtro de credenciales es heurístico. Nunca pegues secretos, uses una URL de terceros sin verificar ni adjuntes una base de sesiones a un informe.
 
+## Plugins locales
+
+Un manifiesto JSON describe operaciones que implementa el cliente. El cliente no importa módulos de un plugin, no ejecuta scripts ni busca extensiones automáticamente. Solo admite API 1. Rechaza permisos desconocidos, discrepancias entre operaciones y permisos, claves repetidas y propiedades adicionales. La ruta de origen y el contenido del manifiesto se guardan en la base local. No incluyas credenciales ni datos privados.
+
+Revisa cada término, reemplazo e instrucción. Activar una extensión no autoriza lecturas futuras. La revisión envía la instrucción, la ruta relativa y el contenido de un solo archivo al servidor del modelo local. Su respuesta se muestra sin incorporarla al chat ni procesarla como comandos. Las salidas pueden ser incorrectas y el proveedor local puede conservar registros. No se recurre automáticamente a la nube.
+
+Las acciones leen la versión en disco y respetan los filtros de archivos. Los cambios propuestos quedan guardados en SQLite. Desactivar o retirar el plugin impide nuevas llamadas y deja intactas las propuestas anteriores. Usa `/discard` para descartarlas. Ningún plugin dispone de permisos de escritura directa, red arbitraria, shell, instalación de paquetes o acceso a herramientas MCP.
+
 ## Servidores MCP
 
 Elige únicamente servidores de confianza y revisa el archivo antes de autorizarlo. El script puede ejecutar código desde el inicio. Continuum copia solo el script seleccionado a una carpeta temporal, ejecuta Python aislado sin paquetes de terceros y limita el tiempo de CPU del proceso a 15 segundos acumulados. No hereda claves del entorno. El perfil experimental de macOS restringe la lectura de contenido al entorno de Python, la carpeta temporal y rutas del sistema. Permite consultar metadatos. Deniega la escritura y la red. Si falta el mecanismo de aislamiento, el cliente cancela la conexión.

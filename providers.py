@@ -163,9 +163,15 @@ CREATE_REQUEST = re.compile(
 )
 
 
-def ask(model, messages, require_creation=False, final_read=False):
+def ask(
+    model, messages, require_creation=False, final_read=False, *, review_only=False
+):
     schema = SCHEMA
-    if require_creation:
+    if review_only:
+        if model.provider not in LOCAL:
+            raise ValueError("Las revisiones de plugins requieren un modelo local.")
+        schema = obj(reply=STRING)
+    elif require_creation:
         schema = obj(
             edits={**SCHEMA["properties"]["edits"], "minItems": 1},
             read={"type": "string", "enum": [""]},
@@ -251,6 +257,14 @@ def ask(model, messages, require_creation=False, final_read=False):
                 )
                 content = result["choices"][0]["message"]["content"]
         res = json.loads(content)
+        if review_only:
+            if (
+                not isinstance(res, dict)
+                or not isinstance(res.get("reply"), str)
+                or not res["reply"].strip()
+            ):
+                raise ValueError("Respuesta vacía en revisión local.")
+            return {"reply": res["reply"]}
         # Never let a model supply transport metadata or fake an observed token count.
         if isinstance(res, dict):
             res = {key: res[key] for key in ("read", "reply", "edits") if key in res}

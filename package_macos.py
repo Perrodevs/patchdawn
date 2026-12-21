@@ -17,6 +17,7 @@ CONTENTS = (
     "CHANGELOG.md",
     "SECURITY.md",
     "INVESTIGACION.md",
+    "examples/plugins/notas.json",
     "examples/tienda/AGENTS.md",
     "examples/tienda/tienda.py",
     "examples/tienda/test_tienda.py",

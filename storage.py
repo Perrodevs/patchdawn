@@ -55,6 +55,10 @@ class Store:
         self.db.execute("""CREATE TABLE IF NOT EXISTS skills(
                 name TEXT PRIMARY KEY, prompt TEXT NOT NULL,
                 editable INTEGER NOT NULL CHECK(editable IN (0,1)))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS plugins(
+                project TEXT NOT NULL, name TEXT NOT NULL, manifest TEXT NOT NULL,
+                source TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0
+                CHECK(enabled IN (0,1)), PRIMARY KEY(project,name))""")
         self.id = None
         self.rev = 0
         with self.exclusive():

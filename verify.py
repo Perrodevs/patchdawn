@@ -1,5 +1,6 @@
 """Check the suite, package and clean install in an isolated home directory."""
 
+import argparse
 import os
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from install import MODULES, SOURCE
 from package_macos import CONTENTS, NAME, package
 
 
-def verify(root):
+def verify(root, skip_mcp=False):
     user = root / "Cuenta de prueba"
     user.mkdir()
     env = {
@@ -20,8 +21,16 @@ def verify(root):
         "LANG": "en_US.UTF-8",
         "NO_COLOR": "1",
     }
+    tests = ["discover"]
+    if skip_mcp:
+        print("Pruebas MCP omitidas.", flush=True)
+        tests = sorted(
+            p.stem
+            for p in SOURCE.glob("test_*.py")
+            if not p.stem.startswith("test_mcp")
+        )
     subprocess.run(
-        [sys.executable, "-B", "-m", "unittest", "discover", "-q"],
+        [sys.executable, "-B", "-m", "unittest", *tests, "-q"],
         cwd=SOURCE,
         env=env,
         check=True,
@@ -66,5 +75,10 @@ def verify(root):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--skip-mcp", action="store_true", help="Omitir todas las pruebas de MCP"
+    )
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
-        verify(Path(temp).resolve())
+        verify(Path(temp).resolve(), skip_mcp=args.skip_mcp)

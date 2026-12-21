@@ -3,9 +3,11 @@
 Para desarrollar necesitas macOS, Python 3.12 o posterior, Git y Node con soporte para `--test-isolation=none`. La aplicación y las pruebas de unidad usan la biblioteca estándar de Python.
 
 1. Crea una rama para un cambio concreto. Incluye una prueba que reproduzca el problema y actualiza el changelog si cambia la experiencia del usuario.
-2. Ejecuta `python3 verify.py` desde la raíz. Usa una cuenta temporal para validar el instalador y no necesita generar respuestas con un modelo. Algunos casos consultan metadatos del servicio local si está disponible.
+2. Ejecuta `python3 verify.py --skip-mcp` desde la raíz para omitir las pruebas de MCP. La verificación predeterminada incluye esa suite. Usa una cuenta temporal para validar el instalador y no necesita generar respuestas con un modelo. Algunos casos consultan metadatos del servicio local si está disponible.
 3. Para los recorridos opcionales con Qwen en LM Studio, instala `pexpect` en un entorno de desarrollo. Ejecuta `python3 acceptance.py /ruta/a/un/laboratorio` con una carpeta de pruebas existente. Se usan subcarpetas temporales. El modo `--carrito` requiere un ejercicio adicional externo al repositorio.
-   Para comprobar MCP ejecuta `python3 acceptance_mcp.py /ruta/a/un/laboratorio`. Comprueba el servidor incluido, el bloqueo de escritura y Ctrl+C con un servidor lento. Añade `--qwen` para consultar a Qwen3.5-9B en LM Studio. Los dos recorridos usan pexpect y carpetas temporales.
+   Para probar plugins desde una instalación temporal ejecuta `python3 acceptance_plugins.py /ruta/a/un/laboratorio`. Añade `--qwen` para revisar un archivo con Qwen3.5-9B y LM Studio. El recorrido comprueba la desactivación, la confirmación, la recuperación tras reiniciar y la reversión.
+
+   Para comprobar MCP ejecuta `python3 acceptance_mcp.py /ruta/a/un/laboratorio`. Comprueba el servidor incluido, el bloqueo de escritura y Ctrl+C con un servidor lento. Añade `--qwen` para consultar a Qwen3.5-9B en LM Studio. Los tres recorridos usan pexpect y carpetas temporales.
 4. Genera un paquete local con `python3 package_macos.py`. Desde `dist`, comprueba la integridad con `shasum -a 256 -c SHA256SUMS.txt`.
 5. Describe qué cambió, cómo lo probaste y cualquier límite conocido. No adjuntes modelos, credenciales, rutas personales, historiales o registros de uso.
 
@@ -16,3 +18,29 @@ El ejemplo de tienda tiene un fallo deliberado. La batería principal se ejecuta
 - Ejecuta la verificación en las versiones de Python admitidas y en una Mac distinta de la de desarrollo. Prueba también un usuario sin configuración previa.
 - Comprueba ambos modos de escritura y la recuperación de una propuesta después de reiniciar.
 - Revisa el contenido del ZIP y los permisos de publicación. Generar el ZIP no crea una versión en GitHub.
+
+## Formato de plugins
+
+Usa un archivo JSON UTF-8 de hasta 16 KiB. Este es un ejemplo de revisión de solo lectura.
+
+```json
+{
+  "api": 1,
+  "name": "bordes",
+  "version": "1.0.0",
+  "permissions": ["read", "local-model"],
+  "commands": {
+    "revisar": {"type": "review", "prompt": "Propón tres casos límite con entradas y resultados esperados."}
+  }
+}
+```
+
+El nombre del plugin y los de sus comandos empiezan con una letra de la a a la z y admiten minúsculas ASCII, números, guiones y guiones bajos hasta 32 caracteres. La versión usa tres enteros separados por puntos. Declara entre 1 y 12 comandos. Cada comando contiene `type` y los campos de su fila. `permissions` debe coincidir exactamente con la unión de los permisos de todos sus comandos.
+
+| Tipo | Campos | Permisos | Límites |
+|---|---|---|---|
+| `find` | `terms` | `read` | De 1 a 12 textos literales de hasta 80 caracteres. Distingue mayúsculas y muestra hasta 30 líneas. |
+| `replace` | `before`, `after` | `read`, `propose` | Textos distintos y no vacíos de hasta 160 caracteres. Máximo de 500 reemplazos por propuesta y archivo final de hasta 100 000 bytes. |
+| `review` | `prompt` | `read`, `local-model` | Instrucción de una línea de hasta 800 caracteres y archivo de hasta 8000 bytes, sujeto al contexto disponible. |
+
+Los textos deben ser imprimibles. No se admiten expresiones regulares como mecanismo de búsqueda, rutas predefinidas, claves adicionales ni permisos implícitos. Consulta [notas.json](examples/plugins/notas.json) para un ejemplo de dos operaciones sin modelo. Puedes probar un manifiesto con `/plugin install`, verlo con `/plugin show nombre` y retirarlo con `/plugin remove nombre`.

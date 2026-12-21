@@ -1,5 +1,13 @@
 # Cambios de Continuum Code
 
+## 1.3.0 · 21 de diciembre de 2026
+
+- Plugins JSON locales con API versionada. Cada proyecto conserva su catálogo y el estado de cada extensión. Prueba `/plugin demo` o instala el ejemplo de notas mediante `/plugin install`.
+- El cliente verifica los permisos declarados y pide autorización por operación. Admite búsqueda literal, propuestas de reemplazo y revisión de un archivo con el modelo local.
+- Los reemplazos requieren revisar e integrar la propuesta incluso en Local. Se pueden recuperar tras reiniciar y deshacer después de aplicar.
+- La revisión recibe únicamente la instrucción y el archivo seleccionado, sin historial ni permisos de edición. Se corrigió una solicitud de lectura repetida al separar esta respuesta del flujo de edición.
+- `python3 verify.py --skip-mcp` verifica las demás suites y el instalador sin ejecutar pruebas de MCP.
+
 ## 1.2.0 · 21 de diciembre de 2026
 
 - Conecta un servidor MCP local de Python con `/mcp connect` o usa el analizador de funciones y clases incluido con `/mcp demo`.

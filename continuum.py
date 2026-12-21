@@ -14,6 +14,8 @@ from exclusions import Exclusions, canonical
 from mcp_client import Client
 from mcp_commands import ACTIONS, mcp_command
 from onboarding import doctor, preferred_model, remember_model
+from plugins import complete as plugin_complete
+from plugins import plugin_command
 from procedures import names as skill_names
 from procedures import skill_command
 from providers import (
@@ -42,6 +44,8 @@ from workspace import (
 )
 
 COMMANDS = {
+    "/plugins": "Listar plugins del proyecto",
+    "/plugin": "Instalar y usar extensiones locales · /plugin demo",
     "/mcp": "Conectar herramientas locales · /mcp demo",
     "/skills": "Listar habilidades incluidas y personales",
     "/skill": "Usar una habilidad · /skill revisar [archivo]",
@@ -310,6 +314,26 @@ class Session:
         if not items:
             print("  Sin propuestas pendientes.")
         return bool(items)
+
+    def stage_plugin(self, plugin, command, path, old, new):
+        if self.pending() or self.mode == "plan":
+            raise ValueError(
+                "Se requiere un modo de edición sin propuestas pendientes."
+            )
+        # Refresh only the authorized file. Integration rechecks the original on disk.
+        validate(self.root, path, old)
+        base = {**self.base, path: old}
+        self.files = changes(base, [{"file": path, "before": old, "after": new}])
+        self.base = base
+        self.log("assistant", f"Propuesta del plugin {plugin} · {command} · {path}")
+        try:
+            self.save()
+        except BaseException:
+            self.history.pop()
+            self.files = self.base.copy()
+            raise
+        self.diff(path)
+        print("  Original intacto · /apply para integrar o /discard para descartar")
 
     def apply(self, name=""):
         if self.mode == "plan":
@@ -697,6 +721,8 @@ class Session:
             print(clean(text))
             self.log("user", text)
             self.save()
+        elif cmd in ("/plugins", "/plugin"):
+            plugin_command(self, arg, yes)
         elif cmd in ("/skills", "/skill"):
             skill_command(self, arg, yes)
         elif cmd == "/doctor":
@@ -857,7 +883,15 @@ def main():
     def complete(text, index):
         prefix = readline.get_line_buffer()[: readline.get_begidx()].strip()
         choices = COMMANDS if not prefix else ()
-        if prefix == "/mcp":
+        if prefix.split(" ", 1)[0] in ("/plugin", "/plugins"):
+            if (
+                prefix.startswith(("/plugin run ", "/plugins run "))
+                and len(prefix.split()) == 4
+            ):
+                choices = s.files
+            else:
+                choices = plugin_complete(s.store, prefix)
+        elif prefix == "/mcp":
             choices = ACTIONS
         elif prefix in ("/mcp call", "/mcp file", "/mcp show"):
             choices = s.mcp.tools

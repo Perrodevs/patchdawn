@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "name": "notas",
+  "version": "1.0.0",
+  "permissions": ["read", "propose"],
+  "commands": {
+    "listar": {"type": "find", "terms": ["[ ]", "[x]"]},
+    "normalizar": {"type": "replace", "before": "[X]", "after": "[x]"}
+  }
+}
