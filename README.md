@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.1 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.2 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.1
+∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.2
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -69,6 +69,7 @@ Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter 
 | Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
 | Revertir | `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
 | Continuar | `/new`, `/sessions`, `/resume [número]`, `/history [número]`, `/exit` |
+| Coordinar una corrección | `/team` y `/team last` para recuperar el informe. |
 | Editar en paralelo | `/parallel` abre una guía para dos tareas locales. |
 | Segunda opinión | `/review`, `/review archivo` |
 | Subagentes de lectura | `/agents`, `/agents run archivo`, `/agents pending archivo`, `/agents last` |
@@ -103,6 +104,23 @@ Escribe `/skills` para ver el catálogo. Con `/skill show revisar` puedes inspec
 Para guardar una instrucción propia escribe `/skill add bordes`. Cuando te lo pida, escribe «Busca casos límite para la función indicada y muestra tres ejemplos con resultado esperado». Pulsa Enter en el permiso de edición para mantenerla en solo lectura. Usa `/skill bordes tienda.py` aquí o en otra carpeta. Para retirarla utiliza `/skill remove bordes` y confirma.
 
 Las habilidades personales son instrucciones de texto de hasta 1200 caracteres, almacenadas en SQLite para los proyectos de tu usuario. Una habilidad de lectura no aplica cambios, ni siquiera en Local. Las de edición requieren que el modo actual lo permita. Plan siempre impide editar. No se cargan instrucciones ejecutables desde el proyecto ni se guardan permisos de una sesión en otra. Si seleccionas un proveedor externo, revisa la instrucción y los fragmentos antes de enviarlos.
+
+## Un equipo local para una corrección
+
+Para un cambio pequeño puedes seguir pidiéndolo en el chat. Usa `/team` cuando te sirva comparar el comportamiento anterior y el propuesto, conservar una revisión y ver qué casos faltaría probar. En una copia del ejemplo de tienda, antes de corregirlo, escribe lo siguiente.
+
+```text
+/team tienda.py | Multiplica precio por cantidad en importe. Conserva la validación de negativos. Para 8 y 3 se espera 24.
+```
+
+1. Comprueba la ruta, el objetivo y el modelo. Enter cancela el envío. Si prefieres la guía, escribe solo `/team` y responde las dos preguntas.
+2. Al aceptar, el mismo modelo local responde a cuatro consultas separadas. Arquitectura sugiere un plan. Implementación propone un reemplazo y muestra el diff. Diseño de pruebas usa el original para sugerir casos sin ver la solución. Revisión recibe fragmentos de la propuesta y cita una línea con un ejemplo. Los roles comparten el objetivo. Sus comentarios no se reenvían entre sí.
+3. Revisa la propuesta antes de permitir la ejecución de las pruebas del proyecto. Continuum compara dos copias temporales, primero la original y luego la modificada. Los casos sugeridos por el modelo son texto. La ejecución usa solo las suites de unittest o Node que se detectaron en el proyecto. En la tienda deberían fallar dos pruebas al principio y pasar las tres con el cambio.
+4. Consulta `/team last` y `/diff`. Confirma `/apply` para integrar o `/discard` para descartar. Si cierras la terminal, abre el mismo proyecto y usa `/resume` y `/team last`. El informe registra el último paso guardado. No se repiten consultas ni pruebas al recuperarlo. Puedes volver a verificar con `/test`.
+
+Se admite un archivo editable existente de hasta 8000 bytes por versión, un objetivo de hasta 500 caracteres y un único reemplazo. Escribe los requisitos en el objetivo porque este flujo no adjunta el resto del proyecto, incluido AGENTS.md. Requiere Aislado o Local sin propuestas pendientes. La integración se confirma aparte en ambos modos. El informe es histórico y puede quedar desactualizado si editas el proyecto después.
+
+**Cuándo usarlo.** En una corrida local con Qwen3.5-9B, tanto el chat como el equipo resolvieron los tres ejercicios de comparación descritos en [la guía de contribución](CONTRIBUTING.md). El chat tardó entre 2.8 y 4.1 segundos y el equipo entre 6.4 y 7.9 segundos. Son ejemplos pequeños en una sola Mac. Elige el chat si priorizas rapidez o necesitas trabajar con varios archivos.
 
 ## Dos ediciones en paralelo
 

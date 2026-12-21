@@ -34,6 +34,7 @@ from runner import suites, test
 from storage import Store, home
 from subagents import ACTIONS as AGENT_ACTIONS
 from subagents import agents_command
+from team import team_command
 from terminal_ui import Terminal
 from web_assets import missing_assets, normalize_links, split_page
 from workspace import (
@@ -48,6 +49,7 @@ from workspace import (
 )
 
 COMMANDS = {
+    "/team": "Coordinar plan, edición, diseño de pruebas y revisión local",
     "/parallel": "Dos ediciones locales en paralelo con vista previa conjunta",
     "/review": "Revisar una propuesta con otro modelo · /review archivo",
     "/agents": "Revisión y diseño de pruebas con subagentes locales",
@@ -763,6 +765,8 @@ class Session:
             print(clean(text))
             self.log("user", text)
             self.save()
+        elif cmd == "/team":
+            team_command(self, arg, yes, changes)
         elif cmd == "/parallel":
             parallel_command(self, arg, yes, changes, show_diff)
         elif cmd == "/review":
@@ -932,7 +936,9 @@ def main():
     def complete(text, index):
         prefix = readline.get_line_buffer()[: readline.get_begidx()].strip()
         choices = COMMANDS if not prefix else ()
-        if prefix == "/agents":
+        if prefix == "/team":
+            choices = ["last", *s.files]
+        elif prefix == "/agents":
             choices = AGENT_ACTIONS
         elif prefix in ("/agents pending", "/review"):
             choices = s.pending()

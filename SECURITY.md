@@ -14,6 +14,14 @@ Antes de escribir una propuesta, el cliente vincula el intento a la revisión de
 
 Al iniciar o reanudar, el cliente compara el contenido de una escritura interrumpida con el anterior y el propuesto. Si coincide con el nuevo, registra el cambio. Si sigue igual, conserva la propuesta. Si no coincide con ninguno o no se puede comprobar, revisa el conflicto en `/status`. No se repite una escritura al recuperar. Un archivo modificado por otro programa con contenido idéntico al propuesto es indistinguible por esta comparación. Evita editar la misma ruta a la vez desde otros programas. Antes de actualizar, cierra sesiones antiguas y conserva una copia independiente de tu proyecto.
 
+## Equipo local
+
+`/team` presenta el archivo, el objetivo y el modelo antes de pedir permiso. Solo admite modelos locales y cuatro consultas consecutivas con 90 segundos compartidos de espera. El límite de salida solicitado es de 1200 tokens para la edición y 700 por cada otro rol, sujeto a la ventana detectada. El servidor puede seguir procesando una petición tras cancelar. No hay transferencia automática a otro proveedor.
+
+Las respuestas de planificación, diseño de pruebas y revisión se tratan como texto. La única edición admitida debe reemplazar un fragmento único en el archivo seleccionado. La propuesta se guarda antes de las dos últimas consultas. Usa `/diff` si una falla. El último informe persiste en los metadatos de la conversación en SQLite, incluida la cita de código. Las consultas normales del chat pueden incluir el objetivo y el estado resumido. No incluyen los campos privados del informe.
+
+El cuadro de confirmación de las pruebas autoriza la ejecución del código del proyecto y del cambio propuesto en dos copias restringidas. Cada suite tiene hasta 20 segundos por copia. El cliente compara los archivos de texto incluidos antes y después de cada ejecución. Una revisión incompleta y unas pruebas superadas son compatibles. Las pruebas existentes pueden tener cobertura limitada y la salida de cada proceso es texto no confiable. Ni la opinión ni el resultado autorizan la integración.
+
 ## Edición en paralelo
 
 `/parallel` inicia dos procesos del cliente tras confirmar las rutas, objetivos y modelo local. Cada consulta incluye el archivo completo asignado, su ruta relativa, su objetivo y las instrucciones fijas del cliente. No se adjuntan otros archivos, el chat ni herramientas. Las copias son de texto en memoria. Los procesos usan los permisos del usuario y no constituyen un entorno aislado del sistema operativo. Comprueba que el servidor local sea de confianza.

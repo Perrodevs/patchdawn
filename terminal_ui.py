@@ -5,7 +5,7 @@ import shutil
 import sys
 import unicodedata
 
-VERSION = "2.0.0-rc.1"
+VERSION = "2.0.0-rc.2"
 LOGO = (
     " ▄█████  ▄████▄  ██▄  ██ ███████ ██ ██▄  ██ ██   ██ ██   ██ ██▄   ▄██",
     "██▀     ██▀  ▀██ ███▄ ██   ██▀   ██ ███▄ ██ ██   ██ ██   ██ ███▄ ▄███",
@@ -109,7 +109,9 @@ class Terminal:
             ("/help", "Ver comandos"),
             ("/mcp", "Herramientas locales"),
             ("/plugins", "Plugins del proyecto"),
+            ("/team", "Coordinar agentes"),
             ("/agents", "Subagentes locales"),
+            ("/test", "Probar en copia"),
             ("/review", "Segunda opinión"),
             ("/parallel", "Edición en paralelo"),
             ("/status", "Propuestas y sesión"),

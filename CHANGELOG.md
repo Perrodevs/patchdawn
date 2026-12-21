@@ -1,5 +1,13 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.2 · 21 de diciembre de 2026
+
+- `/team` coordina cuatro roles con el modelo local. Muestra el plan, un cambio aislado, casos de prueba sugeridos y una revisión con una línea del código propuesto.
+- Con permiso separado se ejecutan las pruebas existentes sobre la versión inicial y la propuesta. `/apply` sigue requiriendo confirmación incluso en Local.
+- `/team last` recupera el informe guardado, también después de reiniciar y usar `/resume`. Los pasos interrumpidos no se repiten solos.
+- Se ajustaron las instrucciones de revisión tras observar que el modelo devolvía código en lugar de un valor. La revisión marca como inválidas las entradas y resultados multilínea o que copien una línea completa de código de más de ocho caracteres.
+- Se añadió una comparación interactiva con tres ejercicios en Python y JavaScript. Sigue pendiente la validación en otros equipos y proyectos grandes.
+
 ## 2.0.0-rc.1 · 21 de diciembre de 2026
 
 - Se corrigió un caso en el que un cambio aplicado justo antes de una interrupción volvía a aparecer como pendiente tras deshacerlo desde otra sesión. Cada archivo queda asociado a su respaldo y a la revisión que autorizó la escritura.
