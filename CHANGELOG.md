@@ -1,5 +1,12 @@
 # Cambios de Continuum Code
 
+## 1.6.0 · 21 de diciembre de 2026
+
+- `/parallel` guía dos ediciones independientes con el mismo modelo local. Cada agente recibe un archivo existente y un objetivo, sin historial ni herramientas. Hay un límite compartido de 90 segundos para consultar el modelo.
+- Las propuestas se comparan con el texto original. Se combinan reemplazos en líneas distintas, se deduplican resultados idénticos y se muestran las alternativas si el lote entra en conflicto.
+- Incluso en Local, la propuesta conjunta queda pendiente hasta confirmar `/apply`. Puedes probarla, pedir una segunda opinión, recuperarla con `/resume` y deshacer por archivo.
+- Se comprueban permisos, exclusiones, versión de la sesión y contenido de los archivos antes del envío y al recibir las respuestas. Si falla una tarea se cancela el lote.
+
 ## 1.5.1 · 21 de diciembre de 2026
 
 - Una revisión podía citar la fórmula sin dar el resultado. Ahora `/review` solicita la entrada y el resultado previsto por separado. Si falta alguno, el informe queda interrumpido y el cambio sigue pendiente.

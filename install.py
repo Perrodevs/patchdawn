@@ -23,6 +23,7 @@ MODULES = (
     "plugins",
     "subagents",
     "review",
+    "parallel_edits",
     "mcp_client",
     "mcp_commands",
     "mcp_demo",

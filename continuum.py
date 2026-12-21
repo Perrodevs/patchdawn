@@ -14,6 +14,7 @@ from exclusions import Exclusions, canonical
 from mcp_client import Client
 from mcp_commands import ACTIONS, mcp_command
 from onboarding import doctor, preferred_model, remember_model
+from parallel_edits import parallel_command
 from plugins import complete as plugin_complete
 from plugins import plugin_command
 from procedures import names as skill_names
@@ -47,6 +48,7 @@ from workspace import (
 )
 
 COMMANDS = {
+    "/parallel": "Dos ediciones locales en paralelo con vista previa conjunta",
     "/review": "Revisar una propuesta con otro modelo · /review archivo",
     "/agents": "Revisión y diseño de pruebas con subagentes locales",
     "/plugins": "Listar plugins del proyecto",
@@ -737,6 +739,8 @@ class Session:
             print(clean(text))
             self.log("user", text)
             self.save()
+        elif cmd == "/parallel":
+            parallel_command(self, arg, yes, changes, show_diff)
         elif cmd == "/review":
             review_command(self, arg, pick_model, yes)
         elif cmd == "/agents":
@@ -908,7 +912,7 @@ def main():
             choices = AGENT_ACTIONS
         elif prefix in ("/agents pending", "/review"):
             choices = s.pending()
-        elif prefix in ("/agents run", "/agents review", "/agents tests"):
+        elif prefix in ("/parallel", "/agents run", "/agents review", "/agents tests"):
             choices = s.files
         elif prefix.split(" ", 1)[0] in ("/plugin", "/plugins"):
             if (

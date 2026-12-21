@@ -177,9 +177,27 @@ def ask(
     output_limit=None,
     approved_destination=None,
     review_lines=(),
+    edit_path=None,
 ):
     schema = SCHEMA
-    if review_only:
+    if edit_path is not None:
+        if model.provider not in LOCAL:
+            raise ValueError("La edición en paralelo requiere un modelo local.")
+        schema = obj(
+            edits={
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": obj(
+                    file={"type": "string", "enum": [edit_path]},
+                    before=STRING,
+                    after=STRING,
+                ),
+            },
+            read={"type": "string", "enum": [""]},
+            reply=STRING,
+        )
+    elif review_only:
         if model.provider not in LOCAL:
             if approved_destination is None:
                 raise ValueError("Las revisiones requieren un modelo local.")

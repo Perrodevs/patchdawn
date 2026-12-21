@@ -1,11 +1,11 @@
 # Continuum Code
 
-**1.5.1 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**1.6.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 1.5.1
+∞  Continuum Code ────────────────────────────── LM Studio · 1.6.0
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -69,6 +69,7 @@ Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter 
 | Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
 | Revertir | `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
 | Continuar | `/new`, `/sessions`, `/resume [número]`, `/history [número]`, `/exit` |
+| Editar en paralelo | `/parallel` abre una guía para dos tareas locales. |
 | Segunda opinión | `/review`, `/review archivo` |
 | Subagentes de lectura | `/agents`, `/agents run archivo`, `/agents pending archivo`, `/agents last` |
 | Plugins del proyecto | `/plugins`, `/plugin demo`, `/plugin install`, `/plugin run` |
@@ -91,6 +92,20 @@ Escribe `/skills` para ver el catálogo. Con `/skill show revisar` puedes inspec
 Para guardar una instrucción propia escribe `/skill add bordes`. Cuando te lo pida, escribe «Busca casos límite para la función indicada y muestra tres ejemplos con resultado esperado». Pulsa Enter en el permiso de edición para mantenerla en solo lectura. Usa `/skill bordes tienda.py` aquí o en otra carpeta. Para retirarla utiliza `/skill remove bordes` y confirma.
 
 Las habilidades personales son instrucciones de texto de hasta 1200 caracteres, almacenadas en SQLite para los proyectos de tu usuario. Una habilidad de lectura no aplica cambios, ni siquiera en Local. Las de edición requieren que el modo actual lo permita. Plan siempre impide editar. No se cargan instrucciones ejecutables desde el proyecto ni se guardan permisos de una sesión en otra. Si seleccionas un proveedor externo, revisa la instrucción y los fragmentos antes de enviarlos.
+
+## Dos ediciones en paralelo
+
+Con un modelo local, abre `/parallel` y escribe un archivo y un objetivo para cada agente. Usa rutas relativas de `/files`. Puedes repetir el archivo para cambiar dos zonas distintas. También puedes escribir las dos tareas en una sola línea. Prueba esta en una copia de la tienda de ejemplo antes de corregirla.
+
+```text
+/parallel tienda.py | Multiplica precio por cantidad en el return. | tienda.py | Cambia el mensaje de error a "Precio y cantidad deben ser no negativos".
+```
+
+1. Revisa los dos objetivos, las rutas y el modelo. Enter cancela. Si confirmas, cada agente recibe una copia independiente de su archivo y su objetivo. Ambos usan el modelo local del chat, con dos solicitudes concurrentes. El servidor puede procesarlas en serie.
+2. Comprueba la vista previa conjunta y usa `/test`. Si dos reemplazos distintos tocan la misma línea, se muestran las dos alternativas y se descarta el lote completo. Ajusta los objetivos y repite la solicitud. Dos resultados idénticos se cuentan una vez.
+3. Usa `/apply` y confirma, incluso en Local. Para integrar o descartar solo un archivo, usa `/apply ruta` o `/discard ruta`. Puedes salir con `/exit` y recuperar la propuesta con `/resume`. Tras resolver todos los pendientes, usa `/undo ruta` por cada archivo que quieras revertir.
+
+Cada agente propone un reemplazo exacto sobre un archivo existente de hasta 8000 bytes. El objetivo admite 500 caracteres. El modelo debe tener espacio para la tarea. Plan y las propuestas pendientes impiden iniciar el lote. Ctrl+C interrumpe ambas consultas. Si el servidor devuelve HTTP 500, revisa `/doctor` y comprueba que el modelo esté cargado antes de reintentar. Para crear archivos o hacer una tarea de varios pasos, usa el chat normal.
 
 ## Segunda opinión con otro modelo
 

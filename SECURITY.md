@@ -8,6 +8,14 @@ Las conversaciones, fragmentos, propuestas y copias para deshacer se guardan en 
 
 El cliente contacta los servidores locales por la interfaz de bucle local. Verifica qué servicio escucha en ese puerto y cómo procesa el modelo tus datos. Los servicios externos son opcionales. Examina cada vista previa antes de aceptar. El filtro de credenciales es heurístico. Nunca pegues secretos, uses una URL de terceros sin verificar ni adjuntes una base de sesiones a un informe.
 
+## Edición en paralelo
+
+`/parallel` inicia dos procesos del cliente tras confirmar las rutas, objetivos y modelo local. Cada consulta incluye el archivo completo asignado, su ruta relativa, su objetivo y las instrucciones fijas del cliente. No se adjuntan otros archivos, el chat ni herramientas. Las copias son de texto en memoria. Los procesos usan los permisos del usuario y no constituyen un entorno aislado del sistema operativo. Comprueba que el servidor local sea de confianza.
+
+Cada tarea admite un reemplazo único como máximo. El cliente solicita hasta 1200 tokens de salida por tarea y limita la espera de ambas a 90 segundos. Si interrumpes el cliente, el servidor podría seguir procesando datos recibidos. No hay reintentos ni cambio de proveedor automáticos. El historial local conserva un resumen de los objetivos, las rutas y el modelo para las propuestas aceptadas en la vista previa.
+
+La detección de conflictos es textual. Dos cambios en líneas distintas pueden ser incompatibles en su comportamiento. Comprueba el resultado con `/diff` y `/test` antes de aceptar. La propuesta se guarda en conjunto. Al aplicar, cada archivo tiene su propio registro de recuperación y su propio `/undo`. Una interrupción durante la escritura puede dejar solo una parte integrada. Revisa `/backups`, `/resume` y `/diff` antes de continuar.
+
 ## Segunda opinión
 
 `/review` ofrece una consulta independiente sobre una propuesta pendiente. El revisor recibe las líneas propuestas con hasta dos líneas vecinas a cada lado de cada cambio. Un archivo nuevo puede enviarse completo. No recibe el historial de la sesión, las líneas retiradas ni otros archivos. No tiene herramientas ni autorización para editar. El número de línea de la respuesta se valida contra los fragmentos enviados y la cita se obtiene del código local. La opinión puede ser incompleta, en especial si el cambio elimina código.
