@@ -1,5 +1,11 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.3 · 21 de diciembre de 2026
+
+- El rol de diseño de pruebas de `/team` recibe solo la ruta y el objetivo para proponer ejemplos sin confundir el código anterior con la especificación.
+- `/apply` avisa si la comprobación de equipo falló o quedó pendiente. El aviso se recupera con `/resume` y se actualiza cuando termina una nueva ejecución de `/test`.
+- Se añadió un caso de regresión con una propuesta que supera las pruebas iniciales y redondea mal el importe final. Las sugerencias del modelo pueden ser incorrectas incluso cuando las pruebas existentes pasan.
+
 ## 2.0.0-rc.2 · 21 de diciembre de 2026
 
 - `/team` coordina cuatro roles con el modelo local. Muestra el plan, un cambio aislado, casos de prueba sugeridos y una revisión con una línea del código propuesto.

@@ -34,7 +34,7 @@ from runner import suites, test
 from storage import Store, home
 from subagents import ACTIONS as AGENT_ACTIONS
 from subagents import agents_command
-from team import team_command
+from team import apply_question, team_command
 from terminal_ui import Terminal
 from web_assets import missing_assets, normalize_links, split_page
 from workspace import (
@@ -418,6 +418,8 @@ class Session:
         self.log(
             "assistant", ("OK" if passed else "FALLO") + " · pruebas en copia\n" + log
         )
+        if self.pending():
+            self.history[-1]["pending_test"] = passed
         self.save()
         return passed, log
 
@@ -829,7 +831,7 @@ class Session:
                 if not self.pending():
                     self.reset()
         elif cmd == "/apply":
-            if self.diff(arg) and yes("¿Aplicar al original?"):
+            if self.diff(arg) and yes(apply_question(self.history)):
                 self.apply(arg)
         elif cmd == "/undo":
             self.revert(arg)

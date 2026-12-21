@@ -75,9 +75,12 @@ class TeamTests(unittest.TestCase):
                 "PRUEBAS_PRIVADAS",
             ):
                 self.assertNotIn(marker, prompt)
-        for prompt in prompts[:3]:
+        for prompt in prompts[:2]:
             self.assertIn("x + y", prompt)
             self.assertNotIn("x * y", prompt)
+        self.assertNotIn("x + y", prompts[2])
+        self.assertNotIn("x * y", prompts[2])
+        self.assertIn("multiplica 8 por 3", prompts[2])
         self.assertIn("x * y", prompts[3])
         self.assertNotIn("x + y", prompts[3])
         self.assertEqual(
@@ -321,3 +324,69 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(), OLD)
         self.assertEqual(self.s.pending(), {PATH: [OLD, NEW]})
         self.assertEqual(list(self.s.store.active()), [])
+
+    def test_warn_on_apply_after_failed_check_and_resume(self):
+        self.test.side_effect = [(False, ""), (False, "")]
+        self.cmd(CMD)
+        restored = self.open_session()
+        restored.command("/resume")
+        self.input.return_value = "n"
+        restored.command("/apply")
+        self.assertIn("Pruebas fallidas", self.input.call_args.args[0])
+        self.assertEqual(self.path.read_text(), OLD)
+        self.input.side_effect = ["s", "n"]
+        with patch("continuum.test", return_value=(True, "")):
+            restored.command("/test")
+        restored.command("/apply")
+        self.assertEqual(self.input.call_args.args[0], "¿Aplicar al original? [s/N] ")
+
+    def test_warn_if_untested_and_ignore_checks_on_older_batches(self):
+        self.input.side_effect = ["s", "n", "n"]
+        self.s.history.append(
+            {"role": "assistant", "content": "anterior", "pending_test": True}
+        )
+        self.cmd(CMD)
+        self.cmd("/apply")
+        self.assertIn("sin verificar", self.input.call_args.args[0])
+        self.assertEqual(self.path.read_text(), OLD)
+
+    def test_round_final_amount_exposes_passing_but_incorrect_change(self):
+        # A whole-number discount masks an error in the order of rounding.
+        from runner import test
+
+        original = "def total(precios):\n    return sum(precios)\n"
+        edit = {
+            "edits": [
+                {
+                    "file": "cuenta.py",
+                    "before": "sum(precios)",
+                    "after": "sum(precios) - sum(precios) // 10",
+                }
+            ]
+        }
+        (self.root / "cuenta.py").write_text(original)
+        self.tests.write_text(
+            "import unittest\nfrom cuenta import total\n"
+            "class Compra(unittest.TestCase):\n"
+            "    def test_importe(self):\n"
+            "        self.assertEqual(total([600,400]),900)\n"
+        )
+        self.assertTrue(
+            test(
+                {
+                    "cuenta.py": original.replace(
+                        "sum(precios)", edit["edits"][0]["after"]
+                    ),
+                    self.tests.name: self.tests.read_text(),
+                },
+                self.root,
+            )[0]
+        )
+        with self.tests.open("a") as stream:
+            stream.write("        self.assertEqual(total([1001]),900)\n")
+        self.ask.side_effect = [PLAN, edit, CASES, dict(OPINION, result="900")]
+        self.test.side_effect = test
+        self.cmd("/team cuenta.py | Redondea hacia abajo el importe tras el descuento.")
+        self.assertIn("901 != 900", self.out.getvalue())
+        self.assertIs(self.s.history[-1]["team"]["verified"], False)
+        self.assertEqual((self.root / "cuenta.py").read_text(), original)

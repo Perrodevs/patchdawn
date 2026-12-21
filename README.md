@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.2 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.3 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.2
+∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.3
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -114,13 +114,15 @@ Para un cambio pequeño puedes seguir pidiéndolo en el chat. Usa `/team` cuando
 ```
 
 1. Comprueba la ruta, el objetivo y el modelo. Enter cancela el envío. Si prefieres la guía, escribe solo `/team` y responde las dos preguntas.
-2. Al aceptar, el mismo modelo local responde a cuatro consultas separadas. Arquitectura sugiere un plan. Implementación propone un reemplazo y muestra el diff. Diseño de pruebas usa el original para sugerir casos sin ver la solución. Revisión recibe fragmentos de la propuesta y cita una línea con un ejemplo. Los roles comparten el objetivo. Sus comentarios no se reenvían entre sí.
+2. Al aceptar, el mismo modelo local responde a cuatro consultas separadas. Arquitectura sugiere un plan. Implementación propone un reemplazo y muestra el diff. Diseño de pruebas recibe solo la ruta y el objetivo. Sugiere casos límite sin ver el código. Revisión recibe fragmentos de la propuesta y cita una línea con un ejemplo. Los roles comparten el objetivo. Sus comentarios no se reenvían entre sí.
 3. Revisa la propuesta antes de permitir la ejecución de las pruebas del proyecto. Continuum compara dos copias temporales, primero la original y luego la modificada. Los casos sugeridos por el modelo son texto. La ejecución usa solo las suites de unittest o Node que se detectaron en el proyecto. En la tienda deberían fallar dos pruebas al principio y pasar las tres con el cambio.
-4. Consulta `/team last` y `/diff`. Confirma `/apply` para integrar o `/discard` para descartar. Si cierras la terminal, abre el mismo proyecto y usa `/resume` y `/team last`. El informe registra el último paso guardado. No se repiten consultas ni pruebas al recuperarlo. Puedes volver a verificar con `/test`.
+4. Consulta `/team last` y `/diff`. Confirma `/apply` para integrar o `/discard` para descartar. Si las pruebas de la propuesta fallaron o quedaron pendientes, el cliente te avisa antes de confirmar. Si cierras la terminal, abre el mismo proyecto y usa `/resume` y `/team last`. El informe registra el último paso guardado. No se repiten consultas ni pruebas al recuperarlo. Puedes volver a verificar con `/test`.
 
 Se admite un archivo editable existente de hasta 8000 bytes por versión, un objetivo de hasta 500 caracteres y un único reemplazo. Escribe los requisitos en el objetivo porque este flujo no adjunta el resto del proyecto, incluido AGENTS.md. Requiere Aislado o Local sin propuestas pendientes. La integración se confirma aparte en ambos modos. El informe es histórico y puede quedar desactualizado si editas el proyecto después.
 
-**Cuándo usarlo.** En una corrida local con Qwen3.5-9B, tanto el chat como el equipo resolvieron los tres ejercicios de comparación descritos en [la guía de contribución](CONTRIBUTING.md). El chat tardó entre 2.8 y 4.1 segundos y el equipo entre 6.4 y 7.9 segundos. Son ejemplos pequeños en una sola Mac. Elige el chat si priorizas rapidez o necesitas trabajar con varios archivos.
+**Cuándo usarlo.** En una corrida local de la candidata 2 con Qwen3.5-9B, tanto el chat como el equipo resolvieron los tres ejercicios de comparación descritos en [la guía de contribución](CONTRIBUTING.md). El chat tardó entre 2.8 y 4.1 segundos y el equipo entre 6.4 y 7.9 segundos. Son ejemplos pequeños en una sola Mac. Elige el chat si priorizas rapidez o necesitas trabajar con varios archivos.
+
+**Incluye casos límite.** Si pides aplicar un descuento del 10 %, aclara qué se redondea. Con 1001 pesos, redondear el descuento y restarlo da 901. Redondear hacia abajo el importe final da 900. Una prueba que use solo 1000 pesos acepta ambas fórmulas. Incluye el caso que las distingue en las pruebas de tu proyecto. El plan y los casos sugeridos por el modelo pueden equivocarse.
 
 ## Dos ediciones en paralelo
 

@@ -1,5 +1,6 @@
 """Coordinate independent local calls. Only the CLI can stage a change or run suites."""
 
+import json
 import time
 
 from context_window import Budget
@@ -18,6 +19,30 @@ from subagents import (
     reply_text,
 )
 from workspace import PROTECTED, clean, redact, safe_name, snapshot, validate
+
+
+def test_prompt(name, goal):
+    # Build the test oracle from requirements alone. The original can be faulty.
+    return [
+        {
+            "role": "system",
+            "content": (
+                'Devuelve solo JSON {"reply":"..."}. Diseña tres casos distintos '
+                "en español, uno por línea. Usa solo el objetivo como especificación. "
+                "Indica entrada, resultado esperado y motivo. Empieza por el ejemplo dado. "
+                "Después prueba un límite y un valor adyacente que distingan dos implementaciones "
+                "plausibles. Comprueba cada resultado. No inventes reglas de validación. "
+                "Si falta información, indica qué falta. No propongas cambios ni herramientas. "
+                "No has visto ni ejecutado el código."
+            ),
+        },
+        {
+            "role": "user",
+            "content": json.dumps(
+                {"archivo": name, "objetivo": goal}, ensure_ascii=False
+            ),
+        },
+    ]
 
 
 def task(arg):
@@ -89,7 +114,7 @@ class Team:
             if project and snapshot(s.root) != self.base:
                 raise ValueError("El proyecto cambió. Revisa /diff y las pruebas.")
 
-    def record(self, summary, *, proposal=None):
+    def record(self, summary, *, proposal=None, verified=None):
         # Update the same checkpoint. Free-form model output stays in metadata
         # on the local machine and is never part of the next agent's prompt.
         s = self.session
@@ -102,6 +127,7 @@ class Team:
                 "steps": steps,
                 "calls": self.calls,
                 "elapsed": self.elapsed,
+                "verified": verified,
             },
         }
         # The synchronous command owns the last two entries until it returns.
@@ -163,14 +189,15 @@ class Team:
         self.record("Propuesta guardada · sin integrar", proposal=new)
         self.session.diff()
 
-        # The tester sees the original and goal, never the implementation.
-        prompt = messages_for("tests", self.name, self.source, self.goal)
+        prompt = test_prompt(self.name, self.goal)
         result = self.query(
             "Diseño de pruebas", prompt, review_only=True, output_limit=OUTPUT_LIMIT
         )
         cases = reply_text(result)
         check_sensitive(cases)
-        self.record("Casos sugeridos · sin ejecutar\n" + cases)
+        self.record(
+            "Casos sugeridos solo a partir del objetivo · sin ejecutar\n" + cases
+        )
 
         prompt, evidence = review_messages(self.name, self.goal, self.source, new)
         result = self.query(
@@ -210,7 +237,33 @@ class Team:
             passed, _ = test(files, self.session.root)
             self.guard(project=True)
             outcome = "superadas" if passed else "fallo o ejecución incompleta"
-            self.record(f"{label} · {outcome} · {names}")
+            self.record(
+                f"{label} · {outcome} · {names}",
+                verified=passed if label == "Propuesta" else None,
+            )
+        print(
+            "  Cobertura limitada a las pruebas existentes. Revisa los casos sugeridos."
+        )
+
+
+def apply_question(history):
+    """Warn about the latest check of this batch, even after reopening the CLI."""
+    checked = None
+    for entry in reversed(history):
+        if "pending_test" in entry and checked is None:
+            checked = entry["pending_test"]
+        if "implementation" in entry:
+            if "team" in entry:
+                if checked is None:
+                    checked = entry["team"].get("verified")
+                if checked is False:
+                    return "Pruebas fallidas o incompletas. ¿Aplicar al original de todos modos?"
+                if checked is None:
+                    return (
+                        "Propuesta sin verificar. ¿Aplicar al original de todos modos?"
+                    )
+            break
+    return "¿Aplicar al original?"
 
 
 def team_command(session, arg, confirm, changes):
