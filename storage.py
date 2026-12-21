@@ -52,6 +52,9 @@ class Store:
             CREATE INDEX project_changes ON changes(project,state);
             PRAGMA user_version=2;
             COMMIT;""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS skills(
+                name TEXT PRIMARY KEY, prompt TEXT NOT NULL,
+                editable INTEGER NOT NULL CHECK(editable IN (0,1)))""")
         self.id = None
         self.rev = 0
         with self.exclusive():

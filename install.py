@@ -19,6 +19,7 @@ MODULES = (
     "context_window",
     "onboarding",
     "exclusions",
+    "procedures",
 )
 MARKER = b"Continuum Code local CLI"
 

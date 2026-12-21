@@ -163,13 +163,19 @@ CREATE_REQUEST = re.compile(
 )
 
 
-def ask(model, messages, require_creation=False):
+def ask(model, messages, require_creation=False, final_read=False):
     schema = SCHEMA
     if require_creation:
         schema = obj(
             edits={**SCHEMA["properties"]["edits"], "minItems": 1},
-            read=STRING,
+            read={"type": "string", "enum": [""]},
             reply=STRING,
+        )
+    elif final_read:
+        schema = obj(
+            reply=STRING,
+            read={"type": "string", "enum": [""]},
+            edits=SCHEMA["properties"]["edits"],
         )
 
     provider = model.provider
@@ -372,7 +378,12 @@ def propose(model, files, history, task, error=""):
     if local:
         print("  Lectura local ·", clean(", ".join(seen)) or "sin fragmentos")
     for step in range(2):
-        messages = messages_for(task, history, context, error, limits)
+        suffix = (
+            "\nThe requested source is now in Project excerpts. Answer the original request now. Set read to an empty string."
+            if step
+            else ""
+        )
+        messages = messages_for(task, history, context, error + suffix, limits)
         for item in messages:
             text = redact(item["content"])
             if not local:
@@ -388,7 +399,7 @@ def propose(model, files, history, task, error=""):
         if not local and not approve_cloud(model, messages):
             raise PermissionError("Envío cancelado. Se conserva la sesión.")
         print("  ◇ Consultando", clean(model), "…", flush=True)
-        result = ask(model, messages)
+        result = ask(model, messages, final_read=bool(step))
         if (
             local
             and not result.get("read")

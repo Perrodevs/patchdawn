@@ -5,7 +5,7 @@ import shutil
 import sys
 import unicodedata
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 LOGO = (
     " ▄█████  ▄████▄  ██▄  ██ ███████ ██ ██▄  ██ ██   ██ ██   ██ ██▄   ▄██",
     "██▀     ██▀  ▀██ ███▄ ██   ██▀   ██ ███▄ ██ ██   ██ ██   ██ ███▄ ▄███",
@@ -104,7 +104,7 @@ class Terminal:
             ("/project", "Cambiar carpeta"),
             ("/setup", "Configurar modelo"),
             ("/doctor", "Revisar conexión"),
-            ("/context", "Ver uso de contexto"),
+            ("/skills", "Ver habilidades"),
             ("/workspace", "Modo de edición"),
             ("/help", "Ver comandos"),
         ]

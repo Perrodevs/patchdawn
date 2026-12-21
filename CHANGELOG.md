@@ -1,5 +1,11 @@
 # Cambios de Continuum Code
 
+## 1.1.2 · 21 de diciembre de 2026
+
+- Usa `/skills` y `/skill` para revisar, explicar, proponer casos de prueba y corregir. Admite instrucciones personales reutilizables con solo lectura por defecto.
+- Puedes revisar una propuesta pendiente sin aprobarla ni descartarla. Se conserva el modo del proyecto al terminar.
+- Después de una solicitud de lectura local, el modelo recibe el fragmento y debe responder sin volver a pedirlo.
+
 ## 1.1.1 · 21 de diciembre de 2026
 
 - Configura y recuerda un modelo local con `/setup`. Usa `/doctor` para revisar la instalación y el servidor.

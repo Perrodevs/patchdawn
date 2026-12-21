@@ -12,6 +12,8 @@ from pathlib import Path
 from context_window import Budget, active, condense, percentage, projected
 from exclusions import Exclusions, canonical
 from onboarding import doctor, preferred_model, remember_model
+from procedures import names as skill_names
+from procedures import skill_command
 from providers import (
     CLOUD,
     LOCAL,
@@ -38,6 +40,8 @@ from workspace import (
 )
 
 COMMANDS = {
+    "/skills": "Listar habilidades incluidas y personales",
+    "/skill": "Usar una habilidad · /skill revisar [archivo]",
     "/setup": "Elegir y recordar un modelo local",
     "/doctor": "Diagnosticar el servidor, el modelo y las pruebas",
     "/project": "Cambiar de carpeta en Finder",
@@ -410,23 +414,29 @@ class Session:
             )
         return proposed
 
-    def run(self, task):
-        if self.pending():
+    def run(self, task, *, read_only=False):
+        read_only = read_only or self.mode == "plan"
+        if self.pending() and not read_only:
             raise ValueError(
                 "Revisa /diff y usa /apply o /discard antes de otra tarea."
             )
-        self.reset()
+        if not self.pending():
+            self.reset()
+        elif read_only:
+            rules = Exclusions(self.root)
+            if any(rules.blocked(name) for name in self.files):
+                raise ValueError(
+                    "Las exclusiones cambiaron. Revisa /diff o /discard antes de seguir."
+                )
         error = ""
         approved = False
         started = time.monotonic()
         for i in range(3):
-            print(f"  Intento {i + 1}/3 · {self.mode}")
+            print(f"  Intento {i + 1}/3 · {'solo lectura' if read_only else self.mode}")
             previous = len(self.history)
             try:
                 instruction = (
-                    "Solo analiza y da un plan sin editar. "
-                    if self.mode == "plan"
-                    else ""
+                    "Solo analiza y responde sin editar. " if read_only else ""
                 ) + task
                 result = propose(
                     self.model, self.files, self.history, instruction, error
@@ -451,13 +461,13 @@ class Session:
             edits = result.get("edits")
             if edits is None:
                 edits = [result] if result.get("file") else []
-            if self.mode == "plan" and edits:
+            if read_only and edits:
                 print("  Solo lectura. No se aplicaron ediciones.")
-            if not edits and self.mode != "plan":
+            if not edits and not read_only:
                 print(
                     "  Sin cambios propuestos · ningún archivo escrito en este intento."
                 )
-            if not edits or self.mode == "plan":
+            if not edits or read_only:
                 break
             proposed = self.complete_site(task, edits)
             for path in {edit["file"] for edit in edits}:
@@ -501,6 +511,8 @@ class Session:
                 + log[-850:]
             )
         print(f"  {time.monotonic() - started:.1f} s · {i + 1} intento(s)")
+        if read_only:
+            return
         if self.pending() and yes("¿Integrar el cambio en el original?"):
             self.apply()
         elif self.pending():
@@ -676,6 +688,8 @@ class Session:
             print(clean(text))
             self.log("user", text)
             self.save()
+        elif cmd in ("/skills", "/skill"):
+            skill_command(self, arg, yes)
         elif cmd == "/doctor":
             doctor(self)
         elif cmd == "/setup":
@@ -828,11 +842,18 @@ def main():
         return 1
     if s is None:
         return 0
-    readline.set_completer(
-        lambda text, i: next(
-            iter([cmd for cmd in COMMANDS if cmd.startswith(text)][i:]), None
-        )
-    )
+
+    def complete(text, index):
+        prefix = readline.get_line_buffer()[: readline.get_begidx()].strip()
+        choices = COMMANDS if not prefix else ()
+        if prefix in ("/skill", "/skills"):
+            choices = [*skill_names(s.store.db), "add", "show", "remove"]
+        elif prefix in ("/skill show", "/skill remove"):
+            choices = skill_names(s.store.db)
+        matching = [cmd for cmd in choices if cmd.startswith(text)]
+        return matching[index] if index < len(matching) else None
+
+    readline.set_completer(complete)
     readline.set_completer_delims(" ")
     readline.parse_and_bind(
         "bind ^I rl_complete"

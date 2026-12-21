@@ -1,11 +1,11 @@
 # Continuum Code
 
-**1.1.1 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**1.1.2 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 1.1.1
+∞  Continuum Code ────────────────────────────── LM Studio · 1.1.2
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -72,6 +72,21 @@ Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter 
 | Consultar contexto | `/context`, `/compact`, `/help` |
 
 Al reanudar una sesión con propuestas pendientes, estas se mantienen aisladas. Los permisos de escritura directa y los proveedores externos no se reactivan automáticamente.
+
+## Skills · Habilidades reutilizables
+
+Escribe `/skills` para ver el catálogo. Con `/skill show revisar` puedes inspeccionar las instrucciones antes de enviarlas. Tab completa los nombres.
+
+| Ejemplo | Uso |
+|---|---|
+| `/skill revisar tienda.py` | Detectar errores y posibles regresiones. También puedes pedir una revisión de una propuesta pendiente. |
+| `/skill pruebas tienda.py` | Diseñar casos de prueba con resultado esperado. Para ejecutar la suite real usa `/test`. |
+| `/skill explicar tienda.py` | Entender el flujo con un ejemplo de entrada y salida. |
+| `/skill corregir El importe suma en vez de multiplicar` | Pedir un cambio respetando el modo de edición y la autorización de pruebas. |
+
+Para guardar una instrucción propia escribe `/skill add bordes`. Cuando te lo pida, escribe «Busca casos límite para la función indicada y muestra tres ejemplos con resultado esperado». Pulsa Enter en el permiso de edición para mantenerla en solo lectura. Usa `/skill bordes tienda.py` aquí o en otra carpeta. Para retirarla utiliza `/skill remove bordes` y confirma.
+
+Las habilidades personales son instrucciones de texto de hasta 1200 caracteres, almacenadas en SQLite para los proyectos de tu usuario. Una habilidad de lectura no aplica cambios, ni siquiera en Local. Las de edición requieren que el modo actual lo permita. Plan siempre impide editar. No se cargan instrucciones ejecutables desde el proyecto ni se guardan permisos de una sesión en otra. Si seleccionas un proveedor externo, revisa la instrucción y los fragmentos antes de enviarlos.
 
 ## Contexto y archivos
 
