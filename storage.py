@@ -76,6 +76,15 @@ class Store:
                 )
             yield
 
+    def check_revision(self):
+        if self.id is None:
+            return
+        row = self.db.execute(
+            "SELECT revision FROM chats WHERE id=? AND project=?", (self.id, self.key)
+        ).fetchone()
+        if not row or row["revision"] != self.rev:
+            raise ValueError("Otra terminal actualizó la sesión. Revisión bloqueada.")
+
     def sessions(self):
         return self.db.execute(
             "SELECT id,updated,history,pending FROM chats WHERE project=? ORDER BY updated DESC LIMIT 20",

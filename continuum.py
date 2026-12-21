@@ -28,6 +28,7 @@ from providers import (
     propose,
     system_message,
 )
+from review import review_command
 from runner import suites, test
 from storage import Store, home
 from subagents import ACTIONS as AGENT_ACTIONS
@@ -46,6 +47,7 @@ from workspace import (
 )
 
 COMMANDS = {
+    "/review": "Revisar una propuesta con otro modelo · /review archivo",
     "/agents": "Revisión y diseño de pruebas con subagentes locales",
     "/plugins": "Listar plugins del proyecto",
     "/plugin": "Instalar y usar extensiones locales · /plugin demo",
@@ -189,9 +191,12 @@ def show_diff(name, old, new):
             print("  ↳ sin salto final")
 
 
-def pick_model(provider):
+def pick_model(provider, *, exclude=None):
     if provider in LOCAL:
-        names = models(provider)
+        names = [n for n in models(provider) if Model(provider, n) != exclude]
+        if not names and exclude:
+            print("  No hay otro modelo disponible en ese servidor.")
+            return None
         if not names:
             print(
                 "  No se encontraron modelos de chat. Carga uno en el servidor y usa /setup."
@@ -330,6 +335,7 @@ class Session:
         self.files = changes(base, [{"file": path, "before": old, "after": new}])
         self.base = base
         self.log("assistant", f"Propuesta del plugin {plugin} · {command} · {path}")
+        self.history[-1]["implementation"] = None
         try:
             self.save()
         except BaseException:
@@ -508,6 +514,7 @@ class Session:
             self.log(
                 "assistant", "Propuesta · " + json.dumps(edits, ensure_ascii=False)
             )
+            self.history[-1]["implementation"] = [self.model.provider, self.model.name]
             self.save()
             if not self.diff():
                 break
@@ -545,6 +552,10 @@ class Session:
         print(f"  {time.monotonic() - started:.1f} s · {i + 1} intento(s)")
         if read_only:
             return
+        if self.pending():
+            print(
+                "  Para consultar a otro modelo antes de integrar, responde n y usa /review."
+            )
         if self.pending() and yes("¿Integrar el cambio en el original?"):
             self.apply()
         elif self.pending():
@@ -726,6 +737,8 @@ class Session:
             print(clean(text))
             self.log("user", text)
             self.save()
+        elif cmd == "/review":
+            review_command(self, arg, pick_model, yes)
         elif cmd == "/agents":
             agents_command(self, arg, yes)
         elif cmd in ("/plugins", "/plugin"):
@@ -893,7 +906,7 @@ def main():
         choices = COMMANDS if not prefix else ()
         if prefix == "/agents":
             choices = AGENT_ACTIONS
-        elif prefix == "/agents pending":
+        elif prefix in ("/agents pending", "/review"):
             choices = s.pending()
         elif prefix in ("/agents run", "/agents review", "/agents tests"):
             choices = s.files

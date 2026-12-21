@@ -88,6 +88,15 @@ class Report:
         )
 
 
+def reply_text(response):
+    text = redact(clean(response["reply"])).strip()
+    if not text:
+        raise ValueError("El modelo no devolvió texto utilizable.")
+    if len(text) > 4000:
+        text = text[:4000] + "\n[respuesta recortada]"
+    return text
+
+
 def show_reply(role, text, elapsed):
     print(f"  {ROLES[role][0]} · {elapsed:.1f} s")
     for line in text.splitlines():
@@ -113,6 +122,7 @@ def show_last(session):
 def selected_text(session, path, pending):
     with session.store.exclusive():
         if pending:
+            session.store.check_revision()
             old, text = session.review(path)[path]
             validate(session.root, path, old)
         else:
@@ -174,11 +184,7 @@ def analyze(session, model, report, roles, pending):
                 response = ask(
                     model, messages, review_only=True, output_limit=OUTPUT_LIMIT
                 )
-                text = redact(clean(response["reply"])).strip()
-                if not text:
-                    raise ValueError("El modelo no devolvió texto utilizable.")
-                if len(text) > 4000:
-                    text = text[:4000] + "\n[respuesta recortada]"
+                text = reply_text(response)
                 result = (role, text, time.monotonic() - since)
                 report.replies.append(result)
                 show_reply(*result)

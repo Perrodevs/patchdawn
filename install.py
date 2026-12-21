@@ -22,6 +22,7 @@ MODULES = (
     "procedures",
     "plugins",
     "subagents",
+    "review",
     "mcp_client",
     "mcp_commands",
     "mcp_demo",

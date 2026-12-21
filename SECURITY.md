@@ -8,6 +8,14 @@ Las conversaciones, fragmentos, propuestas y copias para deshacer se guardan en 
 
 El cliente contacta los servidores locales por la interfaz de bucle local. Verifica qué servicio escucha en ese puerto y cómo procesa el modelo tus datos. Los servicios externos son opcionales. Examina cada vista previa antes de aceptar. El filtro de credenciales es heurístico. Nunca pegues secretos, uses una URL de terceros sin verificar ni adjuntes una base de sesiones a un informe.
 
+## Segunda opinión
+
+`/review` ofrece una consulta independiente sobre una propuesta pendiente. El revisor recibe las líneas propuestas con hasta dos líneas vecinas a cada lado de cada cambio. Un archivo nuevo puede enviarse completo. No recibe el historial de la sesión, las líneas retiradas ni otros archivos. No tiene herramientas ni autorización para editar. El número de línea de la respuesta se valida contra los fragmentos enviados y la cita se obtiene del código local. La opinión puede ser incompleta, en especial si el cambio elimina código.
+
+El cliente guarda el proveedor y el identificador del modelo de implementación como metadatos de la propuesta en el historial local. Se excluye esa combinación al elegir revisor. Dos identificadores podrían apuntar al mismo modelo. En sesiones antiguas y propuestas de plugins puede faltar el autor. La selección del revisor y la autorización se hacen de nuevo en cada consulta.
+
+Solo la opción **E** del selector de revisión permite elegir un proveedor externo. Se requiere una clave configurada y confirmación de la vista previa para ese destino. La consulta podría generar cargos y quedar en los registros del servicio. Cancelar antes de confirmar evita el envío. Después del envío, Ctrl+C detiene la espera y no puede retirar datos ya enviados. Un rechazo, un error o un tiempo agotado conserva la propuesta local. No se cambia de proveedor automáticamente. El informe se conserva en memoria y puede quedar visible en la terminal.
+
 ## Subagentes
 
 `/agents` requiere autorización para cada análisis, incluso en Local. Se muestra qué roles usarán qué archivo y modelo. Enter cancela. Antes de cada envío se comprueban la ruta, las exclusiones, el contenido y el catálogo del servidor local. Se bloquean proveedores externos, identificadores de nube conocidos y entradas que el servidor declare remotas. Verifica que el servicio local sea de confianza y no reenvíe tus datos.

@@ -1,5 +1,12 @@
 # Cambios de Continuum Code
 
+## 1.5.0 · 21 de diciembre de 2026
+
+- `/review` permite pedir una segunda opinión sobre un archivo pendiente sin cambiar el modelo del chat. La propuesta identifica el modelo que preparó el cambio incluso después de `/resume`.
+- Se muestran los fragmentos propuestos, el objetivo y el destino antes de cada envío. La revisión externa es opcional. Rechazarla conserva la propuesta y el historial.
+- El cliente comprueba la línea citada por el revisor, exige un ejemplo y descarta respuestas sobre una propuesta que cambió. Consulta el informe con `/agents last`.
+- Si el modelo local solicita una lectura y una edición a la vez, se descarta la edición preliminar. Solo se considera la respuesta posterior a la lectura permitida.
+
 ## 1.4.0 · 21 de diciembre de 2026
 
 - `/agents run` coordina dos consultas independientes al mismo modelo local para revisar un archivo y diseñar pruebas. `/agents review` y `/agents tests` permiten elegir solo un rol.

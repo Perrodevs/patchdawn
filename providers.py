@@ -56,13 +56,17 @@ def endpoint(provider):
     return dest, key
 
 
-def request(provider, path, data=None, headers=None):
+def request(provider, path, data=None, headers=None, *, approved_destination=None):
     if provider in LOCAL:
         conn = http.client.HTTPConnection(
             "127.0.0.1", LOCAL[provider], timeout=120 if data else 3
         )
     else:
         dest, _ = endpoint(provider)
+        if approved_destination is not None and (
+            dest != approved_destination or path != approved_destination.path
+        ):
+            raise ValueError("Cambió el destino autorizado.")
         conn = http.client.HTTPSConnection(
             dest.hostname, dest.port or 443, timeout=120 if data else 3
         )
@@ -171,12 +175,23 @@ def ask(
     *,
     review_only=False,
     output_limit=None,
+    approved_destination=None,
+    review_lines=(),
 ):
     schema = SCHEMA
     if review_only:
         if model.provider not in LOCAL:
-            raise ValueError("Las revisiones requieren un modelo local.")
+            if approved_destination is None:
+                raise ValueError("Las revisiones requieren un modelo local.")
+            if approved_destination != endpoint(model.provider)[0]:
+                raise ValueError("Cambió el destino autorizado.")
         schema = obj(reply=STRING)
+        if review_lines:
+            schema = obj(
+                line={**STRING, "enum": list(review_lines)},
+                example=STRING,
+                reply=STRING,
+            )
     elif require_creation:
         schema = obj(
             edits={**SCHEMA["properties"]["edits"], "minItems": 1},
@@ -245,6 +260,7 @@ def ask(
                     dest.path,
                     data,
                     {"x-api-key": os.environ[key], "anthropic-version": "2023-06-01"},
+                    approved_destination=approved_destination,
                 )
                 content = next(
                     block["text"]
@@ -257,11 +273,14 @@ def ask(
                     "messages": messages,
                     "response_format": {"type": "json_object"},
                 }
+                if review_only:
+                    data["max_tokens"] = reserve
                 result = request(
                     provider,
                     dest.path,
                     data,
                     {"Authorization": "Bearer " + os.environ[key]},
+                    approved_destination=approved_destination,
                 )
                 content = result["choices"][0]["message"]["content"]
         res = json.loads(content)
@@ -271,7 +290,17 @@ def ask(
                 or not isinstance(res.get("reply"), str)
                 or not res["reply"].strip()
             ):
-                raise ValueError("Respuesta vacía en revisión local.")
+                raise ValueError("Respuesta vacía en revisión.")
+            if review_lines:
+                if (
+                    res.get("line") not in review_lines
+                    or not isinstance(res.get("example"), str)
+                    or not res["example"].strip()
+                ):
+                    raise ValueError(
+                        "Revisión sin ejemplo o con una línea fuera de la vista previa."
+                    )
+                return {k: res[k] for k in ("line", "example", "reply")}
             return {"reply": res["reply"]}
         # Never let a model supply transport metadata or fake an observed token count.
         if isinstance(res, dict):
@@ -463,11 +492,16 @@ def propose(model, files, history, task, error=""):
             raise ValueError(
                 "Archivo no enviado. Usa /read archivo para incorporarlo a la sesión."
             )
-        if step or requested not in files or result["edits"]:
+        if step or requested not in files:
             raise ValueError("Lectura inválida o repetida. Tarea detenida.")
+        if result["edits"]:
+            # A read and an edit in the same response are ambiguous. Never stage
+            # these edits. Use the one allowed read, then require a fresh answer.
+            print(
+                "  ↳ Lectura y edición simultáneas. Se descarta la edición preliminar."
+            )
         print("  Lectura solicitada ·", clean(requested))
-        context = (
-            ("\n--- " + requested + "\n" + files[requested])
-            .encode()[:3000]
-            .decode(errors="ignore")
-        )
+        source = "\n--- " + requested + "\n" + files[requested]
+        if requested in seen and source in context:
+            continue
+        context = source.encode()[:3000].decode(errors="ignore")
