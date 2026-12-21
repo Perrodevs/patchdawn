@@ -1,0 +1,19 @@
+# Cambios de Continuum Code
+
+## 1.1.1 · 21 de diciembre de 2026
+
+- Configura y recuerda un modelo local con `/setup`. Usa `/doctor` para revisar la instalación y el servidor.
+- El instalador conserva el intérprete de Python elegido. El ejecutor de pruebas localiza Node fuera del proyecto y cancela las pruebas si falta el entorno restringido.
+- Se aplican exclusiones de `.continuumignore` y patrones comunes de `.gitignore`. Se comprueban otra vez antes de escribir. Se rechazan rutas en conflicto por mayúsculas o acentos equivalentes.
+- Se añadió una tienda de práctica, guía de contribución, licencia MIT y verificación de instalación desde el ZIP.
+
+## 1.1.0 · 20 de diciembre de 2026
+
+- Creación de archivos y subcarpetas, revisión individual y reversión de archivos nuevos sin cambios posteriores.
+- Selector de Aislado, Local o Plan al abrir un proyecto.
+- Indicador de uso aproximado, resumen automático de la entrada y consulta con `/context`, `/compact` y `/history`.
+- Comprobación de referencias a hojas de estilo y scripts de páginas nuevas.
+
+## 1.0.0 · 20 de diciembre de 2026
+
+- Primera instalación local con selección de proyectos, edición de archivos existentes, historial de SQLite y pruebas de Python y JavaScript en copias temporales.

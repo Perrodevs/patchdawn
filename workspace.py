@@ -9,6 +9,8 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from exclusions import Exclusions, canonical
+
 SKIP = {
     "node_modules",
     "dist",
@@ -77,16 +79,22 @@ def safe_name(name):
         and p.as_posix() == name
         and name.isprintable()
         and all(
-            not x.startswith(".") and x not in SKIP and not SENSITIVE.search(x)
+            not x.startswith(".")
+            and canonical(x) not in SKIP
+            and not SENSITIVE.search(x)
             for x in p.parts
         )
         and p.suffix[1:].lower() in EXT
     )
 
 
-def read(root, name):
+def read(root, name, exclusions=None):
     p = root / name
-    if not safe_name(name) or p.resolve() != p:
+    if (
+        not safe_name(name)
+        or p.resolve() != p
+        or (exclusions or Exclusions(root)).blocked(name)
+    ):
         raise ValueError("Ruta no autorizada.")
     with os.fdopen(os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
         info = os.fstat(f.fileno())
@@ -110,6 +118,7 @@ def snapshot(root):
         or not os.access(root, os.R_OK | os.X_OK)
     ):
         raise ValueError("Abre una carpeta de proyecto accesible.")
+    exclusions = Exclusions(root)
     files = {}
     total = 0
     for folder, dirs, names in os.walk(root):
@@ -117,17 +126,20 @@ def snapshot(root):
             d
             for d in dirs
             if not d.startswith(".")
-            and d not in SKIP
+            and canonical(d) not in SKIP
             and not SENSITIVE.search(d)
             and not (Path(folder) / d).is_symlink()
+            and not exclusions.blocked(str((Path(folder) / d).relative_to(root)))
         )
         for name in sorted(names):
             p = Path(folder) / name
             key = str(p.relative_to(root))
             if not safe_name(key) or not p.is_file() or p.is_symlink():
                 continue
+            if exclusions.blocked(key):
+                continue
             try:
-                text = read(root, key)
+                text = read(root, key, exclusions)
             except (OSError, ValueError, RuntimeError):
                 continue
             if SECRET.search(text):
@@ -143,6 +155,8 @@ def validate(root, name, expected):
     if not safe_name(name) or PROTECTED.search(name):
         raise ValueError("Ruta no autorizada o archivo protegido.")
     path = root / name
+    if path.resolve() != path or Exclusions(root).blocked(name):
+        raise ValueError("Ruta excluida o enlace. No se escribió el archivo.")
     if expected is None:
         if (
             os.path.lexists(path)

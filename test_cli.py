@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import continuum as c
+from install import build
 
 
 class Tests(unittest.TestCase):
@@ -114,9 +115,11 @@ class Restrictions(unittest.TestCase):
         self.assertEqual(self.p.read_text(), "x=1")
 
     def test_interactive_only(self):
+        exe = self.root / "continuum"
+        build(exe)
         for args in [[], ["--json"], ["task"]]:
             self.assertEqual(
-                subprocess.run(["continuum", *args], check=False, input=b"").returncode,
+                subprocess.run([str(exe), *args], check=False, input=b"").returncode,
                 2,
             )
 

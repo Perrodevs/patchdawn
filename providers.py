@@ -58,10 +58,14 @@ def endpoint(provider):
 
 def request(provider, path, data=None, headers=None):
     if provider in LOCAL:
-        conn = http.client.HTTPConnection("127.0.0.1", LOCAL[provider], timeout=120)
+        conn = http.client.HTTPConnection(
+            "127.0.0.1", LOCAL[provider], timeout=120 if data else 3
+        )
     else:
         dest, _ = endpoint(provider)
-        conn = http.client.HTTPSConnection(dest.hostname, dest.port or 443, timeout=120)
+        conn = http.client.HTTPSConnection(
+            dest.hostname, dest.port or 443, timeout=120 if data else 3
+        )
     try:
         conn.request(
             "POST" if data else "GET",
@@ -74,7 +78,17 @@ def request(provider, path, data=None, headers=None):
             raise ValueError(
                 f"{provider} HTTP {res.status}. Revisa /provider y /model."
             )
-        return json.loads(res.read(2_000_000))
+        payload = res.read(2_000_001)
+        if len(payload) > 2_000_000:
+            raise ValueError("Respuesta demasiado grande. Divide la tarea.")
+        if not payload.strip():
+            raise ValueError(f"{provider} devolvió una respuesta vacía.")
+        try:
+            return json.loads(payload)
+        except (ValueError, RecursionError) as exc:
+            raise ValueError(
+                f"Respuesta inválida de {provider}. Revisa el servidor."
+            ) from exc
     except (OSError, http.client.HTTPException) as exc:
         raise ValueError(
             f"Sin conexión a {provider}. Reconecta el servicio y usa /model. No se cambió de proveedor."
@@ -83,22 +97,41 @@ def request(provider, path, data=None, headers=None):
         conn.close()
 
 
+def usable_model(name):
+    return (
+        isinstance(name, str)
+        and 0 < len(name) <= 256
+        and name.isprintable()
+        and name.strip() == name
+        and "embed" not in name.lower()
+        and not name.lower().endswith((":cloud", "-cloud"))
+    )
+
+
 def models(provider):
-    if provider == "Ollama":
-        items = request(provider, "/api/tags")["models"]
-        key = "name"
-    else:
-        items = request(provider, "/v1/models")["data"]
-        key = "id"
-    return [
-        m[key]
-        for m in items
-        if "embed" not in m[key].lower()
-        and m[key].isprintable()
-        and not m.get("remote_model")
-        and not m.get("remote_host")
-        and not m[key].endswith((":cloud", "-cloud"))
-    ]
+    if provider not in LOCAL:
+        raise ValueError("La detección solo está disponible con servidores locales.")
+    path, field, key = (
+        ("/api/tags", "models", "name")
+        if provider == "Ollama"
+        else ("/v1/models", "data", "id")
+    )
+    data = request(provider, path)
+    items = data.get(field) if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        raise ValueError(  # noqa: TRY004 - malformed server payload
+            "Lista de modelos inválida. Revisa el servidor local con /doctor."
+        )
+    return list(
+        dict.fromkeys(
+            m[key]
+            for m in items
+            if isinstance(m, dict)
+            and usable_model(m.get(key))
+            and not m.get("remote_model")
+            and not m.get("remote_host")
+        )
+    )
 
 
 def obj(**properties):
@@ -212,6 +245,9 @@ def ask(model, messages, require_creation=False):
                 )
                 content = result["choices"][0]["message"]["content"]
         res = json.loads(content)
+        # Never let a model supply transport metadata or fake an observed token count.
+        if isinstance(res, dict):
+            res = {key: res[key] for key in ("read", "reply", "edits") if key in res}
         if (
             not isinstance(res, dict)
             or not isinstance(res.get("reply"), str)
@@ -228,6 +264,7 @@ def ask(model, messages, require_creation=False):
         return res
     except (
         json.JSONDecodeError,
+        RecursionError,
         TypeError,
         KeyError,
         IndexError,

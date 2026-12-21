@@ -25,18 +25,38 @@ def suites(files):
     return result
 
 
-def test(files):
+def node_executable(project=None):
+    # Do not search relative paths or execute a Node supplied by the workspace.
+    for directory in dict.fromkeys(
+        [*os.get_exec_path(), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"]
+    ):
+        if not os.path.isabs(directory):
+            continue
+        node = shutil.which("node", path=directory)
+        if node:
+            resolved = Path(node).resolve()
+            if project and (
+                resolved.is_relative_to(project) or Path(node).is_relative_to(project)
+            ):
+                continue
+            return str(resolved)
+    return None
+
+
+def test(files, project=None):
     runners = suites(files)
     if not runners:
         return False, "Sin pruebas compatibles."
-    results = [run_suite(files, runner) for runner in runners]
+    results = [run_suite(files, runner, project) for runner in runners]
     return all(passed for passed, _ in results), "\n".join(log for _, log in results)
 
 
-def run_suite(files, runner):
+def run_suite(files, runner, project=None):
+    if not os.access("/usr/bin/sandbox-exec", os.X_OK):
+        return False, "No se ejecutaron pruebas. Falta sandbox-exec en esta Mac."
     js = runner == "node"
     if js:
-        node = shutil.which("node", path="/opt/homebrew/bin:/usr/local/bin:/usr/bin")
+        node = node_executable(project)
         if not node:
             return False, "Node no está instalado."
         exe = os.path.realpath(node)
@@ -59,9 +79,10 @@ def run_suite(files, runner):
             p = root / name
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(s)
-        # Only the disposable copy and Python runtime are readable.
+        # Restrict reads to the disposable copy, runtimes and system dependencies.
         paths = [
             str(root),
+            exe,
             sys.base_prefix,
             os.path.realpath(sys.prefix),
             "/System",
@@ -73,6 +94,8 @@ def run_suite(files, runner):
             "/usr/libexec",
             "/opt/homebrew/Cellar",
             "/opt/homebrew/opt",
+            "/usr/local/Cellar",
+            "/usr/local/opt",
         ]
         profile = (
             "(version 1)(deny default)(allow process-exec (literal "

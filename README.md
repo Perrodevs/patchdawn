@@ -1,49 +1,116 @@
-# Continuum Code 1.1.0
+# Continuum Code
 
-Agente de programación interactivo para macOS. Escribe `continuum` en Terminal. Enter abre el proyecto favorito si está configurado. F abre el selector de Finder y 2 usa la carpeta actual cuando es válida. La interfaz rechaza tareas por argumentos y tuberías.
+**1.1.1 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
-## Elegir dónde se escribe
+Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
-Después de elegir carpeta, selecciona el modo de la sesión.
+```text
+∞  Continuum Code ────────────────────────────── LM Studio · 1.1.1
+  Proyecto   tienda
+  Modelo     qwen/qwen3.5-9b
 
-- **1 · Aislado** es el valor de Enter. Revisa los cambios antes de que lleguen a la carpeta original. Las propuestas se guardan en SQLite.
-- **2 · Local** crea y modifica archivos directamente tras confirmar la ruta. Los cambios se escriben antes de verificar. Para revisar el último archivo aplicado usa `/backups` y para revertirlo usa `/undo ruta`.
-- **3 · Plan** impide que se apliquen cambios. Puedes elegir otro modo con `/workspace` o `/permissions`.
+◇ aislado ────────────────────────────── ▪▪▪▫▫▫▫▫▫▫ Contexto ~30%
+  ❯ Corrige el cálculo de importe en tienda.py y verifica el resultado.
+```
 
-Para probar la creación pide «Crea demo/index.html con un botón que cambie el color de fondo. Usa CSS y JavaScript en archivos separados». Busca el mensaje **✓ Creado** o integra la propuesta si elegiste Aislado. Si solo hay una respuesta de texto, la interfaz indica que no hubo cambios. No se abre el navegador.
+## Instala y configura
 
-## Primer recorrido
+Necesitas una Mac con Python 3.12 o posterior y un servidor local con un modelo de chat que genere respuestas JSON. Para empezar recomendamos LM Studio con Qwen3.5-9B. Puedes explorar la interfaz y ejecutar las pruebas del ejemplo sin un modelo. El instalador no descarga dependencias ni modelos.
 
-1. En una carpeta de confianza, usa `/status`, `/files` y `/test`. La ejecución pide permiso.
-2. Escribe «Encuentra el error, corrígelo y verifica el resultado». Continuum muestra los archivos leídos, la explicación, las diferencias y el resultado de las pruebas. Puede proponer hasta ocho operaciones de creación o reemplazo por intento. Tras un fallo puede reintentar hasta completar tres intentos por tarea.
-3. En modo **aislado**, responde N a la integración si quieres revisar después. Usa `/diff`, `/apply` o `/discard`, opcionalmente seguidos de un nombre de archivo relativo. `/test` verifica la propuesta pendiente o, si no hay ninguna, el estado actual del proyecto.
-4. `/exit` termina. Al volver, `/resume` recupera la última conversación guardada en esa carpeta. Con `/sessions` puedes elegir otra mediante `/resume 3`. `/history` muestra el índice y `/history 2` recupera la entrada completa.
-5. `/backups` lista cambios aplicados. `/undo` deshace el último archivo y `/undo ruta` el más reciente en ese archivo, incluso después de salir. Revisa el diff antes de confirmar. Los cambios manuales en otras líneas suelen conservarse. Si una línea se solapa o es ambigua, resuelve el conflicto manualmente.
+1. Descomprime el ZIP de macOS o clona este repositorio. Abre Terminal en la carpeta que contiene `install.py`.
+2. Comprueba la versión de Python e instala el comando para tu usuario.
 
-`/plan` deshabilita la edición. `/workspace` permite optar por modo directo, que escribe **antes de verificar**, o volver a aislado. Al usar `/new` o `/resume` se vuelve a LM Studio y se pregunta el modo. Las propuestas recuperadas permanecen aisladas hasta que las resuelvas. `/project` cambia de carpeta. `/git` consulta el estado sin modificar el índice. Tab completa, las flechas recorren el historial de entrada y Ctrl+C cancela la operación en curso. Si hubo escrituras, consulta `/backups`. `/help` o `/` y Enter listan las opciones. Escribe `/co` y Enter para filtrar por prefijo.
+   ```sh
+   python3 --version
+   python3 -I install.py
+   export PATH="$HOME/.local/bin:$PATH"
+   continuum
+   ```
 
-## Contexto
+   Si ya tienes otra versión de Python en el sistema, puedes usar por ejemplo `python3.14 -I install.py`. El comando recuerda el intérprete que lo instaló. Si cambias de Python o borras su entorno, vuelve a instalar. Para conservar la ruta entre ventanas de zsh, añade la línea de `export` a `~/.zshrc` una sola vez.
 
-A la derecha de la línea de entrada se muestra el porcentaje aproximado del espacio útil para el siguiente mensaje. Incluye instrucciones, fragmentos previstos y conversación. `/context` desglosa el cálculo y muestra, cuando está disponible, el último conteo del proveedor. `/compact` genera un resumen local si ahorra espacio. Al alcanzar el 100 % de la entrada se resume automáticamente, antes de consultar al modelo o de mostrar el siguiente prompt. Se reserva espacio para la respuesta.
+3. Elige una carpeta en Finder con **F**. Si ya estás en una carpeta de proyecto, **2** la abre directamente. Pulsa **Enter** en el selector de modo para empezar en Aislado.
+4. Inicia el servidor de LM Studio en `127.0.0.1`, puerto `1234`, o de Ollama en el puerto `11434`. Usa `/setup`, elige el servidor y selecciona un modelo. Solo se recuerda el proveedor local y el identificador. Comprueba el resultado con `/doctor`.
 
-En LM Studio se consulta el contexto cargado. Si la configuración no está disponible se suponen 8192 tokens. Para Qwen3.5-9B se pueden aprovechar las reglas del tokenizador instalado localmente. Sin ellas se estima de forma conservadora por bytes. [Investigación y ejemplos](INVESTIGACION.md).
+## Tu primera corrección
 
-## Modelos y datos
+Abre [examples/tienda](examples/tienda) como proyecto. Es un ejercicio con un error intencional. Trabaja en **Aislado** y sigue estos pasos.
 
-- **LM Studio** en 127.0.0.1, puerto 1234, con `qwen/qwen3.5-9b`. En esta Mac se probó con contexto de 8192. Si está detenido se puede iniciar con `lms server start --bind 127.0.0.1 --port 1234`. Usa `/model` para ver los modelos. No hay cambio automático a la nube.
-- **Ollama** en 127.0.0.1, puerto 11434. Adaptador experimental. El modelo instalado SmolLM2 de 135M no resolvió de forma fiable el caso de suma. Conviene usar Qwen en LM Studio.
-- **Externos opcionales** mediante `/provider`. Los adaptadores se probaron con respuestas simuladas. Se leen `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` u `OPENROUTER_API_KEY` del entorno. Para otro servicio configura `CONTINUUM_API_URL` con la URL HTTPS completa de chat y `CONTINUUM_API_KEY`. El modelo debe producir el JSON solicitado. Revisa destino y contenido antes de cada envío. Cancelar devuelve la sesión a LM Studio. No pegues credenciales en la conversación.
-- La selección automática de fragmentos se limita a proveedores locales. Los mensajes anteriores pueden incluir código, pruebas y cambios. `/read archivo [línea]` agrega un fragmento al historial. El resumen extrae objetivos, restricciones detectadas, el último fallo y avances recientes. Los mensajes originales permanecen en SQLite. Puede omitir detalles. Si no caben los datos prioritarios se cancela la solicitud.
-- SQLite conserva conversaciones, propuestas y respaldos en `~/.local/share/continuum-code/`, con acceso restringido al usuario y **sin cifrado propio**. El archivo opcional `project.txt` de ese directorio contiene la ruta local favorita. Los filtros de secretos son heurísticos. No uses proyectos con secretos sensibles o código no confiable.
+| Acción | Qué deberías observar |
+|---|---|
+| Escribe `/test` y confirma | Dos pruebas fallan porque el cálculo suma en vez de multiplicar. |
+| Pide «Corrige el cálculo de importe en tienda.py y verifica el resultado» | El cliente muestra la diferencia y pide permiso para verificarla. |
+| Confirma las pruebas | Si la propuesta es correcta, pasan las tres. La carpeta original sigue intacta. |
+| Responde `n` a la integración y usa `/diff` | Puedes revisar el cambio completo. |
+| Usa `/apply` y confirma | El archivo del proyecto se actualiza. |
+| Usa `/undo tienda.py` y confirma | Se recupera el ejercicio original. También funciona tras reiniciar. |
 
-## Límites de esta versión
+Para probar creación de archivos pide «Crea demo/index.html con un botón que cambie el fondo. Usa CSS y JavaScript en archivos separados». El mensaje **✓ Creado** indica que el archivo llegó al disco. En Aislado primero debes integrar la propuesta. El cliente no abre automáticamente el navegador.
 
-Crea subcarpetas y crea o edita archivos UTF-8 admitidos de hasta 100 KB. Omite carpetas ocultas, dependencias, enlaces y posibles secretos. Máximo de 1500 archivos y 8 millones de caracteres. No instala paquetes ni ejecuta órdenes de shell del modelo. Al deshacer una creación solo retira el archivo tras confirmar y comprobar que sigue intacto. Pueden quedar carpetas vacías. Para HTML nuevo comprueba referencias relativas simples a hojas de estilo y scripts. No valida toda la aplicación ni sus dependencias dinámicas. Pruebas compatibles con `unittest discover` y `node --test` para nombres reconocidos, sin dependencias externas. La aplicación pide autorización por tarea. Cada suite usa una copia temporal con `sandbox-exec`, límite de 20 segundos, red y escritura restringidas. Conserva el final de la salida. El aislamiento es experimental y no protege contra todos los proyectos hostiles.
+## Dónde se escribe
 
-Las escrituras se validan y sustituyen archivo por archivo. Una interrupción puede dejar aplicado solo un subconjunto. Al reabrir se comprueba el contenido sin repetir una escritura incierta. No edites simultáneamente el mismo archivo con otra herramienta. Conserva un respaldo independiente y revisa los diffs. Los cambios de modelo, los permisos y las tareas en ejecución no se reactivan automáticamente.
+| Modo | Comportamiento |
+|---|---|
+| **1 · Aislado** | Opción inicial. Guarda la propuesta en memoria y SQLite hasta que confirmes la integración. |
+| **2 · Local** | Confirma la carpeta una vez por sesión. Escribe directamente, antes de verificar. |
+| **3 · Plan** | Permite analizar y planear sin aplicar ediciones. |
 
-## Instalación local y pruebas
+El modo de edición y el proveedor del modelo son decisiones separadas. En los tres modos, revisa los permisos al ejecutar pruebas. Usa proyectos de confianza y conserva respaldos independientes. La copia temporal tiene restricciones experimentales. Lee [Seguridad y privacidad](SECURITY.md) antes de trabajar con repositorios compartidos.
 
-En una Mac con Python 3.12 o posterior en PATH, ejecuta `python3 install.py` para construir o actualizar el ejecutable autocontenido en `~/.local/bin/continuum`. El directorio debe estar en PATH. Requiere Python en ejecución y no necesita paquetes de pip. `python3 install.py --remove` retira el comando y conserva los datos. Se verificó en Apple Silicon con Python 3.15.2 y Node 26.13.0 de Homebrew. Otras versiones no se han validado.
+## Comandos
 
-`python3 -m unittest -q` ejecuta la batería local con el comando instalado, Git y Node disponibles. Para pruebas interactivas con Qwen y pexpect usa `.venv/bin/python smoke.py` y `.venv/bin/python acceptance.py /ruta/de/pruebas`. Esta última instala una copia temporal, reproduce fallos en Python y JavaScript, comprueba ambos modos y retira la copia. El parámetro opcional `--carrito` del evaluador añade el ejercicio ubicado en el directorio padre del laboratorio.
+Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter para filtrar. Tab completa nombres y Ctrl+C interrumpe la tarea en curso. La aplicación acepta tareas solo dentro del chat interactivo.
+
+| Objetivo | Comandos |
+|---|---|
+| Configurar | `/setup` guarda el modelo local. `/model` y `/provider` cambian la sesión. `/doctor` revisa la conexión y las herramientas. |
+| Explorar | `/project`, `/status`, `/files`, `/read ruta [línea]`, `/git` |
+| Controlar permisos | `/workspace`, `/permissions`, `/plan` |
+| Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
+| Revertir | `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
+| Continuar | `/new`, `/sessions`, `/resume [número]`, `/history [número]`, `/exit` |
+| Consultar contexto | `/context`, `/compact`, `/help` |
+
+Al reanudar una sesión con propuestas pendientes, estas se mantienen aisladas. Los permisos de escritura directa y los proveedores externos no se reactivan automáticamente.
+
+## Contexto y archivos
+
+El porcentaje aproxima la entrada útil para el siguiente turno. Incluye instrucciones, fragmentos previstos e historial activo. Se reserva espacio para la respuesta. `/context` muestra el desglose y, si el proveedor lo indica, el consumo de la última solicitud. Al alcanzar el 100 % de entrada, el cliente extrae un resumen local y mantiene los mensajes originales en `/history`. Puede omitir detalles. Si no caben las restricciones detectadas, se detiene el envío.
+
+En LM Studio se intenta detectar la ventana de contexto cargada. Si se desconoce se suponen 8192 tokens. El contador usa las reglas del tokenizador de Qwen3.5-9B si están instaladas en la ruta compatible. En otros casos estima de forma conservadora por bytes. Consulta la [comparación de clientes](INVESTIGACION.md).
+
+Admite archivos de texto UTF-8 de extensiones seleccionadas, hasta 100 KB cada uno, 1500 archivos y ocho millones de caracteres por proyecto. Cada propuesta tiene hasta ocho operaciones. Se omiten enlaces, rutas ocultas, dependencias y posibles secretos. Las pruebas y AGENTS.md están protegidos contra edición. El modelo no puede ejecutar órdenes arbitrarias de shell.
+
+Puedes crear un archivo `.continuumignore` en el proyecto o en una subcarpeta.
+
+```text
+datos-reales/
+*.local.json
+informes/**/clientes.txt
+```
+
+El cliente también lee patrones comunes de `.gitignore`. La comparación no distingue mayúsculas y puede excluir más rutas que Git. Las líneas con `!` no vuelven a incluir archivos. Es un subconjunto conservador, sin reglas globales de Git. Revisa `/files` antes de empezar. Los cambios de reglas no limpian conversaciones anteriores.
+
+## Compatibilidad y límites
+
+- **LM Studio** es el proveedor principal. Se probó localmente con Qwen3.5-9B y una ventana de 8192 tokens. Los resultados del modelo pueden variar.
+- **Ollama** es experimental. Necesita un modelo local capaz de generar JSON estructurado. Los modelos pequeños pueden omitir ediciones.
+- **Proveedores externos** se eligen con `/provider`. Se admite `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` u `OPENROUTER_API_KEY` según el proveedor. Para un servidor compatible se usan `CONTINUUM_API_URL` con la URL HTTPS completa y `CONTINUUM_API_KEY`. Revisa el destino y el contenido antes de cada envío. Estos adaptadores se verificaron con respuestas simuladas. Nunca escribas credenciales en el chat.
+- **Pruebas** de Python con `unittest discover` y JavaScript con `node --test`, para archivos reconocidos y sin instalación de dependencias. Node debe admitir `--test-isolation=none`. Cada suite tiene 20 segundos. Si una verificación falla, el agente puede intentar corregirla hasta completar tres intentos autorizados.
+- **Entorno probado** en una Mac con Apple Silicon, Python 3.14 y 3.15, y Node 26. No se han validado otras máquinas ni todas las versiones admitidas.
+
+## Solución de problemas
+
+| Síntoma | Qué hacer |
+|---|---|
+| La terminal no encuentra el comando | Prueba `"$HOME/.local/bin/continuum"` y revisa la línea de PATH. |
+| No hay modelo o el servidor no responde | Ejecuta `/doctor`, inicia el servidor local y vuelve a seleccionar el modelo con `/setup`. |
+| No aparece el archivo | Revisa `/diff`, el modo y la carpeta de `/status`. Si no hay propuesta, pide explícitamente la ruta y el contenido. |
+| Conflicto externo | Guarda tus cambios manuales. Revisa `/diff` y descarta la propuesta obsoleta antes de pedir otra. |
+| Falta espacio de contexto | Prueba `/compact`, divide la petición o inicia `/new`. El original permanece en la sesión anterior. |
+
+## Actualizar, desinstalar y colaborar
+
+Para actualizar, vuelve a ejecutar `python3 -I install.py` desde la versión nueva. Para quitar el comando, usa `python3 -I install.py --remove`. Ambas operaciones conservan los datos de usuario en `~/.local/share/continuum-code/`.
+
+Consulta el [historial de cambios](CHANGELOG.md) y la [guía para colaborar](CONTRIBUTING.md). El repositorio incluye `verify.py` para comprobar las pruebas, el paquete y el instalador desde un entorno limpio.

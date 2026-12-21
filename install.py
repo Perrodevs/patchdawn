@@ -1,6 +1,7 @@
 """Build or install the interactive macOS zipapp. No network or pip required."""
 
 import os
+import shlex
 import sys
 import tempfile
 import zipfile
@@ -16,13 +17,26 @@ MODULES = (
     "terminal_ui",
     "web_assets",
     "context_window",
+    "onboarding",
+    "exclusions",
 )
 MARKER = b"Continuum Code local CLI"
 
 
 def build(path):
     with path.open("wb") as out:
-        out.write(b"#!/usr/bin/env -S python3 -I\n")
+        # Pin the interpreter used to install, even with another python3 first on PATH.
+        interpreter = os.path.abspath(sys.executable)
+        if any(c in interpreter for c in ("\n", "\r", "\x00")):
+            raise ValueError("Ruta de Python no válida.")
+
+        out.write(
+            (
+                "#!/bin/sh\nexec "
+                + shlex.quote(interpreter)
+                + ' -I "$0" "$@"\nexit 1\n'
+            ).encode()
+        )
         with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.comment = MARKER
             for name in MODULES:
@@ -60,4 +74,14 @@ if __name__ == "__main__":
         raise SystemExit("Se requiere macOS y Python 3.12 o posterior.")
     if sys.argv[1:] not in ([], ["--remove"]):
         raise SystemExit("Usa python3 install.py o python3 install.py --remove")
-    install(Path.home() / ".local/bin/continuum", "--remove" in sys.argv)
+    target = Path.home() / ".local/bin/continuum"
+    try:
+        install(target, "--remove" in sys.argv)
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        raise SystemExit(f"No se pudo actualizar Continuum · {exc}") from exc
+    if "--remove" not in sys.argv:
+        if str(target.parent) not in os.get_exec_path():
+            print(
+                'Para usar el comando en esta terminal, ejecuta \nexport PATH="$HOME/.local/bin:$PATH"'
+            )
+        print("Abre continuum, elige una carpeta y usa /setup o /doctor.")

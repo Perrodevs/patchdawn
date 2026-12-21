@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 
 from context_window import Budget, active, condense, percentage, projected
+from exclusions import Exclusions, canonical
+from onboarding import doctor, preferred_model, remember_model
 from providers import (
     CLOUD,
     LOCAL,
@@ -36,6 +38,8 @@ from workspace import (
 )
 
 COMMANDS = {
+    "/setup": "Elegir y recordar un modelo local",
+    "/doctor": "Diagnosticar el servidor, el modelo y las pruebas",
     "/project": "Cambiar de carpeta en Finder",
     "/status": "Ver proyecto, modelo y cambios pendientes",
     "/context": "Ver contexto usado, disponible y reserva",
@@ -103,6 +107,10 @@ def changes(files, edits):
     if not isinstance(edits, list) or len(edits) > 8:
         raise ValueError("Se admiten hasta ocho reemplazos por intento.")
     updated = files.copy()
+    existing = {canonical(n) for n in files}
+    directories = {
+        canonical(str(folder)) for name in files for folder in Path(name).parents
+    }
     for edit in edits:
         if not isinstance(edit, dict) or not all(
             isinstance(edit.get(k), str) for k in ("file", "before", "after")
@@ -117,10 +125,17 @@ def changes(files, edits):
         ):
             raise ValueError("Propuesta no válida o archivo protegido.")
         if not old:
-            if name in updated:
+            parents = {canonical(str(folder)) for folder in Path(name).parents}
+            if (
+                canonical(name) in existing
+                or canonical(name) in directories
+                or parents.intersection(existing)
+            ):
                 raise ValueError(
                     f"{name} ya existe. Se requiere una edición específica."
                 )
+            existing.add(canonical(name))
+            directories.update(parents)
             replacement = new
         else:
             if name not in updated:
@@ -163,6 +178,11 @@ def show_diff(name, old, new):
 def pick_model(provider):
     if provider in LOCAL:
         names = models(provider)
+        if not names:
+            print(
+                "  No se encontraron modelos de chat. Carga uno en el servidor y usa /setup."
+            )
+            return None
         for i, name in enumerate(names, 1):
             print(f"  {i}  {clean(name)}")
         choice = input("Modelo [Enter cancela] › ").strip()
@@ -184,7 +204,7 @@ def pick_model(provider):
 class Session:
     def __init__(self, root):
         self.root = root.resolve()
-        self.model = Model()
+        self.model = preferred_model()
         self.mode = "aislado"
         self.history = []
         self.prompt_tokens = None
@@ -329,7 +349,12 @@ class Session:
             print("  ✓ Deshecho", path)
 
     def check(self):
-        passed, log = test(self.files)
+        exclusions = Exclusions(self.root)
+        if any(exclusions.blocked(name) for name in self.files):
+            raise ValueError(
+                "Cambiaron las exclusiones. Revisa las propuestas antes de ejecutar pruebas."
+            )
+        passed, log = test(self.files, self.root)
         print(
             "  ✓ Pruebas superadas"
             if passed
@@ -407,8 +432,8 @@ class Session:
                     self.model, self.files, self.history, instruction, error
                 )
             except PermissionError:
-                self.model = Model()
-                print("  Envío cancelado. Volviste a LM Studio local.")
+                self.model = preferred_model()
+                print("  Envío cancelado. Volviste al modelo local.")
                 return
             finally:
                 if len(self.history) > previous:
@@ -435,8 +460,8 @@ class Session:
             if not edits or self.mode == "plan":
                 break
             proposed = self.complete_site(task, edits)
-            for path in proposed.keys() - self.base.keys():
-                validate(self.root, path, None)
+            for path in {edit["file"] for edit in edits}:
+                validate(self.root, path, self.base.get(path))
             self.files = proposed
             self.log(
                 "assistant", "Propuesta · " + json.dumps(edits, ensure_ascii=False)
@@ -522,9 +547,20 @@ class Session:
             print("  Sin sesiones anteriores.")
             return
         self.reset()
-        self.history, items = self.store.load(int(arg) if arg else sessions[0]["id"])
+        previous = (self.store.id, self.store.rev)
+        try:
+            history, items = self.store.load(int(arg) if arg else sessions[0]["id"])
+            rules = Exclusions(self.root)
+            if any(rules.blocked(name) for name in items):
+                raise ValueError(
+                    "La sesión tiene propuestas ahora excluidas. Se conserva intacta. Revisa las reglas o usa /new."
+                )
+        except BaseException:
+            self.store.id, self.store.rev = previous
+            raise
+        self.history = history
         self.mode = "aislado"
-        self.model = Model()
+        self.model = preferred_model()
         for name, (old, new) in items.items():
             if self.base.get(name) == new:
                 print("  El cambio ya está en disco ·", clean(name))
@@ -640,6 +676,19 @@ class Session:
             print(clean(text))
             self.log("user", text)
             self.save()
+        elif cmd == "/doctor":
+            doctor(self)
+        elif cmd == "/setup":
+            print("  [1] LM Studio     [2] Ollama (experimental)")
+            choice = input("Servidor local [Enter cancela] › ").strip()
+            if choice not in ("1", "2"):
+                return
+            selected = pick_model("LM Studio" if choice == "1" else "Ollama")
+            if selected:
+                remember_model(selected)
+                self.model = selected
+                self.prompt_tokens = None
+                print("  ✓ Modelo local guardado ·", selected.provider, clean(selected))
         elif cmd in ("/model", "/provider"):
             provider = self.model.provider
             if cmd == "/provider":
@@ -694,7 +743,7 @@ class Session:
             self.store.id = None
             self.history = []
             self.mode = "aislado"
-            self.model = Model()
+            self.model = preferred_model()
             self.welcome()
         elif cmd == "/sessions":
             for row in self.store.sessions():
@@ -774,6 +823,9 @@ def main():
         s = start_session()
     except (EOFError, KeyboardInterrupt):
         return 0
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        print("  × Inicio interrumpido ·", clean(exc), file=sys.stderr)
+        return 1
     if s is None:
         return 0
     readline.set_completer(
