@@ -59,6 +59,11 @@ class Store:
                 project TEXT NOT NULL, name TEXT NOT NULL, manifest TEXT NOT NULL,
                 source TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0
                 CHECK(enabled IN (0,1)), PRIMARY KEY(project,name))""")
+        # Track the exact chat revision during a write. Older sessions need no migration.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS applying(
+                chat INTEGER PRIMARY KEY, revision INTEGER NOT NULL,
+                change_id INTEGER NOT NULL UNIQUE)""")
+        self.attempt = None
         self.id = None
         self.rev = 0
         with self.exclusive():
@@ -118,7 +123,9 @@ class Store:
                 self.rev = 0
             else:
                 if not self.db.execute(
-                    "UPDATE chats SET updated=?, history=?, pending=?, revision=revision+1 WHERE id=? AND revision=?",
+                    """UPDATE chats SET updated=?, history=?, pending=?, revision=revision+1
+                       WHERE id=? AND revision=? AND NOT EXISTS (
+                           SELECT 1 FROM applying WHERE chat=chats.id)""",
                     (*args, self.id, self.rev),
                 ).rowcount:
                     raise ValueError(
@@ -132,6 +139,58 @@ class Store:
             (self.key,),
         ).fetchall()
 
+    def _acknowledge(self, number):
+        # Called inside finish's transaction, including after an unexpected exit.
+        row = self.db.execute(
+            """
+            SELECT c.id, c.history, c.pending, w.name, w.old, w.new
+            FROM applying a JOIN chats c ON c.id=a.chat AND c.revision=a.revision
+            JOIN changes w ON w.id=a.change_id AND w.chat=c.id AND w.project=c.project
+            WHERE w.id=? AND c.project=?""",
+            (number, self.key),
+        ).fetchone()
+        if not row:
+            return
+        pending = json.loads(row["pending"])
+        name = row["name"]
+        if pending.get(name) != [row["old"], row["new"]]:
+            return
+        del pending[name]
+        history = json.loads(row["history"])
+        history.append(
+            {
+                "role": "assistant",
+                "content": "Aplicado en el original · " + name,
+                "change_id": number,
+            }
+        )
+        self.db.execute(
+            """
+            UPDATE chats SET history=?,pending=?,revision=revision+1,updated=?
+            WHERE id=?""",
+            (
+                json.dumps(history, ensure_ascii=False),
+                json.dumps(pending, ensure_ascii=False),
+                time.time(),
+                row["id"],
+            ),
+        )
+
+    def applied_event(self):
+        """Adopt only the acknowledgement for this attempt, even after Ctrl+C."""
+        if self.attempt is None:
+            return None
+        row = self.db.execute(
+            "SELECT history FROM chats WHERE id=? AND project=? AND revision=?",
+            (self.id, self.key, self.rev + 1),
+        ).fetchone()
+        if row:
+            history = json.loads(row["history"])
+            if history and history[-1].get("change_id") == self.attempt:
+                self.rev += 1
+                return history[-1]
+        return None
+
     def finish(self, number, state, target):
         with self.db:
             if state == "applied" and target is not None:
@@ -141,6 +200,9 @@ class Store:
                 )
                 state = "reverted"
             self.db.execute("UPDATE changes SET state=? WHERE id=?", (state, number))
+            if state == "applied":
+                self._acknowledge(number)
+            self.db.execute("DELETE FROM applying WHERE change_id=?", (number,))
 
     def recover(self):
         for row in self.db.execute(
@@ -150,7 +212,7 @@ class Store:
                 text = read(self.root, row["name"])
             except FileNotFoundError:
                 text = None
-            except (OSError, ValueError):
+            except (OSError, ValueError, RuntimeError):
                 text = object()
             state = (
                 "applied"
@@ -163,11 +225,25 @@ class Store:
             print("  Recuperación sin repetir escrituras ·", clean(row["name"]), state)
 
     def commit(self, name, old, new, target=None):
+        self.attempt = None
         with self.exclusive():
             self.recover()
-            self._commit(name, old, new, target)
+            try:
+                self._commit(name, old, new, target)
+            except BaseException:
+                self.recover()
+                raise
 
     def _commit(self, name, old, new, target):
+        if target is not None:
+            latest = self.db.execute(
+                "SELECT id FROM changes WHERE project=? AND name=? AND state='applied' ORDER BY id DESC LIMIT 1",
+                (self.key, name),
+            ).fetchone()
+            if not latest or latest["id"] != target:
+                raise ValueError(
+                    "El respaldo cambió. Revisa /backups antes de deshacer."
+                )
         if new is None:
             original = self.db.execute(
                 "SELECT name,new FROM changes WHERE id=? AND project=? AND old IS NULL AND state='applied'",
@@ -183,9 +259,12 @@ class Store:
                 "INSERT INTO changes(project,chat,name,old,new,state,target) VALUES(?,?,?,?,?,'writing',?)",
                 (self.key, self.id, name, old, new, target),
             ).lastrowid
-        try:
-            write(self.root, name, old, new)
-        except BaseException:
-            self.recover()
-            raise
+            # The insert above takes SQLite's writer lock before the revision check.
+            self.check_revision()
+            if target is None and self.id is not None:
+                self.db.execute(
+                    "INSERT INTO applying VALUES(?,?,?)", (self.id, self.rev, number)
+                )
+                self.attempt = number
+        write(self.root, name, old, new)
         self.finish(number, "applied", target)

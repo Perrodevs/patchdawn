@@ -1,0 +1,250 @@
+"""Interrupt the actual writer on disposable projects, never the user's CLI."""
+
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+import storage
+from context_window import Budget
+from continuum import Session
+
+CRASH = """
+import os, sys
+from pathlib import Path
+import storage
+from continuum import Session
+
+s = Session(Path(sys.argv[1]))
+s.files.update({"a.py":"a=2","b.py":"b=2"})
+def stop(*args):
+    os._exit(81)
+phase = sys.argv[2]
+if phase == "before":
+    storage.write = stop
+elif phase == "after":
+    s.store.finish = stop
+elif phase == "inside":
+    original = s.store._acknowledge
+    def interrupted(number):
+        original(number)
+        stop()
+    s.store._acknowledge = interrupted
+elif phase == "saved":
+    s.store.applied_event = stop
+s.apply()
+"""
+
+
+class Recovery(unittest.TestCase):
+    def setUp(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, CONTINUUM_HOME=str(folder / "state")))
+        self.out = self.enterContext(redirect_stdout(io.StringIO()))
+        self.enterContext(patch.object(Budget, "for_model", return_value=Budget()))
+        self.enterContext(patch("builtins.input", return_value="s"))
+        self.root = folder / "Proyecto temporal"
+        self.root.mkdir()
+        self.a, self.b = self.root / "a.py", self.root / "b.py"
+        self.a.write_text("a=1")
+        self.b.write_text("b=1")
+
+    def session(self):
+        session = Session(self.root)
+        self.addCleanup(session.store.db.close)
+        return session
+
+    def crash(self, phase):
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", CRASH, str(self.root), phase],
+            cwd=Path(__file__).parent,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 81)
+
+    def check_partial(self):
+        self.assertEqual(self.a.read_text(), "a=2")
+        self.assertEqual(self.b.read_text(), "b=1")
+        with patch("storage.write") as writer:
+            s = self.session()
+            row = s.store.sessions()[0]
+            self.assertEqual(json.loads(row["pending"]), {"b.py": ["b=1", "b=2"]})
+            s.command("/resume")
+            self.assertEqual(len(s.store.active()), 1)
+            self.assertEqual(len(s.pending()), 1)
+            self.assertEqual(len([x for x in s.history if "change_id" in x]), 1)
+            writer.assert_not_called()
+        self.assertEqual(
+            s.store.db.execute("SELECT count(*) FROM applying").fetchone()[0], 0
+        )
+        with patch("storage.write", wraps=storage.write) as writer:
+            s.command("/apply")
+            self.assertEqual([call.args[1] for call in writer.call_args_list], ["b.py"])
+        self.assertEqual(len(s.store.active()), 2)
+        s.command("/undo a.py")
+        s.command("/undo b.py")
+        self.assertEqual(self.a.read_text(), "a=1")
+        self.assertEqual(self.b.read_text(), "b=1")
+        again = self.session()
+        again.command("/resume")
+        self.assertFalse(again.pending() or again.store.active())
+
+    def test_death_before_replace_requires_new_approval(self):
+        self.crash("before")
+        s = self.session()
+        s.resume("")
+        self.assertEqual(len(s.pending()), 2)
+        self.assertFalse(s.store.active())
+        self.assertEqual(self.a.read_text(), "a=1")
+        with (
+            patch("builtins.input", return_value="n"),
+            patch("storage.write") as writer,
+        ):
+            s.command("/apply")
+            writer.assert_not_called()
+        s.command("/apply")
+        self.assertEqual(len(s.store.active()), 2)
+
+    def test_death_after_replace(self):
+        self.crash("after")
+        self.check_partial()
+
+    def test_resume_in_preexisting_terminal_recovers_journal(self):
+        other = self.session()
+        self.crash("after")
+        other.command("/resume")
+        self.assertEqual(len(other.undo), 1)
+        self.assertEqual(set(other.pending()), {"b.py"})
+        other.command("/apply")
+        self.assertEqual(self.b.read_text(), "b=2")
+        self.assertEqual(len(other.store.active()), 2)
+
+    def test_death_during_sqlite_transaction(self):
+        self.crash("inside")
+        self.check_partial()
+
+    def test_death_after_transaction_before_ui_update(self):
+        self.crash("saved")
+        self.check_partial()
+
+    def test_undo_before_resume_never_resurrects_change(self):
+        self.crash("after")
+        other = self.session()
+        old_id = other.store.sessions()[0]["id"]
+        other.command("/undo a.py")
+        resumed = self.session()
+        resumed.command(f"/resume {old_id}")
+        self.assertEqual(set(resumed.pending()), {"b.py"})
+        resumed.command("/apply")
+        self.assertEqual(self.a.read_text(), "a=1")
+        self.assertEqual(self.b.read_text(), "b=2")
+
+    def test_conflicting_manual_edit_after_crash(self):
+        self.crash("after")
+        self.a.write_text("# manual")
+        s = self.session()
+        s.resume("")
+        s.command("/status")
+        self.assertIn("Conflicto o ruta bloqueada · a.py", self.out.getvalue())
+        self.assertIn("Pendiente · b.py", self.out.getvalue())
+        self.assertFalse(s.store.active())
+        with self.assertRaises(ValueError):
+            s.command("/apply")
+        self.assertEqual(self.a.read_text(), "# manual")
+        self.assertEqual(self.b.read_text(), "b=1")
+        s.command("/apply b.py")
+        s.command("/discard a.py")
+        self.assertEqual(self.a.read_text(), "# manual")
+        self.assertEqual(self.b.read_text(), "b=2")
+
+    def test_ctrl_c_after_replace_syncs_current_session(self):
+        s = self.session()
+        s.files.update({"a.py": "a=2", "b.py": "b=2"})
+        original = storage.write
+
+        def interrupt(*args):
+            original(*args)
+            raise KeyboardInterrupt
+
+        with (
+            patch("storage.write", side_effect=interrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            s.apply()
+        self.assertEqual(set(s.pending()), {"b.py"})
+        self.assertEqual(len(s.undo), 1)
+        s.store.check_revision()
+        s.apply()
+        self.assertEqual(len(s.store.active()), 2)
+        self.assertEqual(s.history, json.loads(s.store.sessions()[0]["history"]))
+
+    def test_interruption_after_commit_with_new_file(self):
+        s = self.session()
+        s.files["nuevo.py"] = "nuevo"
+        commit = s.store.commit
+
+        def interrupt(*args):
+            commit(*args)
+            raise KeyboardInterrupt
+
+        with (
+            patch.object(s.store, "commit", side_effect=interrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            s.apply()
+        self.assertFalse(s.pending())
+        s.command("/undo nuevo.py")
+        self.assertFalse((self.root / "nuevo.py").exists())
+
+    def test_concurrent_save_blocked_during_write(self):
+        s = self.session()
+        other = self.session()
+        s.files["a.py"] = "a=2"
+        original = storage.write
+
+        def race(*args):
+            history, pending = other.store.load(s.store.id)
+            with self.assertRaisesRegex(ValueError, "Otra terminal"):
+                other.store.save(history, pending)
+            original(*args)
+
+        with patch("storage.write", side_effect=race):
+            s.apply()
+        self.assertEqual(self.a.read_text(), "a=2")
+        self.assertFalse(s.pending())
+        with self.assertRaises(ValueError):
+            other.store.check_revision()
+
+    def test_stale_undo_stops_before_write(self):
+        s = self.session()
+        s.files["a.py"] = "a=2"
+        s.apply()
+        other = self.session()
+        other.resume("")
+        other.log("user", "mensaje desde otra terminal")
+        other.save()
+        with (
+            self.assertRaisesRegex(ValueError, "Otra terminal"),
+            patch("storage.write") as writer,
+        ):
+            s.command("/undo a.py")
+        writer.assert_not_called()
+        self.assertEqual(self.a.read_text(), "a=2")
+
+    def test_undo_requires_latest_backup_for_file(self):
+        s = self.session()
+        s.files["a.py"] = "a=2"
+        s.apply()
+        first = s.store.active()[0]["id"]
+        s.files["a.py"] = "a=3"
+        s.apply()
+        with self.assertRaisesRegex(ValueError, "respaldo cambió"):
+            s.store.commit("a.py", "a=3", "a=1", first)
+        self.assertEqual(self.a.read_text(), "a=3")

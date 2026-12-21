@@ -8,6 +8,12 @@ Las conversaciones, fragmentos, propuestas y copias para deshacer se guardan en 
 
 El cliente contacta los servidores locales por la interfaz de bucle local. Verifica qué servicio escucha en ese puerto y cómo procesa el modelo tus datos. Los servicios externos son opcionales. Examina cada vista previa antes de aceptar. El filtro de credenciales es heurístico. Nunca pegues secretos, uses una URL de terceros sin verificar ni adjuntes una base de sesiones a un informe.
 
+## Recuperación por archivo
+
+Antes de escribir una propuesta, el cliente vincula el intento a la revisión de la sesión. Después registra en una sola transacción de SQLite el respaldo aplicado, la entrada del historial y los pendientes restantes. Otra terminal no puede guardar sobre esa sesión mientras la escritura esté en curso. El archivo en disco y la base de datos son recursos distintos.
+
+Al iniciar o reanudar, el cliente compara el contenido de una escritura interrumpida con el anterior y el propuesto. Si coincide con el nuevo, registra el cambio. Si sigue igual, conserva la propuesta. Si no coincide con ninguno o no se puede comprobar, revisa el conflicto en `/status`. No se repite una escritura al recuperar. Un archivo modificado por otro programa con contenido idéntico al propuesto es indistinguible por esta comparación. Evita editar la misma ruta a la vez desde otros programas. Antes de actualizar, cierra sesiones antiguas y conserva una copia independiente de tu proyecto.
+
 ## Edición en paralelo
 
 `/parallel` inicia dos procesos del cliente tras confirmar las rutas, objetivos y modelo local. Cada consulta incluye el archivo completo asignado, su ruta relativa, su objetivo y las instrucciones fijas del cliente. No se adjuntan otros archivos, el chat ni herramientas. Las copias son de texto en memoria. Los procesos usan los permisos del usuario y no constituyen un entorno aislado del sistema operativo. Comprueba que el servidor local sea de confianza.

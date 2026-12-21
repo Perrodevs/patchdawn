@@ -1,11 +1,11 @@
 # Continuum Code
 
-**1.6.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.1 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 1.6.0
+∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.1
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -77,6 +77,17 @@ Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter 
 | Consultar contexto | `/context`, `/compact`, `/help` |
 
 Al reanudar una sesión con propuestas pendientes, estas se mantienen aisladas. Los permisos de escritura directa y los proveedores externos no se reactivan automáticamente.
+
+## Retomar una integración interrumpida
+
+Si se cierra Terminal durante `/apply`, vuelve a abrir el mismo proyecto. Continuum compara el archivo con el respaldo y la propuesta, sin volver a escribirlo. El registro se guarda por archivo. Un lote de dos archivos puede quedar aplicado solo en parte.
+
+1. Busca tu sesión con `/sessions` y escribe `/resume número`. Usa `/status` para ver las rutas pendientes y los conflictos.
+2. Consulta `/backups` para ubicar los cambios reversibles. Si ya se escribió un archivo del lote, la sesión recuperada conserva los demás pendientes. Una reanudación no vuelve a consultar al modelo ni ejecuta herramientas.
+3. Revisa `/diff`. Si los archivos cambiaron fuera del cliente, conserva tus ediciones manuales y usa `/discard ruta` para retirar una propuesta obsoleta. Puedes pedir un cambio nuevo cuando resuelvas los pendientes.
+4. Usa `/test` antes de confirmar los cambios restantes con `/apply`. Si prefieres volver atrás, descarta los pendientes y usa `/undo ruta` para cada archivo ya integrado.
+
+La recuperación conserva las propuestas guardadas y el historial local. Una consulta interrumpida antes de generar una propuesta debe solicitarse de nuevo. Los informes de `/agents` duran solo durante la sesión abierta.
 
 ## Skills · Habilidades reutilizables
 

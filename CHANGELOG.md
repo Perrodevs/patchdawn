@@ -1,5 +1,12 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.1 · 21 de diciembre de 2026
+
+- Se corrigió un caso en el que un cambio aplicado justo antes de una interrupción volvía a aparecer como pendiente tras deshacerlo desde otra sesión. Cada archivo queda asociado a su respaldo y a la revisión que autorizó la escritura.
+- `/resume` revisa las escrituras interrumpidas incluso desde una terminal que ya estaba abierta. `/status` muestra el identificador de sesión, los pendientes y las rutas en conflicto. El inicio incluye accesos a `/parallel` y `/status`.
+- Al deshacer se comprueba que la sesión y el último respaldo del archivo sigan vigentes. Se bloquean guardados concurrentes durante la integración.
+- Se añadió un recorrido interactivo con plugin, habilidad, revisión local, reinicio, pruebas y reversión. Se cubren por separado los cierres forzados y las simulaciones de herramientas bloqueadas y caída del proveedor. La integración con servidores MCP reales queda pendiente en esta candidata.
+
 ## 1.6.0 · 21 de diciembre de 2026
 
 - `/parallel` guía dos ediciones independientes con el mismo modelo local. Cada agente recibe un archivo existente y un objetivo, sin historial ni herramientas. Hay un límite compartido de 90 segundos para consultar el modelo.

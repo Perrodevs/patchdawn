@@ -355,11 +355,20 @@ class Session:
             validate(self.root, path, old)
         self.save()
         for path, (old, new) in items.items():
-            self.store.commit(path, old, new)
-            self.base[path] = new
-            self.undo = list(self.store.active())
-            self.log("assistant", "Aplicado en el original · " + path)
-            self.save()
+            try:
+                self.store.commit(path, old, new)
+            finally:
+                # Ctrl+C may arrive after the file replacement. Use the same
+                # durable acknowledgement for normal and interrupted writes.
+                event = self.store.applied_event()
+                if event:
+                    self.base[path] = new
+                    self.history.append(event)
+                    self.undo = list(self.store.active())
+            if not event:
+                raise ValueError(
+                    "Revisa /backups y vuelve a abrir la sesión antes de continuar."
+                )
             print("  ✓ Creado" if old is None else "  ✓ Aplicado", clean(path))
 
     def revert(self, name):
@@ -600,7 +609,11 @@ class Session:
     def resume(self, arg):
         if self.pending():
             raise ValueError("Resuelve las propuestas pendientes antes de reanudar.")
-        sessions = self.store.sessions()
+        # Another terminal may have stopped after this one was opened.
+        with self.store.exclusive():
+            self.store.recover()
+            self.undo = list(self.store.active())
+            sessions = self.store.sessions()
         if not sessions and not arg:
             print("  Sin sesiones anteriores.")
             return
@@ -663,6 +676,17 @@ class Session:
         elif cmd in ("/project", "/proyecto"):
             self.change_project()
         elif cmd == "/status":
+            if self.store.id is not None:
+                print(
+                    f"  Sesión {self.store.id} · /resume {self.store.id} para retomarla"
+                )
+            for name, (old, _) in self.pending().items():
+                try:
+                    validate(self.root, name, old)
+                except (OSError, ValueError, RuntimeError):
+                    print("  Conflicto o ruta bloqueada ·", clean(name))
+                else:
+                    print("  Pendiente ·", clean(name))
             print(
                 clean(self.root),
                 self.mode,
