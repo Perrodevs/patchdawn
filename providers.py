@@ -164,12 +164,18 @@ CREATE_REQUEST = re.compile(
 
 
 def ask(
-    model, messages, require_creation=False, final_read=False, *, review_only=False
+    model,
+    messages,
+    require_creation=False,
+    final_read=False,
+    *,
+    review_only=False,
+    output_limit=None,
 ):
     schema = SCHEMA
     if review_only:
         if model.provider not in LOCAL:
-            raise ValueError("Las revisiones de plugins requieren un modelo local.")
+            raise ValueError("Las revisiones requieren un modelo local.")
         schema = obj(reply=STRING)
     elif require_creation:
         schema = obj(
@@ -186,6 +192,8 @@ def ask(
 
     provider = model.provider
     reserve = Budget.for_model(model).reserve
+    if output_limit is not None:
+        reserve = min(reserve, output_limit)
     try:
         if provider == "Ollama":
             result = request(

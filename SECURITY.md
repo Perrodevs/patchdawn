@@ -8,6 +8,12 @@ Las conversaciones, fragmentos, propuestas y copias para deshacer se guardan en 
 
 El cliente contacta los servidores locales por la interfaz de bucle local. Verifica qué servicio escucha en ese puerto y cómo procesa el modelo tus datos. Los servicios externos son opcionales. Examina cada vista previa antes de aceptar. El filtro de credenciales es heurístico. Nunca pegues secretos, uses una URL de terceros sin verificar ni adjuntes una base de sesiones a un informe.
 
+## Subagentes
+
+`/agents` requiere autorización para cada análisis, incluso en Local. Se muestra qué roles usarán qué archivo y modelo. Enter cancela. Antes de cada envío se comprueban la ruta, las exclusiones, el contenido y el catálogo del servidor local. Se bloquean proveedores externos, identificadores de nube conocidos y entradas que el servidor declare remotas. Verifica que el servicio local sea de confianza y no reenvíe tus datos.
+
+Las respuestas son sugerencias independientes que pueden contener errores. No se interpretan como órdenes ni tienen acceso a herramientas, edición, pruebas o historial del chat. El informe se mantiene en memoria fuera de SQLite. El texto puede quedar visible en Terminal y en registros del servidor. Ctrl+C o el límite de tiempo cierran la espera del cliente e impiden el paso siguiente. El servidor podría seguir procesando una consulta ya enviada.
+
 ## Plugins locales
 
 Un manifiesto JSON describe operaciones que implementa el cliente. El cliente no importa módulos de un plugin, no ejecuta scripts ni busca extensiones automáticamente. Solo admite API 1. Rechaza permisos desconocidos, discrepancias entre operaciones y permisos, claves repetidas y propiedades adicionales. La ruta de origen y el contenido del manifiesto se guardan en la base local. No incluyas credenciales ni datos privados.

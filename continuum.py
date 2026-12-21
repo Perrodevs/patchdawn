@@ -30,6 +30,8 @@ from providers import (
 )
 from runner import suites, test
 from storage import Store, home
+from subagents import ACTIONS as AGENT_ACTIONS
+from subagents import agents_command
 from terminal_ui import Terminal
 from web_assets import missing_assets, normalize_links, split_page
 from workspace import (
@@ -44,6 +46,7 @@ from workspace import (
 )
 
 COMMANDS = {
+    "/agents": "Revisión y diseño de pruebas con subagentes locales",
     "/plugins": "Listar plugins del proyecto",
     "/plugin": "Instalar y usar extensiones locales · /plugin demo",
     "/mcp": "Conectar herramientas locales · /mcp demo",
@@ -215,6 +218,7 @@ def pick_model(provider):
 class Session:
     def __init__(self, root):
         self.mcp = Client()
+        self.agent_report = None
         self.root = root.resolve()
         self.model = preferred_model()
         self.mode = "aislado"
@@ -600,6 +604,7 @@ class Session:
             self.store.id, self.store.rev = previous
             raise
         self.mcp.close()
+        self.agent_report = None
         self.history = history
         self.mode = "aislado"
         self.model = preferred_model()
@@ -721,6 +726,8 @@ class Session:
             print(clean(text))
             self.log("user", text)
             self.save()
+        elif cmd == "/agents":
+            agents_command(self, arg, yes)
         elif cmd in ("/plugins", "/plugin"):
             plugin_command(self, arg, yes)
         elif cmd in ("/skills", "/skill"):
@@ -791,6 +798,7 @@ class Session:
                 )
             self.reset()
             self.mcp.close()
+            self.agent_report = None
             self.store.id = None
             self.history = []
             self.mode = "aislado"
@@ -883,7 +891,13 @@ def main():
     def complete(text, index):
         prefix = readline.get_line_buffer()[: readline.get_begidx()].strip()
         choices = COMMANDS if not prefix else ()
-        if prefix.split(" ", 1)[0] in ("/plugin", "/plugins"):
+        if prefix == "/agents":
+            choices = AGENT_ACTIONS
+        elif prefix == "/agents pending":
+            choices = s.pending()
+        elif prefix in ("/agents run", "/agents review", "/agents tests"):
+            choices = s.files
+        elif prefix.split(" ", 1)[0] in ("/plugin", "/plugins"):
             if (
                 prefix.startswith(("/plugin run ", "/plugins run "))
                 and len(prefix.split()) == 4

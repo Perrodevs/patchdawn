@@ -5,7 +5,7 @@ import shutil
 import sys
 import unicodedata
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 LOGO = (
     " ▄█████  ▄████▄  ██▄  ██ ███████ ██ ██▄  ██ ██   ██ ██   ██ ██▄   ▄██",
     "██▀     ██▀  ▀██ ███▄ ██   ██▀   ██ ███▄ ██ ██   ██ ██   ██ ███▄ ▄███",
@@ -109,6 +109,8 @@ class Terminal:
             ("/help", "Ver comandos"),
             ("/mcp", "Herramientas locales"),
             ("/plugins", "Plugins del proyecto"),
+            ("/agents", "Subagentes locales"),
+            ("/context", "Contexto usado"),
         ]
         if self.height < 15:
             print("  " + self.ink(fit("/help   Ver comandos", self.width - 2), LILAC))

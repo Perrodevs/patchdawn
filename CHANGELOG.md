@@ -1,5 +1,11 @@
 # Cambios de Continuum Code
 
+## 1.4.0 · 21 de diciembre de 2026
+
+- `/agents run` coordina dos consultas independientes al mismo modelo local para revisar un archivo y diseñar pruebas. `/agents review` y `/agents tests` permiten elegir solo un rol.
+- `/agents pending` revisa una propuesta sin integrarla. Se muestra el alcance antes de confirmar y se comprueba la versión del archivo y la disponibilidad del modelo antes de cada consulta.
+- Los roles son de solo lectura en los tres modos. Comparten 90 segundos y se pueden interrumpir con Ctrl+C. `/agents last` muestra el informe completo o parcial en memoria y `/agents clear` lo retira.
+
 ## 1.3.0 · 21 de diciembre de 2026
 
 - Plugins JSON locales con API versionada. Cada proyecto conserva su catálogo y el estado de cada extensión. Prueba `/plugin demo` o instala el ejemplo de notas mediante `/plugin install`.

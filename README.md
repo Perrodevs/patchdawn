@@ -1,11 +1,11 @@
 # Continuum Code
 
-**1.3.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**1.4.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 1.3.0
+∞  Continuum Code ────────────────────────────── LM Studio · 1.4.0
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -69,6 +69,7 @@ Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter 
 | Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
 | Revertir | `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
 | Continuar | `/new`, `/sessions`, `/resume [número]`, `/history [número]`, `/exit` |
+| Subagentes de lectura | `/agents`, `/agents run archivo`, `/agents pending archivo`, `/agents last` |
 | Plugins del proyecto | `/plugins`, `/plugin demo`, `/plugin install`, `/plugin run` |
 | Herramientas locales | `/mcp`, `/mcp demo`, `/mcp connect`, `/mcp disconnect` |
 | Consultar contexto | `/context`, `/compact`, `/help` |
@@ -89,6 +90,25 @@ Escribe `/skills` para ver el catálogo. Con `/skill show revisar` puedes inspec
 Para guardar una instrucción propia escribe `/skill add bordes`. Cuando te lo pida, escribe «Busca casos límite para la función indicada y muestra tres ejemplos con resultado esperado». Pulsa Enter en el permiso de edición para mantenerla en solo lectura. Usa `/skill bordes tienda.py` aquí o en otra carpeta. Para retirarla utiliza `/skill remove bordes` y confirma.
 
 Las habilidades personales son instrucciones de texto de hasta 1200 caracteres, almacenadas en SQLite para los proyectos de tu usuario. Una habilidad de lectura no aplica cambios, ni siquiera en Local. Las de edición requieren que el modo actual lo permita. Plan siempre impide editar. No se cargan instrucciones ejecutables desde el proyecto ni se guardan permisos de una sesión en otra. Si seleccionas un proveedor externo, revisa la instrucción y los fragmentos antes de enviarlos.
+
+## Subagentes de lectura
+
+Abre `examples/tienda` y prueba este comando en Plan.
+
+```text
+/agents run tienda.py | El importe debe multiplicar el precio por la cantidad. Usa el caso de 3 piezas de 8 pesos.
+```
+
+Revisa el archivo, el modelo y el orden que aparecen antes de confirmar. **Revisión** busca errores y **Diseño de pruebas** propone casos con sus resultados esperados. Ambos consultan por turnos el mismo modelo local. Cada uno recibe únicamente su instrucción, el objetivo opcional y el archivo seleccionado con su ruta relativa. Para ejecutar las pruebas reales usa `/test` por separado.
+
+| Comando | Qué analiza |
+|---|---|
+| `/agents run tienda.py` | Los dos roles analizan la versión en disco. |
+| `/agents pending tienda.py` | Ambos leen la propuesta sin aplicarla. Puedes verificar la diferencia con `/diff`. |
+| `/agents review tienda.py` o `/agents tests tienda.py` | Un solo rol sobre el archivo en disco. |
+| `/agents last` y `/agents clear` | Consulta o retira el último informe en memoria, incluso si quedó parcial. |
+
+Admite rutas con espacios, un archivo de hasta 8000 bytes que quepa en el contexto y un objetivo de hasta 500 caracteres después de ` | `. Las consultas comparten 90 segundos y solicitan hasta 700 tokens de salida cada una. Pulsa Ctrl+C para detener la tarea. Si cambia el archivo, la propuesta o la disponibilidad del modelo entre pasos, se interrumpe el análisis. El informe describe la versión revisada y puede quedar desactualizado. Al iniciar o recuperar otra conversación, cambiar de proyecto o salir se descarta.
 
 ## Plugins locales · API 1
 
