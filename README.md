@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.11 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0 · Estable · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-  ∞  Continuum Code  (2.0.0-rc.11)
+  ∞  Continuum Code  (2.0.0)
      ~/tienda
      qwen/qwen3.5-9b
   Permisos · aislado
@@ -273,7 +273,9 @@ Abre el proyecto de práctica `examples/tienda` en Aislado. Escribe los comandos
 
 Puedes compartir el JSON. Continuum guarda una copia local en SQLite. Editar el JSON original no actualiza instalaciones existentes. Para reemplazar una versión, retira la anterior y revisa la nueva antes de activarla. Consulta el [formato de plugins](CONTRIBUTING.md#formato-de-plugins) y los [límites de privacidad](SECURITY.md).
 
-## MCP · Herramientas de lectura locales
+## MCP · Herramientas de lectura locales (experimental)
+
+Se probaron los permisos con un transporte simulado. La compatibilidad con servidores reales sigue pendiente.
 
 Una herramienta MCP es un programa aparte al que puedes enviar datos concretos. Para probar el lector de Python, abre el proyecto de práctica `examples/tienda`. Estas operaciones funcionan incluso en Plan. Solo el paso 4 necesita un modelo.
 

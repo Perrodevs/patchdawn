@@ -5,7 +5,7 @@ import shutil
 import sys
 import unicodedata
 
-VERSION = "2.0.0-rc.11"
+VERSION = "2.0.0"
 LOGO = (
     " ▄█████  ▄████▄  ██▄  ██ ███████ ██ ██▄  ██ ██   ██ ██   ██ ██▄   ▄██",
     "██▀     ██▀  ▀██ ███▄ ██   ██▀   ██ ███▄ ██ ██   ██ ██   ██ ███▄ ▄███",

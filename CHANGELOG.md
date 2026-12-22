@@ -1,5 +1,9 @@
 # Cambios de Continuum Code
 
+## 2.0.0 · 22 de diciembre de 2026
+
+Versión estable para macOS con LM Studio y Ollama. Incluye coordinación de agentes, sesiones recuperables, revisión de cambios, comprobaciones web, plugins y el selector de conversaciones. Conserva el comportamiento de la candidata 11. MCP sigue experimental, con pruebas simuladas. Los proveedores externos son opcionales.
+
 ## 2.0.0-rc.11 · 22 de diciembre de 2026
 
 - /chats abre las conversaciones del proyecto en orden de actividad. Permite buscar mientras escribes, filtrar pendientes con Tab y elegir con las flechas y Enter. Esc conserva la conversación abierta.
