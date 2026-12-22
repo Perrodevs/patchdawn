@@ -1,5 +1,11 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.10 · 22 de diciembre de 2026
+
+- `/pause [nombre]` conserva propuestas e historial entre turnos y abre otra conversación en modo aislado. `/rename` permite cambiar el título y `/resume` acepta un nombre o número del proyecto.
+- `/sessions` permite consultar páginas anteriores, filtrar pendientes y buscar por nombre o solicitud. Los títulos quedan fuera del historial que se pasa al modelo.
+- La sesión y su título se guardan juntos. Si hay un nombre repetido o una revisión más reciente en otra terminal se conserva el trabajo actual. Se mantienen las comprobaciones de conflicto al reanudar.
+
 ## 2.0.0-rc.9 · 22 de diciembre de 2026
 
 - En una terminal, Ctrl+C y Esc vuelven a interrumpir aunque el proceso de inicio haya ignorado la señal de cancelación.

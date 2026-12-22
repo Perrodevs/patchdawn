@@ -135,6 +135,17 @@ def trial(folder, binary):
     c = launch()
     try:
         assert "Propuestas recuperadas" in step("/resume")
+        assert "Fechas" in step("/rename Fechas")
+        assert "Sesión pausada" in step("/pause Revisión de fechas")
+        assert "Sin propuestas pendientes" in step("/diff")
+        assert "Revisión de fechas" in step("/sessions pendientes")
+        assert "/resume 1" in step("/sessions buscar FECHAS")
+        assert snapshot(project) == files
+        c.close(force=True)
+        c = launch()
+        assert "Propuestas recuperadas" in step("/resume revisión de fechas")
+        assert "aislado" in step("/status")
+        print("OK · pausa, búsqueda y reanudación por nombre", flush=True)
         recovered = step("/diff")
         # Usage changes as history grows. Compare every character above the meter.
         assert "\n◇ " in diff and "\n◇ " in recovered

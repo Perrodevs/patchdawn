@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.9 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.10 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-  ∞  Continuum Code  (2.0.0-rc.9)
+  ∞  Continuum Code  (2.0.0-rc.10)
      ~/tienda
      qwen/qwen3.5-9b
   Permisos · aislado
@@ -93,7 +93,7 @@ La aplicación acepta tareas solo dentro del chat interactivo.
 | Controlar permisos | `/workspace`, `/permissions`, `/plan` |
 | Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
 | Revertir | `/batch`, `/batch undo`, `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
-| Continuar | `/new`, `/sessions`, `/resume [número]`, `/history [número]`, `/exit` |
+| Continuar | `/new`, `/pause [nombre]`, `/rename nombre`, `/sessions`, `/resume [número o nombre]`, `/history [número]`, `/exit` |
 | Coordinar una corrección | `/team` para un archivo, `/team pair` para dos y `/team last` para recuperar el informe. |
 | Editar en paralelo | `/parallel` abre una guía para dos tareas locales. |
 | Segunda opinión | `/review`, `/review archivo` |
@@ -103,6 +103,22 @@ La aplicación acepta tareas solo dentro del chat interactivo.
 | Consultar contexto | `/context`, `/compact`, `/help` |
 
 Al reanudar una sesión con propuestas pendientes, estas se mantienen aisladas. Los permisos de escritura directa y los proveedores externos no se reactivan automáticamente.
+
+## Pausar una conversación y volver a ella
+
+Al terminar un turno, escribe `/pause Carrito`. Continuum guarda el historial y las propuestas pendientes en esta Mac, deja los originales como están y abre una conversación aislada en la misma carpeta. Puedes usar `/pause` sin nombre. Para interrumpir una consulta en curso, cancela primero con Esc o Ctrl+C y revisa `/diff`.
+
+| Acción | Comando |
+|---|---|
+| Cambiar el nombre del chat actual | `/rename Descuentos` |
+| Ver las 20 conversaciones más recientes o la página siguiente | `/sessions` o `/sessions 2` |
+| Localizar propuestas que aún no integraste | `/sessions pendientes` |
+| Buscar en los nombres y solicitudes del proyecto | `/sessions buscar carrito` |
+| Volver por nombre o número | `/resume Carrito` o `/resume 3` |
+
+Los nombres son locales, únicos dentro de cada proyecto y admiten hasta 80 caracteres. Los números se reservan para los identificadores. La búsqueda ignora mayúsculas y conserva los acentos. El título se guarda separado de los mensajes que recibe el modelo. Evita incluir secretos en nombres o solicitudes.
+
+Al volver, empiezas en modo aislado con el modelo local preferido. Revisa `/status` y `/diff`. Las pruebas requieren autorización nueva. Si alguien editó el mismo archivo, la integración queda bloqueada. Pausar no revierte los cambios que ya llegaron al disco. Para eso están `/undo` y `/batch undo`.
 
 ## Retomar una integración interrumpida
 

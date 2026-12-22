@@ -1,0 +1,213 @@
+"""Check saved conversations, metadata isolation and switching across restarts."""
+
+import io
+import json
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from continuum import Session
+from providers import Model
+
+
+class Sessions(unittest.TestCase):
+    def setUp(self):
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, CONTINUUM_HOME=str(tmp / "state")))
+        self.enterContext(redirect_stdout(io.StringIO()))
+        self.root = tmp / "Pruebas locales"
+        self.root.mkdir()
+        self.file = self.root / "main.py"
+        self.file.write_text("x = 1")
+        self.s = self.open(self.root)
+
+    def open(self, root):
+        session = Session(root)
+        self.addCleanup(session.store.db.close)
+        return session
+
+    def cmd(self, line):
+        with redirect_stdout(io.StringIO()) as out:
+            self.s.command(line)
+        return out.getvalue()
+
+    def edit(self):
+        self.s.log("user", "Reparar suma", kind="request")
+        self.s.files["main.py"] = "x = 2"
+        self.s.files["docs/nota.md"] = "texto nuevo"
+        self.s.log(
+            "assistant",
+            "Propuesta · datos internos",
+            implementation=["LM Studio", "qwen"],
+        )
+        self.s.save()
+        return self.s.store.id
+
+    def test_pause_resume_no_overwrite_no_implicit_permissions(self):
+        number = self.edit()
+        original = self.s.pending()
+        history = self.s.history.copy()
+        self.s.mode = "directo"
+        self.s.model = Model("OpenAI", "externo")
+        self.s.agent_report = {"result": "old"}
+        self.s.verified = {"runs": 2}
+        self.s.interactive = True
+        with (
+            patch("builtins.input", side_effect=AssertionError),
+            patch.object(self.s.mcp, "close") as close,
+            patch("providers.request", side_effect=AssertionError),
+        ):
+            result = self.cmd("/pause Mi página")
+            close.assert_called_once()
+            self.assertIn(f"/resume {number}", result)
+            self.assertFalse(self.s.history)
+            self.assertIsNone(self.s.store.id)
+            self.assertIsNone(self.s.agent_report)
+            self.assertIsNone(self.s.verified)
+            self.assertEqual(self.s.mode, "aislado")
+            self.assertEqual(self.s.model, Model())
+            self.assertFalse(self.s.pending())
+            self.assertEqual(self.file.read_text(), "x = 1")
+            self.assertFalse((self.root / "docs").exists())
+            self.s = self.open(self.root)
+            self.assertIn("Mi página", self.cmd("/sessions pendientes"))
+            output = self.cmd("/resume MI   PA\u0301GINA")
+            self.assertNotIn("datos internos", output)
+            self.assertEqual(self.s.store.id, number)
+            self.assertEqual(self.s.history, history)
+            self.assertEqual(self.s.pending(), original)
+            self.assertEqual(self.s.mode, "aislado")
+            self.assertIn("Mi página", self.cmd("/status"))
+        with patch("builtins.input", return_value="s"):
+            self.cmd("/apply")
+            self.assertEqual(self.file.read_text(), "x = 2")
+            self.assertTrue((self.root / "docs/nota.md").exists())
+            self.cmd("/batch undo")
+        self.assertEqual(self.file.read_text(), "x = 1")
+        self.assertFalse((self.root / "docs/nota.md").exists())
+        self.assertNotIn("Mi página", self.cmd("/sessions pendientes"))
+
+    def test_duplicate_title_rolls_back_new_and_existing_chat(self):
+        self.edit()
+        self.cmd("/pause Primer lote")
+        self.s.log("user", "otra tarea")
+        with self.assertRaisesRegex(ValueError, "Ya existe"):
+            self.cmd("/pause primer LOTE")
+        self.assertIsNone(self.s.store.id)
+        self.assertEqual(len(self.s.store.sessions()), 1)
+        self.cmd("/rename Otro")
+        rev = self.s.store.rev
+        self.s.files["main.py"] = "distinto"
+        with self.assertRaisesRegex(ValueError, "Ya existe"):
+            self.cmd("/pause PRIMER LOTE")
+        self.assertEqual(self.s.store.rev, rev)
+        self.assertEqual(self.s.store.title(), "Otro")
+        self.assertEqual(self.s.files["main.py"], "distinto")
+        self.assertEqual(json.loads(self.s.store.sessions()[0]["pending"]), {})
+        self.cmd("/pause")
+        self.cmd("/resume Otro")
+        self.assertEqual(self.s.files["main.py"], "distinto")
+
+    def test_other_terminal_and_manual_disk_edits(self):
+        number = self.edit()
+        other = self.open(self.root)
+        other.command("/resume")
+        other.command("/rename Actualizado")
+        with self.assertRaisesRegex(ValueError, "Otra terminal"):
+            self.cmd("/pause")
+        self.assertEqual(self.s.store.id, number)
+        self.assertEqual(len(self.s.pending()), 2)
+        self.file.write_text("manual")
+        other.command("/pause")
+        self.s = self.open(self.root)
+        self.assertIn("Conflicto externo", self.cmd("/resume Actualizado"))
+        with self.assertRaises(ValueError):
+            self.cmd("/apply")
+        self.assertEqual(self.file.read_text(), "manual")
+        self.assertFalse((self.root / "docs").exists())
+
+    def test_titles_are_per_project_and_never_in_history(self):
+        number = self.edit()
+        self.cmd("/pause Proyecto privado")
+        other = self.root.parent / "Otro"
+        other.mkdir()
+        self.s = self.open(other)
+        for target in (str(number), "Proyecto privado"):
+            with self.assertRaises(ValueError):
+                self.cmd("/resume " + target)
+        self.assertNotIn("privado", self.cmd("/sessions buscar privado"))
+        self.s.log("user", "diferente")
+        self.cmd("/pause Proyecto privado")
+        self.cmd("/resume Proyecto privado")
+        self.assertNotEqual(number, self.s.store.id)
+        self.assertNotIn("privado", self.cmd("/history"))
+        self.assertFalse(self.s.pending())
+
+    def test_invalid_inputs(self):
+        with self.assertRaises(ValueError):
+            self.cmd("/pause")
+        self.edit()
+        for title in (
+            "",
+            "0",
+            "9" * 100,
+            "a" * 81,
+            "secreto\x1b[2J",
+            "password=privado",
+        ):
+            with self.subTest(title=title), self.assertRaises(ValueError):
+                self.cmd("/rename " + title)
+        self.assertTrue(self.s.pending())
+        self.cmd("/pause")
+        for bad in (
+            "/sessions 0",
+            "/sessions buscar",
+            "/sessions foo",
+            "/resume " + "9" * 90,
+            "/resume 0",
+        ):
+            with self.subTest(cmd=bad), self.assertRaises(ValueError):
+                self.cmd(bad)
+
+    def test_literal_search_across_pages_and_redaction(self):
+        self.s.log("user", "Pregunta [7].* password=oculto123", kind="request")
+        self.s.log("user", "contenido excluido", kind="context")
+        self.s.log("assistant", "datos de modelo")
+        self.s.log("user", "Fragmento de legacy.py\ndatos antiguos")
+        self.s.log("user", "resumen intermedio", checkpoint=True)
+        self.cmd("/pause")
+        for n in range(21):
+            self.s.log("user", f"Sesión {n}", kind="request")
+            self.cmd("/pause")
+        first = self.cmd("/sessions")
+        self.assertEqual(first.count("/resume"), 20)
+        self.assertIn("/sessions 2", first)
+        second = self.cmd("/sessions 2")
+        self.assertIn("Pregunta", second)
+        self.assertNotIn("oculto123", second)
+        self.assertIn("[OCULTO]", self.cmd("/sessions buscar [7].*"))
+        for text in (
+            "oculto123",
+            "excluido",
+            "datos de modelo",
+            "intermedio",
+            "antiguos",
+        ):
+            self.assertNotIn("/resume", self.cmd("/sessions buscar " + text))
+
+    def test_rename_preserves_id_usage_and_full_history(self):
+        number = self.edit()
+        with self.s.store.db as db:
+            db.execute("INSERT INTO usage_log VALUES(?,10,5,0,0)", (number,))
+        self.cmd("/rename Nombre uno")
+        self.cmd("/rename Nombre dos")
+        self.cmd("/pause")
+        with self.assertRaises(ValueError):
+            self.cmd("/resume Nombre uno")
+        self.cmd(f"/resume {number}")
+        self.assertIn("total 15", self.cmd("/status"))
+        self.assertIn("Nombre dos", self.cmd("/status"))
+        self.assertIn("Reparar suma", self.cmd("/history 1"))

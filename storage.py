@@ -5,10 +5,11 @@ import json
 import os
 import sqlite3
 import time
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
-from workspace import clean, read, validate, write
+from workspace import SECRET, clean, read, redact, validate, write
 
 
 def home():
@@ -24,6 +25,21 @@ def home():
     ):
         raise ValueError("El directorio de sesiones debe ser privado (700).")
     return p
+
+
+def title_key(text):
+    return unicodedata.normalize("NFC", " ".join(text.split()).casefold())
+
+
+def session_title(text):
+    if not text.isprintable() or len(text) > 80 or SECRET.search(text):
+        raise ValueError(
+            "Elige un nombre visible sin credenciales de hasta 80 caracteres."
+        )
+    title = " ".join(text.split())
+    if not title or title.isdecimal():
+        raise ValueError("Usa /rename nombre. Los números se reservan para /resume.")
+    return title
 
 
 class Store:
@@ -68,6 +84,10 @@ class Store:
         self.db.execute("""CREATE TABLE IF NOT EXISTS usage_log(
                 chat INTEGER, received INTEGER, generated INTEGER, cached INTEGER,
                 partial INTEGER)""")
+        # Separate from model history. Older clients can still read the chats.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS chat_titles(
+                chat INTEGER PRIMARY KEY, project TEXT NOT NULL, title TEXT NOT NULL,
+                lookup TEXT NOT NULL, UNIQUE(project,lookup))""")
         self.batch = None
         self.attempt = None
         self.id = None
@@ -110,6 +130,96 @@ class Store:
             (self.key,),
         ).fetchall()
 
+    def title(self):
+        row = self.db.execute(
+            "SELECT title FROM chat_titles WHERE project=? AND chat=?",
+            (self.key, self.id),
+        ).fetchone()
+        return row["title"] if row else ""
+
+    def resolve_chat(self, arg):
+        if not arg:
+            return self.latest_id()
+        if arg.isdecimal():
+            if len(arg) > 19 or not 0 < int(arg) < 2**63:
+                raise ValueError("Número de sesión fuera de rango.")
+            return int(arg)
+        row = self.db.execute(
+            "SELECT chat FROM chat_titles WHERE project=? AND lookup=?",
+            (self.key, title_key(arg)),
+        ).fetchone()
+        if not row:
+            raise ValueError(
+                "Sesión no encontrada en este proyecto. Consulta /sessions."
+            )
+        return row["chat"]
+
+    def session_lines(self, arg):
+        """Select by project, showing visible requests only, never raw proposals."""
+        query = ""
+        page = 1
+        if arg.startswith("buscar ") and arg[7:].strip():
+            query = title_key(arg[7:])
+        elif arg.isdecimal() and len(arg) <= 8 and int(arg) > 0:
+            page = int(arg)
+        elif arg not in ("", "pendientes"):
+            raise ValueError(
+                "Usa /sessions [página], /sessions pendientes o /sessions buscar texto."
+            )
+        sql = """SELECT c.id,c.updated,c.history,c.pending,t.title
+               FROM chats c LEFT JOIN chat_titles t ON c.id=t.chat AND c.project=t.project
+               WHERE c.project=?"""
+        if arg == "pendientes":
+            sql += " AND c.pending!='{}'"
+        sql += " ORDER BY c.updated DESC,c.id DESC"
+        args = (self.key,)
+        if not query and arg != "pendientes":
+            sql += " LIMIT 21 OFFSET ?"
+            args += (20 * (page - 1),)
+        lines = []
+        for row in self.db.execute(sql, args):
+            if len(lines) == 20 and not query and arg != "pendientes":
+                lines.append(f"  Más conversaciones · /sessions {page + 1}")
+                break
+            title = row["title"] or ""
+            requests = (
+                " ".join(clean(redact(m["content"])).split())
+                for m in json.loads(row["history"])
+                if m["role"] == "user"
+                and not m.get("checkpoint")
+                and m.get("kind") in (None, "request")
+                and (
+                    m.get("kind")
+                    or not m["content"].startswith(
+                        ("Fragmento de ", "Fragmentos leídos")
+                    )
+                )
+                and m["content"] != "Reintento tras fallo"
+            )
+            if query and query not in title_key(title):
+                match = next(
+                    (text for text in requests if query in title_key(text)), None
+                )
+                if match is None:
+                    continue
+                label = (title + " · " if title else "") + match
+            else:
+                label = title or next(requests, "Sin título")
+            when = time.strftime("%d/%m %H:%M", time.localtime(row["updated"]))
+            count = len(json.loads(row["pending"]))
+            suffix = (
+                " · 1 pendiente"
+                if count == 1
+                else f" · {count} pendientes"
+                if count
+                else ""
+            )
+            marker = "›" if row["id"] == self.id else " "
+            lines.append(
+                f"{marker} /resume {row['id']} · {when} · {label[:80]}{suffix}"
+            )
+        return lines or ["  Sin sesiones para esta consulta en el proyecto."]
+
     def load(self, number):
         row = self.db.execute(
             "SELECT * FROM chats WHERE project=? AND id=?", (self.key, number)
@@ -120,7 +230,7 @@ class Store:
         self.rev = row["revision"]
         return json.loads(row["history"]), json.loads(row["pending"])
 
-    def save(self, history, pending):
+    def save(self, history, pending, *, title=None):
         if not history and not pending and self.id is None:
             return
         args = (
@@ -128,13 +238,14 @@ class Store:
             json.dumps(history, ensure_ascii=False),
             json.dumps(pending, ensure_ascii=False),
         )
+        number, rev = self.id, self.rev
         with self.db:
-            if self.id is None:
-                self.id = self.db.execute(
+            if number is None:
+                number = self.db.execute(
                     "INSERT INTO chats(updated,history,pending,project) VALUES(?,?,?,?)",
                     (*args, self.key),
                 ).lastrowid
-                self.rev = 0
+                rev = 0
             else:
                 if not self.db.execute(
                     """UPDATE chats SET updated=?, history=?, pending=?, revision=revision+1
@@ -145,7 +256,20 @@ class Store:
                     raise ValueError(
                         "Otra terminal actualizó la sesión. Usa /new o /resume."
                     )
-                self.rev += 1
+                rev += 1
+            if title is not None:
+                title = session_title(title)
+                try:
+                    self.db.execute(
+                        """INSERT INTO chat_titles(chat,project,title,lookup) VALUES (?,?,?,?)
+                           ON CONFLICT(chat) DO UPDATE SET title=excluded.title,lookup=excluded.lookup""",
+                        (number, self.key, title, title_key(title)),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError(
+                        "Ya existe una sesión con ese nombre en este proyecto."
+                    ) from exc
+        self.id, self.rev = number, rev
 
     def active(self):
         return self.db.execute(

@@ -64,6 +64,7 @@ from workspace import (
     SECRET,
     clean,
     read,
+    redact,
     reverse,
     safe_name,
     snapshot,
@@ -103,8 +104,10 @@ COMMANDS = {
     "/discard": "Descartar propuestas · admite nombre de archivo",
     "/undo": "Deshacer el último cambio · admite nombre de archivo",
     "/backups": "Ver cambios reversibles de este proyecto",
-    "/sessions": "Ver conversaciones guardadas del proyecto",
-    "/resume": "Recuperar una sesión · /resume número",
+    "/pause": "Guardar pendientes y abrir otro chat · /pause [nombre]",
+    "/rename": "Nombrar la sesión actual · /rename nombre",
+    "/sessions": "Ver sesiones · pendientes · buscar texto · página",
+    "/resume": "Recuperar una sesión · /resume número o nombre",
     "/history": "Historial · /history número · /history buscar texto",
     "/new": "Abrir una conversación nueva",
     "/help": "Ver comandos · Tab completa",
@@ -762,7 +765,7 @@ class Session:
         resumed = bool(repair and self.pending())
         if self.pending() and not read_only and not repair:
             raise ValueError(
-                "Revisa /diff y usa /apply o /discard antes de otra tarea."
+                "Revisa /diff y usa /pause, /apply o /discard antes de otra tarea."
             )
         if not self.pending():
             self.reset()
@@ -993,7 +996,7 @@ class Session:
     def change_project(self):
         if self.pending():
             raise ValueError(
-                "Hay cambios pendientes. Usa /apply o /discard antes de cambiar de proyecto."
+                "Hay cambios pendientes. Usa /pause, /apply o /discard antes de cambiar de proyecto."
             )
         selected = choose_project()
         if selected is None or selected.resolve() == self.root:
@@ -1012,7 +1015,7 @@ class Session:
         self.__dict__.update(other.__dict__)
         self.welcome()
 
-    def welcome(self):
+    def welcome(self, *, choose=True):
         import readline
 
         self.prompt_tokens = None
@@ -1021,20 +1024,51 @@ class Session:
         if self.store.id is None and self.store.latest_id() is not None:
             print("  /resume    Retomar última sesión · /sessions para elegir")
 
-        if self.interactive and self.store.id is None and not self.pending():
+        if choose and self.interactive and self.store.id is None and not self.pending():
             self.choose_mode()
         if self.interactive:
             view.welcome(self, COMMANDS)
             self.hints = True
 
+    def start_fresh(self, *, pause=False, title=""):
+        items = self.pending()
+        if items and not pause:
+            raise ValueError("Usa /pause para guardar la propuesta, /apply o /discard.")
+        if pause and not (items or self.history):
+            raise ValueError("No hay nada que pausar.")
+        # Do not clear the active session if either the snapshot or save fails.
+        tree = snapshot(self.root)
+        model = preferred_model()
+        if pause:
+            with self.store.exclusive():
+                self.store.save(self.history, items, title=title or None)
+            number = self.store.id
+        self.mcp.close()
+        self.base = tree
+        self.files = tree.copy()
+        self.verified = None
+        self.agent_report = None
+        self.store.id = None
+        self.store.rev = 0
+        self.history = []
+        self.mode = "aislado"
+        self.model = model
+        self.welcome(choose=not pause)
+        if pause:
+            print(
+                f"  Sesión pausada · {len(items)} pendientes · /resume {number} · Nuevo chat aislado"
+            )
+
     def resume(self, arg):
         if self.pending():
-            raise ValueError("Resuelve las propuestas pendientes antes de reanudar.")
+            raise ValueError(
+                "Usa /pause para conservar las propuestas pendientes antes de reanudar."
+            )
         # Another terminal may have stopped after this one was opened.
         with self.store.exclusive():
             self.store.recover()
             self.undo = list(self.store.active())
-            number = int(arg) if arg else self.store.latest_id()
+            number = self.store.resolve_chat(arg)
         if number is None:
             print("  Sin sesiones anteriores.")
             return
@@ -1069,9 +1103,14 @@ class Session:
             self.files[name] = new
         self.welcome()
         print(f"  Sesión {self.store.id} · {len(self.history)} entradas · /history")
+        if title := self.store.title():
+            print("  Nombre ·", clean(title))
         for item in reversed(self.history):
             if item["role"] == "assistant":
-                print("  Último resultado ·", clean(item["content"])[:350])
+                if item["content"].startswith("Propuesta · "):
+                    print("  Último resultado · Propuesta de cambios · /diff")
+                else:
+                    print("  Último resultado ·", clean(redact(item["content"]))[:350])
                 break
         if self.store.last_batch():
             self.batch()
@@ -1137,6 +1176,8 @@ class Session:
                 print(
                     f"  Sesión {self.store.id} · /resume {self.store.id} para retomarla"
                 )
+                if title := self.store.title():
+                    print("  Nombre ·", clean(title))
             for name, (old, _) in self.pending().items():
                 try:
                     validate(self.root, name, old)
@@ -1303,31 +1344,17 @@ class Session:
             for entry in self.store.active():
                 print(entry["id"], clean(entry["name"]))
         elif cmd == "/new":
-            if self.pending():
-                raise ValueError(
-                    "Primero usa /apply o /discard. /exit conserva la propuesta."
-                )
-            self.reset()
-            self.mcp.close()
-            self.verified = None
-            self.agent_report = None
-            self.store.id = None
-            self.history = []
-            self.mode = "aislado"
-            self.model = preferred_model()
-            self.welcome()
+            self.start_fresh()
+        elif cmd == "/pause":
+            self.start_fresh(pause=True, title=arg)
+        elif cmd == "/rename":
+            if not self.history and not self.pending():
+                raise ValueError("Inicia una conversación antes de nombrarla.")
+            with self.store.exclusive():
+                self.store.save(self.history, self.pending(), title=arg)
+            print(f"  Sesión {self.store.id} · {clean(self.store.title())}")
         elif cmd == "/sessions":
-            for row in self.store.sessions():
-                history = json.loads(row["history"])
-                first = next((m["content"] for m in history if m["role"] == "user"), "")
-                print(
-                    row["id"],
-                    time.strftime("%d/%m %H:%M", time.localtime(row["updated"])),
-                    clean(first)[:70],
-                    "·",
-                    len(json.loads(row["pending"])),
-                    "pendientes",
-                )
+            view.details(self.store.session_lines(arg))
         elif cmd == "/resume":
             self.resume(arg)
         elif cmd == "/history":
@@ -1439,7 +1466,9 @@ def launch():
 
     def complete(prefix, text, index):
         choices = COMMANDS if not prefix else ()
-        if prefix == "/team":
+        if prefix == "/sessions":
+            choices = ["pendientes", "buscar"]
+        elif prefix == "/team":
             choices = ["last", "pair", *s.files]
         elif prefix == "/team pair":
             choices = s.files
