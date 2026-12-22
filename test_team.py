@@ -425,6 +425,26 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(), OLD)
         self.assertTrue(fresh.history[-1]["team"]["verified"])
 
+    def test_resume_team_after_summary_preserves_sources_and_roles(self):
+        self.s.log("assistant", "old message " * 400, kind="reply")
+        self.ask.side_effect = [PLAN, EDIT, CASES, KeyboardInterrupt]
+        self.cmd(CMD)
+        self.cmd("/compact")
+        original = list(self.s.history)
+        self.assertTrue(original[-1].get("checkpoint"))
+        self.ask.reset_mock()
+        self.ask.side_effect = [OPINION]
+        fresh = self.open_session()
+        fresh.command("/continue 1")
+        self.ask.assert_called_once()
+        self.assertEqual(original, fresh.history[: len(original)])
+        self.assertTrue(fresh.history[-1]["team"]["verified"])
+        self.assertEqual(fresh.pending()[PATH], [OLD, NEW])
+        self.assertNotIn(
+            "PLAN_PRIVADO", str(messages_for("next", fresh.history, "", ""))
+        )
+        self.assertEqual(self.path.read_text(), OLD)
+
     def test_continue_team_does_not_repeat_baseline(self):
         self.test.side_effect = [
             (False, "baseline"),

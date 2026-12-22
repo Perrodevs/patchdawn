@@ -19,6 +19,8 @@ from context_window import (
     Budget,
     active,
     condense,
+    memory_change,
+    memory_view,
     percentage,
     projected,
     search_history,
@@ -90,7 +92,8 @@ COMMANDS = {
     "/project": "Switch folders in Finder",
     "/status": "Show the project, model and pending changes",
     "/context": "Show usage and reserve · /context summary",
-    "/compact": "Summarize without deleting history",
+    "/compact": "Summarize locally · /compact undo to expand",
+    "/memory": "Trace sources, search, inspect omissions or pin a request",
     "/permissions": "Change editing permissions · /workspace",
     "/files": "List available files",
     "/read": "Include a file in chat · /read path [line]",
@@ -292,6 +295,11 @@ class Session:
                 return
             print("  Choose 1, 2 or 3.")
 
+    def save_memory(self, history):
+        # Publish the new view only after the session revision check succeeds.
+        self.store.save(history, self.pending(), memory_only=True)
+        self.history = history
+
     def context_status(self, detail=False, manual=False):
         limits = Budget.for_model(self.model)
         excerpt = ""
@@ -300,8 +308,21 @@ class Session:
         system = system_message(excerpt)
         fixed = projected([], limits, system)
         try:
-            if condense(self.history, limits, limits.capacity - fixed, manual):
-                self.save()
+            # Do not immediately collapse an expanded view on the next prompt.
+            # messages_for still enforces the actual budget before any request.
+            expanded = next(
+                (
+                    item.get("expanded")
+                    for item in reversed(self.history)
+                    if item.get("checkpoint")
+                ),
+                False,
+            )
+            candidate = self.history.copy()
+            if (manual or not expanded) and condense(
+                candidate, limits, limits.capacity - fixed, manual
+            ):
+                self.save_memory(candidate)
             elif manual:
                 print("  This conversation is already short. Keeping it in full.")
         except ValueError as exc:
@@ -1148,6 +1169,8 @@ class Session:
             self.files[name] = new
         self.welcome()
         print(f"  Session {self.store.id} · {len(self.history)} entries · /history")
+        if any(item.get("checkpoint") or item.get("pinned") for item in self.history):
+            print("  /memory · sources, omissions and pinned requests")
         if title := self.store.title():
             print("  Name ·", clean(title))
         for item in reversed(self.history):
@@ -1213,6 +1236,20 @@ class Session:
                 for key, text in COMMANDS.items()
                 if key.startswith(prefix)
             )
+        elif cmd == "/memory":
+            action, _, value = arg.partition(" ")
+            if action in ("pin", "unpin"):
+                history, notice = memory_change(self.history, action, value)
+                self.save_memory(history)
+                print("  " + notice)
+            else:
+                memory_view(self.history, arg)
+        elif cmd == "/compact" and arg:
+            if arg != "undo":
+                raise ValueError("Use /compact or /compact undo.")
+            history, notice = memory_change(self.history, "undo")
+            self.save_memory(history)
+            print("  " + notice)
         elif cmd == "/context" and arg:
             if arg != "summary":
                 raise ValueError("Use /context or /context summary.")
@@ -1425,10 +1462,12 @@ class Session:
                 if not arg.isdecimal() or not 1 <= int(arg) <= len(self.history):
                     raise ValueError("Use /history number or /history search text.")
                 item = self.history[int(arg) - 1]
-                view.details([f"{int(arg)} {item['role']} {clean(item['content'])}"])
+                view.details(
+                    [f"{int(arg)} {item['role']} {clean(redact(item['content']))}"]
+                )
             else:
                 view.details(
-                    f"{i} {item['role']} {clean(item['content'][:120])}"
+                    f"{i} {item['role']} {clean(redact(item['content'])[:120])}"
                     for i, item in enumerate(self.history, 1)
                 )
         elif cmd in ("/test", "/web"):

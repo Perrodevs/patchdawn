@@ -6,7 +6,9 @@ Use trusted projects. Start in **Isolated** mode and keep independent backups. S
 
 Chats, snippets, proposals, usage and undo records live in a local SQLite database under `~/.local/share/continuum-code`. Continuum adds no database encryption. Removing the command keeps this data. Restrict the directory to the owner. New exclusions leave existing conversations intact. Start a new chat after excluding sensitive data and avoid resuming old chats with those excerpts.
 
-`/context summary` and `/history search text` filter suspected credentials. Search reads only original entries of the open chat. Opening an entry by number can display sensitive text. Avoid screen sharing while inspecting it. Treat all secret filters as best efforts. Never paste credentials or attach a session database to a report.
+History previews, numbered entries, summaries and memory searches filter suspected credentials. The original chat can still contain sensitive material. A pin or an expanded summary can bring older text back into future requests. Review context before approving an external transfer. Pinning never approves a request. Removing a pin changes its priority and leaves existing summaries and history intact.
+
+Only clearly identified user requests can be pinned. Project excerpts, tool output, assistant responses and untyped legacy messages are ineligible. These filters are best effort. Never paste credentials or attach a session database to a report. Older clients can read the history but ignore pins and expansion flags.
 
 Check the process listening on the local loopback port and how it handles data. A local service can log or forward requests. Known remote identifiers are rejected for local-only workflows. Cloud providers require explicit selection and per-request confirmation. Inspect the destination, excerpts and history preview. Requests may incur costs. Cancelling after sending cannot recall data. The client does not automatically switch providers after a failure.
 

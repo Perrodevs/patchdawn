@@ -26,3 +26,7 @@ Test malformed JSON, extra keys, duplicated keys, paths, denial, disable, remova
 ## Recovery checks
 
 Run `python3 -m unittest test_tasks test_team` for deterministic tests, including real process exits with simulated proposals. With a local model running, use `python3 acceptance_tasks.py /path/to/disposable-lab` in an environment with pexpect. The script terminates only its own test CLI and checks recovery in another process. Record real provider outcomes separately from simulated ones.
+
+## Memory checks
+
+Run `python3 -m unittest test_memory test_context_history test_team` for offline coverage. With pexpect and a local model, run `python3 acceptance_memory.py /path/to/disposable-lab`. It seeds 402 synthetic messages and five summaries, checks an omitted random label, pins the source and restarts the CLI. A real local inference must recover that exact label. The test then expands a summary, removes the pin and checks original text and SQLite integrity.

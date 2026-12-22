@@ -517,13 +517,19 @@ def team_command(session, arg, confirm, changes):
 
 
 def resume_team(session, number, confirm, changes):
-    if not session.history or session.history[-1].get("task_id") != number:
+    latest = next(
+        (item for item in reversed(session.history) if not item.get("checkpoint")), {}
+    )
+    if latest.get("task_id") != number or "team" not in latest:
         raise ValueError("Team report changed. Review /team last before restarting.")
-    report = session.history[-1]["team"]
+    report = latest["team"]
     team = Team(session, report["jobs"])
     if team.source != report["source"] or report["steps"][0] != team.steps[0]:
         raise ValueError("Project or model changed. Review /team last and /diff.")
-    team.initial_history = session.history[:-2]
+    # Once a summary references the interrupted report, preserve that snapshot
+    # and append the resumed result instead of overwriting numbered sources.
+    if session.history[-1] is latest:
+        team.initial_history = session.history[:-2]
     team.steps = report["steps"]
     team.previous_calls = report["calls"]
     team.previous_seconds = report["elapsed"]

@@ -1,8 +1,8 @@
-# Continuum Code 2.1.0 for macOS
+# Continuum Code 2.2.0 for macOS
 
-Type /tasks to find interrupted work in this project. Use /continue with a task number to resume from a saved checkpoint. While a working prompt shows task controls, type /pause or /cancel and press Enter. Use /rollback to inspect a task’s active writes before reversing them. Saved chat sessions are still available through /chats.
+Use /memory to inspect summary sources and /memory omitted to see missing or partial entries. Search with /memory search followed by a phrase. Open an original with /history 7 and keep a request in chat with /memory pin 7. Use /memory pins to review saved priorities and /memory unpin 7 to remove one.
 
-Recovery starts with a local model and isolated or read-only permissions. An unfinished model call may need to run again. Check the diff and test status after any interruption. Rollback checks each file and can stop on conflicts. The new task list covers work saved by this version.
+Use /compact undo to expand one summary without dropping later messages. An oversized conversation may need a fresh summary on the next request. Previous summaries have no source map. Pinned requests stay with their chat and never grant permissions. Independent agent calls use separate inputs.
 
 Close older sessions, back up your project and local session data, verify the ZIP checksum and extract the archive. From its folder run the following commands with Python 3.12 or later.
 

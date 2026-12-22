@@ -277,7 +277,9 @@ class Store:
         self.rev = row["revision"]
         return json.loads(row["history"]), json.loads(row["pending"])
 
-    def save(self, history, pending, *, title=None, task=None, step=None):
+    def save(
+        self, history, pending, *, title=None, task=None, step=None, memory_only=False
+    ):
         if not history and not pending and self.id is None:
             return
         number, rev = self.id, self.rev
@@ -315,6 +317,14 @@ class Store:
                         "Another terminal updated this session. Use /new or /resume."
                     )
                 rev += 1
+                if memory_only:
+                    # A view-only change leaves the original turns and proposal intact.
+                    # Never revive work already stale before this transition.
+                    self.db.execute(
+                        """UPDATE tasks SET revision=? WHERE project=? AND chat=?
+                           AND revision=? AND state IN ('paused','running','pending')""",
+                        (rev, self.key, number, self.rev),
+                    )
             if task is not None:
                 self.db.execute(
                     """UPDATE tasks SET chat=?,revision=?,step=coalesce(?,step),

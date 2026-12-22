@@ -468,8 +468,8 @@ def compact(history, budget):
     """Compatibility for callers that use a byte budget."""
     recent = active(history)
     if sum(len(i["content"].encode()) + 16 for i in recent) <= budget:
-        return [i.copy() for i in recent]
-    note = summarize(recent, budget, lambda text: len(text.encode()))
+        return [{"role": i["role"], "content": i["content"]} for i in recent]
+    note = summarize(history, budget, lambda text: len(text.encode()), originals=True)
     return [{"role": "user", "content": note["content"]}]
 
 

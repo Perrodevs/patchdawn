@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**2.1.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.2.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -49,7 +49,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename name`, `/pause [name]`, `/new` |
-| Context | `/context`, `/context summary`, `/compact`, `/history [number]`, `/history search text` |
+| Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
 | Agents | `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
 | Extensions | `/skills`, `/skill`, `/plugins`, `/plugin`, `/mcp` |
 | Session | `/help`, `/exit` |
@@ -86,6 +86,24 @@ reports/**/customers.txt
 Common `.gitignore` patterns also apply. Matching is conservative and case-insensitive. Negation does not re-include excluded paths. Changing exclusions leaves past chats intact. Start a fresh chat if access changes.
 
 The context meter estimates the next request. `/context` shows the current budget, reserve and latest reported input. Use `/compact` to summarize a long chat locally. Automatic compaction also retains original entries. Review the latest summary with `/context summary`, search the originals locally with `/history search text`, or open a specific entry with `/history 7`. Important details may be omitted from summaries.
+
+### Inspect and restore chat memory
+
+Open a conversation with `/chats`. Memory stays with that chat. A new chat starts empty. Continuum builds each new summary locally from the original entries and keeps their numbers stable, including after a restart.
+
+| Command | What to expect |
+|---|---|
+| `/memory` | See how many originals were omitted or shortened and which entries supplied the active summary, in summary order. |
+| `/memory sources 2` | Open the second page of sources. |
+| `/memory omitted` | List missing and partial entries, ten at a time. Add a page number to continue. |
+| `/memory search checkout` | Search original text locally. See up to ten recent matches, then use `/history 7` to open entry 7. |
+| `/memory pin 7` | Keep your own request in ordinary chat context, even if an earlier summary omitted it. |
+| `/memory pins` and `/memory unpin 7` | Check pins or remove priority. Earlier summaries and original messages stay in the chat. |
+| `/compact undo` | Expand one summary. Repeat to reach the full history. Later turns, pending changes and files stay intact. |
+
+For example, search for a product decision, inspect its original wording and pin the request by number. Only explicitly identified user requests can be pinned. Older chats may lack that metadata or a source map. Expand an old summary to inspect the originals, then use `/compact` to rebuild if the chat is long enough.
+
+A pin reserves space in the conversation. It does not grant permissions or make the model obey. Independent reviews, repair prompts and specialist agents have their own inputs. Include essential requirements in their task descriptions. If the active conversation is too large after undo, the next request can trigger another summary. If pinned text, detected constraints and the latest failure cannot fit, the request stops. Review pins, shorten the request or use a larger local context.
 
 ## Run checks
 

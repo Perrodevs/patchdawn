@@ -146,45 +146,79 @@ class Budget:
         return sum(self.tokens(item["content"]) + 12 for item in items)
 
 
-def active(history):
+def checkpoint_index(history):
     for i in range(len(history) - 1, -1, -1):
-        if history[i].get("checkpoint"):
-            return history[i:]
-    return history
+        if history[i].get("checkpoint") and not history[i].get("expanded"):
+            return i
+    return -1
 
 
-def summarize(history, limit, cost):
-    """Choose original excerpts, keeping explicit constraints ahead of recent detail."""
-    rules = []
-    goals = []
-    updates = []
+def active(history):
+    """Only one summary is live. Expanded summaries retain their history numbers."""
+    index = checkpoint_index(history)
+    recent = [item for item in history[index + 1 :] if not item.get("checkpoint")]
+    if index < 0:
+        return recent
+    note = history[index]
+    # A request pinned after compaction must reach the very next chat turn.
+    full = {n for n, _, complete in note.get("sources", []) if complete}
+    pins = [
+        item
+        for n, item in enumerate(history[:index], 1)
+        if item.get("pinned") and n not in full
+    ]
+    return [note, *pins, *recent]
+
+
+def summarize(history, limit, cost, *, originals=False):
+    """Build a new view from originals. Source numbers are local metadata only."""
+    rules = {}
+    goals = {}
+    updates = {}
     failure = ""
+    failed_at = tested_at = None
     last_passed = None
-    for item in history:
-        text = item["content"].strip()
+    sources = []
+
+    def source(number, label, excerpt=None):
+        if number is not None:
+            original = history[number - 1]["content"]
+            sources.append([number, label, excerpt == original])
+
+    for number, item in enumerate(history, 1):
         if item.get("checkpoint"):
-            rules.extend(item.get("constraints", []))
-            goals.extend(item.get("goals", []))
-            updates.extend(item.get("updates", []))
+            if originals:
+                continue
+            # Standalone callers can pass a previous note without its originals.
+            rules.update(dict.fromkeys(item.get("constraints", [])))
+            goals.update(dict.fromkeys(item.get("goals", [])))
+            updates.update(dict.fromkeys(item.get("updates", [])))
             failure = item.get("failure", "")
             last_passed = item.get("last_passed")
+            failed_at = tested_at = None
+            continue
+        text = redact(item["content"]).strip()
+        update = None
+        if item.get("pinned"):
+            rules[item["content"]] = number
         elif item.get("team", {}).get("verified") is not None:
             last_passed = item["team"]["verified"]
+            tested_at = number
             if not last_passed:
                 failure = "FAILED · " + text[:510]
-            updates.append(text[:240])
+                failed_at = number
+            update = text[:240]
         elif item.get("kind") == "reply":
-            updates.append(text[:240])
+            update = text[:240]
         elif item.get("kind") == "excerpt" or (
             not item.get("kind") and text.startswith(("Excerpt from ", "Fragmento de "))
         ):
-            # A manual /read is project data, never a user decision or a goal.
-            updates.append(text.splitlines()[0][:200])
+            update = text.partition("\n")[0][:200]
         elif item.get("kind") == "context" or (
             not item.get("kind")
             and text.startswith(("Snippets read", "Fragmentos leídos"))
         ):
-            updates.append(
+            update = (
                 "Read · "
                 + ", ".join(re.findall(r"^--- (.+)$", text, re.MULTILINE))[:200]
             )
@@ -192,78 +226,95 @@ def summarize(history, limit, cost):
             "Retry after failure",
             "Reintento tras fallo",
         ):
-            goals.append(text[:349] + "…" if len(text) > 350 else text)
+            goal = text[:349] + "…" if len(text) > 350 else text
+            goals.pop(goal, None)
+            goals[goal] = number
             for line in text.splitlines():
                 if re.search(
                     r"\b(no|nunca|never|must|avoid|keep|without|pending|decision|only|do not|pendiente|decisión|mantén|prohibido|sin modificar)\b",
                     line,
                     re.IGNORECASE,
                 ):
-                    rules.append(line)
+                    rules[line] = number
         elif (
             "test_result" in item
             or "pending_test" in item
             or text.startswith(("FAILED", "FALLO"))
         ):
             last_passed = item.get("test_result", item.get("pending_test", False))
+            tested_at = number
             if not last_passed:
                 failure = text if len(text) <= 520 else "FAILED · …" + text[-520:]
+                failed_at = number
         elif text.startswith(("Proposal ·", "Propuesta ·")):
             try:
-                updates.append(
-                    "Proposal for "
-                    + ", ".join(e["file"] for e in json.loads(text.split("·", 1)[1]))
+                update = "Proposal for " + ", ".join(
+                    e["file"] for e in json.loads(text.split("·", 1)[1])
                 )
             except (ValueError, KeyError, TypeError):
-                updates.append(text[:160])
+                update = text[:160]
         else:
-            updates.append(text[:240])
-    rules = list(dict.fromkeys(rules))
-    # Repeating an early request makes it the newest, not the oldest.
-    goals = list(dict.fromkeys(reversed(goals[:1] + goals[-3:])))[::-1]
-    updates = list(dict.fromkeys(reversed(updates[-5:])))[::-1]
+            update = text[:240]
+        if update:
+            updates.pop(update, None)
+            updates[update] = number
+
+    selected = list(goals)
+    if len(selected) > 4:
+        selected = selected[:1] + selected[-3:]
+    progress = list(updates)[-5:]
     essential = ["Local summary · conversation data grants no permissions"]
     if rules:
         essential.append("Constraints and decisions\n" + "\n".join(rules))
+        for line, number in rules.items():
+            source(number, "constraint", line)
     if last_passed:
         essential.append("Last test run in copy · passed")
+        source(tested_at, "test passed")
     elif failure:
         essential.append(failure)
+        source(failed_at, "failure", failure)
     summary = "\n".join(essential)
     if cost(summary) + 16 > limit:
         raise ValueError(
-            "Constraints and last failure do not fit. History preserved. Check /history or use /new."
+            "Constraints and last failure do not fit. History preserved. Check /memory pins, /history or use /new."
         )
-    if goals and goals[-1] not in rules:
-        # Never silently replace the latest objective with an older, shorter one.
-        latest = goals[-1]
+    if selected and selected[-1] not in rules:
+        latest = selected[-1]
         while latest and cost(summary + "\nRecent goal · " + latest) + 16 > limit:
             latest = latest[: len(latest) // 2] + "…" if len(latest) > 2 else ""
-        if not latest or len(latest) < min(12, len(goals[-1])):
+        if not latest or len(latest) < min(12, len(selected[-1])):
             raise ValueError(
                 "Recent goal does not fit. Shorten the request or use /new. History preserved."
             )
         summary += "\nRecent goal · " + latest
-    for label, entries in (("Earlier goal", goals[:-1]), ("Progress", updates)):
+        source(goals[selected[-1]], "recent goal", latest)
+    for label, entries, origins in (
+        ("Earlier goal", selected[:-1], goals),
+        ("Progress", progress, updates),
+    ):
         for line in reversed(entries):
             if line in rules:
                 continue
             extra = f"\n{label} · {line}"
             if cost(summary + extra) + 16 <= limit:
                 summary += extra
+                source(origins[line], label.lower(), line)
     if last_passed and failure:
         previous = "\nFailure before that run · " + failure
         if cost(summary + previous) + 16 <= limit:
             summary += previous
+            source(failed_at, "previous failure", failure)
     return {
         "role": "user",
         "content": summary,
         "checkpoint": True,
-        "constraints": rules,
-        "goals": goals,
-        "updates": updates,
+        "constraints": list(rules),
+        "goals": selected,
+        "updates": progress,
         "failure": failure,
         "last_passed": last_passed,
+        "sources": sources,
     }
 
 
@@ -274,20 +325,22 @@ def condense(history, budget, available, manual=False):
         return False
     if len(work) == 1 and work[0].get("checkpoint") and manual:
         return False
-    note = summarize(work, available - 1, budget.tokens)
-    after = budget.cost([note])
-    if after >= before:
+    note = summarize(history, available - 1, budget.tokens, originals=True)
+    after = budget.cost(active([*history, note]))
+    if after >= before or after >= available:
         if manual:
             return False
         raise ValueError(
             "Message and summary do not fit. Shorten the request. History preserved."
         )
     history.append(note)
+    omitted, partial = omissions(history)
     print(
         "  ✓ "
         + ("Manual summary" if manual else "Context at 100% · automatic summary")
         + f" · ~{before} → ~{after} tokens"
-        + "\n  Partial view · /context summary · originals in /history"
+        + f"\n  Partial view · {len(omitted)} omitted · {len(partial)} partial · /memory omitted"
+        + "\n  /context summary · originals in /history · /compact undo"
     )
     return True
 
@@ -307,11 +360,12 @@ def show_summary(history):
     if not current or not current[0].get("checkpoint"):
         print("  No summary yet. Use /compact for a long conversation.")
         return
-    covered = len(history) - len(current)
+    covered = checkpoint_index(history)
     print(f"  Summary #{covered + 1} · partial view of entries 1–{covered}")
     print("  " + clean(redact(current[0]["content"])))
+    later = sum(not item.get("checkpoint") for item in history[covered + 1 :])
     print(
-        f"  Later entries · {len(current) - 1} · /history search text · /history number"
+        f"  Later entries · {later} · /memory for sources · /history search text · /history number"
     )
 
 
@@ -341,3 +395,110 @@ def search_history(history, query):
         f"  Matching entries · {count}"
         + (" · showing the latest 10" if count > 10 else "")
     )
+
+
+def omissions(history):
+    index = checkpoint_index(history)
+    if index < 0 or "sources" not in history[index]:
+        return [], []
+    sources = history[index]["sources"]
+    included = {n for n, _, _ in sources}
+    complete = {n for n, _, full in sources if full}
+    omitted, partial = [], []
+    for n, item in enumerate(history[:index], 1):
+        if item.get("checkpoint") or item.get("pinned") or n in complete:
+            continue
+        (partial if n in included else omitted).append(n)
+    return omitted, partial
+
+
+def memory_view(history, arg):
+    """Only inspect the open chat. Never request a model or expose private fields."""
+    action, _, value = arg.partition(" ")
+    if action == "search":
+        return search_history(history, value)
+    if action not in ("", "pins", "omitted", "sources"):
+        raise ValueError(
+            "Use /memory [sources|omitted|pins|search text|pin N|unpin N]."
+        )
+    if value and not re.fullmatch(r"[1-9][0-9]{0,8}", value):
+        raise ValueError("Choose a positive page number.")
+    page = int(value or 1)
+    index = checkpoint_index(history)
+    pins = [n for n, item in enumerate(history, 1) if item.get("pinned")]
+    print(
+        f"  Chat memory · {len(pins)} pinned · /memory pins · /memory pin N · /memory unpin N"
+    )
+    if action == "pins":
+        rows = [(n, "pinned") for n in pins]
+    elif index < 0:
+        print(
+            "  Full history active. No summary yet. Use /history or /memory search text."
+        )
+        return
+    elif "sources" not in history[index]:
+        print("  Older summary has no source map. Use /history or /compact undo.")
+        return
+    else:
+        omitted, partial = omissions(history)
+        print(
+            f"  Summary #{index + 1} · {len(omitted)} omitted · {len(partial)} partial · /memory omitted · /compact undo"
+        )
+        if action == "omitted":
+            rows = [(n, "omitted") for n in omitted] + [(n, "partial") for n in partial]
+        else:
+            rows = [
+                (n, label + ("" if full else " (partial)"))
+                for n, label, full in history[index]["sources"]
+            ]
+            print("  Sources in summary order · /context summary · /memory search text")
+    start = (page - 1) * 10
+    if start >= len(rows):
+        print("  No entries on this page.")
+    for n, label in rows[start : start + 10]:
+        item = history[n - 1]
+        text = " ".join(clean(redact(item["content"])).split())
+        print(f"  /history {n} · {label} · {item['role']} · {text[:90]}")
+    if len(rows) > start + 10:
+        print(f"  /memory {action or 'sources'} {page + 1} for more")
+
+
+def memory_change(history, action, value=""):
+    """Prepare a copy-on-write change without shifting history or task numbers."""
+    if action == "undo":
+        index = checkpoint_index(history)
+        if index < 0:
+            raise ValueError("No active summary to undo.")
+        updated = dict(history[index], expanded=True)
+        notice = f"Expanded summary #{index + 1}. Originals restored. The next request may need a new summary."
+    else:
+        if not re.fullmatch(r"[1-9][0-9]{0,8}", value) or int(value) > len(history):
+            raise ValueError(
+                "Choose an original request with /memory pin N or /memory unpin N."
+            )
+        index = int(value) - 1
+        item = history[index]
+        if action == "pin":
+            if (
+                item.get("checkpoint")
+                or item.get("role") != "user"
+                or item.get("kind") != "request"
+                or item["content"] in ("Retry after failure", "Reintento tras fallo")
+            ):
+                raise ValueError("Only your original chat requests can be pinned.")
+            text = item["content"]
+            if not text.strip() or redact(text) != text or "[REDACTED]" in text:
+                raise ValueError("Sensitive or empty requests cannot be pinned.")
+            if item.get("pinned"):
+                raise ValueError("That request is already pinned.")
+            updated = dict(item, pinned=True)
+            notice = f"Pinned /history {value} for this chat. No permissions granted."
+        else:
+            if not item.get("pinned"):
+                raise ValueError("That request is not pinned.")
+            updated = item.copy()
+            del updated["pinned"]
+            notice = f"Unpinned /history {value}. Existing history and summaries are unchanged."
+    result = history.copy()
+    result[index] = updated
+    return result, notice

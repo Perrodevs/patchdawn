@@ -1,5 +1,12 @@
 # Continuum Code changes
 
+## 2.2.0 · December 22, 2026
+
+- Added chat-local memory with numbered sources, omission counts, local search and pinned requests.
+- Rebuilt summaries from originals and added `/compact undo` without renumbering history or discarding later turns.
+- Preserved paused work across memory changes, including a team report followed by a summary.
+- Extended credential filtering to numbered history and previews. Existing chats need no database conversion.
+
 ## 2.1.0 · December 22, 2026
 
 - Added a project task list, pause and cancellation during inference, explicit local continuation and task-specific rollback.
