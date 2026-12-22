@@ -104,6 +104,17 @@ class Store:
         self.db.execute("""CREATE TABLE IF NOT EXISTS chat_titles(
                 chat INTEGER PRIMARY KEY, project TEXT NOT NULL, title TEXT NOT NULL,
                 lookup TEXT NOT NULL, UNIQUE(project,lookup))""")
+        # Derived index only. Never migrate or rewrite the original chat JSON.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS project_decisions(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL,
+                name TEXT NOT NULL, value_key TEXT NOT NULL, topic TEXT NOT NULL,
+                choice TEXT NOT NULL, chat INTEGER, entry INTEGER,
+                UNIQUE(project,name,value_key))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS decision_scans(
+                project TEXT NOT NULL, chat INTEGER NOT NULL, revision INTEGER NOT NULL,
+                entries INTEGER NOT NULL, PRIMARY KEY(project,chat))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS decision_opt_out(
+                project TEXT PRIMARY KEY)""")
         self.db.execute("""CREATE TABLE IF NOT EXISTS tasks(
                 id INTEGER PRIMARY KEY, project TEXT NOT NULL, chat INTEGER,
                 revision INTEGER NOT NULL, prompt TEXT NOT NULL, readonly INTEGER NOT NULL,

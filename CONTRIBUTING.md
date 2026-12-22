@@ -29,4 +29,6 @@ Run `python3 -m unittest test_tasks test_team` for deterministic tests, includin
 
 ## Memory checks
 
-Run `python3 -m unittest test_memory test_context_history test_team` for offline coverage. With pexpect and a local model, run `python3 acceptance_memory.py /path/to/disposable-lab`. It seeds 402 synthetic messages and five summaries, checks an omitted random label, pins the source and restarts the CLI. A real local inference must recover that exact label. The test then expands a summary, removes the pin and checks original text and SQLite integrity.
+Run `python3 acceptance_project_memory.py /path/to/disposable-lab` with pexpect and a local model. The CLI must recover a random label from a different conversation, stop on a contradictory declaration, retain the selected label after restart and keep the original row identical. A second project must have an empty index. Record these results separately from deterministic tests using simulated inference. The chat-local trial below disables project recall so it can exercise pinning independently.
+
+Run `python3 -m unittest test_memory test_project_memory test_context_history test_team` for offline coverage. With pexpect and a local model, run `python3 acceptance_memory.py /path/to/disposable-lab`. It seeds 402 synthetic messages and five summaries, checks an omitted random label, pins the source and restarts the CLI. A real local inference must recover that exact label. The test then expands a summary, removes the pin and checks original text and SQLite integrity.

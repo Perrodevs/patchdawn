@@ -81,6 +81,8 @@ def trial(folder, binary):
         child.expect(pexpect.EOF)
 
     with start() as child:
+        # Exercise pinning alone. A separate trial checks project-wide recall.
+        assert "memory is off" in step("/memory off")
         step("/resume 1")
         assert code not in step("/context summary")
         assert "/history 2 · omitted" in step("/memory omitted")

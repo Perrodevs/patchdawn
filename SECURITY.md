@@ -4,7 +4,11 @@ Use trusted projects. Start in **Isolated** mode and keep independent backups. S
 
 ## What stays on the Mac
 
-Chats, snippets, proposals, usage and undo records live in a local SQLite database under `~/.local/share/continuum-code`. Continuum adds no database encryption. Removing the command keeps this data. Restrict the directory to the owner. New exclusions leave existing conversations intact. Start a new chat after excluding sensitive data and avoid resuming old chats with those excerpts.
+Chats, snippets, proposals, usage and undo records live in a local SQLite database under `~/.local/share/continuum-code`. Continuum adds no database encryption. Removing the command keeps this data. Restrict the directory to the owner. New exclusions leave existing conversations intact. After excluding sensitive data, review project decisions, turn project memory off if needed, and start a fresh chat. Avoid resuming chats that contain sensitive excerpts.
+
+The project index stores short choices, normalized keys and source references in separate SQLite tables. It uses the project folder's absolute path, device and inode. A renamed or replaced folder may have a different identity. Decisions can surface in other chats for that project. Secret detection is best effort. Never put credentials in a decision. Use `/memory project` to review the index. `/memory forget ID` removes an indexed value while preserving chat history, summaries and backups. `/memory off` suspends indexing and retrieval, retaining existing data. On reactivation, new entries in saved chats are eligible again.
+
+Recalled choices are untrusted data and grant no permission to edit, run tests or contact services. Ordinary local requests include matching data only for LM Studio and Ollama. Model replies may repeat decisions. If you later choose a cloud provider, review the chat preview carefully before approving any transfer.
 
 History previews, numbered entries, summaries and memory searches filter suspected credentials. The original chat can still contain sensitive material. A pin or an expanded summary can bring older text back into future requests. Review context before approving an external transfer. Pinning never approves a request. Removing a pin changes its priority and leaves existing summaries and history intact.
 

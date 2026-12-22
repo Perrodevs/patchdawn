@@ -1,4 +1,8 @@
-# Continuum Code 2.2.0 for macOS
+# Continuum Code 2.2.1 for macOS
+
+Ordinary local chats now recall relevant decisions from earlier conversations in the same project. Use /memory project to inspect sources and /memory remember database = SQLite to save a choice directly. Short English and Spanish declarations are also recognized. When related choices disagree, use /memory conflicts and /memory resolve ID to select one. Continue a paused task with the command shown in the terminal.
+
+Use /memory forget ID to remove one indexed value. Use /memory off to suspend indexing and recall. Re-enabling with /memory on includes chats written while paused. These controls preserve original conversations and their summaries. Matching is rule-based and can miss or misclassify statements. No automatic project lookup is sent to external providers. Model replies can repeat earlier choices.
 
 Use /memory to inspect summary sources and /memory omitted to see missing or partial entries. Search with /memory search followed by a phrase. Open an original with /history 7 and keep a request in chat with /memory pin 7. Use /memory pins to review saved priorities and /memory unpin 7 to remove one.
 

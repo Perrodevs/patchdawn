@@ -9,6 +9,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 
 import console_view
+import project_memory
 import usage
 from context_window import Budget, active, condense, projected, summarize
 from workspace import clean, redact
@@ -551,7 +552,7 @@ def excerpts(files, task, error, limits):
     return context, seen
 
 
-def propose(model, files, history, task, error=""):
+def propose(model, files, history, task, error="", *, decisions=()):
     if isinstance(model, str):
         model = Model(name=model)
     local = model.provider in LOCAL
@@ -566,6 +567,8 @@ def propose(model, files, history, task, error=""):
             else ""
         )
         messages = messages_for(task, history, context, error + suffix, limits)
+        if local and decisions:
+            project_memory.attach(messages, decisions, limits, task + error + suffix)
         for item in messages:
             text = redact(item["content"])
             if not local:

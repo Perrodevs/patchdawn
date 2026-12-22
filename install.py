@@ -21,6 +21,7 @@ MODULES = (
     "web_assets",
     "web_check",
     "context_window",
+    "project_memory",
     "onboarding",
     "exclusions",
     "procedures",

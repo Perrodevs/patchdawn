@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## 2.2.1 · December 22, 2026
+
+- Added local project decisions with automatic lookup in ordinary local chat, source references and explicit controls for review, removal and opt-out.
+- Added English and Spanish recognition for short decisions. Conflicting values pause related work until the user selects one.
+- Preserved original chats, pins, summaries and entry numbers. Added interruption, restart, isolation, conflict and local model checks.
+
 ## 2.2.0 · December 22, 2026
 
 - Added chat-local memory with numbered sources, omission counts, local search and pinned requests.

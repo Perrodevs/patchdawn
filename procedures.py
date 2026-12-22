@@ -151,7 +151,9 @@ def skill_command(session, arg, confirm):
         )
     readonly = not skill.edit or session.mode == "plan"
     print(f"  ◇ {action} · {'read-only' if readonly else session.mode}")
-    task = skill.prompt
+    # Distinguish generated instructions from a user's own one-line decisions,
+    # including when this prompt is replayed after an interruption.
+    task = "Skill instructions\n" + skill.prompt
     if rest:
         task += "\nUser request · " + rest
     if session.pending() and readonly:

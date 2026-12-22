@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**2.2.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.2.1 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -83,13 +83,33 @@ private-data/
 reports/**/customers.txt
 ~~~
 
-Common `.gitignore` patterns also apply. Matching is conservative and case-insensitive. Negation does not re-include excluded paths. Changing exclusions leaves past chats intact. Start a fresh chat if access changes.
+Common `.gitignore` patterns also apply. Matching is conservative and case-insensitive. Negation does not re-include excluded paths. Changing exclusions leaves past chats intact. If access changes, review `/memory project` and consider `/memory off` before starting a fresh chat.
 
 The context meter estimates the next request. `/context` shows the current budget, reserve and latest reported input. Use `/compact` to summarize a long chat locally. Automatic compaction also retains original entries. Review the latest summary with `/context summary`, search the originals locally with `/history search text`, or open a specific entry with `/history 7`. Important details may be omitted from summaries.
 
+### Carry decisions across chats in one project
+
+Project memory is on by default for ordinary local chat. Start one conversation with `Use SQLite for the database`. In a new chat in the same folder, ask `Which database should this migration use?`. Continuum looks up relevant decisions before calling the model and shows their IDs and sources. For a custom topic, use `Decision: release mascot = Otter` or the local command below.
+
+| Command | What it does |
+|---|---|
+| `/memory project` | List decisions with IDs and their first recorded chat and entry, or a manual marker. For example, open chat 4 with `/resume 4` and inspect entry 7 with `/history 7`. Append a page number for more. |
+| `/memory remember database = SQLite` | Save a short choice directly without calling a model. Use at most 60 characters for the topic and 100 for the value. |
+| `/memory recall How do I write a migration?` | Preview local matches, including possible conflicts, before the context limit is applied. |
+| `/memory conflicts` | List competing values by topic. Add a page number to continue. |
+| `/memory resolve 3` | Keep decision 3 and remove competing values for that topic from the index. |
+| `/memory forget 3` | Remove one decision from the index. The original chat remains available. |
+| `/memory off` and `/memory on` | Pause indexing and recall for this folder or re-enable them. Re-enabling covers messages written while paused. |
+
+When a new statement disagrees with a saved choice, Continuum records both and waits for your selection. A question or coding task that depends on a disputed topic pauses before inference. Review the values, resolve the conflict and use the displayed `/continue` command for a paused task. Unrelated topics stay available. Resolving or forgetting a decision preserves the original messages, so reopening a chat can still show its earlier choices. A new statement can reintroduce a choice.
+
+Indexing is local and incremental. The first lookup covers saved chats in the same project. It recognizes explicit decisions and a limited set of short statements in English and Spanish, such as `Usaremos SQLite como base de datos`. Only entries marked as user requests qualify. Questions, multiline text, assistant replies, summaries and tool output are excluded. Some older chats lack role metadata. The matcher uses words, aliases and a few related terms. It can miss paraphrases and flag compatible choices as conflicts. Use the same topic for each revision and different topics for independent choices.
+
+Ordinary local chat can receive up to four matching decisions within the remaining context budget. The CLI reports omissions. External providers, separate review and agent requests, and dedicated repair prompts receive no automatic project lookup. See [Security](SECURITY.md) for data retention and external transfers.
+
 ### Inspect and restore chat memory
 
-Open a conversation with `/chats`. Memory stays with that chat. A new chat starts empty. Continuum builds each new summary locally from the original entries and keeps their numbers stable, including after a restart.
+Open a conversation with `/chats`. Pins and summaries belong to that chat. A new chat has its own history and can recall project decisions. Continuum builds each new summary locally from the original entries and keeps their numbers stable, including after a restart.
 
 | Command | What to expect |
 |---|---|

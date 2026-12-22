@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 
 import console_view as view
+import project_memory
 import tasks
 import usage
 from context_window import (
@@ -93,7 +94,7 @@ COMMANDS = {
     "/status": "Show the project, model and pending changes",
     "/context": "Show usage and reserve · /context summary",
     "/compact": "Summarize locally · /compact undo to expand",
-    "/memory": "Trace sources, search, inspect omissions or pin a request",
+    "/memory": "Project decisions, conflicts, chat sources, search and pins",
     "/permissions": "Change editing permissions · /workspace",
     "/files": "List available files",
     "/read": "Include a file in chat · /read path [line]",
@@ -861,6 +862,21 @@ class Session:
         error = ""
         if not repair:
             self.verified = None
+        decisions = []
+        if not repair and self.model.provider in LOCAL:
+            decisions, disputed = project_memory.lookup(self.store, task)
+            if disputed:
+                # Keep the new statement as evidence. No inference or file work
+                # until the user chooses which value to retain.
+                self.log("user", task, kind="request")
+                self.log(
+                    "assistant",
+                    "Conflicting project decisions. Use /memory conflicts and /memory resolve ID.",
+                    kind="reply",
+                )
+                self.save(step="reply")
+                project_memory.command(self.store, "conflicts", "")
+                return
         approved = bool(repair)
         started = time.monotonic()
         attempts = self.verified["runs"] if repair else 3
@@ -902,6 +918,7 @@ class Session:
                     [] if repair else self.history,
                     instruction,
                     error,
+                    **({"decisions": decisions} if decisions else {}),
                 )
             except PermissionError:
                 self.model = preferred_model()
@@ -1170,7 +1187,7 @@ class Session:
         self.welcome()
         print(f"  Session {self.store.id} · {len(self.history)} entries · /history")
         if any(item.get("checkpoint") or item.get("pinned") for item in self.history):
-            print("  /memory · sources, omissions and pinned requests")
+            print("  /memory · project decisions, sources, omissions and pins")
         if title := self.store.title():
             print("  Name ·", clean(title))
         for item in reversed(self.history):
@@ -1238,7 +1255,11 @@ class Session:
             )
         elif cmd == "/memory":
             action, _, value = arg.partition(" ")
-            if action in ("pin", "unpin"):
+            if not action:
+                print("  " + project_memory.HELP)
+            if action in project_memory.ACTIONS:
+                project_memory.command(self.store, action, value.strip())
+            elif action in ("pin", "unpin"):
                 history, notice = memory_change(self.history, action, value)
                 self.save_memory(history)
                 print("  " + notice)
