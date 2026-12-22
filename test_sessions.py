@@ -211,3 +211,105 @@ class Sessions(unittest.TestCase):
         self.assertIn("total 15", self.cmd("/status"))
         self.assertIn("Nombre dos", self.cmd("/status"))
         self.assertIn("Reparar suma", self.cmd("/history 1"))
+
+    def test_chats_simple_lookup_is_local_only(self):
+        self.assertIn("Sin sesiones", self.cmd("/chats"))
+        self.edit()
+        self.cmd("/pause Tienda")
+        self.s.log("user", "Otro mensaje")
+        self.s.save()
+        before = self.s.history.copy()
+        with patch("providers.request", side_effect=AssertionError):
+            self.assertIn("› /resume 2", self.cmd("/chats"))
+            result = self.cmd("/chats SUMA")
+            self.assertIn("Tienda · Reparar suma", result)
+            self.assertIn("2 pendientes", result)
+            self.assertNotIn("Otro mensaje", result)
+            self.assertNotIn("internos", result)
+        self.assertEqual(before, self.s.history)
+
+    def test_picker_cannot_replace_pending_and_cancel_keeps_mode(self):
+        self.edit()
+        self.cmd("/pause Otra")
+        self.edit()
+        original = self.s.pending()
+        self.s.mode = "directo"
+        with (
+            patch("console_view.active", return_value=True),
+            patch("console_view.pick_chat", side_effect=[None, self.s.store.id, 1]),
+        ):
+            self.cmd("/chats")
+            self.cmd("/chats")
+            with self.assertRaisesRegex(ValueError, "/pause"):
+                self.cmd("/chats")
+        self.assertEqual(self.s.mode, "directo")
+        self.assertEqual(original, self.s.pending())
+        self.assertEqual(self.file.read_text(), "x = 1")
+
+    def test_chats_paging_filter_and_isolation(self):
+        self.edit()
+        self.cmd("/pause Tienda")
+        for index in range(23):
+            self.s.log("user", f"Página {index}", kind="request")
+            self.cmd("/pause")
+        rows = self.s.store.chat_rows
+        self.assertEqual([r.number for r in rows("página", offset=20, limit=2)], [4, 3])
+        self.assertEqual([r.number for r in rows(offset=20, limit=2)], [4, 3])
+        self.assertEqual([r.number for r in rows("suma", True)], [1])
+        self.assertEqual(rows("página", True), [])
+        other = self.root.parent / "otro"
+        other.mkdir()
+        self.assertEqual(self.open(other).store.chat_rows(), [])
+
+    def pick(self, keys, query="", height=24):
+        from contextlib import nullcontext
+
+        import console_view as view
+
+        with (
+            patch.object(view, "_active", view.Composer()),
+            patch.object(view, "keys", return_value=nullcontext(42)),
+            patch("select.select", return_value=([42], [], [])),
+            patch.object(view, "key", side_effect=keys),
+            patch(
+                "shutil.get_terminal_size", return_value=os.terminal_size((71, height))
+            ),
+        ):
+            return view.pick_chat(self.s.store, query)
+
+    def test_picker_keys_and_selection(self):
+        self.assertIsNone(self.pick(["\r", "\x1b"]))
+        self.edit()
+        self.cmd("/pause Mi pedido")
+        for index in range(14):
+            self.s.log("user", f"Página {index}", kind="request")
+            self.cmd("/pause")
+        self.assertEqual(self.pick(["\x1b[B", "\r"]), 14)
+        self.assertEqual(self.pick(["\x1b[6~", "\r"]), 5)
+        self.assertEqual(self.pick(["\x1b[6~", "\x1b[A", "\r"]), 6)
+        self.assertEqual(self.pick(["\x1b[6~", "\x1b[5~", "\r"]), 15)
+        self.assertEqual(self.pick(["\t", "\r"]), 1)
+        self.assertEqual(
+            self.pick(["\x15", "s", "u", "x", "\x7f", "m", "\r"], "Nada"), 1
+        )
+        self.assertIsNone(self.pick(["\033[200~", "m", "i", "\r", "\033[201~", "\x1b"]))
+        self.assertIsNone(self.pick(["\r", "\x04"], "Sin coincidencias"))
+        with self.assertRaisesRegex(ValueError, "/sessions"):
+            self.pick([], height=8)
+
+    def test_picker_opens_isolated_and_does_not_replay(self):
+        self.edit()
+        self.cmd("/pause Mi tienda")
+        self.s.mode = "directo"
+        with (
+            patch("console_view.active", return_value=True),
+            patch("console_view.pick_chat", return_value=1) as picker,
+            patch("providers.request", side_effect=AssertionError),
+            patch("builtins.input", side_effect=AssertionError),
+            patch.object(self.s, "welcome"),
+        ):
+            self.assertIn("Propuestas recuperadas", self.cmd("/chats tienda"))
+            picker.assert_called_once_with(self.s.store, "tienda")
+        self.assertEqual(self.s.mode, "aislado")
+        self.assertEqual(len(self.s.pending()), 2)
+        self.assertEqual(self.file.read_text(), "x = 1")

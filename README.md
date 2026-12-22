@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.10 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.11 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-  ∞  Continuum Code  (2.0.0-rc.10)
+  ∞  Continuum Code  (2.0.0-rc.11)
      ~/tienda
      qwen/qwen3.5-9b
   Permisos · aislado
@@ -16,6 +16,8 @@ Un agente de programación para Terminal. Puedes pedirle que corrija un error o 
   › Escribe un mensaje o / para comandos
   qwen/qwen3.5-9b · tienda · aislado                   ~30% contexto
 ```
+
+[Plan de versiones](ROADMAP.md) · [Cambios](CHANGELOG.md) · [Permisos y límites](SECURITY.md)
 
 ## Instala y configura
 
@@ -93,7 +95,7 @@ La aplicación acepta tareas solo dentro del chat interactivo.
 | Controlar permisos | `/workspace`, `/permissions`, `/plan` |
 | Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
 | Revertir | `/batch`, `/batch undo`, `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
-| Continuar | `/new`, `/pause [nombre]`, `/rename nombre`, `/sessions`, `/resume [número o nombre]`, `/history [número]`, `/exit` |
+| Continuar | `/chats [texto]`, `/new`, `/pause [nombre]`, `/rename nombre`, `/sessions`, `/resume [número o nombre]`, `/history [número]`, `/exit` |
 | Coordinar una corrección | `/team` para un archivo, `/team pair` para dos y `/team last` para recuperar el informe. |
 | Editar en paralelo | `/parallel` abre una guía para dos tareas locales. |
 | Segunda opinión | `/review`, `/review archivo` |
@@ -105,6 +107,8 @@ La aplicación acepta tareas solo dentro del chat interactivo.
 Al reanudar una sesión con propuestas pendientes, estas se mantienen aisladas. Los permisos de escritura directa y los proveedores externos no se reactivan automáticamente.
 
 ## Pausar una conversación y volver a ella
+
+Abre `/chats` para elegir entre las conversaciones de la carpeta, de la más reciente a la más antigua. Escribe para filtrar por nombre o solicitud, o entra con `/chats carrito`. Usa ↑ y ↓ para moverte, Av Pág y Re Pág para saltar páginas, Tab para alternar los pendientes, Ctrl+U para limpiar la búsqueda, Enter para volver y Esc para salir sin cambiar nada. En modo simple se muestra una lista con el comando para retomar cada chat.
 
 Al terminar un turno, escribe `/pause Carrito`. Continuum guarda el historial y las propuestas pendientes en esta Mac, deja los originales como están y abre una conversación aislada en la misma carpeta. Puedes usar `/pause` sin nombre. Para interrumpir una consulta en curso, cancela primero con Esc o Ctrl+C y revisa `/diff`.
 

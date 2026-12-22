@@ -7,6 +7,7 @@ import sqlite3
 import time
 import unicodedata
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from workspace import SECRET, clean, read, redact, validate, write
@@ -40,6 +41,21 @@ def session_title(text):
     if not title or title.isdecimal():
         raise ValueError("Usa /rename nombre. Los números se reservan para /resume.")
     return title
+
+
+@dataclass(frozen=True)
+class ChatSummary:
+    number: int
+    when: str
+    label: str
+    pending: int
+    current: bool
+
+    @property
+    def status(self):
+        if self.pending:
+            return f"{self.pending} pendiente" + ("s" if self.pending != 1 else "")
+        return ""
 
 
 class Store:
@@ -166,21 +182,38 @@ class Store:
             raise ValueError(
                 "Usa /sessions [página], /sessions pendientes o /sessions buscar texto."
             )
+        paged = not query and arg != "pendientes"
+        rows = self.chat_rows(
+            query, arg == "pendientes", 20 * (page - 1), 21 if paged else None
+        )
+        lines = []
+        for row in rows:
+            if paged and len(lines) == 20:
+                lines.append(f"  Más conversaciones · /sessions {page + 1}")
+                break
+            marker = "›" if row.current else " "
+            suffix = " · " + row.status if row.pending else ""
+            lines.append(
+                f"{marker} /resume {row.number} · {row.when} · {row.label}{suffix}"
+            )
+        return lines or ["  Sin sesiones para esta consulta en el proyecto."]
+
+    def chat_rows(self, query="", pending=False, offset=0, limit=None):
+        """Return only visible metadata. Close the cursor before waiting for keys."""
+        query = title_key(query)
         sql = """SELECT c.id,c.updated,c.history,c.pending,t.title
                FROM chats c LEFT JOIN chat_titles t ON c.id=t.chat AND c.project=t.project
                WHERE c.project=?"""
-        if arg == "pendientes":
+        if pending:
             sql += " AND c.pending!='{}'"
         sql += " ORDER BY c.updated DESC,c.id DESC"
         args = (self.key,)
-        if not query and arg != "pendientes":
-            sql += " LIMIT 21 OFFSET ?"
-            args += (20 * (page - 1),)
-        lines = []
+        if not query and limit is not None:
+            sql += " LIMIT ? OFFSET ?"
+            args += (limit, offset)
+            offset = 0
+        results = []
         for row in self.db.execute(sql, args):
-            if len(lines) == 20 and not query and arg != "pendientes":
-                lines.append(f"  Más conversaciones · /sessions {page + 1}")
-                break
             title = row["title"] or ""
             requests = (
                 " ".join(clean(redact(m["content"])).split())
@@ -207,18 +240,15 @@ class Store:
                 label = title or next(requests, "Sin título")
             when = time.strftime("%d/%m %H:%M", time.localtime(row["updated"]))
             count = len(json.loads(row["pending"]))
-            suffix = (
-                " · 1 pendiente"
-                if count == 1
-                else f" · {count} pendientes"
-                if count
-                else ""
+            if offset:
+                offset -= 1
+                continue
+            results.append(
+                ChatSummary(row["id"], when, label[:80], count, row["id"] == self.id)
             )
-            marker = "›" if row["id"] == self.id else " "
-            lines.append(
-                f"{marker} /resume {row['id']} · {when} · {label[:80]}{suffix}"
-            )
-        return lines or ["  Sin sesiones para esta consulta en el proyecto."]
+            if limit is not None and len(results) == limit:
+                break
+        return results
 
     def load(self, number):
         row = self.db.execute(

@@ -1,5 +1,11 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.11 · 22 de diciembre de 2026
+
+- /chats abre las conversaciones del proyecto en orden de actividad. Permite buscar mientras escribes, filtrar pendientes con Tab y elegir con las flechas y Enter. Esc conserva la conversación abierta.
+- /chats texto inicia con un filtro. En modo simple muestra una lista de sesiones recuperables. Las solicitudes visibles usan las mismas exclusiones que /sessions.
+- Se incluye el plan de versiones y una prueba de teclado con sesiones sintéticas.
+
 ## 2.0.0-rc.10 · 22 de diciembre de 2026
 
 - `/pause [nombre]` conserva propuestas e historial entre turnos y abre otra conversación en modo aislado. `/rename` permite cambiar el título y `/resume` acepta un nombre o número del proyecto.

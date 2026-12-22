@@ -12,6 +12,7 @@ CONTENTS = (
     *(f"{item}.py" for item in MODULES),
     "install.py",
     "README.md",
+    "ROADMAP.md",
     "LICENSE",
     "CONTRIBUTING.md",
     "CHANGELOG.md",

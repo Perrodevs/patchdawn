@@ -367,14 +367,21 @@ def welcome(session, commands, hints=True):
     _active.resize()
     if hints and _active.bottom >= 12:
         print(paint("\n  Describe una tarea o elige un comando.\n", GRAY))
-        for name in ("/project", "/status", "/permissions", "/model", "/help"):
+        for name in (
+            "/project",
+            "/chats",
+            "/status",
+            "/permissions",
+            "/model",
+            "/help",
+        ):
             print(
                 "  "
                 + name.ljust(15)
                 + paint(fit(commands[name], _active.width - 18), GRAY)
             )
     if session.store.id is None and session.store.latest_id() is not None:
-        print(paint("  /resume        Retomar la última sesión", GRAY))
+        print(paint("  /resume        Última sesión · /chats para elegir", GRAY))
 
 
 def details(lines):
@@ -424,3 +431,116 @@ def details(lines):
                 if end >= len(part):
                     break
                 offset = end
+
+
+def chat_lines(rows, width, selected, query, pending, offset, more):
+    title = "Chats pendientes" if pending else "Chats del proyecto"
+    page = (
+        f" · {offset + 1}–{offset + len(rows)}" + ("+" if more else "") if rows else ""
+    )
+    yield paint(fit("  " + title + page, width), PURPLE)
+    yield fit("  Buscar › " + query + "▏", width)
+    if not rows:
+        yield paint(
+            fit(
+                "  Sin coincidencias" if query or pending else "  Sin chats guardados",
+                width,
+            ),
+            GRAY,
+        )
+    for i, row in enumerate(rows):
+        prefix = ("› " if selected == i else "  ") + f"#{row.number} "
+        if width >= 64:
+            prefix += row.when + "  "
+        suffix = (" · actual" if row.current else "") + (
+            " · " + row.status if row.pending else ""
+        )
+        label = fit(row.label, width - cells(prefix + suffix))
+        line = fit(prefix + label + suffix, width)
+        if selected == i:
+            line = paint(line + " " * (width - cells(line)), BLUE)
+        yield line
+    hint = "↑↓ elegir · Enter abrir · Esc salir · Tab " + (
+        "todos" if pending else "pendientes"
+    )
+    yield paint(
+        fit("  " + (hint if width >= 55 else "↑↓  Enter  Esc  Tab filtro"), width), GRAY
+    )
+
+
+def pick_chat(store, query=""):
+    """Inline, read-only picker. Only an explicit Enter returns a session ID."""
+    ui = _active
+    pending = pasting = False
+    selected = offset = 0
+    loaded = None
+    decoder = codecs.getincrementaldecoder("utf8")("replace")
+    with keys() as fd:
+        try:
+            while True:
+                ui.resize()
+                if ui.bottom < 5 or ui.width < 24:
+                    raise ValueError("Amplía la terminal o usa /sessions.")
+                size = min(10, ui.bottom - 4)
+                target = (query, pending, offset, size)
+                if loaded != target and not pasting:
+                    rows = store.chat_rows(query, pending, offset, size + 1)
+                    loaded = target
+                visible = rows[:size]
+                selected = max(0, min(selected, len(visible) - 1))
+                lines = list(
+                    chat_lines(
+                        visible,
+                        ui.width,
+                        selected,
+                        query,
+                        pending,
+                        offset,
+                        len(rows) > size,
+                    )
+                )
+                emit(
+                    "\033[?25l\r\033[J"
+                    + "\r\n".join(lines)
+                    + f"\r\033[{len(lines) - 1}A"
+                )
+                while (
+                    not select.select([fd], [], [], 0.15)[0]
+                    and ui.size == shutil.get_terminal_size()
+                ):
+                    pass
+                if ui.size != shutil.get_terminal_size():
+                    continue
+                k = key(fd, decoder)
+                if k in ("\033[200~", "\033[201~"):
+                    pasting = k == "\033[200~"
+                elif k in ("\x1b", "\x04"):
+                    return None
+                elif k and k.isprintable() and len(query) < 160:
+                    query += k
+                    selected = offset = 0
+                elif pasting:
+                    continue
+                elif k in ("\r", "\n") and visible:
+                    return visible[selected].number
+                elif k in ("\x7f", "\b", "\x15", "\t"):
+                    if k == "\t":
+                        pending = not pending
+                    else:
+                        query = "" if k == "\x15" else query[:-1]
+                    selected = offset = 0
+                elif k in ("\033[B", "\033[6~"):
+                    if selected + 1 < len(visible) and k == "\033[B":
+                        selected += 1
+                    elif len(rows) > size:
+                        offset += size
+                        selected = 0
+                elif k in ("\033[A", "\033[5~"):
+                    if selected and k == "\033[A":
+                        selected -= 1
+                    elif offset:
+                        step = min(size, offset)
+                        offset -= step
+                        selected = step - 1 if k == "\033[A" else 0
+        finally:
+            emit("\r\033[J\033[?25h")

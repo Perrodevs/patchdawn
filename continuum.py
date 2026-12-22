@@ -106,6 +106,7 @@ COMMANDS = {
     "/backups": "Ver cambios reversibles de este proyecto",
     "/pause": "Guardar pendientes y abrir otro chat · /pause [nombre]",
     "/rename": "Nombrar la sesión actual · /rename nombre",
+    "/chats": "Buscar y retomar chats de este proyecto",
     "/sessions": "Ver sesiones · pendientes · buscar texto · página",
     "/resume": "Recuperar una sesión · /resume número o nombre",
     "/history": "Historial · /history número · /history buscar texto",
@@ -1022,7 +1023,7 @@ class Session:
         readline.clear_history()
         Terminal().welcome(self)
         if self.store.id is None and self.store.latest_id() is not None:
-            print("  /resume    Retomar última sesión · /sessions para elegir")
+            print("  /resume    Retomar última sesión · /chats para elegir")
 
         if choose and self.interactive and self.store.id is None and not self.pending():
             self.choose_mode()
@@ -1353,6 +1354,13 @@ class Session:
             with self.store.exclusive():
                 self.store.save(self.history, self.pending(), title=arg)
             print(f"  Sesión {self.store.id} · {clean(self.store.title())}")
+        elif cmd == "/chats":
+            if view.active():
+                number = view.pick_chat(self.store, arg)
+                if number is not None and number != self.store.id:
+                    self.resume(str(number))
+            else:
+                view.details(self.store.session_lines("buscar " + arg if arg else ""))
         elif cmd == "/sessions":
             view.details(self.store.session_lines(arg))
         elif cmd == "/resume":
