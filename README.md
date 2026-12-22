@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.8 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.9 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-  ∞  Continuum Code  (2.0.0-rc.8)
+  ∞  Continuum Code  (2.0.0-rc.9)
      ~/tienda
      qwen/qwen3.5-9b
   Permisos · aislado
@@ -74,7 +74,7 @@ python3.14 -m venv "$HOME/.local/share/continuum-code/browser-venv"
 
 1. Abre la carpeta de una página estática de confianza. Comprueba que se detecten Chrome y el entorno con `/doctor`.
 2. Escribe `/web index.html` y revisa las pruebas detectadas. Con permiso se ejecutan hasta tres rondas, con una ventana de autorización de cinco minutos para iniciarlas. En una subcarpeta nueva que solo contiene la página propuesta y sus scripts y estilos, si las únicas pruebas del proyecto son de Python, el aviso indica que se comprobará solo el sitio. Usa `/test` para incluir las pruebas de Python. En los demás casos se ejecutan también las suites detectadas. Si cambian los scripts de pruebas o el modelo, vuelve a autorizar.
-3. El navegador usa un perfil temporal y carga HTML, CSS, JS y JSON de la copia. Comprueba recursos, errores de ejecución, Tab y el primer botón visible o clic y espacio en un canvas. En juegos con estado compatible hay pruebas específicas de obstáculos y puntuación o de espera inicial, movimiento con flecha derecha y reinicio con R. Un clic correcto por sí solo deja la jugabilidad pendiente. Una aplicación con backend, recursos remotos, imágenes externas o varias páginas puede necesitar pruebas adicionales.
+3. El navegador usa un perfil temporal y carga HTML, CSS, JS y JSON de la copia. Comprueba recursos y errores de ejecución. Cuando Chrome identifica una línea del proyecto, la reparación recibe ese fragmento. En páginas sin canvas prueba Tab y hasta tres botones visibles y habilitados, recargando entre clics. Si quedan botones por probar, indica cuántos. Para contadores sencillos con un control de incremento comprueba que el cero inicial pase a uno. En canvas prueba clic y espacio. En juegos con estado compatible hay pruebas específicas de obstáculos y puntuación o de espera inicial, movimiento con flecha derecha y reinicio con R. Si el canvas carece de una comprobación compatible y no hay errores concretos, se conserva la propuesta sin integrarla automáticamente. Revisa la interacción y el diff antes de decidir si usas la excepción manual de `/apply`. Una aplicación con backend, recursos remotos, imágenes externas o varias páginas puede necesitar pruebas adicionales.
 4. Si hay visión local compatible se contrasta una captura con el contenido y la posición de controles. La valoración puede equivocarse. Si falta visión, las pruebas funcionales continúan. Con un modelo local, si autorizas la reparación, Continuum intenta corregir la copia y repetir la prueba. Si ya hay una propuesta, todas sus rutas deben pertenecer a la página y solo se pueden corregir esas rutas pendientes. Para recuperar una creación fallida usa `/resume` con el número de sesión y luego `/web ruta/index.html`. Tras una reparación exitosa de la propuesta recuperada se pide confirmación antes de integrar. Puedes rechazarla y revisar `/diff`. En Plan solo verifica. Sin Chrome o si la prueba queda incompleta, revisa los requisitos y vuelve a intentar.
 5. En Aislado, revisa la propuesta y decide si aplicarla. Ya en disco puedes usar `/finder index.html` para mostrar el archivo sin ejecutarlo.
 
@@ -189,7 +189,7 @@ Con un modelo local, abre `/parallel` y escribe un archivo y un objetivo para ca
 2. Comprueba la vista previa conjunta y usa `/test`. Si dos reemplazos distintos tocan la misma línea, se muestran las dos alternativas y se descarta el lote completo. Ajusta los objetivos y repite la solicitud. Dos resultados idénticos se cuentan una vez.
 3. Usa `/apply` y confirma, incluso en Local. Para integrar o descartar solo un archivo, usa `/apply ruta` o `/discard ruta`. Puedes salir con `/exit` y recuperar la propuesta con `/resume`. Tras resolver todos los pendientes, usa `/undo ruta` por cada archivo que quieras revertir.
 
-Cada agente propone un reemplazo exacto sobre un archivo existente de hasta 8000 bytes. El objetivo admite 500 caracteres. El modelo debe tener espacio para la tarea. Plan y las propuestas pendientes impiden iniciar el lote. Ctrl+C interrumpe ambas consultas. Si el servidor devuelve HTTP 500, revisa `/doctor` y comprueba que el modelo esté cargado antes de reintentar. Para crear archivos o hacer una tarea de varios pasos, usa el chat normal.
+Cada agente propone un reemplazo exacto sobre un archivo existente de hasta 8000 bytes. El objetivo admite 500 caracteres. El modelo debe tener espacio para la tarea. Plan y las propuestas pendientes impiden iniciar el lote. Ctrl+C interrumpe ambas consultas. Ante un HTTP 400 local, el cliente busca indicios de falta de contexto, formato incompatible o modelo sin cargar. Muestra una sugerencia sin reproducir el cuerpo del error. Si el servidor devuelve HTTP 500, revisa `/doctor` y comprueba que el modelo esté cargado antes de reintentar. Para crear archivos o hacer una tarea de varios pasos, usa el chat normal.
 
 ## Segunda opinión con otro modelo
 

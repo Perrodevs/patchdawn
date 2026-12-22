@@ -11,7 +11,7 @@ from unittest.mock import patch
 from context_window import Budget
 from continuum import Session
 from providers import Model, propose
-from web_check import wrapper_repair
+from web_check import WebResult, wrapper_repair
 
 PAGE = "site/index.html"
 JS = "site/main.js"
@@ -54,7 +54,7 @@ class WebRetry(unittest.TestCase):
         self.s.files.update({PAGE: HTML, JS: "start();" + TAIL})
 
     def test_create_then_fill_missing_then_repair(self):
-        self.web.side_effect = [(False, ERROR), (True, "ok")]
+        self.web.side_effect = [WebResult(False, ERROR), WebResult(True, "ok")]
         with patch(
             "continuum.propose",
             side_effect=[reply(PAGE, "", HTML), reply(JS, "", "start();" + TAIL)],
@@ -78,9 +78,9 @@ class WebRetry(unittest.TestCase):
         session = self.session()
         session.resume(str(self.s.store.id))
         self.web.side_effect = [
-            (False, ERROR),
-            (False, GRID + " · choque en reposo"),
-            (True, GRID),
+            WebResult(False, ERROR),
+            WebResult(False, GRID + " · choque en reposo", "grid"),
+            WebResult(True, GRID, "grid"),
         ]
         self.ask.side_effect = ["s", "n"]
         with patch("continuum.propose", side_effect=AssertionError):
@@ -96,7 +96,7 @@ class WebRetry(unittest.TestCase):
         )
 
     def test_web_retry_is_an_edit_even_after_empty_response(self):
-        self.web.side_effect = [(False, ERROR), (True, "ok")]
+        self.web.side_effect = [WebResult(False, ERROR), WebResult(True, "ok")]
         new = reply(PAGE, "", HTML)
         new["edits"].extend(reply(JS, "", "wrong();")["edits"])
         with patch(
@@ -124,7 +124,7 @@ class WebRetry(unittest.TestCase):
 
     def test_unrelated_edit_is_blocked(self):
         self.stage()
-        self.web.return_value = (False, "bad")
+        self.web.return_value = WebResult(False, "bad")
         with (
             patch(
                 "continuum.propose",
@@ -146,7 +146,7 @@ class WebRetry(unittest.TestCase):
 
     def test_full_test_still_runs_python(self):
         self.stage()
-        self.web.return_value = (True, "ok")
+        self.web.return_value = WebResult(True, "ok")
         self.s.command("/test")
         self.test_runner.assert_called_once()
         self.assertFalse(self.s.history[-1]["test_result"])
@@ -169,8 +169,8 @@ class WebRetry(unittest.TestCase):
     def test_probe_loss_blocks_integration(self):
         self.stage()
         self.web.side_effect = [
-            (False, GRID + " · error"),
-            (True, "jugabilidad sin verificar"),
+            WebResult(False, GRID + " · error", "grid"),
+            WebResult(True, "jugabilidad sin verificar"),
         ]
         with patch("continuum.propose", return_value=reply(JS, "start", "run")):
             self.s.authorize(PAGE, runs=2, web_task=True)
@@ -178,3 +178,66 @@ class WebRetry(unittest.TestCase):
             self.s.run("repara", repair=self.s.verified["repair"])
         self.assertFalse((self.root / JS).exists())
         self.assertFalse(self.s.history[-1]["test_result"])
+
+    def test_unsupported_canvas_stays_pending_in_direct(self):
+        self.web.return_value = WebResult(None, "jugabilidad sin verificar")
+        with patch(
+            "continuum.propose", return_value=reply(PAGE, "", "<canvas></canvas>")
+        ) as model:
+            self.s.run("Crea una página")
+        model.assert_called_once()
+        self.web.assert_called_once()
+        self.ask.assert_called_once()
+        self.assertFalse((self.root / PAGE).exists())
+        self.assertFalse(self.s.history[-1]["pending_test"])
+        self.ask.return_value = "n"
+        self.s.command("/apply")
+        self.assertIn("incompletas", self.ask.call_args.args[0])
+        self.assertIn(PAGE, self.s.pending())
+
+    def test_report_text_cannot_fake_probe(self):
+        self.stage()
+        self.web.side_effect = [
+            WebResult(False, GRID + " · choque en reposo", "grid"),
+            WebResult(True, GRID),
+        ]
+        self.s.authorize(PAGE, runs=2, web_task=True)
+        self.assertFalse(self.s.check()[0])
+        passed, report = self.s.check()
+        self.assertFalse(passed)
+        self.assertIn("Se perdió", report)
+
+    def test_runtime_location_targets_middle_of_script(self):
+        self.stage()
+        self.s.files[JS] = "// old\n" * 800 + "badCall();\n" + "// last\n" * 800
+        self.web.side_effect = [
+            WebResult(False, "not defined", location=(JS, 801)),
+            WebResult(True, "ok"),
+        ]
+        self.ask.side_effect = ["s", "n"]
+        with patch(
+            "continuum.propose", return_value=reply(JS, "badCall", "render")
+        ) as model:
+            self.s.command("/web " + PAGE)
+        prompt = model.call_args.args[3]
+        self.assertIn("línea 801", prompt)
+        self.assertIn("badCall();", prompt)
+        self.assertLess(len(prompt), 2000)
+        self.assertIn("render();", self.s.files[JS])
+
+    def test_location_cannot_request_an_unrelated_file(self):
+        from web_check import repair_context
+
+        context = repair_context(
+            {JS: "hello();", "other.js": "PRIVATE"}, {JS}, "broken", ("other.js", 1)
+        )
+        self.assertNotIn("PRIVATE", context)
+
+    def test_counter_checks_the_change_not_the_label(self):
+        from web_check import stalled_counter
+
+        self.assertTrue(stalled_counter("+1", "Contador 0 +1", "Contador 0 +1"))
+        self.assertTrue(stalled_counter("Add", "Counter 0", "Counter 10"))
+        self.assertFalse(stalled_counter("+1", "Contador 0 +1", "Contador 1 +1"))
+        self.assertFalse(stalled_counter("Reiniciar", "Contador 0", "Contador 0"))
+        self.assertFalse(stalled_counter("Sumar", "Total 0", "Total 0"))

@@ -23,14 +23,47 @@ def blocked(model):
             "<button onclick='throw Error(42)'>prueba</button>",
             '<p>ok</p><script src="missing.js"></script>',
         ]:
-            passed, report = inspect_web({"index.html": src}, "index.html", model)
-            assert not passed, report
+            result = inspect_web({"index.html": src}, "index.html", model)
+            assert result.ok is False, result
         try:
             peer, _ = server.accept()
         except TimeoutError:
             return
         peer.close()
         raise AssertionError("Se alcanzó el destino externo al proyecto.")
+
+
+def interactions(model):
+    def check(html, script=""):
+        return inspect_web({"index.html": html, "main.js": script}, "index.html", model)
+
+    counter = '<h1>Contador</h1><span id="count">0</span>'
+    stalled = check(counter + "<button>+1</button>")
+    assert stalled.ok is False and "sin incremento" in stalled.report, stalled
+    good = check(
+        counter
+        + """<button onclick="document.getElementById('count').textContent=1">+1</button>"""
+    )
+    assert good.ok is True, good
+    second = check(
+        '<button>Inicio</button><button onclick="throw Error(42)">Guardar</button>'
+    )
+    assert (
+        second.ok is False and "42" in second.report and "clic 2/2" in second.report
+    ), second
+    capped = check(
+        "<button>B</button>" * 3 + '<button onclick="throw Error(42)">Cuarto</button>'
+    )
+    assert capped.ok is True and "sin probar" in capped.report, capped
+    blank = check("<canvas></canvas>")
+    assert blank.ok is None, blank
+    broken = check(
+        '<p>Web</p><script src="main.js"></script>', "\n" * 80 + "const answer = ;"
+    )
+    assert broken.ok is False and broken.location == ("main.js", 81), broken
+    print(
+        "OK · contador, segundo botón, límite de clics, canvas pendiente y ubicación JS"
+    )
 
 
 def interrupt(model):
@@ -71,5 +104,6 @@ if __name__ == "__main__":
     # No vision model is used for this synthetic browser-only test.
     local = Model("Ollama", "continuum-browser-test-unconfigured")
     blocked(local)
+    interactions(local)
     interrupt(local)
     print("OK · recursos bloqueados, error de clic, perfil temporal y cancelación")

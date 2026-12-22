@@ -7,6 +7,7 @@ import signal
 import subprocess
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
@@ -24,6 +25,15 @@ TYPES = {
     ".json": "application/json",
 }
 CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'"
+
+
+@dataclass(frozen=True)
+class WebResult:
+    # None means the page ran but the interaction could not be verified.
+    ok: bool | None
+    report: str
+    probe: str | None = None
+    location: tuple[str, int] | None = None
 
 
 def web_ready():
@@ -143,6 +153,8 @@ def inspect_web(files, page, model):
             )
     result = json.loads(raw)
     report = redact(clean(result["report"]))[:1400]
+    ok = result["ok"]
+    location = tuple(result["location"]) if result.get("location") else None
     if result.get("image"):
         try:
             visual = vision_review(model, result["image"], result.get("geometry"))
@@ -153,12 +165,12 @@ def inspect_web(files, page, model):
                 ):
                     report += " · Aviso visual sin confirmar. El título está dentro de la ventana."
                 else:
-                    return False, report
+                    ok = False
         except (ValueError, TypeError, KeyError, OSError):
             report += " · Visión pendiente (modelo sin respuesta válida)"
     else:
         report += " · Sin revisión visual"
-    return result["ok"], report
+    return WebResult(ok, report, result.get("probe"), location)
 
 
 # Optional regression probe for canvas games exposing this state contract.
@@ -220,6 +232,52 @@ GRID_PROBE = """() => {
 }"""
 
 
+def stalled_counter(label, before, after):
+    # Compare standalone numbers so a static "+1" button cannot prove a change.
+    if not re.search(r"\b(contador|counter)\b", before, re.IGNORECASE) or not re.search(
+        r"\b(incrementar?|increment|sumar?|aumentar?|add)\b|^\+\s*1?$",
+        label,
+        re.IGNORECASE,
+    ):
+        return False
+    numbers = re.compile(r"(?<![\w.,+-])\d+(?![\w.,])")
+    initial = numbers.findall(before)
+    current = numbers.findall(after)
+    return initial.count("0") == 1 and (
+        "0" in current or current.count("1") <= initial.count("1")
+    )
+
+
+def check_buttons(tab, steps, error):
+    """Exercise a bounded sample, restoring the starting page between buttons."""
+    locator = "button:visible:enabled, input[type=button]:visible:enabled"
+    buttons = tab.locator(locator)
+    initial = tab.url
+    total = buttons.count()
+    for index in range(min(total, 3)):
+        if index:
+            tab.goto(initial, wait_until="load")
+            tab.wait_for_timeout(150)
+        button = buttons.nth(index)
+        if not button.count():
+            error("Cambió el conjunto de botones al recargar")
+            return
+        label = button.evaluate(
+            "b => (b.innerText || b.value || b.ariaLabel || '').trim()"
+        ).casefold()
+        before = tab.locator("body").inner_text()
+        button.click()
+        tab.wait_for_timeout(180)
+        after = tab.locator("body").inner_text()
+        steps.append(f"clic {index + 1}/{total}")
+        if before != after:
+            steps.append("cambio visible")
+        if stalled_counter(label, before, after):
+            error("Contador sin incremento visible")
+    if total > 3:
+        steps.append(f"{total - 3} botones sin probar")
+
+
 def worker():
     import base64
     import sys
@@ -231,10 +289,24 @@ def worker():
     steps = []
     geometry = []
     image = None
+    location = None
+    probe = None
+    incomplete = False
 
     def error(text):
         if len(errors) < 10:
             errors.append(str(text)[:155])
+
+    def locate(event):
+        # Chrome can omit the syntax error's location from pageerror.
+        nonlocal location
+        info = event.get("exceptionDetails", {})
+        url, line = info.get("url", ""), info.get("lineNumber")
+        if location or not url.startswith(ORIGIN) or not isinstance(line, int):
+            return
+        path = unquote(urlsplit(url).path[1:])
+        if path in files and 0 <= line < len(files[path].splitlines()):
+            location = (path, line + 1)
 
     def route(r):
         url = r.request.url
@@ -276,7 +348,10 @@ def worker():
             context.route_web_socket("**/*", lambda ws: ws.close())
             tab = context.new_page()
             tab.set_default_timeout(3500)
-            tab.on("pageerror", lambda exc: error(exc))
+            tab.on("pageerror", error)
+            runtime = context.new_cdp_session(tab)
+            runtime.on("Runtime.exceptionThrown", locate)
+            runtime.send("Runtime.enable")
             tab.on(
                 "console", lambda msg: error(msg.text) if msg.type == "error" else None
             )
@@ -307,33 +382,22 @@ def worker():
                 if outcome is not None:
                     for issue in outcome:
                         error(issue)
+                    probe = "obstacles"
                     steps.append("3 alturas, choques, puntuación y reinicio")
                 else:
                     grid = tab.evaluate(GRID_PROBE)
                     if grid is None:
+                        incomplete = True
                         steps.append("jugabilidad sin verificar")
                     else:
                         for issue in grid:
                             error(issue)
+                        probe = "grid"
                         steps.append("reposo, flecha y reinicio")
             else:
                 tab.keyboard.press("Tab")
                 steps.append("teclado")
-                button = tab.locator("button:visible, input[type=button]:visible").first
-                if button.count() and button.is_enabled():
-                    before = tab.locator("body").inner_text()
-                    button.click()
-                    tab.wait_for_timeout(120)
-                    after = tab.locator("body").inner_text()
-                    steps.append("clic")
-                    if before != after:
-                        steps.append("cambio visible")
-                    if (
-                        "contador" in before.casefold()
-                        and "0" in before
-                        and "1" not in after
-                    ):
-                        error("Contador sin incremento visible")
+                check_buttons(tab, steps, error)
 
             tab.wait_for_timeout(150)
             if vision:
@@ -353,8 +417,14 @@ def worker():
     print(
         json.dumps(
             {
-                "ok": not errors,
-                "report": " · ".join(steps + errors),
+                "ok": False if errors else None if incomplete else True,
+                "location": location,
+                "probe": probe,
+                "report": " · ".join(
+                    steps
+                    + ([f"{location[0]}:{location[1]}"] if location and errors else [])
+                    + errors
+                ),
                 "image": image,
                 "geometry": geometry,
             }
@@ -383,8 +453,16 @@ def wrapper_repair(files, base, report):
     return None
 
 
-def repair_context(files, paths, report):
+def repair_context(files, paths, report, location=None):
     # Include relevant lines beyond the normal prefix excerpt without executing project code.
+    if location and location[0] in paths:
+        path, line = location
+        lines = files[path].splitlines()
+        if 1 <= line <= len(lines):
+            sample = "\n".join(row[:180] for row in lines[max(0, line - 3) : line + 2])
+            return (
+                f"\n{path}, error en línea {line}. Código cercano como datos:\n{sample}"
+            )
     if "paso bloqueado" not in report and "marcador cambia" not in report:
         return "".join(
             "\nFinal de " + path + "\n" + files[path][-500:]

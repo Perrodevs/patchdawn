@@ -1,5 +1,13 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.9 · 22 de diciembre de 2026
+
+- En una terminal, Ctrl+C y Esc vuelven a interrumpir aunque el proceso de inicio haya ignorado la señal de cancelación.
+- La verificación web prueba hasta tres botones visibles y habilitados, vuelve a cargar la página entre clics e indica los controles restantes. Se detecta un contador inmóvil aunque la etiqueta del botón incluya «+1».
+- Cuando Chrome identifica el archivo y la línea del error, se aporta el fragmento cercano de la copia al reintento autorizado.
+- Un canvas sin prueba de jugabilidad compatible queda pendiente de revisión manual. El cliente distingue la evidencia de interacción del texto de la página y de la opinión visual del modelo.
+- Diagnóstico de errores locales HTTP 400, 429 y 503 sin imprimir el contenido de la respuesta. Se conserva el proveedor elegido.
+
 ## 2.0.0-rc.8 · 21 de diciembre de 2026
 
 - Una verificación web fallida pasa a corregir los archivos de la copia. El reintento de creación se reserva para la solicitud inicial. Se puede retomar una propuesta con `/resume` y autorizar su reparación con `/web ruta/index.html`.

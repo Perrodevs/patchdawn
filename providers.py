@@ -59,6 +59,42 @@ def endpoint(provider):
     return dest, key
 
 
+def http_hint(provider, response):
+    # Server errors may echo the prompt, credentials or paths. Never display them.
+    if provider in LOCAL:
+        if response.status in (429, 503):
+            return "El servidor local está ocupado o no disponible. Reintenta en unos segundos."
+        if response.status == 400:
+            body = response.read(8192).decode("utf-8", errors="replace").casefold()
+            if any(
+                key in body
+                for key in (
+                    "context length",
+                    "context window",
+                    "context size",
+                    "too many tokens",
+                    "n_ctx",
+                )
+            ):
+                return "La solicitud excede el contexto local. Usa /compact o reduce la tarea."
+            if any(
+                key in body
+                for key in (
+                    "json_schema",
+                    "response_format",
+                    "grammar",
+                    "structured output",
+                )
+            ):
+                return "Revisa si el modelo admite el formato de respuesta estructurado en /model."
+            if any(
+                key in body
+                for key in ("not loaded", "model not found", "no model loaded")
+            ):
+                return "Comprueba que el modelo esté cargado con /doctor y /model."
+    return "Revisa /provider y /model."
+
+
 def request(provider, path, data=None, headers=None, *, approved_destination=None):
     chat = data and path in ("/api/chat", "/v1/chat/completions")
     if provider in LOCAL:
@@ -89,7 +125,7 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
             res = conn.getresponse()
             if res.status != 200:
                 raise ValueError(
-                    f"{provider} HTTP {res.status}. Revisa /provider y /model."
+                    f"{provider} HTTP {res.status}. {http_hint(provider, res)}"
                 )
             payload = res.read(2_000_001)
         if len(payload) > 2_000_000:

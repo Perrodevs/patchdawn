@@ -10,6 +10,7 @@ import continuum as cli
 import providers
 from context_window import Budget, active, condense, percentage
 from web_assets import missing_assets
+from web_check import WebResult
 
 
 def create(name="app/main.js", content="const x = 1;"):
@@ -133,7 +134,7 @@ class Workflows(unittest.TestCase):
             with (
                 patch("continuum.web_ready", return_value=True),
                 patch("builtins.input", return_value="s"),
-                patch("continuum.inspect_web", return_value=(True, "OK")),
+                patch("continuum.inspect_web", return_value=WebResult(True, "OK")),
             ):
                 self.s.run("crea una web")
         self.assertTrue(self.path.exists())

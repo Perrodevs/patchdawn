@@ -12,6 +12,7 @@ import usage
 from console_view import Composer
 from continuum import Session
 from providers import Model, request, vision_available
+from web_check import WebResult
 
 
 class Stability(unittest.TestCase):
@@ -202,7 +203,7 @@ class Stability(unittest.TestCase):
         def inspect(files, page, model):
             snapshots.append(files[page])
             (self.root / page).write_text('<script src="a.js"></script>updated')
-            return True, "ok"
+            return WebResult(True, "ok")
 
         with (
             patch("continuum.web_ready", return_value=True),
@@ -270,7 +271,7 @@ class Stability(unittest.TestCase):
             patch("continuum.web_ready", return_value=True),
             patch("builtins.input", return_value="s"),
             patch("continuum.test", return_value=(False, "unrelated failure")),
-            patch("continuum.inspect_web", return_value=(True, "ok")),
+            patch("continuum.inspect_web", return_value=WebResult(True, "ok")),
             patch("continuum.propose") as propose,
         ):
             self.s.command("/web index.html")
@@ -311,3 +312,74 @@ class Stability(unittest.TestCase):
             with self.assertRaises((OSError, ValueError)):
                 self.s.command("/finder ../outside.py")
         run.assert_not_called()
+
+
+class TransportDiagnostics(unittest.TestCase):
+    def test_local_diagnostics_do_not_echo_server_content(self):
+        for status, message, expected in [
+            (400, "exceeds context length", "/compact"),
+            (400, "no model loaded", "/doctor"),
+            (400, "invalid json_schema", "estructurado"),
+            (400, "unknown", "/provider"),
+            (503, "busy", "ocupado"),
+            (429, "retry", "ocupado"),
+        ]:
+            with (
+                self.subTest(status=status, message=message),
+                patch("http.client.HTTPConnection") as http,
+            ):
+                response = http.return_value.getresponse.return_value
+                response.status = status
+                response.read.return_value = (message + " PRIVATE_INPUT").encode()
+                with self.assertRaisesRegex(ValueError, expected) as exc:
+                    request("LM Studio", "/v1/models")
+                self.assertNotIn("PRIVATE_INPUT", str(exc.exception))
+                http.return_value.close.assert_called_once()
+                http.return_value.request.assert_called_once()
+                if status == 400:
+                    response.read.assert_called_once_with(8192)
+
+    def test_cloud_error_body_is_not_requested(self):
+        with patch("http.client.HTTPSConnection") as http:
+            response = http.return_value.getresponse.return_value
+            response.status = 400
+            with self.assertRaisesRegex(ValueError, "HTTP 400"):
+                request("OpenAI", "/v1/models")
+            response.read.assert_not_called()
+
+
+class TerminalInterrupt(unittest.TestCase):
+    def test_inherited_ignore_only_overridden_in_terminal(self):
+        import signal
+        from contextlib import nullcontext
+
+        import continuum
+
+        for terminal, previous in (
+            (True, signal.SIG_IGN),
+            (False, signal.SIG_IGN),
+            (True, signal.default_int_handler),
+        ):
+            with (
+                self.subTest(terminal=terminal, previous=previous),
+                patch("continuum.sys.stdin.isatty", return_value=terminal),
+                patch("continuum.sys.stdout.isatty", return_value=terminal),
+                patch("continuum.view.interactive", return_value=nullcontext()),
+                patch("continuum.launch", side_effect=KeyboardInterrupt),
+                patch("continuum.signal.getsignal", return_value=previous),
+                patch("continuum.signal.signal") as set_handler,
+                self.assertRaises(KeyboardInterrupt),
+            ):
+                try:
+                    continuum.main()
+                finally:
+                    if terminal and previous == signal.SIG_IGN:
+                        self.assertEqual(
+                            [call.args for call in set_handler.call_args_list],
+                            [
+                                (signal.SIGINT, signal.default_int_handler),
+                                (signal.SIGINT, signal.SIG_IGN),
+                            ],
+                        )
+                    else:
+                        set_handler.assert_not_called()
