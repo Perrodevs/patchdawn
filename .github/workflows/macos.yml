@@ -1,0 +1,29 @@
+name: Verificar macOS
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Instalación limpia, actualización, recuperación y retiro
+        run: |
+          sw_vers
+          python3 --version
+          node --version
+          python3 verify.py --skip-mcp
+          CONTINUUM_HOME="$(mktemp -d)" python3 -m unittest test_mcp_simulated -q
+          python3 package_macos.py
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
