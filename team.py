@@ -1,5 +1,6 @@
 """Coordinate independent local calls. Only the CLI can stage a change or run suites."""
 
+import ast
 import hashlib
 import json
 import time
@@ -50,7 +51,37 @@ def test_prompt(name, goal):
     ]
 
 
-def suggested_cases(result):
+def changed_arity(name, before, after):
+    """Check simple module-level functions only. No imports or evaluation."""
+    if not name.endswith(".py"):
+        return None
+    try:
+        left, right = ast.parse(before).body, ast.parse(after).body
+        if len(left) != len(right):
+            return None
+        changed = [(a, b) for a, b in zip(left, right) if ast.dump(a) != ast.dump(b)]
+    except (ValueError, SyntaxError, RecursionError):
+        return None
+    if len(changed) != 1:
+        return None
+    old, new = changed[0]
+    if not isinstance(old, ast.FunctionDef) or not isinstance(new, ast.FunctionDef):
+        return None
+    args = new.args
+    if (
+        old.name != new.name
+        or old.decorator_list
+        or new.decorator_list
+        or args.defaults
+        or args.vararg
+        or args.kwarg
+        or args.kwonlyargs
+    ):
+        return None
+    return len(args.posonlyargs) + len(args.args)
+
+
+def suggested_cases(result, arity=None):
     """Render data only. Never evaluate suggestions or interpolate them into tests."""
     items = result.get("cases")
     if not isinstance(items, list) or len(items) > 3:
@@ -59,7 +90,6 @@ def suggested_cases(result):
     check_sensitive(note)
     rows = []
     seen = set()
-    arity = None
     for item in items:
         if not isinstance(item, dict) or set(item) != {"args", "expected"}:
             raise ValueError("Caso incompleto.")
@@ -278,10 +308,13 @@ class Team:
             review_only=True,
             output_limit=OUTPUT_LIMIT,
         )
+        arity = changed_arity(name, self.base[name], self.proposed[name])
         try:
-            cases = suggested_cases(result)
+            cases = suggested_cases(result, arity)
         except (ValueError, RecursionError):
             cases = "Casos omitidos · respuesta inválida, repetida o sensible."
+            if arity is not None:
+                cases += f" Argumentos posicionales esperados · {arity}."
         self.record(
             f"Casos sugeridos solo a partir del objetivo · {name} · sin ejecutar\n"
             + cases
@@ -290,6 +323,10 @@ class Team:
         prompt, evidence = review_messages(
             name, goal, self.base[name], self.proposed[name]
         )
+        if arity is not None:
+            prompt[0]["content"] += (
+                f" En example usa un arreglo JSON de {arity} argumentos posicionales."
+            )
         result = self.query(
             f"Revisión · {name}",
             prompt,
@@ -299,7 +336,11 @@ class Team:
         )
         try:
             opinion = review_text(result, evidence)
-        except ValueError:
+            if arity is not None:
+                example = json.loads(result["example"])
+                if not isinstance(example, list) or len(example) != arity:
+                    raise ValueError("Ejemplo incompatible.")
+        except (ValueError, RecursionError):
             self.record(f"Revisión incompleta · respuesta inválida o sensible · {name}")
         else:
             self.record(f"Opinión del revisor · {name}\n" + opinion)

@@ -6,6 +6,8 @@ Las pruebas ejecutan código del proyecto en una copia temporal con límites de 
 
 Las conversaciones, fragmentos, propuestas y copias para deshacer se guardan en SQLite bajo `~/.local/share/continuum-code`, sin cifrado propio. La desinstalación los conserva. El historial puede contener texto anterior a una regla de exclusión. Después de excluir contenido sensible inicia `/new` y evita reanudar sesiones que lo incluyan. Las reglas no borran el historial.
 
+Las consultas `/context resumen` y `/history buscar texto` aplican el filtro de posibles secretos a su salida. La búsqueda solo examina el contenido de las entradas originales de la sesión en memoria. Abrir una entrada con `/history número` muestra el original, que puede contener datos sensibles. Evita compartir la pantalla en ese caso.
+
 El cliente contacta los servidores locales por la interfaz de bucle local. Verifica qué servicio escucha en ese puerto y cómo procesa el modelo tus datos. Los servicios externos son opcionales. Examina cada vista previa antes de aceptar. El filtro de credenciales es heurístico. Nunca pegues secretos, uses una URL de terceros sin verificar ni adjuntes una base de sesiones a un informe.
 
 ## Recuperación por archivo

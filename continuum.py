@@ -9,7 +9,15 @@ import sys
 import time
 from pathlib import Path
 
-from context_window import Budget, active, condense, percentage, projected
+from context_window import (
+    Budget,
+    active,
+    condense,
+    percentage,
+    projected,
+    search_history,
+    show_summary,
+)
 from exclusions import Exclusions, canonical
 from mcp_client import Client
 from mcp_commands import ACTIONS, mcp_command
@@ -62,7 +70,7 @@ COMMANDS = {
     "/doctor": "Diagnosticar el servidor, el modelo y las pruebas",
     "/project": "Cambiar de carpeta en Finder",
     "/status": "Ver proyecto, modelo y cambios pendientes",
-    "/context": "Ver contexto usado, disponible y reserva",
+    "/context": "Ver uso y reserva · /context resumen",
     "/compact": "Resumir sin borrar el historial",
     "/permissions": "Cambiar permisos de edición · /workspace",
     "/files": "Listar archivos disponibles",
@@ -80,7 +88,7 @@ COMMANDS = {
     "/backups": "Ver cambios reversibles de este proyecto",
     "/sessions": "Ver conversaciones guardadas del proyecto",
     "/resume": "Recuperar una sesión · /resume número",
-    "/history": "Consultar historial local · /history número",
+    "/history": "Historial · /history número · /history buscar texto",
     "/new": "Abrir una conversación nueva",
     "/help": "Ver comandos · Tab completa",
     "/exit": "Guardar y salir",
@@ -309,8 +317,8 @@ class Session:
     def save(self):
         self.store.save(self.history, self.pending())
 
-    def log(self, role, text):
-        self.history.append({"role": role, "content": text})
+    def log(self, role, text, **metadata):
+        self.history.append({"role": role, "content": text, **metadata})
 
     def review(self, name=""):
         items = self.pending()
@@ -416,7 +424,9 @@ class Session:
             else "  × Verificación fallida o incompleta"
         )
         self.log(
-            "assistant", ("OK" if passed else "FALLO") + " · pruebas en copia\n" + log
+            "assistant",
+            ("OK" if passed else "FALLO") + " · pruebas en copia\n" + log,
+            test_result=passed,
         )
         if self.pending():
             self.history[-1]["pending_test"] = passed
@@ -504,14 +514,17 @@ class Session:
                 if len(self.history) > previous:
                     self.save()
             self.prompt_tokens = result.get("prompt_tokens")
-            self.log("user", task if not error else "Reintento tras fallo")
+            self.log(
+                "user", task if not error else "Reintento tras fallo", kind="request"
+            )
             if result.get("context"):
                 self.log(
                     "user",
                     "Fragmentos leídos en este turno · datos\n" + result["context"],
+                    kind="context",
                 )
             print("  " + clean(result["reply"]))
-            self.log("assistant", result["reply"])
+            self.log("assistant", result["reply"], kind="reply")
             self.save()
             edits = result.get("edits")
             if edits is None:
@@ -606,7 +619,7 @@ class Session:
         self.prompt_tokens = None
         readline.clear_history()
         Terminal().welcome(self)
-        if self.store.sessions() and self.store.id is None:
+        if self.store.id is None and self.store.latest_id() is not None:
             print("  /resume    Retomar última sesión · /sessions para elegir")
 
         if self.interactive and not self.pending():
@@ -619,14 +632,14 @@ class Session:
         with self.store.exclusive():
             self.store.recover()
             self.undo = list(self.store.active())
-            sessions = self.store.sessions()
-        if not sessions and not arg:
+            number = int(arg) if arg else self.store.latest_id()
+        if number is None:
             print("  Sin sesiones anteriores.")
             return
         self.reset()
         previous = (self.store.id, self.store.rev)
         try:
-            history, items = self.store.load(int(arg) if arg else sessions[0]["id"])
+            history, items = self.store.load(number)
             rules = Exclusions(self.root)
             if any(rules.blocked(name) for name in items):
                 raise ValueError(
@@ -677,6 +690,10 @@ class Session:
             for key, text in COMMANDS.items():
                 if key.startswith(prefix):
                     print("  " + ui.ink(key.ljust(15), 117) + text)
+        elif cmd == "/context" and arg:
+            if arg != "resumen":
+                raise ValueError("Usa /context o /context resumen.")
+            show_summary(self.history)
         elif cmd in ("/context", "/compact"):
             self.context_status(True, cmd == "/compact")
         elif cmd in ("/project", "/proyecto"):
@@ -767,7 +784,7 @@ class Session:
                 raise ValueError("Sin contenido en esa línea.")
             text = f"Fragmento de {name} desde línea {number}\n" + excerpt
             print(clean(text))
-            self.log("user", text)
+            self.log("user", text, kind="excerpt")
             self.save()
         elif cmd == "/team":
             team_command(self, arg, yes, changes)
@@ -874,13 +891,16 @@ class Session:
         elif cmd == "/resume":
             self.resume(arg)
         elif cmd == "/history":
-            for i, item in enumerate(self.history, 1):
-                if not arg or str(i) == arg:
-                    print(
-                        i,
-                        item["role"],
-                        clean(item["content"]) if arg else clean(item["content"])[:120],
-                    )
+            if arg.partition(" ")[0] == "buscar":
+                search_history(self.history, arg.partition(" ")[2])
+            elif arg:
+                if not arg.isdecimal() or not 1 <= int(arg) <= len(self.history):
+                    raise ValueError("Usa /history número o /history buscar texto.")
+                item = self.history[int(arg) - 1]
+                print(int(arg), item["role"], clean(item["content"]))
+            else:
+                for i, item in enumerate(self.history, 1):
+                    print(i, item["role"], clean(item["content"][:120]))
         elif cmd == "/test":
             pending = self.pending()
             if not pending:

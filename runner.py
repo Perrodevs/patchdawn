@@ -51,16 +51,26 @@ from pathlib import Path
 
 root = Path.cwd()
 expected = {p for p in root.rglob("test*.py") if p.is_file()}
-starts = {root}
+starts = set()
+packages = set()
 for path in expected:
     folder = path.parent
     while folder != root and (folder / "__init__.py").is_file():
+        packages.add(folder)
         folder = folder.parent
     starts.add(folder)
 
 visited = set()
 empty = set()
 class Loader(unittest.TestLoader):
+    # unittest otherwise imports every package, even ones unrelated to tests.
+    # Keep discovery and load_tests hooks along the paths to candidate files.
+    def _find_test_path(self, full_path, *args, **kwargs):
+        path = Path(full_path)
+        if path.is_dir() and path not in packages:
+            return None, False
+        return super()._find_test_path(full_path, *args, **kwargs)
+
     def loadTestsFromModule(self, module, *args, **kwargs):
         source = getattr(module, "__file__", None)
         tests = super().loadTestsFromModule(module, *args, **kwargs)
@@ -78,7 +88,7 @@ for start in sorted(starts):
     try:
         suite.addTests(Loader().discover(str(start)))
     except ImportError as error:
-        print("Descubrimiento incompleto. Revisa módulos con nombres repetidos.", error)
+        print("Descubrimiento incompleto. Revisa importaciones y nombres repetidos.", error)
         sys.exit(1)
     finally:
         sys.path[:] = previous

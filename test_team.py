@@ -23,7 +23,7 @@ PLAN = {"reply": "PLAN_PRIVADO"}
 CASES = {"reply": "CASOS_PRIVADOS", "cases": [{"args": "[8, 3]", "expected": "24"}]}
 OPINION = {
     "line": "2",
-    "example": "x=8, y=3",
+    "example": "[8, 3]",
     "result": "24",
     "reply": "OPINION_PRIVADA",
 }
@@ -645,6 +645,37 @@ class TeamTests(unittest.TestCase):
         self.assertIn("Casos omitidos", self.out.getvalue())
         self.assertIn("OPINION_PRIVADA", self.out.getvalue())
         self.test.assert_not_called()
+
+    def test_wrong_argument_count_never_reaches_report(self):
+        bad = {
+            "reply": "EJEMPLO_INVALIDO",
+            "cases": [{"args": "[8]", "expected": "24"}],
+        }
+        self.ask.side_effect = [PLAN, EDIT, bad, dict(OPINION, example="[8]")]
+        self.cmd(CMD)
+        report = str(self.s.history)
+        self.assertIn("Casos omitidos", report)
+        self.assertIn("Revisión incompleta", report)
+        self.assertNotIn("EJEMPLO_INVALIDO", report)
+        self.assertNotIn("OPINION_PRIVADA", report)
+        self.assertEqual(self.test.call_count, 2)
+        self.assertEqual(self.path.read_text(), OLD)
+
+    def test_argument_check_only_on_unambiguous_plain_functions(self):
+        from team import changed_arity
+
+        extra = "def other(): return 0\n"
+        self.assertEqual(changed_arity(PATH, OLD + extra, NEW + extra), 2)
+        self.assertIsNone(
+            changed_arity(PATH, OLD + extra, NEW + extra.replace("0", "1"))
+        )
+        self.assertIsNone(changed_arity("precio.js", OLD, NEW))
+        self.assertIsNone(changed_arity(PATH, OLD, "syntax error"))
+        for args in ("x,y=3", "x,*args", "x,**kwargs", "x,*,y"):
+            self.assertIsNone(changed_arity(PATH, OLD, NEW.replace("x, y", args)))
+        self.assertIsNone(
+            changed_arity(PATH, "@decorator\n" + OLD, "@decorator\n" + NEW)
+        )
 
     def test_reject_ambiguous_or_sensitive_cases(self):
         from team import suggested_cases

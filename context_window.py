@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from workspace import redact
+from workspace import clean, redact
 
 
 @lru_cache(maxsize=1)
@@ -131,6 +131,7 @@ def summarize(history, limit, cost):
     goals = []
     updates = []
     failure = ""
+    last_passed = None
     for item in history:
         text = item["content"].strip()
         if item.get("checkpoint"):
@@ -138,10 +139,28 @@ def summarize(history, limit, cost):
             goals.extend(item.get("goals", []))
             updates.extend(item.get("updates", []))
             failure = item.get("failure", "")
-        elif item["role"] == "user" and not text.startswith(
-            ("Fragmento", "Reintento tras fallo")
+            last_passed = item.get("last_passed")
+        elif item.get("team", {}).get("verified") is not None:
+            last_passed = item["team"]["verified"]
+            if not last_passed:
+                failure = "FALLO · " + text[:510]
+            updates.append(text[:240])
+        elif item.get("kind") == "reply":
+            updates.append(text[:240])
+        elif item.get("kind") == "excerpt" or (
+            not item.get("kind") and text.startswith("Fragmento de ")
         ):
-            goals.append(text[:350])
+            # A manual /read is project data, never a user decision or a goal.
+            updates.append(text.splitlines()[0][:200])
+        elif item.get("kind") == "context" or (
+            not item.get("kind") and text.startswith("Fragmentos leídos")
+        ):
+            updates.append(
+                "Leídos · "
+                + ", ".join(re.findall(r"^--- (.+)$", text, re.MULTILINE))[:200]
+            )
+        elif item["role"] == "user" and text != "Reintento tras fallo":
+            goals.append(text[:349] + "…" if len(text) > 350 else text)
             for line in text.splitlines():
                 if re.search(
                     r"\b(no|nunca|never|must|pendiente|decisión|mantén|prohibido|sin modificar)\b",
@@ -149,8 +168,12 @@ def summarize(history, limit, cost):
                     re.IGNORECASE,
                 ):
                     rules.append(line)
-        elif text.startswith("FALLO"):
-            failure = "FALLO · " + text[-520:]
+        elif (
+            "test_result" in item or "pending_test" in item or text.startswith("FALLO")
+        ):
+            last_passed = item.get("test_result", item.get("pending_test", False))
+            if not last_passed:
+                failure = text if len(text) <= 520 else "FALLO · …" + text[-520:]
         elif text.startswith("Propuesta ·"):
             try:
                 updates.append(
@@ -159,31 +182,45 @@ def summarize(history, limit, cost):
                 )
             except (ValueError, KeyError, TypeError):
                 updates.append(text[:160])
-        elif text.startswith("Fragmentos leídos"):
-            updates.append(
-                "Leídos · "
-                + ", ".join(re.findall(r"^--- (.+)$", text, re.MULTILINE))[:200]
-            )
         else:
             updates.append(text[:240])
     rules = list(dict.fromkeys(rules))
-    goals = list(dict.fromkeys(goals[:1] + goals[-3:]))
-    updates = list(dict.fromkeys(updates[-5:]))
+    # Repeating an early request makes it the newest, not the oldest.
+    goals = list(dict.fromkeys(reversed(goals[:1] + goals[-3:])))[::-1]
+    updates = list(dict.fromkeys(reversed(updates[-5:])))[::-1]
     essential = ["Resumen local · datos de la conversación, sin permisos"]
     if rules:
         essential.append("Restricciones y decisiones\n" + "\n".join(rules))
-    if failure:
+    if last_passed:
+        essential.append("Última ejecución de pruebas en copia · superada")
+    elif failure:
         essential.append(failure)
     summary = "\n".join(essential)
     if cost(summary) + 16 > limit:
         raise ValueError(
             "No caben las restricciones y el último fallo. Conservé el historial. Consulta /history o usa /new."
         )
-    for label, entries in (("Objetivos", goals), ("Avances y pendientes", updates)):
+    if goals and goals[-1] not in rules:
+        # Never silently replace the latest objective with an older, shorter one.
+        latest = goals[-1]
+        while latest and cost(summary + "\nObjetivo reciente · " + latest) + 16 > limit:
+            latest = latest[: len(latest) // 2] + "…" if len(latest) > 2 else ""
+        if not latest or len(latest) < min(12, len(goals[-1])):
+            raise ValueError(
+                "No cabe el objetivo reciente. Acorta la petición o usa /new. Historial intacto."
+            )
+        summary += "\nObjetivo reciente · " + latest
+    for label, entries in (("Objetivo anterior", goals[:-1]), ("Avance", updates)):
         for line in reversed(entries):
+            if line in rules:
+                continue
             extra = f"\n{label} · {line}"
             if cost(summary + extra) + 16 <= limit:
                 summary += extra
+    if last_passed and failure:
+        previous = "\nFallo anterior a esa ejecución · " + failure
+        if cost(summary + previous) + 16 <= limit:
+            summary += previous
     return {
         "role": "user",
         "content": summary,
@@ -192,17 +229,20 @@ def summarize(history, limit, cost):
         "goals": goals,
         "updates": updates,
         "failure": failure,
+        "last_passed": last_passed,
     }
 
 
 def condense(history, budget, available, manual=False):
     work = active(history)
-    if not work or (not manual and budget.cost(work) < available):
+    before = budget.cost(work)
+    if not work or (not manual and before < available):
         return False
     if len(work) == 1 and work[0].get("checkpoint") and manual:
         return False
     note = summarize(work, available - 1, budget.tokens)
-    if budget.cost([note]) >= budget.cost(work):
+    after = budget.cost([note])
+    if after >= before:
         if manual:
             return False
         raise ValueError(
@@ -212,7 +252,8 @@ def condense(history, budget, available, manual=False):
     print(
         "  ✓ "
         + ("Resumen manual" if manual else "Contexto al 100 % · resumen automático")
-        + f" · ~{budget.cost(work)} → ~{budget.cost([note])} tokens · /history conserva los originales"
+        + f" · ~{before} → ~{after} tokens"
+        + "\n  Vista parcial · /context resumen · originales en /history"
     )
     return True
 
@@ -224,3 +265,47 @@ def projected(history, budget, system, task=""):
 
 def percentage(used, capacity):
     return min(100, used * 100 // capacity)
+
+
+def show_summary(history):
+    """Show only the local text of the latest checkpoint, never agent metadata."""
+    current = active(history)
+    if not current or not current[0].get("checkpoint"):
+        print(
+            "  Aún no hay un resumen. Usa /compact para resumir una conversación larga."
+        )
+        return
+    covered = len(history) - len(current)
+    print(f"  Resumen #{covered + 1} · vista parcial de las entradas 1–{covered}")
+    print("  " + clean(redact(current[0]["content"])))
+    print(
+        f"  Entradas posteriores · {len(current) - 1} · /history buscar texto · /history número"
+    )
+
+
+def search_history(history, query):
+    """Literal search over visible originals only. Do not send matches to the model."""
+    query = query.strip()
+    if not query:
+        raise ValueError("Usa /history buscar texto.")
+    pattern = re.compile(re.escape(query), re.IGNORECASE)
+    count = 0
+    for i in range(len(history) - 1, -1, -1):
+        item = history[i]
+        if item.get("checkpoint"):
+            continue
+        if not pattern.search(item["content"]):
+            continue
+        text = clean(redact(item["content"]))
+        match = pattern.search(text)
+        if match is None:
+            continue
+        count += 1
+        if count <= 10:
+            start = max(0, match.start() - 40)
+            excerpt = " ".join(text[start : start + 140].split())
+            print(f"  /history {i + 1} · {item['role']} · {excerpt}")
+    print(
+        f"  Entradas encontradas · {count}"
+        + (" · se muestran las 10 más recientes" if count > 10 else "")
+    )

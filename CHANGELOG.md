@@ -1,5 +1,12 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.6 · 21 de diciembre de 2026
+
+- `/context resumen` muestra el último resumen local y qué entradas abarca. `/history buscar texto` encuentra los mensajes originales de la sesión y permite abrirlos por número.
+- Al compactar se da prioridad al objetivo reciente y al estado de la última ejecución registrada. Las lecturas manuales nuevas se resumen por ruta y línea. El inicio y `/resume` consultan el identificador más reciente sin cargar las últimas veinte conversaciones.
+- La búsqueda de pruebas de Python evita importar automáticamente paquetes ajenos a las rutas con archivos `test*.py`. Se corrigió un fallo de descubrimiento reproducido en una copia de pip.
+- Para funciones sencillas de Python, `/team` comprueba localmente la cantidad de argumentos de los ejemplos y omite los incompatibles. Esta comprobación no ejecuta el código ni valida el resultado esperado.
+
 ## 2.0.0-rc.5 · 21 de diciembre de 2026
 
 - Se corrigió un falso positivo en Python. Una prueba que pasaba en la raíz podía ocultar fallos en subcarpetas sin `__init__.py`. El permiso muestra cuántos archivos `test*.py` incluye la copia. El cliente avisa si el descubrimiento queda incompleto o se omiten todos los casos.

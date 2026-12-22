@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.5 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.6 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.5
+∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.6
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -94,6 +94,8 @@ La recuperación conserva las propuestas guardadas y el historial local. Una con
 
 Antes de autorizar la ejecución, revisa cuántos archivos `test*.py` detectó Continuum en la copia. El número de archivos puede ser distinto al de pruebas. `/test` y `/team` buscan casos de `unittest` también en carpetas sin `__init__.py`. Si reanudas una propuesta de equipo de rc.4 o anterior, usa `/test` antes de integrarla.
 
+La búsqueda solo recorre automáticamente paquetes de Python que conducen a un archivo candidato. Si tu proyecto define pruebas solo en `__init__.py` fuera de esas rutas, crea un módulo `test*.py` para exponerlas. Las pruebas pueden importar otras dependencias.
+
 Si aparece «Descubrimiento incompleto», revisa las rutas indicadas. Evita nombres de módulo repetidos entre carpetas sin paquete. Los archivos vacíos o con solo funciones de pytest no aportan casos de `unittest`. Si falta un archivo previsto, alguno no aporta casos o se omiten todas las pruebas, la comprobación no se da por buena. Los archivos excluidos del análisis quedan fuera de la copia.
 
 ## Skills · Habilidades reutilizables
@@ -131,6 +133,8 @@ Por cada archivo se admite un único reemplazo en texto existente de hasta 8000 
 **Incluye casos límite.** Si pides aplicar un descuento del 10 %, aclara qué se redondea. Con 1001 pesos, redondear el descuento y restarlo da 901. Redondear hacia abajo el importe final da 900. Una prueba que use solo 1000 pesos acepta ambas fórmulas. Incluye el caso que las distingue en las pruebas de tu proyecto. El plan y los casos sugeridos por el modelo pueden equivocarse.
 
 En el informe, cada ejemplo sugerido muestra sus argumentos y el resultado esperado. Son propuestas del modelo que pueden contener errores. Continuum descarta grupos con formato inválido o entradas repetidas. Solo las pruebas existentes que autorices cuentan para la verificación.
+
+Cuando la propuesta cambia una sola función de Python de nivel superior con argumentos posicionales fijos, Continuum compara la cantidad de argumentos de los ejemplos con la definición propuesta. Omite grupos incompatibles y marca como incompleta una revisión con un ejemplo inválido. Hay casos sin esta comprobación, como funciones decoradas, argumentos opcionales, métodos y otros lenguajes. Los tipos y resultados siguen requiriendo revisión.
 
 ### Dos archivos con pruebas conjuntas
 
@@ -241,6 +245,16 @@ Para conectar tu propio servidor de confianza, usa `/mcp connect` y elige el arc
 ## Contexto y archivos
 
 El porcentaje aproxima la entrada útil para el siguiente turno. Incluye instrucciones, fragmentos previstos e historial activo. Se reserva espacio para la respuesta. `/context` muestra el desglose y, si el proveedor lo indica, el consumo de la última solicitud. Al alcanzar el 100 % de entrada, el cliente extrae un resumen local y mantiene los mensajes originales en `/history`. Puede omitir detalles. Si no caben las restricciones detectadas, se detiene el envío.
+
+Para retomar una conversación larga, usa `/resume` y revisa lo que se conservó.
+
+| Comando | Qué muestra |
+| --- | --- |
+| `/context resumen` | El último resumen, el intervalo de entradas que abarca y cuántas llegaron después. |
+| `/history buscar descuento` | Hasta diez coincidencias recientes en los originales de esta sesión. Busca texto literal sin distinguir mayúsculas y omite resúmenes y metadatos. |
+| `/history 7` | El contenido local de la entrada 7. También puedes abrir resúmenes anteriores por número. |
+
+Estas consultas no mandan resultados al modelo ni agregan mensajes al chat. Un resumen es parcial. Prioriza las restricciones detectadas y el objetivo reciente, que puede quedar recortado. Si falta un detalle importante, repítelo al formular la siguiente tarea. El estado de pruebas del resumen es histórico. Repite `/test` para verificar la copia actual.
 
 En LM Studio se intenta detectar la ventana de contexto cargada. Si se desconoce se suponen 8192 tokens. El contador usa las reglas del tokenizador de Qwen3.5-9B si están instaladas en la ruta compatible. En otros casos estima de forma conservadora por bytes. Consulta la [comparación de clientes](INVESTIGACION.md).
 

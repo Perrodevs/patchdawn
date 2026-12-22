@@ -39,6 +39,19 @@ class DiscoveryTests(unittest.TestCase):
         self.assertTrue(passed, log)
         self.assertIn("Ran 4 tests", log)
 
+    def test_do_not_import_packages_outside_test_paths(self):
+        for name in ("test_root.py", "tests/test_nested.py", "ventas/test_total.py"):
+            with self.subTest(name=name):
+                files = {
+                    name: PASS,
+                    "ventas/__init__.py": "",
+                    "ventas/no_usado/__init__.py": "raise ImportError('ajeno')",
+                    "otro/__init__.py": "raise ImportError('ajeno')",
+                }
+                passed, log = test(files)
+                self.assertTrue(passed, log)
+                self.assertIn("Ran 1 test", log)
+
     def test_same_module_in_two_non_packages_cannot_shadow(self):
         passed, log = test({"uno/test_total.py": PASS, "dos/test_total.py": FAIL})
         self.assertFalse(passed)

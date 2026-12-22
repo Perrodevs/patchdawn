@@ -90,9 +90,17 @@ class Store:
         if not row or row["revision"] != self.rev:
             raise ValueError("Otra terminal actualizó la sesión. Revisión bloqueada.")
 
+    def latest_id(self):
+        # The picker and /resume need one identifier, not twenty full chats.
+        row = self.db.execute(
+            "SELECT id FROM chats WHERE project=? ORDER BY updated DESC, id DESC LIMIT 1",
+            (self.key,),
+        ).fetchone()
+        return row["id"] if row else None
+
     def sessions(self):
         return self.db.execute(
-            "SELECT id,updated,history,pending FROM chats WHERE project=? ORDER BY updated DESC LIMIT 20",
+            "SELECT id,updated,history,pending FROM chats WHERE project=? ORDER BY updated DESC, id DESC LIMIT 20",
             (self.key,),
         ).fetchall()
 
