@@ -1,0 +1,132 @@
+"""Responsive layout for the native editor. Every result is a bounded ANSI string."""
+
+from singularity import backdrop, ink, rgb
+from terminal_ui import LOGO, SMALL_LOGO, VERSION, fit
+
+
+def at(y, x=1):
+    return f"\033[{y};{x}H"
+
+
+def tint(text, color, mode):
+    return ink(rgb(color), mode) + text
+
+
+def header(width, height, model, percent, mode, ascii_only):
+    """Reserve a header band and center the wordmark in the terminal itself."""
+    bg = backdrop(mode)
+    wide = width >= 114 and height >= 22
+    logo = LOGO if width >= 144 and height >= 27 else SMALL_LOGO
+    if height < 19 or width < 50:
+        logo = ("C O N T I N U U M",)
+    rows = 8 if wide else (len(logo) + 4 if height >= 19 else 3)
+    if height < 12:
+        rows = 1
+    parts = [bg]
+    for y in range(rows):
+        parts.extend((at(y + 1), " " * width))
+
+    def label(y, x, text, color, limit):
+        if 0 < y <= rows and 0 < x <= width:
+            parts.extend(
+                (at(y, x), tint(fit(text, min(width - x + 1, limit)), color, mode))
+            )
+
+    if rows > 1:
+        for j, line in enumerate(logo):
+            if ascii_only or logo is LOGO:
+                line = line.translate(str.maketrans("█▄▀", "#%*"))
+            label(
+                j + 1 + (rows > 4),
+                (width - len(line)) // 2 + 1,
+                line,
+                ("e17aff", "ce82ff", "c7a0ff", "dfc6ff", "fff3ff")[j],
+                width,
+            )
+        code = (
+            "--------   C O D E   --------"
+            if ascii_only
+            else "────────   C O D E   ────────"
+        )
+        label(
+            rows if wide else (rows - 1 if rows > 3 else 2),
+            (width - len(code)) // 2 + 1,
+            code,
+            "e9caff",
+            width,
+        )
+    if wide:
+        gap = (width - len(logo[0])) // 2 - 2
+        mark = "~" if ascii_only else "∞"
+        info = [
+            f"{mark} continuum code v{VERSION}",
+            "harness   Continuum Code",
+            "model     " + str(model),
+            "provider  " + model.provider,
+            "status    IDLE",
+            f"context   ~{100 - percent}% free"
+            if percent is not None
+            else "context   unavailable",
+        ]
+        for y, item in enumerate(info, 2):
+            label(y, 3, item, "f4c4ff" if y == 2 else "bcb4dc", gap - 1)
+        box = min(gap - 1, 35)
+        left = width - box - 1
+        tl, tr, bl, br, v, hr = "++++|-" if ascii_only else "╭╮╰╯│─"
+        label(2, left, tl + hr + "[ TON 618 ]" + hr * (box - 14) + tr, "de75ff", box)
+        for y, line in enumerate(
+            [
+                "Quasar / supermassive BH",
+                "Mass ~66B solar (est.)",
+                "Redshift z ~2.2",
+                "H-beta ~10,500 km/s",
+            ],
+            3,
+        ):
+            label(y, left, v, "744599", 1)
+            label(y, left + 2, line, "c1b6d8", box - 4)
+            label(y, left + box - 1, v, "744599", 1)
+        label(7, left, bl + hr * (box - 2) + br, "744599", box)
+    else:
+        info = f"Continuum {VERSION}  IDLE  {model.provider}  {model}"
+        if width > 62:
+            info += "  |  TON 618"
+        label(rows, 2, info, "c5b5ec", width - 2)
+    return "".join(parts) + "\033[0m", rows
+
+
+def dock(ui, visible):
+    w = ui.width
+    h = ui.bottom
+    mode = ui.engine.mode
+    ascii_only = ui.options["ascii"]
+    tl, tr, bl, br, v, hr = "++++|-" if ascii_only else "╭╮╰╯│─"
+    hint = "Enter to send" if w >= 70 and not ui.text else ""
+    line = (
+        visible
+        if ui.text
+        else fit("Type a message or / for commands", w - 7 - len(hint))
+    )
+    from console_view import cells
+
+    color = "dda1ff"
+    middle = tint(v + " > ", color, mode) + tint(
+        line, "f7edff" if ui.text else "aea6c2", mode
+    )
+    middle += (
+        " " * max(0, w - 6 - cells(line) - len(hint))
+        + tint(hint, "a787c9", mode)
+        + tint(" " + v, color, mode)
+    )
+    return "".join(
+        (
+            backdrop(mode),
+            at(h + 2),
+            tint(tl + hr * (w - 2) + tr, "ae59df", mode),
+            at(h + 3),
+            middle,
+            at(h + 4),
+            tint(bl + hr * (w - 2) + br, "ae59df", mode),
+            "\033[0m",
+        )
+    )

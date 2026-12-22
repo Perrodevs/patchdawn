@@ -19,6 +19,7 @@ MODULES = (
     "terminal_ui",
     "singularity",
     "ton618",
+    "sky_ui",
     "console_view",
     "web_assets",
     "web_check",

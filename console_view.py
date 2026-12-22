@@ -15,6 +15,8 @@ import unicodedata
 from contextlib import contextmanager
 from functools import lru_cache
 
+import sky_ui
+from singularity import DEFAULTS, Engine, backdrop
 from terminal_ui import fit
 
 _active = None
@@ -156,6 +158,11 @@ class Composer:
         self.last_menu = 0
         self.session = None
         self.started = None
+        self.options = DEFAULTS.copy()
+        self.engine = Engine(self.options)
+        self.full = False
+        self.cursor = 3
+        self.compact = False
         self.decoder = codecs.getincrementaldecoder("utf8")("replace")
 
     def resize(self):
@@ -172,14 +179,52 @@ class Composer:
             return []
         return [c for c in self.commands if c.startswith(self.text)]
 
+    @property
+    def cosmic(self):
+        return (
+            self.options["ambient"]
+            and self.options["theme"] == "TON 618"
+            and self.width >= 32
+            and self.bottom >= 9
+        )
+
+    def scene(self, menu=0):
+        if not self.full or not self.cosmic:
+            return ""
+        top = self.header + 1
+        height = self.bottom - self.header - max(menu - 1, 0)
+        if height < 3:
+            return ""
+        width = min(self.width, 240)
+        rows = min(height, 86)
+        return self.engine.draw(
+            top + (height - rows) // 2, (self.width - width) // 2 + 1, width, rows
+        )
+
+    def tick(self):
+        if self.full:
+            delta = self.scene(self.last_menu)
+        elif self.mark:
+            delta = self.watermark(True)
+        else:
+            return
+        if delta:
+            emit("\033[?25l" + delta + at(self.bottom + 3, self.cursor) + "\033[?25h")
+
     def watermark(self, visible):
         """Draw only on the empty welcome screen. Never scroll chat or menu rows."""
         rows = min(12, self.width // 5, self.bottom - self.header - 3)
         mark = None
-        if visible and self.header and rows >= 4:
+        if (
+            visible
+            and self.options["ambient"]
+            and not self.options["ascii"]
+            and self.header
+            and rows >= 4
+        ):
             elapsed = time.monotonic() - self.intro
             frame = 0
-            if not os.getenv("CONTINUUM_REDUCE_MOTION") and 0.32 < elapsed < 1.76:
+            if self.engine.motion and 0.32 < elapsed < 1.76:
                 frame = round((elapsed - 0.32) * 12.5) % 18
             mark = (
                 (self.header + self.bottom - rows) // 2 + 1,
@@ -209,11 +254,18 @@ class Composer:
         self.menu %= max(len(items), 1)
         start = max(0, self.menu - count + 1)
         seq = "\033[?25l"
-        seq += self.watermark(
-            not working and not items and not self.text and not s.history
-        )
-        for i in range(max(count, self.last_menu, 1)):
+        if self.full:
+            for i in range(max(self.last_menu - count, 0)):
+                seq += at(h + 2 - self.last_menu + i) + "\033[2K"
+            seq += self.scene(count)
+        else:
+            seq += self.watermark(
+                not working and not items and not self.text and not s.history
+            )
+        for i in range(max(count, 1 if self.full else self.last_menu, 1)):
             seq += at(h + 1 - i) + "\033[2K"
+        if self.full and not count:
+            seq += at(h + 1) + backdrop(self.engine.mode) + " " * w + "\033[0m"
         self.last_menu = count
         for i, item in enumerate(items[start : start + count]):
             label = fit(item.ljust(15) + self.commands[item], w - 2)
@@ -238,30 +290,49 @@ class Composer:
                 PURPLE,
             )
         left = self.text[: self.pos]
-        if cells(left) > w - 4:
-            left = left[-(w - 5) :]
-            while cells(left) > w - 5:
+        boxed = self.cosmic and w >= 36
+        space = w - 6 if boxed else w - 2
+        if cells(left) > space:
+            left = left[-(space - 1) :]
+            while cells(left) > space - 1:
                 left = left[1:]
-            left = "…" + left
-        visible = fit(left + self.text[self.pos :], w - 2)
+            left = ("<" if self.options["ascii"] else "…") + left
+        visible = fit(left + self.text[self.pos :], space)
         bar = "› " + (
             visible if self.text else fit("Type a message or / for commands", w - 2)
         )
-        for row, line in enumerate(("", bar, ""), h + 2):
-            seq += at(row) + paint(
-                line + " " * max(0, w - cells(line)),
-                PANEL + (";38;5;249" if not self.text else ""),
-            )
+        if boxed:
+            seq += sky_ui.dock(self, visible)
+        else:
+            for row, line in enumerate(("", bar, ""), h + 2):
+                seq += at(row) + paint(
+                    line + " " * max(0, w - cells(line)),
+                    PANEL + (";38;5;249" if not self.text else ""),
+                )
         meter = f"~{self.percent}% context"
         info = fit(f"{s.model} · {s.root.name} · {s.mode}", max(0, w - len(meter) - 3))
-        seq += (
-            at(h + 5)
-            + "\033[2K"
-            + paint(info, "38;5;223")
-            + " " * max(1, w - len(meter) - cells(info))
-            + paint(fit(meter, w - 1), GRAY)
-        )
-        emit(seq + at(h + 3, 3 + cells(left)) + "\033[?25h")
+        if self.full:
+            meta = fit(f" {s.root.name}  /  {s.mode}", max(0, w - len(meter) - 2))
+            seq += (
+                at(h + 5)
+                + backdrop(self.engine.mode)
+                + sky_ui.tint(
+                    meta + " " * (w - cells(meta) - len(meter) - 1) + meter + " ",
+                    "a692ba",
+                    self.engine.mode,
+                )
+                + "\033[0m"
+            )
+        else:
+            seq += (
+                at(h + 5)
+                + "\033[2K"
+                + paint(info, "38;5;223")
+                + " " * max(1, w - len(meter) - cells(info))
+                + paint(fit(meter, w - 1), GRAY)
+            )
+        self.cursor = (5 if boxed else 3) + cells(left)
+        emit(seq + at(h + 3, self.cursor) + "\033[?25h")
 
     def edit(self, k, working=False):
         if k == "\033[200~":
@@ -341,6 +412,9 @@ class Composer:
         self.history = session.history
         self.root = session.root
         self.session = session
+        if self.full and getattr(self, "percent", None) != percent:
+            self.percent = percent
+            welcome(session, commands)
         self.percent = percent
         self.commands = commands
         self.complete = complete
@@ -356,7 +430,12 @@ class Composer:
                         [fd],
                         [],
                         [],
-                        0.08
+                        max(0.004, min(0.15, self.engine.due - time.monotonic()))
+                        if self.full
+                        and self.engine.motion
+                        and self.engine.region
+                        and self.bottom - self.header - self.last_menu >= 2
+                        else 0.08
                         if self.mark and time.monotonic() - self.intro < 1.85
                         else 0.15,
                     )[0]:
@@ -367,15 +446,8 @@ class Composer:
                                 self.intro = intro
                                 emit("\0337")
                             self.draw()
-                        elif self.mark:
-                            update = self.watermark(True)
-                            if update:
-                                emit(
-                                    "\033[?25l"
-                                    + update
-                                    + at(self.bottom + 3, 3)
-                                    + "\033[?25h"
-                                )
+                        else:
+                            self.tick()
                     while True:
                         if self.edit(key(fd, self.decoder)):
                             line = self.text.strip()
@@ -480,6 +552,23 @@ def welcome(session, commands, hints=True):
     if not active():
         return
     fresh = hints and not session.history
+    ui = _active
+    ui.size = None
+    ui.resize()
+    ui.full = fresh and ui.cosmic
+    ui.mark = None
+    ui.engine.clear()
+    if ui.full:
+        layout, ui.header = sky_ui.header(
+            ui.width,
+            ui.bottom,
+            session.model,
+            getattr(ui, "percent", None),
+            ui.engine.mode,
+            ui.options["ascii"],
+        )
+        emit("\033[H\033[2J" + layout + at(ui.header + 1))
+        return
     rows = Terminal().welcome(session, banner=fresh)
     _active.header = 0
     _active.mark = None

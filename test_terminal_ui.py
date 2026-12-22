@@ -97,6 +97,7 @@ class InteractiveWelcomeTests(unittest.TestCase):
             with self.subTest(size=(columns, lines)):
                 out = io.StringIO()
                 ui = view.Composer()
+                ui.options["theme"] = "Original"
                 session = SimpleNamespace(
                     root=Path("sample"),
                     model="demo",

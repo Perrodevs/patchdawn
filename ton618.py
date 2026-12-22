@@ -43,7 +43,7 @@ class Ton618:
                 band = (1.28 * core + 0.59 * bell(plane / (spread * 2.65))) * bell(
                     f / 3.58
                 )
-                band *= 0.69 + 0.41 * bell((f - 1.6) / 1.4) + ray
+                band *= 0.75 + 0.42 * bell((f - 1.6) / 1.4) + ray
                 if radius < 1 and abs(plane) > 0.20:
                     continue
                 if radius < 1:
@@ -53,7 +53,7 @@ class Ton618:
                     )
                 glow = 0
                 if radius >= 1:
-                    arc = 1.07 if v < 0 else 0.62
+                    arc = 1.18 if v < 0 else 0.77
                     arc *= 1 - 0.18 * math.cos(phi)
                     glow = arc * (
                         0.7 * bell((t - 0.065) / 0.12)
@@ -75,7 +75,7 @@ class Ton618:
                         if band > glow
                         else phi * 3 + edge * 38
                     )
-                    light = flux * (0.73 + 0.37 * grain) * 17.5
+                    light = flux * (0.76 + 0.35 * grain) * 17.5
                     if light > 1.45:
                         self.disk.append((n, light, phase, 1.8 / orbit**1.5, grain))
                         continue
