@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import shlex
 import sys
 import tempfile
@@ -64,6 +65,11 @@ CASES = (
 )
 
 
+def transcript(text):
+    # macOS PTYs sometimes emit CR CR LF. Preserve every line and space.
+    return re.sub(r"\r+\n", "\n", text)
+
+
 def run(folder, binary, case, mode):
     name, files, goal = case
     pair = mode in ("pair", "pair-local")
@@ -111,10 +117,10 @@ def run(folder, binary, case, mode):
             c.sendline(answer)
         assert c.expect_exact(["❯ ", "[s/N] "]) == 0, c.before
         # The trailing prompt changes from Local to Aislado on /resume.
-        body, _, prompt = c.before.rpartition("\r\n◇ ")
+        body, _, prompt = transcript(c.before).rpartition("\n◇ ")
         if mode != "legacy":
             assert prompt, c.before
-        return "".join([*chunks, body if prompt else c.before])
+        return transcript("".join([*chunks, body if prompt else c.before]))
 
     def unchanged():
         assert {
@@ -141,10 +147,10 @@ def run(folder, binary, case, mode):
             if pair:
                 assert "8/8" in out and len(examples) == 2, out
                 assert json.loads(examples[1]) == [24], out
-                assert "Resultado previsto · 5\r\n" in out, out
+                assert "Resultado previsto · 5\n" in out, out
             else:
                 assert "4/4" in out, out
-            assert f"Resultado previsto · {expected}\r\n" in out, out
+            assert f"Resultado previsto · {expected}\n" in out, out
         else:
             assert "Verificación fallida" in step("/test", ("Ejecutar", "s"))
             out = step(goal, ("Ejecutar", "s"), ("Integrar", "n"))
