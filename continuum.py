@@ -34,7 +34,7 @@ from runner import suites, test
 from storage import Store, home
 from subagents import ACTIONS as AGENT_ACTIONS
 from subagents import agents_command
-from team import apply_question, team_command
+from team import apply_question, fingerprint, latest_check, team_command
 from terminal_ui import Terminal
 from web_assets import missing_assets, normalize_links, split_page
 from workspace import (
@@ -49,7 +49,7 @@ from workspace import (
 )
 
 COMMANDS = {
-    "/team": "Coordinar plan, edición, diseño de pruebas y revisión local",
+    "/team": "Coordinar una corrección · /team pair para dos archivos",
     "/parallel": "Dos ediciones locales en paralelo con vista previa conjunta",
     "/review": "Revisar una propuesta con otro modelo · /review archivo",
     "/agents": "Revisión y diseño de pruebas con subagentes locales",
@@ -420,6 +420,8 @@ class Session:
         )
         if self.pending():
             self.history[-1]["pending_test"] = passed
+            if passed and latest_check(self.history) is not None:
+                self.history[-1]["tested_snapshot"] = fingerprint(self.files)
         self.save()
         return passed, log
 
@@ -831,8 +833,14 @@ class Session:
                 if not self.pending():
                     self.reset()
         elif cmd == "/apply":
-            if self.diff(arg) and yes(apply_question(self.history)):
-                self.apply(arg)
+            if self.diff(arg):
+                question = apply_question(self, arg)
+                if yes(question):
+                    if question != apply_question(self, arg):
+                        raise ValueError(
+                            "El proyecto cambió al confirmar. Revisa /diff y repite /test."
+                        )
+                    self.apply(arg)
         elif cmd == "/undo":
             self.revert(arg)
         elif cmd == "/backups":
@@ -874,8 +882,18 @@ class Session:
                         clean(item["content"]) if arg else clean(item["content"])[:120],
                     )
         elif cmd == "/test":
-            if not self.pending():
+            pending = self.pending()
+            if not pending:
                 self.reset()
+            elif latest_check(self.history) is not None:
+                # Re-test the current project plus the outstanding team edits.
+                base = snapshot(self.root)
+                for name, (old, _) in pending.items():
+                    validate(self.root, name, old)
+                    if base.get(name) != old:
+                        raise ValueError("El proyecto cambió. Revisa /diff.")
+                self.base = base
+                self.files = {**base, **{n: new for n, (_, new) in pending.items()}}
             runners = suites(self.files)
             if not runners:
                 print("  Sin pruebas de unittest o Node compatibles.")
@@ -939,7 +957,9 @@ def main():
         prefix = readline.get_line_buffer()[: readline.get_begidx()].strip()
         choices = COMMANDS if not prefix else ()
         if prefix == "/team":
-            choices = ["last", *s.files]
+            choices = ["last", "pair", *s.files]
+        elif prefix == "/team pair":
+            choices = s.files
         elif prefix == "/agents":
             choices = AGENT_ACTIONS
         elif prefix in ("/agents pending", "/review"):

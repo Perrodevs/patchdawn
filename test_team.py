@@ -390,3 +390,226 @@ class TeamTests(unittest.TestCase):
         self.assertIn("901 != 900", self.out.getvalue())
         self.assertIs(self.s.history[-1]["team"]["verified"], False)
         self.assertEqual((self.root / "cuenta.py").read_text(), original)
+
+    def pair(self):
+        self.other = self.root / "envio.py"
+        self.other.write_text("def envio(x):\n    return x - 5\n")
+        self.other_edit = {
+            "edits": [{"file": "envio.py", "before": "x - 5", "after": "x + 5"}]
+        }
+        self.replies = [
+            PLAN,
+            PLAN,
+            EDIT,
+            self.other_edit,
+            CASES,
+            OPINION,
+            CASES,
+            dict(OPINION, example="[24]", result="29"),
+        ]
+        self.ask.side_effect = self.replies
+        return f"/team pair {PATH} | multiplica 8 por 3 | envio.py | agrega cinco"
+
+    def test_pair_separate_prompts_and_single_verification(self):
+        self.s.mode = "directo"
+        self.cmd(self.pair())
+        self.assertEqual(self.input.call_count, 2)
+        self.assertEqual(self.ask.call_count, 8)
+        self.assertEqual(self.test.call_count, 2)
+        for i, call in enumerate(self.ask.call_args_list):
+            data = str(call.args[1])
+            if i in (0, 2, 4, 5):
+                for marker in ("envio.py", "agrega cinco", "x - 5", "x + 5"):
+                    self.assertNotIn(marker, data)
+            else:
+                for marker in (PATH, "multiplica 8 por 3", "x + y", "x * y"):
+                    self.assertNotIn(marker, data)
+            self.assertNotIn("PLAN_PRIVADO", data)
+            self.assertNotIn("PRUEBAS_PRIVADAS", data)
+        before, after = [call.args[0] for call in self.test.call_args_list]
+        self.assertEqual(before[PATH], OLD)
+        self.assertEqual(before["envio.py"], self.other.read_text())
+        self.assertEqual(after[PATH], NEW)
+        self.assertIn("x + 5", after["envio.py"])
+        self.assertEqual(self.path.read_text(), OLD)
+        self.assertEqual(self.s.pending().keys(), {PATH, "envio.py"})
+        self.assertEqual(self.s.history[-1]["team"]["paths"], [PATH, "envio.py"])
+
+    def test_pair_cancel_picker_and_refuse_send(self):
+        self.pair()
+        self.input.side_effect = [
+            PATH,
+            "cambia",
+            "",
+            PATH,
+            "cambia",
+            "envio.py",
+            "agrega",
+            "n",
+        ]
+        self.cmd("/team pair")
+        self.cmd("/team pair")
+        self.assertIn("envio.py · agrega", self.out.getvalue())
+        for mock in (self.ask, self.budget, self.test, self.models):
+            mock.assert_not_called()
+        self.assertFalse(self.s.history)
+
+    def test_pair_invalid_second_file_blocks_both(self):
+        cmd = self.pair()
+        (self.root / "enlace.py").symlink_to(self.path)
+        (self.root / ".continuumignore").write_text("envio.py")
+        for second in (
+            PATH,
+            PATH.upper(),
+            "envio.py",
+            "../otra.py",
+            "enlace.py",
+            "test_cuentas.py",
+            "no.py",
+        ):
+            with self.subTest(second=second), self.assertRaises(ValueError):
+                self.cmd(cmd.replace("envio.py", second))
+        self.input.assert_not_called()
+        self.ask.assert_not_called()
+
+    def test_pair_incomplete_edits_never_stage_a_half(self):
+        cmd = self.pair()
+        for failed in (
+            EDIT,
+            {"edits": []},
+            KeyboardInterrupt,
+            DeadlineReached,
+            OSError("offline"),
+        ):
+            self.ask.side_effect = [PLAN, PLAN, EDIT, failed]
+            self.cmd(cmd)
+            restored = self.open_session()
+            restored.command("/resume")
+            self.assertFalse(restored.pending() or self.s.pending())
+            self.assertEqual(self.path.read_text(), OLD)
+            self.assertNotIn("implementation", restored.history[-1])
+        self.test.assert_not_called()
+
+    def test_pair_lost_review_restores_complete_diff_unverified(self):
+        cmd = self.pair()
+        self.ask.side_effect = [*self.replies[:-1], KeyboardInterrupt]
+        self.cmd(cmd)
+        restored = self.open_session()
+        restored.command("/resume")
+        self.assertEqual(restored.pending().keys(), {PATH, "envio.py"})
+        self.input.return_value = "n"
+        restored.command("/apply")
+        self.assertIn("sin verificar", self.input.call_args.args[0])
+        self.test.assert_not_called()
+        (self.root / ".continuumignore").write_text("envio.py")
+        with self.assertRaisesRegex(ValueError, "excluido"):
+            restored.command("/team last")
+
+    def test_pair_conflict_on_second_path_prevents_first_write(self):
+        self.cmd(self.pair())
+        self.other.write_text("# otro editor")
+        with self.assertRaisesRegex(ValueError, "Conflicto"):
+            self.cmd("/apply")
+        self.assertEqual(self.path.read_text(), OLD)
+        self.assertEqual(self.other.read_text(), "# otro editor")
+        self.assertFalse(self.s.store.active())
+
+    def test_pair_partial_apply_warns_then_remaining_restores_tested_tree(self):
+        self.cmd(self.pair())
+        self.cmd("/apply " + PATH)
+        self.assertIn("parcial", self.input.call_args.args[0])
+        restored = self.open_session()
+        restored.command("/resume")
+        self.assertEqual(restored.pending().keys(), {"envio.py"})
+        restored.command("/apply")
+        self.assertEqual(self.input.call_args.args[0], "¿Aplicar al original? [s/N] ")
+        self.assertEqual(self.path.read_text(), NEW)
+        self.assertIn("x + 5", self.other.read_text())
+        restored.command("/undo envio.py")
+        restored.command("/undo " + PATH)
+        self.assertEqual(self.path.read_text(), OLD)
+        self.assertIn("x - 5", self.other.read_text())
+
+    def test_pair_discard_invalidates_result_and_retest_refreshes_project(self):
+        self.cmd(self.pair())
+        self.cmd("/discard envio.py")
+        self.input.return_value = "n"
+        self.cmd("/apply")
+        self.assertIn("Repite /test", self.input.call_args.args[0])
+        self.tests.write_text("# segunda versión")
+        self.input.side_effect = ["s", "n"]
+        with patch("continuum.test", return_value=(True, "")) as runner:
+            self.cmd("/test")
+        self.assertEqual(runner.call_args.args[0][self.tests.name], "# segunda versión")
+        self.assertEqual(runner.call_args.args[0]["envio.py"], self.other.read_text())
+        self.cmd("/apply")
+        self.assertEqual(self.input.call_args.args[0], "¿Aplicar al original? [s/N] ")
+
+    def test_stale_test_after_resume_and_change_during_confirmation(self):
+        self.cmd(CMD)
+
+        def change(question):
+            self.tests.write_text("# edición nueva")
+            return "s"
+
+        self.input.side_effect = change
+        with self.assertRaisesRegex(ValueError, "cambió"):
+            self.cmd("/apply")
+        self.assertEqual(self.path.read_text(), OLD)
+        self.input.side_effect = None
+        self.input.return_value = "n"
+        restored = self.open_session()
+        restored.command("/resume")
+        restored.command("/apply")
+        self.assertIn("Repite /test", self.input.call_args.args[0])
+
+    def test_previous_report_without_fingerprint_remains_readable(self):
+        self.cmd(CMD)
+        report = self.s.history[-1]["team"]
+        report["path"] = report.pop("paths")[0]
+        report.pop("snapshot")
+        self.s.save()
+        restored = self.open_session()
+        restored.command("/resume")
+        restored.command("/team last")
+        self.assertIn("4/4 consultas", self.out.getvalue())
+        self.input.return_value = "n"
+        restored.command("/apply")
+        self.assertIn("sin verificar", self.input.call_args.args[0])
+
+    def test_pair_shared_deadline_not_reset_for_second_file(self):
+        cmd = self.pair()
+        with patch("team.time.monotonic", side_effect=[0, 40, 40, 91]):
+            self.cmd(cmd)
+        self.assertEqual(self.ask.call_count, 2)
+        self.assertIn("Tiempo agotado", self.out.getvalue())
+        self.assertFalse(self.s.pending())
+        self.test.assert_not_called()
+
+    def test_pair_second_path_changed_on_consent_blocks_all_queries(self):
+        cmd = self.pair()
+
+        def change(question):
+            self.other.unlink()
+            self.other.symlink_to(self.path)
+            return "s"
+
+        self.input.side_effect = change
+        with self.assertRaisesRegex(ValueError, "enlace"):
+            self.cmd(cmd)
+        self.budget.assert_not_called()
+        self.models.assert_not_called()
+        self.ask.assert_not_called()
+        self.assertFalse(self.s.history)
+
+    def test_recheck_cannot_silently_replace_manual_change(self):
+        self.cmd(self.pair())
+        self.other.write_text("# avance manual")
+        with (
+            patch("continuum.test") as run,
+            self.assertRaisesRegex(ValueError, "Conflicto"),
+        ):
+            self.cmd("/test")
+        run.assert_not_called()
+        self.assertEqual(self.other.read_text(), "# avance manual")
+        self.assertEqual(self.s.pending().keys(), {PATH, "envio.py"})

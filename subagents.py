@@ -137,7 +137,10 @@ def selected_text(session, path, pending):
 def messages_for(role, path, text, goal):
     instruction = (
         "Propón un plan breve de dos pasos. Identifica la función afectada y una condición "
-        "que debe conservarse. No escribas el parche ni inventes requisitos."
+        "que debe conservarse. Describe el comportamiento solicitado con las entradas "
+        "y salidas dadas. Si hay un umbral, indica qué sucede justo antes, en el límite "
+        "y después. Comprueba que tu plan concuerda con el ejemplo. Usa lenguaje natural "
+        "sin sugerir operadores de código. No escribas el parche ni inventes requisitos."
         if role == "plan"
         else ROLES[role][1]
     )

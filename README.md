@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.3 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.4 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.3
+∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.4
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -69,7 +69,7 @@ Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter 
 | Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
 | Revertir | `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
 | Continuar | `/new`, `/sessions`, `/resume [número]`, `/history [número]`, `/exit` |
-| Coordinar una corrección | `/team` y `/team last` para recuperar el informe. |
+| Coordinar una corrección | `/team` para un archivo, `/team pair` para dos y `/team last` para recuperar el informe. |
 | Editar en paralelo | `/parallel` abre una guía para dos tareas locales. |
 | Segunda opinión | `/review`, `/review archivo` |
 | Subagentes de lectura | `/agents`, `/agents run archivo`, `/agents pending archivo`, `/agents last` |
@@ -118,11 +118,27 @@ Para un cambio pequeño puedes seguir pidiéndolo en el chat. Usa `/team` cuando
 3. Revisa la propuesta antes de permitir la ejecución de las pruebas del proyecto. Continuum compara dos copias temporales, primero la original y luego la modificada. Los casos sugeridos por el modelo son texto. La ejecución usa solo las suites de unittest o Node que se detectaron en el proyecto. En la tienda deberían fallar dos pruebas al principio y pasar las tres con el cambio.
 4. Consulta `/team last` y `/diff`. Confirma `/apply` para integrar o `/discard` para descartar. Si las pruebas de la propuesta fallaron o quedaron pendientes, el cliente te avisa antes de confirmar. Si cierras la terminal, abre el mismo proyecto y usa `/resume` y `/team last`. El informe registra el último paso guardado. No se repiten consultas ni pruebas al recuperarlo. Puedes volver a verificar con `/test`.
 
-Se admite un archivo editable existente de hasta 8000 bytes por versión, un objetivo de hasta 500 caracteres y un único reemplazo. Escribe los requisitos en el objetivo porque este flujo no adjunta el resto del proyecto, incluido AGENTS.md. Requiere Aislado o Local sin propuestas pendientes. La integración se confirma aparte en ambos modos. El informe es histórico y puede quedar desactualizado si editas el proyecto después.
+Por cada archivo se admite un único reemplazo en texto existente de hasta 8000 bytes por versión y un objetivo de hasta 500 caracteres. Escribe los requisitos en el objetivo porque este flujo no adjunta el resto del proyecto, incluido AGENTS.md. Requiere Aislado o Local sin propuestas pendientes. La integración se confirma aparte en ambos modos. El informe es histórico y puede quedar desactualizado si editas el proyecto después.
 
-**Cuándo usarlo.** En una corrida local de la candidata 2 con Qwen3.5-9B, tanto el chat como el equipo resolvieron los tres ejercicios de comparación descritos en [la guía de contribución](CONTRIBUTING.md). El chat tardó entre 2.8 y 4.1 segundos y el equipo entre 6.4 y 7.9 segundos. Son ejemplos pequeños en una sola Mac. Elige el chat si priorizas rapidez o necesitas trabajar con varios archivos.
+**Cuándo usarlo.** En una corrida local de la candidata 2 con Qwen3.5-9B, tanto el chat como el equipo resolvieron los tres ejercicios de comparación descritos en [la guía de contribución](CONTRIBUTING.md). El chat tardó entre 2.8 y 4.1 segundos y el equipo entre 6.4 y 7.9 segundos. Son ejemplos pequeños en una sola Mac. Elige el chat si priorizas rapidez o necesitas crear archivos.
 
 **Incluye casos límite.** Si pides aplicar un descuento del 10 %, aclara qué se redondea. Con 1001 pesos, redondear el descuento y restarlo da 901. Redondear hacia abajo el importe final da 900. Una prueba que use solo 1000 pesos acepta ambas fórmulas. Incluye el caso que las distingue en las pruebas de tu proyecto. El plan y los casos sugeridos por el modelo pueden equivocarse.
+
+### Dos archivos con pruebas conjuntas
+
+Escribe `/team pair` para elegir dos archivos distintos y dar un objetivo para cada uno. También puedes escribir todo en una línea. Por ejemplo, para un proyecto que ya tenga las funciones de subtotal y envío en estos archivos, usa lo siguiente.
+
+```text
+/team pair subtotal.py | Multiplica precio por cantidad. Para 8 y 3 se espera 24. | envio.py | Cobra 5 si el importe es menor que 25 y 0 en otro caso. Para 24 se espera 5.
+```
+
+Cada rol ve solo la tarea del archivo que le corresponde. Especifica en ambos objetivos cualquier regla compartida. Las ocho consultas son consecutivas y comparten 90 segundos. Se guardan las dos ediciones juntas cuando ambas son válidas. Si la segunda falla, queda el informe parcial sin cambios pendientes. Si se interrumpe una revisión posterior, recupera la propuesta completa con `/resume` y `/diff`.
+
+Con tu permiso, se ejecutan las pruebas existentes una vez sobre la copia inicial y otra sobre los dos cambios juntos. En este ejemplo conviene comprobar el total de 29 y el costo de envío para importes de 24, 25 y 26. Los planes y los ejemplos sugeridos pueden contener errores. Revisa el diff y los resultados reales.
+
+- `/apply` pide confirmación para integrar todo. Si eliges un solo archivo, verás un aviso porque las pruebas evaluaron la combinación.
+- Si cambiaste el proyecto o descartaste parte de la propuesta, repite `/test`. El cliente vuelve a leer el proyecto y superpone las ediciones pendientes, siempre que sus originales sigan intactos.
+- La escritura y el deshacer son por archivo. Tras una interrupción consulta `/status` y `/backups`. Resuelve los pendientes antes de usar `/undo envio.py` y `/undo subtotal.py`.
 
 ## Dos ediciones en paralelo
 

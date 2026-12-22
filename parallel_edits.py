@@ -18,7 +18,7 @@ SYSTEM = """Return JSON only, with reply (brief Spanish explanation), read (empt
 USAGE = "Usa /parallel archivo A | objetivo A | archivo B | objetivo B"
 
 
-def tasks(arg):
+def tasks(arg, command="/parallel"):
     if not arg:
         print("  Dos tareas locales · un reemplazo por tarea · Enter cancela")
         parts = []
@@ -31,7 +31,7 @@ def tasks(arg):
     else:
         parts = [s.strip() for s in arg.split(" | ")]
     if len(parts) != 4:
-        raise ValueError(USAGE)
+        raise ValueError(USAGE.replace("/parallel", command))
     jobs = [(parts[0], parts[1]), (parts[2], parts[3])]
     for name, goal in jobs:
         if not safe_name(name) or PROTECTED.search(name):

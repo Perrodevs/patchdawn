@@ -1,5 +1,12 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.4 · 21 de diciembre de 2026
+
+- `/team pair` prepara y revisa dos cambios en archivos distintos con el mismo modelo local. Las ocho consultas comparten 90 segundos. Las propuestas se guardan juntas y las pruebas comparan el proyecto original con el conjunto.
+- `/apply` avisa si eliges una parte del conjunto o si el proyecto ya no coincide con los textos que pasaron las pruebas. `/test` actualiza la copia de trabajo antes de comprobar una propuesta de equipo.
+- Se conserva la lectura de informes anteriores. Las propuestas antiguas sin huella de verificación requieren repetir las pruebas para quitar el aviso.
+- Se ajustaron las instrucciones de planificación para revisar los límites numéricos. Las sugerencias pueden ser incorrectas.
+
 ## 2.0.0-rc.3 · 21 de diciembre de 2026
 
 - El rol de diseño de pruebas de `/team` recibe solo la ruta y el objetivo para proponer ejemplos sin confundir el código anterior con la especificación.

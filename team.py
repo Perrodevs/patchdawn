@@ -1,11 +1,12 @@
 """Coordinate independent local calls. Only the CLI can stage a change or run suites."""
 
+import hashlib
 import json
 import time
 
 from context_window import Budget
 from exclusions import Exclusions
-from parallel_edits import messages, replacement
+from parallel_edits import messages, replacement, tasks
 from providers import LOCAL, ask, models, usable_model
 from review import check_sensitive, review_messages, review_text
 from runner import suites, test
@@ -32,7 +33,9 @@ def test_prompt(name, goal):
                 "Indica entrada, resultado esperado y motivo. Empieza por el ejemplo dado. "
                 "Después prueba un límite y un valor adyacente que distingan dos implementaciones "
                 "plausibles. Comprueba cada resultado. No inventes reglas de validación. "
-                "Si falta información, indica qué falta. No propongas cambios ni herramientas. "
+                "Solo incluye argumentos reales en la entrada. La conservación de comentarios "
+                "se revisa aparte, no es un argumento. Si falta información, indica qué falta. "
+                "No propongas cambios ni herramientas. "
                 "No has visto ni ejecutado el código."
             ),
         },
@@ -45,11 +48,20 @@ def test_prompt(name, goal):
     ]
 
 
-def task(arg):
+def tasks_for_team(arg):
+    if arg == "pair" or (arg.startswith("pair ") and arg.count(" | ") != 1):
+        jobs = tasks(arg[4:].strip(), command="/team pair")
+        if jobs and jobs[0][0] == jobs[1][0]:
+            raise ValueError(
+                "Elige dos archivos distintos. Para dos zonas del mismo archivo usa /parallel."
+            )
+        return jobs
     if arg:
         name, _, goal = arg.partition(" | ")
     else:
-        print("  /team archivo | objetivo · /team last recupera el informe")
+        print(
+            "  /team archivo | objetivo · /team pair para dos archivos · /team last recupera el informe"
+        )
         name = input("  Archivo existente [Enter cancela] › ").strip()
         if not name:
             return None
@@ -62,40 +74,48 @@ def task(arg):
     if not goal or not goal.isprintable() or len(goal) > 500:
         raise ValueError("Usa /team archivo | objetivo de 1 a 500 caracteres.")
     check_sensitive(name, goal)
-    return name, goal
+    return [(name, goal)]
 
 
 def show_last(session):
     for entry in reversed(session.history):
         if "team" in entry:
             report = entry["team"]
-            if Exclusions(session.root).blocked(report["path"]):
+            rules = Exclusions(session.root)
+            paths = report.get("paths") or [report["path"]]
+            if any(rules.blocked(path) for path in paths):
                 raise ValueError("El archivo del informe está excluido.")
             print("  Informe histórico · no comprueba el estado actual")
             for line in "\n".join(report["steps"]).splitlines():
                 print("  │", clean(line))
             print(
-                f"  {report['calls']}/4 consultas iniciadas · {report['elapsed']:.1f} s de consulta"
+                f"  {report['calls']}/{4 * len(paths)} consultas iniciadas · {report['elapsed']:.1f} s de consulta"
             )
             return
     print("  Sin informes de equipo en esta sesión.")
 
 
 class Team:
-    def __init__(self, session, name, goal):
+    def __init__(self, session, jobs):
         self.session = session
-        self.name, self.goal = name, goal
+        self.jobs = jobs
+        self.limit = 4 * len(jobs)
         self.model, self.mode = session.model, session.mode
         self.base = snapshot(session.root)
-        if name not in self.base:
+        if any(name not in self.base for name, _ in jobs):
             raise ValueError("Archivo ausente, excluido o sensible. Revisa /files.")
-        self.source = self.base[name]
-        self.edit_prompt = messages(name, goal, self.source)
-        self.proposed = None
-        self.steps = [f"{self.model.provider} · {self.model} · {name} · {goal}"]
+        self.edit_prompts = {
+            name: messages(name, goal, self.base[name]) for name, goal in jobs
+        }
+        self.proposed = {}
+        self.steps = [f"{self.model.provider} · {self.model}"]
+        self.steps.extend(f"{name} · {goal}" for name, goal in jobs)
         self.initial_history = list(session.history)
         self.elapsed = 0
         self.calls = 0
+
+    def pending(self, updates):
+        return {name: [self.base[name], text] for name, text in updates.items()}
 
     def guard(self, *, project=False):
         s = self.session
@@ -103,13 +123,9 @@ class Team:
             raise ValueError("Cambió el modelo o el modo autorizado.")
         with s.store.exclusive():
             s.store.check_revision()
-            validate(s.root, self.name, self.source)
-            expected = (
-                {}
-                if self.proposed is None
-                else {self.name: [self.source, self.proposed]}
-            )
-            if s.pending() != expected:
+            for name, _ in self.jobs:
+                validate(s.root, name, self.base[name])
+            if s.pending() != self.pending(self.proposed):
                 raise ValueError("Las propuestas cambiaron durante la tarea.")
             if project and snapshot(s.root) != self.base:
                 raise ValueError("El proyecto cambió. Revisa /diff y las pruebas.")
@@ -119,31 +135,34 @@ class Team:
         # on the local machine and is never part of the next agent's prompt.
         s = self.session
         steps = self.steps + [summary]
+        paths = [name for name, _ in self.jobs]
+        new = self.proposed if proposal is None else proposal
+        files = {**self.base, **new}
         entry = {
             "role": "assistant",
-            "content": f"Equipo · {self.name} · {summary.splitlines()[0]}",
+            "content": f"Equipo · {', '.join(paths)} · {summary.splitlines()[0]}",
             "team": {
-                "path": self.name,
+                "path": paths[
+                    0
+                ],  # Older clients expect this field for single-file reports.
+                "paths": paths,
                 "steps": steps,
                 "calls": self.calls,
                 "elapsed": self.elapsed,
                 "verified": verified,
+                "snapshot": fingerprint(files) if verified else None,
             },
         }
         # The synchronous command owns the last two entries until it returns.
         history = list(self.initial_history)
-        history.append({"role": "user", "content": f"/team {self.name} | {self.goal}"})
-        if proposal is not None or self.proposed is not None:
+        command = "/team pair " if len(paths) == 2 else "/team "
+        args = " | ".join(f"{name} | {goal}" for name, goal in self.jobs)
+        history.append({"role": "user", "content": command + args})
+        if new:
             entry["implementation"] = [self.model.provider, self.model.name]
         history.append(entry)
-        files = self.base.copy()
-        new = proposal if proposal is not None else self.proposed
-        pending = {}
-        if new is not None:
-            files[self.name] = new
-            pending[self.name] = [self.source, new]
         self.guard()
-        s.store.save(history, pending)
+        s.store.save(history, self.pending(new))
         s.history, s.base, s.files = history, self.base, files
         self.proposed, self.steps = new, steps
         for line in summary.splitlines():
@@ -151,12 +170,13 @@ class Team:
 
     def query(self, label, prompt, **options):
         remaining = SECONDS - self.elapsed
-        if remaining <= 0 or self.calls >= 4:
+        if remaining <= 0 or self.calls >= self.limit:
             raise DeadlineReached
-        print(f"  [{self.calls + 1}/4] {label} · Ctrl+C cancela", flush=True)
+        print(f"  [{self.calls + 1}/{self.limit}] {label} · Ctrl+C cancela", flush=True)
         start = time.monotonic()
         try:
             with deadline(remaining):
+                self.guard()
                 budget = Budget.for_model(self.model)
                 if budget.cost(prompt) > budget.capacity:
                     raise ValueError("La consulta excede el contexto del modelo local.")
@@ -171,37 +191,60 @@ class Team:
         return result
 
     def analyze(self, changes):
-        prompt = messages_for("plan", self.name, self.source, self.goal)
-        result = self.query(
-            "Arquitectura", prompt, review_only=True, output_limit=OUTPUT_LIMIT
-        )
-        plan = reply_text(result)
-        check_sensitive(plan)
-        self.record("Plan sugerido\n" + plan)
+        for name, goal in self.jobs:
+            prompt = messages_for("plan", name, self.base[name], goal)
+            result = self.query(
+                f"Arquitectura · {name}",
+                prompt,
+                review_only=True,
+                output_limit=OUTPUT_LIMIT,
+            )
+            plan = reply_text(result)
+            check_sensitive(plan)
+            self.record(f"Plan sugerido · {name}\n" + plan)
 
-        result = self.query(
-            "Implementación", self.edit_prompt, edit_path=self.name, output_limit=1200
-        )
-        new = replacement(self.name, self.source, result, changes).proposed
-        if len(new.encode()) > MAX_BYTES:
-            raise ValueError("La propuesta excede el límite de revisión.")
-        changes(self.base, result["edits"])
-        self.record("Propuesta guardada · sin integrar", proposal=new)
+        # Only persist the complete set. A failure on the second edit must
+        # never leave the first one available to /apply.
+        updates = {}
+        edits = []
+        for name, _ in self.jobs:
+            result = self.query(
+                f"Implementación · {name}",
+                self.edit_prompts[name],
+                edit_path=name,
+                output_limit=1200,
+            )
+            new = replacement(name, self.base[name], result, changes).proposed
+            if len(new.encode()) > MAX_BYTES:
+                raise ValueError("La propuesta excede el límite de revisión.")
+            updates[name] = new
+            edits.extend(result["edits"])
+        changes(self.base, edits)
+        self.record("Propuesta guardada · sin integrar", proposal=updates)
         self.session.diff()
 
-        prompt = test_prompt(self.name, self.goal)
+        for name, goal in self.jobs:
+            self.review(name, goal)
+
+    def review(self, name, goal):
         result = self.query(
-            "Diseño de pruebas", prompt, review_only=True, output_limit=OUTPUT_LIMIT
+            f"Diseño de pruebas · {name}",
+            test_prompt(name, goal),
+            review_only=True,
+            output_limit=OUTPUT_LIMIT,
         )
         cases = reply_text(result)
         check_sensitive(cases)
         self.record(
-            "Casos sugeridos solo a partir del objetivo · sin ejecutar\n" + cases
+            f"Casos sugeridos solo a partir del objetivo · {name} · sin ejecutar\n"
+            + cases
         )
 
-        prompt, evidence = review_messages(self.name, self.goal, self.source, new)
+        prompt, evidence = review_messages(
+            name, goal, self.base[name], self.proposed[name]
+        )
         result = self.query(
-            "Revisión",
+            f"Revisión · {name}",
             prompt,
             review_only=True,
             review_lines=tuple(evidence),
@@ -210,9 +253,9 @@ class Team:
         try:
             opinion = review_text(result, evidence)
         except ValueError:
-            self.record("Revisión incompleta · respuesta inválida o sensible")
+            self.record(f"Revisión incompleta · respuesta inválida o sensible · {name}")
         else:
-            self.record("Opinión del revisor\n" + opinion)
+            self.record(f"Opinión del revisor · {name}\n" + opinion)
 
     def verify(self, confirm):
         runners = suites(self.base)
@@ -230,7 +273,7 @@ class Team:
             return
         for label, files in (
             ("Antes", self.base),
-            ("Propuesta", {**self.base, self.name: self.proposed}),
+            ("Propuesta", {**self.base, **self.proposed}),
         ):
             self.guard(project=True)
             print(f"  {label} · {names}", flush=True)
@@ -246,23 +289,53 @@ class Team:
         )
 
 
-def apply_question(history):
-    """Warn about the latest check of this batch, even after reopening the CLI."""
-    checked = None
+def fingerprint(files):
+    """Identify the exact text tree passed to the test runner."""
+    digest = hashlib.sha256()
+    for path, text in sorted(files.items()):
+        for value in (path, text):
+            data = value.encode()
+            digest.update(len(data).to_bytes(8, "big"))
+            digest.update(data)
+    return digest.hexdigest()
+
+
+def latest_check(history):
+    """A later /test supersedes only the check for its own team proposal."""
+    check = None
     for entry in reversed(history):
-        if "pending_test" in entry and checked is None:
-            checked = entry["pending_test"]
+        if "pending_test" in entry and check is None:
+            check = (entry["pending_test"], entry.get("tested_snapshot"))
         if "implementation" in entry:
             if "team" in entry:
-                if checked is None:
-                    checked = entry["team"].get("verified")
-                if checked is False:
-                    return "Pruebas fallidas o incompletas. ¿Aplicar al original de todos modos?"
-                if checked is None:
-                    return (
-                        "Propuesta sin verificar. ¿Aplicar al original de todos modos?"
-                    )
+                report = entry["team"]
+                return check or (report.get("verified"), report.get("snapshot"))
             break
+    return None
+
+
+def apply_question(session, name):
+    check = latest_check(session.history)
+    if check is None:
+        return "¿Aplicar al original?"
+    passed, tested = check
+    warnings = []
+    if name and len(session.pending()) > 1:
+        warnings.append(
+            "Integración parcial. Las pruebas del conjunto no cubren este cambio por separado."
+        )
+    if passed is False:
+        warnings.append("Pruebas fallidas o incompletas.")
+    elif not passed or not tested:
+        warnings.append("Propuesta sin verificar.")
+    elif not warnings:
+        current = snapshot(session.root)
+        for path, (_, new) in session.review(name).items():
+            current[path] = new
+        if fingerprint(current) != tested:
+            warnings.append("El proyecto cambió desde las pruebas. Repite /test.")
+    if warnings:
+        return " ".join(warnings) + " ¿Aplicar al original de todos modos?"
     return "¿Aplicar al original?"
 
 
@@ -276,19 +349,23 @@ def team_command(session, arg, confirm, changes):
     if model.provider not in LOCAL or not usable_model(model.name):
         raise ValueError("El equipo requiere un modelo local. Usa /setup.")
     check_sensitive(model.name)
-    job = task(arg)
-    if not job:
+    jobs = tasks_for_team(arg)
+    if not jobs:
         return
-    team = Team(session, *job)
+    team = Team(session, jobs)
     team.guard()
     print("  Equipo local ·", team.steps[0])
+    for line in team.steps[1:]:
+        print("  ·", line)
     print("  Plan → edición → diseño de pruebas → revisión → pruebas opcionales")
     print(
-        f"  4 consultas independientes · {SECONDS} s compartidos · sin historial ni herramientas"
+        f"  {team.limit} consultas independientes · {SECONDS} s compartidos · sin historial ni herramientas"
     )
     print(
-        "  Se envían el objetivo, el archivo original y fragmentos propuestos según el rol."
+        "  Cada consulta recibe solo su objetivo y su ruta, con original o fragmentos según el rol."
     )
+    if len(jobs) == 2:
+        print("  Dos archivos · propuesta conjunta · pruebas sobre el conjunto")
     print("  Una propuesta aislada · /apply requiere confirmación incluso en Local")
     print("  /team last conserva el informe en el historial local.")
     if not confirm("¿Autorizar estas consultas al modelo local?"):
@@ -309,7 +386,7 @@ def team_command(session, arg, confirm, changes):
         team.record(f"{status} · verificación incompleta")
     finally:
         print(
-            f"  {team.calls}/4 consultas iniciadas · {team.elapsed:.1f} s de consulta · /team last"
+            f"  {team.calls}/{team.limit} consultas iniciadas · {team.elapsed:.1f} s de consulta · /team last"
         )
         if session.pending():
             print("  Sin integrar · /diff · /test · /apply · /discard")

@@ -16,6 +16,32 @@ from install import SOURCE, install
 from providers import DEFAULT
 from terminal_ui import VERSION
 
+PAIR = (
+    "subtotal.py",
+    {
+        "subtotal.py": "# cambio manual\ndef subtotal(precio, cantidad):\n    return precio + cantidad\n",
+        "envio.py": "# cambio manual\ndef envio(importe):\n    return 5 if importe > 25 else 0\n",
+        "test_pedido.py": """import unittest
+from subtotal import subtotal
+from envio import envio
+
+class Pedido(unittest.TestCase):
+    def test_piezas(self):
+        self.assertEqual(subtotal(8, 3), 24)
+
+    def test_envio(self):
+        self.assertEqual(envio(24), 5)
+        self.assertEqual(envio(25), 0)
+        self.assertEqual(envio(26), 0)
+
+    def test_pedido(self):
+        importe = subtotal(8, 3)
+        self.assertEqual(importe + envio(importe), 29)
+""",
+    },
+    "Multiplica precio por cantidad. Para 8 y 3 se espera 24. Conserva el comentario. | envio.py | Cobra 5 si el importe es menor que 25 y 0 en otro caso. Para 24 se espera 5. Conserva el comentario.",
+)
+
 CASES = (
     (
         "config.py",
@@ -40,6 +66,8 @@ CASES = (
 
 def run(folder, binary, case, mode):
     name, files, goal = case
+    pair = mode in ("pair", "pair-local")
+    paths = [name, "envio.py"] if pair else [name]
     project = folder / ("Proyecto " + name)
     project.mkdir()
     for path, text in files.items():
@@ -62,7 +90,13 @@ def run(folder, binary, case, mode):
         c.expect_exact(DEFAULT)
         if mode != "legacy":
             c.expect_exact("Modo › ")
-            c.sendline("")
+            if mode == "pair-local":
+                c.sendline("2")
+                c.expect_exact("¿Autorizar edición directa")
+                c.expect_exact("[s/N] ")
+                c.sendline("s")
+            else:
+                c.sendline("")
         c.expect_exact("❯ ")
         return c
 
@@ -76,7 +110,11 @@ def run(folder, binary, case, mode):
             chunks.append(c.before)
             c.sendline(answer)
         assert c.expect_exact(["❯ ", "[s/N] "]) == 0, c.before
-        return "".join([*chunks, c.before])
+        # The trailing prompt changes from Local to Aislado on /resume.
+        body, _, prompt = c.before.rpartition("\r\n◇ ")
+        if mode != "legacy":
+            assert prompt, c.before
+        return "".join([*chunks, body if prompt else c.before])
 
     def unchanged():
         assert {
@@ -86,20 +124,27 @@ def run(folder, binary, case, mode):
     c = launch()
     try:
         start = time.monotonic()
-        if mode == "team":
+        if mode == "team" or pair:
             out = step(
-                f"/team {name} | {goal}",
+                ("/team pair " if pair else "/team ") + f"{name} | {goal}",
                 ("modelo local", "s"),
                 ("copias restringidas", "s"),
             )
             assert "Antes · fallo" in out and "Propuesta · superadas" in out, out
-            example = out.split("│ Ejemplo · ", 1)[1].splitlines()[0]
+            examples = [part.splitlines()[0] for part in out.split("│ Ejemplo · ")[1:]]
+            example = examples[0]
             if name == "config.py":
                 assert "[1]" in example and "json_module" not in example, example
             else:
                 assert json.loads(example) == [8, 3], example
             expected = "[1]" if name == "config.py" else "24"
-            assert "4/4" in out and f"Resultado previsto · {expected}\r\n" in out, out
+            if pair:
+                assert "8/8" in out and len(examples) == 2, out
+                assert json.loads(examples[1]) == [24], out
+                assert "Resultado previsto · 5\r\n" in out, out
+            else:
+                assert "4/4" in out, out
+            assert f"Resultado previsto · {expected}\r\n" in out, out
         else:
             assert "Verificación fallida" in step("/test", ("Ejecutar", "s"))
             out = step(goal, ("Ejecutar", "s"), ("Integrar", "n"))
@@ -107,10 +152,13 @@ def run(folder, binary, case, mode):
         duration = time.monotonic() - start
         unchanged()
         diff = step("/diff")
-        assert "+++ " + name in diff, diff
-        if mode == "team":
+        assert all("+++ " + path in diff for path in paths), diff
+        if mode == "team" or pair:
             report = step("/team last")
             assert "Propuesta · superadas" in report
+            if pair:
+                step("/apply", ("original", "n"))
+                unchanged()
             c.sendline("/exit")
             c.expect(pexpect.EOF)
             c.close()
@@ -118,14 +166,19 @@ def run(folder, binary, case, mode):
             assert "Propuestas recuperadas" in step("/resume")
             assert report == step("/team last")
             assert diff == step("/diff")
+            if pair:
+                step("/apply " + name, ("Integración parcial", "n"))
+                unchanged()
             step("/apply", ("original", "n"))
             unchanged()
         assert "Aplicado" in step("/apply", ("original", "s"))
-        assert (project / name).read_text() != files[name]
-        if "cambio manual" in files[name]:
-            assert "cambio manual" in (project / name).read_text()
+        for path in paths:
+            assert (project / path).read_text() != files[path]
+            if "cambio manual" in files[path]:
+                assert "cambio manual" in (project / path).read_text()
         assert "Pruebas superadas" in step("/test", ("Ejecutar", "s"))
-        assert "Deshecho" in step("/undo " + name, ("Deshacer", "s"))
+        for path in paths:
+            assert "Deshecho" in step("/undo " + path, ("Deshacer", "s"))
         unchanged()
         c.sendline("/exit")
         c.expect(pexpect.EOF)
@@ -149,7 +202,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("lab", type=Path)
     parser.add_argument("--binary", type=Path)
-    parser.add_argument("--mode", choices=("team", "solo", "legacy"), default="team")
+    parser.add_argument(
+        "--mode",
+        choices=("team", "solo", "legacy", "pair", "pair-local"),
+        default="team",
+    )
     args = parser.parse_args()
     if args.mode == "legacy" and not args.binary:
         parser.error("Selecciona un ejecutable local de confianza de la versión 1.0.0.")
@@ -160,5 +217,5 @@ if __name__ == "__main__":
         else:
             binary = folder / "bin/continuum"
             install(binary)
-        for case in CASES:
+        for case in [PAIR] if args.mode in ("pair", "pair-local") else CASES:
             run(folder, binary, case, args.mode)
