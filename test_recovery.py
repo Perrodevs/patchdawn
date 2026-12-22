@@ -23,6 +23,8 @@ from continuum import Session
 
 s = Session(Path(sys.argv[1]))
 s.files.update({"a.py":"a=2","b.py":"b=2"})
+if len(sys.argv) > 3:
+    s.files["c.py"] = "c=2"
 def stop(*args):
     os._exit(81)
 phase = sys.argv[2]
@@ -60,9 +62,9 @@ class Recovery(unittest.TestCase):
         self.addCleanup(session.store.db.close)
         return session
 
-    def crash(self, phase):
+    def crash(self, phase, *extra):
         result = subprocess.run(
-            [sys.executable, "-B", "-c", CRASH, str(self.root), phase],
+            [sys.executable, "-B", "-c", CRASH, str(self.root), phase, *extra],
             cwd=Path(__file__).parent,
             timeout=10,
             check=False,
@@ -95,6 +97,30 @@ class Recovery(unittest.TestCase):
         again = self.session()
         again.command("/resume")
         self.assertFalse(again.pending() or again.store.active())
+
+    def test_three_file_recovery_and_batch_undo(self):
+        c = self.root / "c.py"
+        c.write_text("c=1")
+        for phase in ("before", "after", "inside"):
+            with self.subTest(phase=phase):
+                self.crash(phase, "three")
+                s = self.session()
+                s.command("/resume")
+                expected = (
+                    {"a.py", "b.py", "c.py"} if phase == "before" else {"b.py", "c.py"}
+                )
+                self.assertEqual(set(s.pending()), expected)
+                with patch("storage.write", wraps=storage.write) as writer:
+                    s.command("/apply")
+                    self.assertCountEqual(
+                        [call.args[1] for call in writer.call_args_list], expected
+                    )
+                self.assertEqual(len(s.store.last_batch()), 3)
+                s.command("/batch undo")
+                self.assertEqual(
+                    [f.read_text() for f in (self.a, self.b, c)], ["a=1", "b=1", "c=1"]
+                )
+                self.assertFalse(s.pending() or s.store.active())
 
     def test_death_before_replace_requires_new_approval(self):
         self.crash("before")

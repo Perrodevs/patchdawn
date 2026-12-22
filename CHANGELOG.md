@@ -1,5 +1,13 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.7 · 21 de diciembre de 2026
+
+- Consola interactiva con infinito morado, entrada inferior, menú filtrable, indicador de actividad y cancelación con Esc. Al cerrar se muestra cómo recuperar la sesión y el uso de tokens disponible.
+- El chat prepara las ediciones y comprueba la copia antes de integrarlas. Si cambia una dependencia se invalida el resultado. Los fallos conservan la propuesta para revisión o excepción explícita. En Local se pide permiso para modificar archivos existentes sin pruebas.
+- `/batch` identifica las escrituras y pendientes tras una interrupción. `/batch undo` revierte el último lote si no hay conflictos. `/finder` permite mostrar un archivo local con confirmación.
+- `/web` prueba páginas estáticas con Chrome y Playwright opcionales, interacción, diagnóstico y reintentos limitados. Se admite una revisión adicional por visión local y una prueba específica de obstáculos en canvas.
+- Validación de modelos locales antes del envío, controles sobre las ediciones de una línea con Ollama y recorridos reproducibles para ambos proveedores. El estado sigue siendo de candidata interna.
+
 ## 2.0.0-rc.6 · 21 de diciembre de 2026
 
 - `/context resumen` muestra el último resumen local y qué entradas abarca. `/history buscar texto` encuentra los mensajes originales de la sesión y permite abrirlos por número.

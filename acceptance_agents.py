@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pexpect
 
+from acceptance_local import choose_edit_mode, configure
 from install import SOURCE, install
 
 
@@ -18,6 +19,7 @@ def trial(folder):
     binary = folder / "bin/continuum"
     install(binary)
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
+    configure(env)
     source = project / "mi tienda.py"
     original = (SOURCE / "examples/tienda/tienda.py").read_text()
     source.write_text(original)
@@ -48,7 +50,19 @@ def trial(folder):
         authorize()
         c.expect_exact("[2/2] Diseño de pruebas", timeout=95)
         review = c.before.lower()
-        assert "importe" in review and ("sum" in review or "+" in review), review
+        assert (
+            ("importe" in review or "precio + cantidad" in review)
+            and ("sum" in review or "+" in review)
+            and (
+                "multipli" in review
+                or "*" in review
+                or (
+                    "8+3=11" in review.replace(" ", "")
+                    and "esperado: 24" in review
+                    and "cumple el objetivo: no" in review
+                )
+            )
+        ), review
         c.expect_exact("Completado · 2/2", timeout=95)
         assert "24" in c.before, c.before
         c.expect_exact("❯ ")
@@ -90,7 +104,7 @@ def trial(folder):
         )
         c.sendline("/workspace")
         c.expect_exact("Modo › ")
-        c.sendline("1")
+        choose_edit_mode(c)
         c.expect_exact("❯ ")
         for line, expected in [
             (f"/plugin install {plugin}", "Instalado"),

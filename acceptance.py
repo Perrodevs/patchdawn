@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pexpect
 
+from acceptance_local import DEFAULT, configure
 from install import install
 
 PYTHON = {
@@ -64,6 +65,7 @@ def trial(base, exe, task, mode):
         "NO_COLOR": "1",
         "TERM": "xterm-256color",
     }
+    configure(env)
     log = (base / f"{kind}-{mode}.log").open("w")
 
     def launch():
@@ -167,7 +169,7 @@ def trial(base, exe, task, mode):
                         / 1024**2,
                         1,
                     ),
-                    "model": "qwen/qwen3.5-9b",
+                    "model": DEFAULT,
                     "attempts": transcript.count("Intento "),
                     "context": next(
                         line.strip()

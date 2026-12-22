@@ -5,7 +5,7 @@ import shutil
 import sys
 import unicodedata
 
-VERSION = "2.0.0-rc.6"
+VERSION = "2.0.0-rc.7"
 LOGO = (
     " ▄█████  ▄████▄  ██▄  ██ ███████ ██ ██▄  ██ ██   ██ ██   ██ ██▄   ▄██",
     "██▀     ██▀  ▀██ ███▄ ██   ██▀   ██ ███▄ ██ ██   ██ ██   ██ ███▄ ▄███",
@@ -78,6 +78,24 @@ class Terminal:
                 )
 
     def welcome(self, session):
+        from console_view import GRAY, PURPLE, active, emit, paint
+
+        if active():
+            emit("\033[r\033[H\033[2J")
+            print(
+                "  "
+                + paint("∞", PURPLE)
+                + "  "
+                + paint("Continuum Code", "1")
+                + paint("  (" + VERSION + ")", GRAY)
+            )
+            print("     " + paint(fit(session.root, self.width - 6), GRAY))
+            print("     " + paint(fit(str(session.model), self.width - 6), "38;5;223"))
+            print("  Permisos · " + paint(session.mode, PURPLE))
+            return
+        self.simple_welcome(session)
+
+    def simple_welcome(self, session):
         print()
         logo = LOGO if self.height >= 20 and self.width >= len(LOGO[0]) else SMALL_LOGO
         if self.width < len(logo[0]) or self.height < 13:
@@ -133,6 +151,13 @@ class Terminal:
             )
 
     def workspace(self):
+        from console_view import active
+
+        if active():
+            print(
+                "\n  1  Aislado · revisar antes de aplicar   [Enter]\n  2  Local · edición directa autorizada\n  3  Plan · solo lectura"
+            )
+            return input("  Modo › ").strip().lower()
         print("\n" + self.rule("◇ Espacio de trabajo", "/workspace para cambiar"))
         for key, label in [
             ("1", "Aislado   · Revisa con /diff y confirma con /apply  [Enter]"),

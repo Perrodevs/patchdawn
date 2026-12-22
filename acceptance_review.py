@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pexpect
 
+from acceptance_local import DEFAULT, OLLAMA, PROVIDER, choose_edit_mode, configure
 from install import SOURCE, install
-from providers import DEFAULT
 
-REVIEWER = "qwen2.5-coder-7b-instruct"
+REVIEWER = "qwen/qwen3.5-9b" if OLLAMA else "qwen2.5-coder-7b-instruct"
 
 
 def trial(folder, binary):
@@ -21,6 +21,7 @@ def trial(folder, binary):
     path = project / "tienda.py"
     old = path.read_bytes()
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
+    configure(env)
     c = pexpect.spawn(
         shlex.quote(str(binary)),
         cwd=str(project),
@@ -47,10 +48,30 @@ def trial(folder, binary):
         reply("[s/N] ", "n")
         c.expect_exact("❯ ")
         assert path.read_bytes() == old
+        if os.environ.get("CONTINUUM_TEST_DIRECT") == "1":
+            c.sendline("/apply")
+            reply("[s/N] ", "n")
+            c.expect_exact("❯ ")
+            # Pending changes cannot switch modes. Review the pending /team
+            # proposal created in direct mode in a fresh session instead.
+            c.sendline("/discard")
+            reply("[s/N] ", "s")
+            reply("❯ ", "/workspace")
+            c.expect_exact("Modo › ")
+            choose_edit_mode(c)
+            reply(
+                "❯ ",
+                "/team tienda.py | Multiplica precio por cantidad. Conserva el comentario y la validación de negativos. Para 8 y 3 devuelve 24.",
+            )
+            reply("[s/N] ", "s")
+            reply("[s/N] ", "s")
+            c.expect_exact("❯ ")
+            assert "Propuesta · superadas" in c.before
+            assert path.read_bytes() == old
         c.sendline(
             "/review tienda.py | El precio y la cantidad son enteros no negativos. ¿Qué devuelve importe con precio=8 y cantidad=3?"
         )
-        c.expect_exact("Implementación · LM Studio · " + DEFAULT)
+        c.expect_exact("Implementación · " + PROVIDER + " · " + DEFAULT)
         reply("Revisor para este cambio [Enter cancela] › ", "1")
         c.expect_exact("Modelo [Enter cancela] › ")
         options = c.before.splitlines()

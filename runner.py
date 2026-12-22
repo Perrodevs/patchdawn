@@ -9,6 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import console_view
 from workspace import clean, safe_name
 
 JS_TEST = re.compile(
@@ -192,14 +193,17 @@ def run_suite(files, runner, project=None):
             + "".join("(subpath " + json.dumps(p) + ")" for p in paths)
             + ")"
         )
-        with subprocess.Popen(
-            ["/usr/bin/sandbox-exec", "-p", profile, *args],
-            cwd=root,
-            env={"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        ) as proc:
+        with (
+            subprocess.Popen(
+                ["/usr/bin/sandbox-exec", "-p", profile, *args],
+                cwd=root,
+                env={"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            ) as proc,
+            console_view.working(),
+        ):
             deadline = time.monotonic() + 20
             tail = b""
             try:
@@ -222,6 +226,9 @@ def run_suite(files, runner, project=None):
                     proc.kill()
                     proc.wait()
             out = clean(tail.decode(errors="replace"))
-            print(out)
+            if not console_view.active():
+                print(out)
+            elif proc.returncode:
+                print(out[-350:])
             pattern = r"(?m)^# pass [1-9]" if js else r"(?m)^Ran [1-9]"
             return proc.returncode == 0 and bool(re.search(pattern, out)), out

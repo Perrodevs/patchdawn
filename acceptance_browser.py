@@ -1,0 +1,75 @@
+"""Exercise offline routing and interruption with real Chrome on synthetic pages."""
+
+import os
+import signal
+import socket
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+
+from providers import Model
+from web_check import inspect_web, web_ready
+
+
+def blocked(model):
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        server.settimeout(0.25)
+        url = f"http://127.0.0.1:{server.getsockname()[1]}/absent"
+        for src in [
+            f'<p>Web</p><script src="{url}"></script>',
+            "<button onclick='throw Error(42)'>prueba</button>",
+            '<p>ok</p><script src="missing.js"></script>',
+        ]:
+            passed, report = inspect_web({"index.html": src}, "index.html", model)
+            assert not passed, report
+        try:
+            peer, _ = server.accept()
+        except TimeoutError:
+            return
+        peer.close()
+        raise AssertionError("Se alcanzó el destino externo al proyecto.")
+
+
+def interrupt(model):
+    parent = Path(tempfile.gettempdir())
+
+    def profiles():
+        ps = subprocess.check_output(
+            ["/bin/ps", "-axww", "-o", "pid=,command="], text=True, errors="replace"
+        )
+        return {
+            line.split()[0]
+            for line in ps.splitlines()
+            if "--user-data-dir=" in line and "/continuum-web-" in line
+        }
+
+    before = profiles()
+    dirs = set(parent.glob("continuum-web-*"))
+    timer = threading.Timer(1.5, lambda: os.kill(os.getpid(), signal.SIGINT))
+    timer.start()
+    try:
+        inspect_web(
+            {"index.html": "<p>espera</p><script>while(true){}</script>"},
+            "index.html",
+            model,
+        )
+        raise AssertionError("No se interrumpió la página.")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        timer.cancel()
+        timer.join()
+    assert not set(parent.glob("continuum-web-*")) - dirs
+    assert not profiles() - before, "Quedaron procesos activos del perfil temporal."
+
+
+if __name__ == "__main__":
+    assert web_ready()
+    # No vision model is used for this synthetic browser-only test.
+    local = Model("Ollama", "continuum-browser-test-unconfigured")
+    blocked(local)
+    interrupt(local)
+    print("OK · recursos bloqueados, error de clic, perfil temporal y cancelación")

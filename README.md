@@ -1,16 +1,20 @@
 # Continuum Code
 
-**2.0.0-rc.6 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.7 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.6
-  Proyecto   tienda
-  Modelo     qwen/qwen3.5-9b
+  ∞  Continuum Code  (2.0.0-rc.7)
+     ~/tienda
+     qwen/qwen3.5-9b
+  Permisos · aislado
 
-◇ aislado ────────────────────────────── ▪▪▪▫▫▫▫▫▫▫ Contexto ~30%
-  ❯ Corrige el cálculo de importe en tienda.py y verifica el resultado.
+  › Corrige el cálculo de importe en tienda.py y verifica el resultado.
+
+  ✦ Análisis · 3 s · Esc para interrumpir
+  › Escribe un mensaje o / para comandos
+  qwen/qwen3.5-9b · tienda · aislado                   ~30% contexto
 ```
 
 ## Instala y configura
@@ -39,35 +43,56 @@ Abre [examples/tienda](examples/tienda) como proyecto. Es un ejercicio con un er
 | Acción | Qué deberías observar |
 |---|---|
 | Escribe `/test` y confirma | Dos pruebas fallan porque el cálculo suma en vez de multiplicar. |
-| Pide «Corrige el cálculo de importe en tienda.py y verifica el resultado» | El cliente muestra la diferencia y pide permiso para verificarla. |
+| Pide «Corrige el cálculo de importe en tienda.py y verifica el resultado» | Verás un resumen y una solicitud para probar la propuesta. Usa /diff para ver el detalle. |
 | Confirma las pruebas | Si la propuesta es correcta, pasan las tres. La carpeta original sigue intacta. |
 | Responde `n` a la integración y usa `/diff` | Puedes revisar el cambio completo. |
 | Usa `/apply` y confirma | El archivo del proyecto se actualiza. |
 | Usa `/undo tienda.py` y confirma | Se recupera el ejercicio original. También funciona tras reiniciar. |
 
-Para probar creación de archivos pide «Crea demo/index.html con un botón que cambie el fondo. Usa CSS y JavaScript en archivos separados». El mensaje **✓ Creado** indica que el archivo llegó al disco. En Aislado primero debes integrar la propuesta. El cliente no abre automáticamente el navegador.
+Para probar creación de archivos pide «Crea demo/index.html con un botón que cambie el fondo. Usa CSS y JavaScript en archivos separados». El mensaje **✓ Creado** indica que el archivo llegó al disco. En Aislado primero debes integrar la propuesta. Si el navegador está configurado, el cliente pide permiso para probar la página en una copia.
 
 ## Dónde se escribe
 
 | Modo | Comportamiento |
 |---|---|
 | **1 · Aislado** | Opción inicial. Guarda la propuesta en memoria y SQLite hasta que confirmes la integración. |
-| **2 · Local** | Confirma la carpeta una vez por sesión. Escribe directamente, antes de verificar. |
+| **2 · Local** | Tras confirmar la carpeta, el chat integra cambios que pasan las pruebas autorizadas. Sin pruebas compatibles crea archivos nuevos tras las validaciones básicas. Para modificar archivos existentes solicita permiso por el lote entero. |
 | **3 · Plan** | Permite analizar y planear sin aplicar ediciones. |
 
 El modo de edición y el proveedor del modelo son decisiones separadas. En los tres modos, revisa los permisos al ejecutar pruebas. Usa proyectos de confianza y conserva respaldos independientes. La copia temporal tiene restricciones experimentales. Lee [Seguridad y privacidad](SECURITY.md) antes de trabajar con repositorios compartidos.
 
+Si la verificación falla, se interrumpe o se rechaza, quedan propuestas pendientes. Revisa `/diff`, repite `/test` o descarta con `/discard`. Para una excepción manual, `/apply` requiere confirmación explícita. Una ruta bloqueada o un conflicto de edición siguen impidiendo la escritura. Equipos, plugins y cambios paralelos requieren integración manual en ambos modos.
+
+## Verificación web opcional
+
+Necesitas Google Chrome en Aplicaciones y Playwright en un entorno independiente de Python. Si decides habilitar esta función, instala la biblioteca con un intérprete compatible. El cliente usa el Chrome que ya tienes.
+
+```sh
+python3.14 -m venv "$HOME/.local/share/continuum-code/browser-venv"
+"$HOME/.local/share/continuum-code/browser-venv/bin/python" -m pip install 'playwright>=1.51,<2'
+```
+
+1. Abre la carpeta de una página estática de confianza. Comprueba que se detecten Chrome y el entorno con `/doctor`.
+2. Escribe `/web index.html` y revisa las pruebas detectadas. Con permiso se ejecutan hasta tres rondas, con una ventana de autorización de cinco minutos para iniciarlas. También se ejecutan las suites detectadas en la carpeta. Si cambian los scripts de pruebas o el modelo, vuelve a autorizar.
+3. El navegador usa un perfil temporal y carga HTML, CSS, JS y JSON de la copia. Comprueba recursos, errores de ejecución, Tab y el primer botón visible o clic y espacio en un canvas. Solo ciertos juegos con estado compatible tienen comprobaciones específicas de colisión, puntuación y reinicio. Un clic correcto por sí solo deja la jugabilidad pendiente. Una aplicación con backend, recursos remotos, imágenes externas o varias páginas puede necesitar pruebas adicionales.
+4. Si hay visión local compatible se contrasta una captura con el contenido y la posición de controles. La valoración puede equivocarse. Si falta visión, las pruebas funcionales continúan. Ante un fallo web en un proyecto sin propuestas pendientes y con modelo local, Continuum intenta corregir la copia y repetir la prueba. En Plan solo verifica. Sin Chrome o si la prueba queda incompleta, revisa los requisitos y vuelve a intentar.
+5. En Aislado, revisa la propuesta y decide si aplicarla. Ya en disco puedes usar `/finder index.html` para mostrar el archivo sin ejecutarlo.
+
 ## Comandos
 
-Escribe `/` y Enter para listar los comandos. Usa un prefijo como `/co` y Enter para filtrar. Tab completa nombres y Ctrl+C interrumpe la tarea en curso. La aplicación acepta tareas solo dentro del chat interactivo.
+Escribe `/` para ver el menú, filtra con letras, mueve la selección con ↑ y ↓ y completa con Tab. Enter ejecuta la selección y Esc cierra el menú. Durante una consulta, Esc o Ctrl+C interrumpen. Puedes escribir un borrador mientras esperas. En diffs largos usa Espacio para avanzar o Esc para cancelar.
+
+Al salir con `/exit` o Ctrl+D con la entrada vacía, se restaura la pantalla anterior y se muestra el comando para reanudar dentro del mismo proyecto. El total suma tokens de entrada y salida reportados por el proveedor. Una consulta interrumpida sin respuesta puede faltar. La ocupación estimada del contexto corresponde al siguiente mensaje. Si la terminal falla usa `CONTINUUM_SIMPLE=1 continuum` o `NO_COLOR=1 continuum` para el modo por líneas. Para omitir la animación usa `CONTINUUM_REDUCE_MOTION=1 continuum`.
+
+La aplicación acepta tareas solo dentro del chat interactivo.
 
 | Objetivo | Comandos |
 |---|---|
 | Configurar | `/setup` guarda el modelo local. `/model` y `/provider` cambian la sesión. `/doctor` revisa la conexión y las herramientas. |
-| Explorar | `/project`, `/status`, `/files`, `/read ruta [línea]`, `/git` |
+| Explorar | `/finder [ruta]`, `/web [ruta.html]`, `/project`, `/status`, `/files`, `/read ruta [línea]`, `/git` |
 | Controlar permisos | `/workspace`, `/permissions`, `/plan` |
 | Revisar propuestas | `/test`, `/diff`, `/apply`, `/discard`. Los tres últimos admiten una ruta relativa. |
-| Revertir | `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
+| Revertir | `/batch`, `/batch undo`, `/backups`, `/undo [ruta]`. Para un archivo creado por el agente, solo se retira si permanece intacto. |
 | Continuar | `/new`, `/sessions`, `/resume [número]`, `/history [número]`, `/exit` |
 | Coordinar una corrección | `/team` para un archivo, `/team pair` para dos y `/team last` para recuperar el informe. |
 | Editar en paralelo | `/parallel` abre una guía para dos tareas locales. |
@@ -86,7 +111,7 @@ Si se cierra Terminal durante `/apply`, vuelve a abrir el mismo proyecto. Contin
 1. Busca tu sesión con `/sessions` y escribe `/resume número`. Usa `/status` para ver las rutas pendientes y los conflictos.
 2. Consulta `/backups` para ubicar los cambios reversibles. Si ya se escribió un archivo del lote, la sesión recuperada conserva los demás pendientes. Una reanudación no vuelve a consultar al modelo ni ejecuta herramientas.
 3. Revisa `/diff`. Si los archivos cambiaron fuera del cliente, conserva tus ediciones manuales y usa `/discard ruta` para retirar una propuesta obsoleta. Puedes pedir un cambio nuevo cuando resuelvas los pendientes.
-4. Usa `/test` antes de confirmar los cambios restantes con `/apply`. Si prefieres volver atrás, descarta los pendientes y usa `/undo ruta` para cada archivo ya integrado.
+4. Usa `/test` antes de confirmar los cambios restantes con `/apply`. Para volver atrás, revisa `/batch` y confirma `/batch undo`. Conserva los pendientes y detiene la reversión si encuentra ediciones posteriores. Para cambios anteriores usa `/undo ruta`.
 
 La recuperación conserva las propuestas guardadas y el historial local. Una consulta interrumpida antes de generar una propuesta debe solicitarse de nuevo. Los informes de `/agents` duran solo durante la sesión abierta.
 
@@ -180,7 +205,7 @@ En **Aislado**, pide una corrección al modelo de tu chat. Responde **n** cuando
 
 Si solo hay un archivo pendiente, basta con `/review`. Si hay varios, el comando los lista para que elijas uno. Puedes usarlo también tras `/resume`. La respuesta queda en `/agents last` hasta que otro análisis la sustituya o la retires con `/agents clear`. Cada versión del archivo admite hasta 8000 bytes. El objetivo opcional tiene un límite de 500 caracteres. La revisión hace una consulta de hasta 90 segundos y solicita hasta 700 tokens de respuesta.
 
-Para pedir una revisión antes de escribir elige Aislado desde el inicio. En Local las ediciones normales llegan directamente al disco. Para revisar un archivo que ya está en disco usa `/agents review archivo` con el modelo local activo.
+Para pedir una revisión antes de escribir elige Aislado desde el inicio. En Local el chat puede integrar automáticamente tras verificar. Para revisar un archivo que ya está en disco usa `/agents review archivo` con el modelo local activo.
 
 ## Subagentes de lectura
 
@@ -256,7 +281,7 @@ Para retomar una conversación larga, usa `/resume` y revisa lo que se conservó
 
 Estas consultas no mandan resultados al modelo ni agregan mensajes al chat. Un resumen es parcial. Prioriza las restricciones detectadas y el objetivo reciente, que puede quedar recortado. Si falta un detalle importante, repítelo al formular la siguiente tarea. El estado de pruebas del resumen es histórico. Repite `/test` para verificar la copia actual.
 
-En LM Studio se intenta detectar la ventana de contexto cargada. Si se desconoce se suponen 8192 tokens. El contador usa las reglas del tokenizador de Qwen3.5-9B si están instaladas en la ruta compatible. En otros casos estima de forma conservadora por bytes. Consulta la [comparación de clientes](INVESTIGACION.md).
+En LM Studio se intenta detectar la ventana de contexto cargada. En Ollama se consulta el límite del modelo y se solicitan como máximo 16 384 tokens. Si se desconoce se suponen 8192 tokens. El contador usa las reglas del tokenizador de Qwen3.5-9B si están instaladas en la ruta compatible. En otros casos estima de forma conservadora por bytes. Consulta la [comparación de clientes](INVESTIGACION.md).
 
 Admite archivos de texto UTF-8 de extensiones seleccionadas, hasta 100 KB cada uno, 1500 archivos y ocho millones de caracteres por proyecto. Cada propuesta tiene hasta ocho operaciones. Se omiten enlaces, rutas ocultas, dependencias y posibles secretos. Las pruebas y AGENTS.md están protegidos contra edición. El modelo no puede ejecutar órdenes arbitrarias de shell.
 
@@ -273,10 +298,10 @@ El cliente también lee patrones comunes de `.gitignore`. La comparación no dis
 ## Compatibilidad y límites
 
 - **LM Studio** es el proveedor principal. Se probó localmente con Qwen3.5-9B y una ventana de 8192 tokens. Los resultados del modelo pueden variar.
-- **Ollama** es experimental. Necesita un modelo local capaz de generar JSON estructurado. Los modelos pequeños pueden omitir ediciones.
+- **Ollama** se probó con Qwen2.5-Coder-7B-Instruct. Necesita un modelo local capaz de generar JSON estructurado. Los modelos pequeños pueden omitir ediciones.
 - **Proveedores externos** se eligen con `/provider`. Se admite `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` u `OPENROUTER_API_KEY` según el proveedor. Para un servidor compatible se usan `CONTINUUM_API_URL` con la URL HTTPS completa y `CONTINUUM_API_KEY`. Revisa el destino y el contenido antes de cada envío. Estos adaptadores se verificaron con respuestas simuladas. Nunca escribas credenciales en el chat.
 - **Pruebas** de Python con `unittest discover` y JavaScript con `node --test`, para archivos reconocidos y sin instalación de dependencias. Node debe admitir `--test-isolation=none`. Cada suite tiene 20 segundos. Si una verificación falla, el agente puede intentar corregirla hasta completar tres intentos autorizados.
-- **Entorno probado** en una Mac con Apple Silicon, Python 3.14 y 3.15, y Node 26. No se han validado otras máquinas ni todas las versiones admitidas.
+- **Entorno probado** en una Mac con Apple Silicon, Python 3.12 a 3.15 y Node 26. No se han validado otras máquinas ni todas las versiones admitidas.
 
 ## Solución de problemas
 

@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pexpect
 
+from acceptance_local import DEFAULT, choose_edit_mode, configure
 from install import SOURCE, install
-from providers import DEFAULT
 
 
 def trial(folder, binary):
@@ -20,6 +20,7 @@ def trial(folder, binary):
     path = project / "tienda.py"
     original = path.read_bytes()
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
+    configure(env)
     multiply = (
         "Reemplaza solo 'return precio + cantidad' por 'return precio * cantidad'."
     )
@@ -46,7 +47,8 @@ def trial(folder, binary):
         try:
             reply("Proyecto › ", "2")
             c.expect_exact(DEFAULT)
-            reply("Modo › ", "1")
+            c.expect_exact("Modo › ")
+            choose_edit_mode(c)
             if phase == "prepare":
                 reply("❯ ", command + improve)
                 reply("[s/N] ", "n")

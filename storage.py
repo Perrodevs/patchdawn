@@ -63,6 +63,12 @@ class Store:
         self.db.execute("""CREATE TABLE IF NOT EXISTS applying(
                 chat INTEGER PRIMARY KEY, revision INTEGER NOT NULL,
                 change_id INTEGER NOT NULL UNIQUE)""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS batches(
+                change_id INTEGER PRIMARY KEY, batch TEXT NOT NULL)""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS usage_log(
+                chat INTEGER, received INTEGER, generated INTEGER, cached INTEGER,
+                partial INTEGER)""")
+        self.batch = None
         self.attempt = None
         self.id = None
         self.rev = 0
@@ -147,6 +153,17 @@ class Store:
             (self.key,),
         ).fetchall()
 
+    def last_batch(self):
+        return self.db.execute(
+            """
+            SELECT c.* FROM changes c JOIN batches b ON c.id=b.change_id
+            WHERE c.project=? AND c.chat=? AND c.state='applied' AND b.batch=(
+                SELECT b.batch FROM changes c JOIN batches b ON c.id=b.change_id
+                WHERE c.project=? AND c.chat=? ORDER BY c.id DESC LIMIT 1)
+            ORDER BY c.id DESC""",
+            (self.key, self.id, self.key, self.id),
+        ).fetchall()
+
     def _acknowledge(self, number):
         # Called inside finish's transaction, including after an unexpected exit.
         row = self.db.execute(
@@ -172,6 +189,11 @@ class Store:
                 "change_id": number,
             }
         )
+        batch = self.db.execute(
+            "SELECT batch FROM batches WHERE change_id=?", (number,)
+        ).fetchone()
+        if batch:
+            history[-1]["batch_id"] = batch[0]
         self.db.execute(
             """
             UPDATE chats SET history=?,pending=?,revision=revision+1,updated=?
@@ -267,6 +289,8 @@ class Store:
                 "INSERT INTO changes(project,chat,name,old,new,state,target) VALUES(?,?,?,?,?,'writing',?)",
                 (self.key, self.id, name, old, new, target),
             ).lastrowid
+            if self.batch and target is None:
+                self.db.execute("INSERT INTO batches VALUES(?,?)", (number, self.batch))
             # The insert above takes SQLite's writer lock before the revision check.
             self.check_revision()
             if target is None and self.id is not None:

@@ -13,8 +13,8 @@ from pathlib import Path
 import pexpect
 
 from acceptance import JAVASCRIPT, PYTHON
+from acceptance_local import DEFAULT, configure
 from install import SOURCE, install
-from providers import DEFAULT
 from terminal_ui import VERSION
 
 PAIR = (
@@ -117,6 +117,7 @@ def run(folder, binary, case, mode):
         (project / path).parent.mkdir(parents=True, exist_ok=True)
         (project / path).write_text(text)
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
+    configure(env)
     version = "1.0.0" if mode == "legacy" else VERSION
 
     def launch():

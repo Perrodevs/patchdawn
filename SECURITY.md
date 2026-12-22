@@ -1,8 +1,12 @@
 # Seguridad y privacidad
 
-Usa proyectos de confianza y comienza en **Aislado**. Este modo separa propuestas de escrituras. No equivale a una máquina virtual ni a una barrera contra código malicioso. En **Local**, los archivos pueden cambiar antes de que pasen las pruebas. Usa Git o un respaldo independiente. Un lote se aplica por archivo y puede quedar incompleto si hay una interrupción.
+Usa proyectos de confianza y comienza en **Aislado**. Este modo separa propuestas de escrituras. No equivale a una máquina virtual ni a una barrera contra código malicioso. En **Local** el chat puede integrar automáticamente al superar las pruebas autorizadas. Si no se detectan pruebas puede crear archivos nuevos. Las modificaciones de archivos existentes sin pruebas requieren autorización. Usa Git o un respaldo independiente. Un lote se aplica por archivo y puede quedar incompleto si hay una interrupción.
 
 Las pruebas ejecutan código del proyecto en una copia temporal con límites de macOS. El perfil permite lecturas del entorno de ejecución, bibliotecas y algunos directorios del sistema. Se limita la red y la escritura. Si falta `sandbox-exec`, se cancela la ejecución. No uses este mecanismo para analizar proyectos hostiles.
+
+La verificación web es opcional. El cliente entrega archivos de texto compatibles de la copia a Chrome en un perfil temporal, con el sandbox del navegador, sin el perfil personal y con solicitudes interceptadas. El contenido de la página puede leer otros recursos permitidos de esa misma copia. Abre la carpeta mínima necesaria y revisa sus exclusiones antes de autorizar. Una captura puede contener información sensible. El cliente solo intenta enviarla a un modelo local compatible. No instales un entorno de Playwright ni un navegador de procedencia desconocida.
+
+El permiso de repetición queda ligado a la tarea, página, modelo y pruebas detectadas. Los módulos importados pueden cambiar entre intentos. Al cambiar una dependencia, se vuelve a comprobar el contenido de la copia. La edición concurrente de un destino bloquea la integración. Tratar resultados, opiniones de revisión y resúmenes como datos evita que por sí solos autoricen acciones.
 
 Las conversaciones, fragmentos, propuestas y copias para deshacer se guardan en SQLite bajo `~/.local/share/continuum-code`, sin cifrado propio. La desinstalación los conserva. El historial puede contener texto anterior a una regla de exclusión. Después de excluir contenido sensible inicia `/new` y evita reanudar sesiones que lo incluyan. Las reglas no borran el historial.
 

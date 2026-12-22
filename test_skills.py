@@ -76,8 +76,12 @@ class Skills(unittest.TestCase):
 
     def test_editable_direct(self):
         self.s.mode = "directo"
-        with patch("continuum.propose", return_value=EDIT):
+        with (
+            patch("continuum.propose", return_value=EDIT),
+            patch("builtins.input", return_value="s") as consent,
+        ):
             self.s.command("/skill corregir usa x=2")
+            consent.assert_called_once()
         self.assertEqual(self.path.read_text(), "x=2")
         self.assertEqual(len(self.s.store.active()), 1)
 

@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pexpect
 
+from acceptance_local import DEFAULT, choose_edit_mode, configure
 from install import install
-from providers import DEFAULT
 from runner import is_python_test, suites
 from terminal_ui import VERSION
 from workspace import snapshot
@@ -67,6 +67,7 @@ def trial(folder, binary):
     project = folder / "Proyecto temporal"
     source, original, files = fixture(project)
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
+    configure(env)
 
     def launch():
         child = pexpect.spawn(
@@ -81,7 +82,7 @@ def trial(folder, binary):
         child.sendline("2")
         child.expect_exact(DEFAULT)
         child.expect_exact("Modo › ")
-        child.sendline("1")
+        choose_edit_mode(child)
         child.expect_exact("❯ ")
         return child
 

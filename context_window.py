@@ -58,6 +58,34 @@ def piece_cost(word):
 
 @lru_cache(maxsize=16)
 def loaded_limit(model, minute):
+    if model.provider == "Ollama":
+        # Bound the requested context without loading weights or sending project data.
+        conn = http.client.HTTPConnection("127.0.0.1", 11434, timeout=0.7)
+        try:
+            conn.request(
+                "POST",
+                "/api/show",
+                json.dumps({"model": model.name}),
+                {"Content-Type": "application/json"},
+            )
+            data = json.loads(conn.getresponse().read(1_000_000))
+            lengths = [
+                v
+                for key, v in data.get("model_info", {}).items()
+                if key.endswith(".context_length") and type(v) is int and v > 0
+            ]
+            if lengths:
+                return min(16384, min(lengths)), True
+        except (
+            ValueError,
+            TypeError,
+            AttributeError,
+            OSError,
+            http.client.HTTPException,
+        ):
+            pass
+        finally:
+            conn.close()
     if model.provider == "LM Studio":
         conn = http.client.HTTPConnection("127.0.0.1", 1234, timeout=0.6)
         try:

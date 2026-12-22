@@ -5,7 +5,6 @@ import os
 import re
 import secrets
 import stat
-import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -216,22 +215,29 @@ def write(root, name, old, new):
             validate(root, name, old)
             os.unlink(Path(name).name, dir_fd=directory)
         return
-    path = root / name
-    tmp = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            dir=path.parent, prefix=".continuum-", delete=False
-        ) as f:
-            tmp = Path(f.name)
-            f.write(new.encode())
-            f.flush()
-            os.fchmod(f.fileno(), path.stat().st_mode & 0o777)
-            os.fsync(f.fileno())
-        validate(root, name, old)
-        os.replace(tmp, path)
-    finally:
-        if tmp:
-            tmp.unlink(missing_ok=True)
+    with parent_fd(root, name, False) as directory:
+        target = Path(name).name
+        tmp = ".continuum-" + secrets.token_hex(12)
+        original = os.stat(target, dir_fd=directory, follow_symlinks=False)
+        fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=directory)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(new.encode())
+                f.flush()
+                os.fchmod(f.fileno(), original.st_mode & 0o777)
+                os.fsync(f.fileno())
+            validate(root, name, old)
+            current = os.stat(target, dir_fd=directory, follow_symlinks=False)
+            if not os.path.samestat(original, current) or not os.path.samestat(
+                os.fstat(directory), (root / name).parent.stat()
+            ):
+                raise ValueError("Cambió el destino durante la edición.")
+            os.replace(tmp, target, src_dir_fd=directory, dst_dir_fd=directory)
+        finally:
+            try:
+                os.unlink(tmp, dir_fd=directory)
+            except FileNotFoundError:
+                pass
 
 
 def reverse(old, new, current):

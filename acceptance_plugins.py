@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pexpect
 
+from acceptance_local import DEFAULT, configure
 from install import SOURCE, install
 
 
@@ -18,6 +19,7 @@ def trial(folder, qwen):
     binary = folder / "bin/continuum"
     install(binary)
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
+    configure(env)
     source = project / "mi archivo.py"
     original = "# TODO: revisar\ndef calcular_total(precio, unidades):\n    return precio * unidades\n"
     source.write_text(original)
@@ -60,9 +62,7 @@ def trial(folder, qwen):
         action("/plugin run calidad buscar mi archivo.py", "1 │ # TODO: revisar", "s")
         if qwen:
             action("/plugin run calidad revisar mi archivo.py", "Revisión local ·", "s")
-            assert "calcular_total" in c.before and "qwen/qwen3.5-9b" in c.before, (
-                c.before
-            )
+            assert "calcular_total" in c.before and DEFAULT in c.before, c.before
         action(
             "/plugin run calidad traducir mi archivo.py", "+# PENDIENTE: revisar", "s"
         )

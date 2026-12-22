@@ -130,7 +130,12 @@ class Workflows(unittest.TestCase):
             side_effect=[{"reply": "p", "edits": [page]}, {"edits": [create()]}],
         ):
             self.s.mode = "directo"
-            self.s.run("crea una web")
+            with (
+                patch("continuum.web_ready", return_value=True),
+                patch("builtins.input", return_value="s"),
+                patch("continuum.inspect_web", return_value=(True, "OK")),
+            ):
+                self.s.run("crea una web")
         self.assertTrue(self.path.exists())
 
     def test_malformed_followup_writes_nothing(self):

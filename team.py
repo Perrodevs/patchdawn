@@ -295,7 +295,7 @@ class Team:
             edits.extend(result["edits"])
         changes(self.base, edits)
         self.record("Propuesta guardada · sin integrar", proposal=updates)
-        self.session.diff()
+        self.session.preview()
 
         for name, goal in self.jobs:
             self.review(name, goal)
@@ -402,7 +402,7 @@ def latest_check(history):
             if "team" in entry:
                 report = entry["team"]
                 return check or (report.get("verified"), report.get("snapshot"))
-            break
+            return check or (None, None)
     return None
 
 

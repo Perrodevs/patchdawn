@@ -7,6 +7,8 @@ import time
 from multiprocessing.connection import wait
 from typing import NamedTuple
 
+import console_view
+import usage
 from context_window import Budget
 from exclusions import canonical
 from providers import LOCAL, ask, models, usable_model
@@ -60,7 +62,7 @@ def messages(name, goal, source):
 def worker(pipe, model, name, prompt):
     # The parent owns cancellation. No project paths to open, session or tools.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    with pipe:
+    with pipe, usage.capture() as counts:
         try:
             result = ask(
                 model,
@@ -70,6 +72,7 @@ def worker(pipe, model, name, prompt):
             )
         except (OSError, ValueError) as exc:
             result = {"error": str(exc)[:250]}
+        result["_usage"] = counts
         pipe.send_bytes(json.dumps(result, ensure_ascii=True).encode())
 
 
@@ -94,13 +97,17 @@ def run_pair(model, prompts):
                     result = json.loads(pipe.recv_bytes(250000))
                 except (EOFError, OSError, ValueError, RecursionError) as exc:
                     raise ValueError(f"Agente {label} sin respuesta válida.") from exc
+                counts = result.pop("_usage", [])
+                if usage.ledger.get() is not None:
+                    usage.ledger.get().extend(counts)
                 if "error" in result:
                     reason = clean(result["error"])
                     if "HTTP 500" in reason:
                         reason += " Comprueba que el modelo esté cargado antes de repetir /parallel."
                     raise ValueError(f"Agente {label} · {reason}")
                 results[index] = result
-                print(f"  Agente {label} · respuesta recibida", flush=True)
+                if not console_view.active():
+                    print(f"  Agente {label} · respuesta recibida", flush=True)
                 pipe.close()
                 del running[pipe]
         return results
@@ -212,7 +219,8 @@ def parallel_command(session, arg, confirm, changes, show_diff):
                 for name, _ in jobs:
                     validate(session.root, name, base[name])
             print("  A y B en curso · esperando al servidor local", flush=True)
-            results = run_pair(model, prompts)
+            with console_view.working():
+                results = run_pair(model, prompts)
     except DeadlineReached as exc:
         raise ValueError("Tiempo agotado. Ambas tareas canceladas.") from exc
 

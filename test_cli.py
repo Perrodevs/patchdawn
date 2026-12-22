@@ -103,12 +103,21 @@ class Restrictions(unittest.TestCase):
 
     def test_direct(self):
         self.s.mode = "directo"
-        with patch.object(
-            c,
-            "propose",
-            return_value={"reply": "ok", "file": "a.py", "before": "1", "after": "2"},
+        with (
+            patch.object(
+                c,
+                "propose",
+                return_value={
+                    "reply": "ok",
+                    "file": "a.py",
+                    "before": "1",
+                    "after": "2",
+                },
+            ),
+            patch("builtins.input", return_value="s") as consent,
         ):
             self.s.run("edit")
+            consent.assert_called_once()
         self.assertEqual(self.p.read_text(), "x=2")
         with patch("builtins.input", return_value="s"):
             self.s.command("/undo")

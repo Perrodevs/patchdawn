@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pexpect
 
+from acceptance_local import DEFAULT, configure
 from install import SOURCE, install
-from providers import DEFAULT
 from terminal_ui import VERSION
 
 
@@ -21,6 +21,7 @@ def trial(folder, binary):
     path.write_text("# TODO: comprobar el importe\n" + path.read_text())
     before = {p.name: p.read_bytes() for p in project.iterdir() if p.is_file()}
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
+    configure(env)
 
     def unchanged():
         assert {
