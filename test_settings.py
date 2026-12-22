@@ -157,3 +157,31 @@ class SettingsTests(unittest.TestCase):
         editor = view.Composer()
         self.assertTrue(editor.edit("\x07"))
         self.assertEqual(editor.text, "/settings")
+
+    def test_slash_controls(self):
+        for cmd in (
+            "/settings",
+            "/theme",
+            "/ambient",
+            "/effects",
+            "/model",
+            "/status",
+            "/permissions",
+            "/memory",
+            "/doctor",
+            "/help",
+        ):
+            self.assertIn(cmd, COMMANDS)
+        self.app.command("/theme Original")
+        self.app.command("/ambient off")
+        self.app.command("/effects off")
+        prefs = self.session("demo").preferences.options
+        self.assertEqual(prefs["theme"], "Original")
+        self.assertFalse(prefs["ambient"] or prefs["reactive"])
+        for cmd in ("/theme ???", "/ambient 0", "/effects false"):
+            with self.assertRaises(ValueError):
+                self.app.command(cmd)
+        with patch("settings.simple", return_value="close") as select:
+            self.app.command("/effects")
+            menu = select.call_args.args[0]
+            self.assertEqual(menu.rows()[menu.row][0], "reactive")

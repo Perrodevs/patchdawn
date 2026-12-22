@@ -90,6 +90,9 @@ COMMANDS = {
     "/mcp": "Connect local tools · /mcp demo",
     "/skills": "List built-in and personal skills",
     "/skill": "Use a skill · /skill review [file]",
+    "/theme": "Choose TON 618 or Original",
+    "/ambient": "Welcome scene and indicator · on or off",
+    "/effects": "Reactive lighting · on or off",
     "/settings": "Open settings · Ctrl+G from an empty prompt",
     "/setup": "Choose and remember a local model",
     "/doctor": "Check the server, model and test environment",
@@ -1275,6 +1278,8 @@ class Session:
                 for key, text in COMMANDS.items()
                 if key.startswith(prefix)
             )
+        elif cmd in ("/theme", "/ambient", "/effects"):
+            return settings.shortcut(self, cmd, arg, yes)
         elif cmd == "/settings":
             tab = next(
                 (name for name in settings.TABS if name.lower() == arg.lower()),
@@ -1308,6 +1313,9 @@ class Session:
         elif cmd in ("/project", "/proyecto"):
             self.change_project()
         elif cmd == "/status":
+            print(
+                f"  {self.preferences.options['theme']} / {settings.diagnostics(view.current())}"
+            )
             print("  " + usage.summary(self.store))
             if self.store.id is not None:
                 print(f"  Session {self.store.id} · /resume {self.store.id} to resume")
@@ -1614,7 +1622,13 @@ def launch():
 
     def complete(prefix, text, index):
         choices = COMMANDS if not prefix else ()
-        if prefix == "/sessions":
+        if prefix in ("/ambient", "/effects"):
+            choices = ("on", "off")
+        elif prefix == "/theme":
+            choices = settings.VALUES["theme"]
+        elif prefix == "/settings":
+            choices = settings.TABS
+        elif prefix == "/sessions":
             choices = ["pending", "search"]
         elif prefix == "/team":
             choices = ["last", "pair", *s.files]

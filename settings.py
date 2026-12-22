@@ -532,8 +532,10 @@ def simple(menu):
             menu.handle({"n": "\t", "p": "\033[Z", "g": "g"}[k])
 
 
-def open_menu(session, tab, confirm):
+def open_menu(session, tab, confirm, *, focus=None):
     menu = Menu(session, tab)
+    if focus:
+        menu.row = next(i for i, row in enumerate(menu.rows()) if row[0] == focus)
     ui = view.current()
     action = select_item(menu, ui) if ui else simple(menu)
     prefs = menu.prefs
@@ -560,3 +562,27 @@ def open_menu(session, tab, confirm):
     elif action == "close" and ui and not session.history:
         view.welcome(session, ui.commands)
         session.hints = True
+
+
+def shortcut(session, cmd, arg, confirm):
+    prefs = session.preferences
+    key = {"/theme": "theme", "/ambient": "ambient", "/effects": "reactive"}[cmd]
+    if not arg:
+        return open_menu(session, "Appearance", confirm, focus=key)
+    if cmd == "/theme":
+        value = next((v for v in VALUES[key] if v.casefold() == arg.casefold()), None)
+    else:
+        value = {"on": True, "off": False}.get(arg.casefold())
+    if value is None:
+        raise ValueError(
+            "Use /theme TON 618 or /theme Original."
+            if cmd == "/theme"
+            else f"Use {cmd} on or {cmd} off."
+        )
+    prefs.update({key: value})
+    view.configure(prefs.options)
+    if view.active() and not session.history:
+        view.welcome(session, view.current().commands)
+        session.hints = True
+    else:
+        print(f"  {prefs.scope} / {key} = {prefs.options[key]}")
