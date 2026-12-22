@@ -58,7 +58,10 @@ def read(path):
     with os.fdopen(
         os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
     ) as f:
-        data = json.loads(f.read(8193))
+        try:
+            data = json.loads(f.read(8193))
+        except RecursionError as exc:
+            raise ValueError("Settings nesting is too deep.") from exc
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Invalid preferences document.")
     if data["version"] not in (1, VERSION):
@@ -110,7 +113,7 @@ class Preferences:
                     self.blocked.add(scope)
                     self.notice = f"{scope} preferences unavailable. {exc}"
                     values = {}
-                except (ValueError, RecursionError):
+                except ValueError:
                     os.replace(path, path.with_suffix(f".corrupt-{time.time_ns()}"))
                     self.notice = f"Recovered {scope} settings. Invalid file preserved in private storage."
                     values = {}

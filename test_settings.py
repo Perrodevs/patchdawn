@@ -106,6 +106,20 @@ class SettingsTests(unittest.TestCase):
             settings.open_menu(self.app, "Advanced", lambda _: True)
         self.assertEqual(self.p.options, BASE)
 
+    def test_bad_import_preserves_preferences_and_history(self):
+        self.p.update({"color": "16"})
+        before = self.path.read_bytes()
+        for invalid in (
+            "[" * 2000 + "]" * 2000,
+            '{"version":2,"values":{"startup":"direct"}}',
+        ):
+            self.p.export_file.write_text(invalid)
+            with self.assertRaises(ValueError):
+                self.p.import_file()
+            self.assertEqual(self.path.read_bytes(), before)
+            self.assertEqual(self.app.history, [])
+            self.assertEqual(self.app.mode, "isolated")
+
     def test_parallel_writers_merge_and_guard_destructive_replace(self):
         second = Preferences(self.app.store)
         self.p.update({"stars": False})

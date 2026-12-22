@@ -11,6 +11,12 @@ Use macOS, Python 3.12 or newer, Git and Node supporting `--test-isolation=none`
 - Compare team and solo behavior using acceptance_team.py with modes team, solo, pair, pair-local and scale. Scale uses 1,200 synthetic files and 48 test files. Check baseline failures, post-change results, unaffected files, history, cancellation, conflicts and undo. Report model variability separately from reproducible failures.
 - Use `python3 package_macos.py` to build the allowlisted archive. Verify the checksum, compare a clean rebuild, test a separate Mac and record skipped checks and limitations before distribution. Preserve rollback copies and review changes for private data.
 
+## Terminal verification
+
+- `python3 benchmark_singularity.py` measures incremental frame time and output volume in memory. Append a path to a trusted local Continuum executable to time it in a PTY with the optional pexpect test dependency.
+- `python3 acceptance_singularity.py TEMP_DIRECTORY` installs into a temporary folder, exercises search, a resize, refusal, a generated unittest in the macOS sandbox, a bad theme name and exit. Supply the installed binary as a second argument to check that build.
+- Capture real terminal windows only in disposable projects. Keep screenshots and local test logs out of distribution. Document the terminal, color mode, size and actual provider for each test.
+
 ## Plugin API 1
 
 See [notes.json](examples/plugins/notes.json). Supply exactly api, name, version, permissions and commands. Use a regular UTF-8 JSON file up to 16 KiB with one to twelve commands. Each command declares a type and its parameters. Permissions must equal the union required by all commands.

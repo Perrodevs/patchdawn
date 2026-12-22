@@ -18,6 +18,12 @@ Check the process listening on the local loopback port and how it handles data. 
 
 Task checkpoints include prompts, chat links and local team progress. A pair may contain one unfinished draft in local metadata. Prompt filtering is best effort. A live task holds a local file lock until its process exits. Resuming never restores direct permissions or a cloud destination. Test approvals stay in memory. An interrupted inference may have reached the model before the client stopped. An interrupted check may need to run again. Back up the session directory before upgrading. Older clients can read chats but cannot maintain task checkpoints.
 
+## Preferences and terminal output
+
+The application reads only private user settings, never a project-supplied settings file. The project filename uses a digest of the existing project identity. Global settings and project overrides use an allowlist of typed display preferences, a safe startup choice, a restore prompt, a keyboard shortcut and an attempt limit. Even a valid import cannot grant command execution, enable direct mode or change providers. Credentials and conversation text are outside the export format. Treat rejected or quarantined input as private because it may contain arbitrary data.
+
+The visual theme computes characters locally. It reads no files, takes no screenshots and opens no connection. Choosing a model or running an integration from settings delegates to the existing handler. Browser checks remain separate.
+
 ## Testing and browser checks
 
 Approving tests runs project code, including imports in nested test*.py files with or without __init__.py. Review those files and dependencies first. The temporary copy uses macOS restrictions on writes and network access. Runtime libraries and some system paths remain readable. Missing sandbox-exec blocks execution. This setup is unsuitable for hostile projects.

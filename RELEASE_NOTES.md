@@ -1,4 +1,12 @@
-# Continuum Code 2.2.1 for macOS
+# Continuum Code 2.2.2 for macOS
+
+## Singularity Update
+
+Open a project and choose Isolated to see TON 618. The display uses live terminal characters and the active model. Use /settings or Ctrl+G to change appearance and performance. Try /theme Original for the infinity logo or /ambient off to hide the scene. /effects off keeps status text while turning off reactive lighting. /settings Advanced provides private import, export and reset. Existing access checks still apply.
+
+The terminal reserves a compact activity area when space permits. Replies arrive as complete structured results. The renderer pauses while writing replies. For a still scene set CONTINUUM_REDUCE_MOTION=1. For plain text set NO_COLOR=1. The macOS package requires Python 3.12 or newer.
+
+## Project memory from 2.2.1
 
 Ordinary local chats now recall relevant decisions from earlier conversations in the same project. Use /memory project to inspect sources and /memory remember database = SQLite to save a choice directly. Short English and Spanish declarations are also recognized. When related choices disagree, use /memory conflicts and /memory resolve ID to select one. Continue a paused task with the command shown in the terminal.
 

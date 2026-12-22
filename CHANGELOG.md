@@ -1,5 +1,13 @@
 # Continuum Code changes
 
+## 2.2.2 · Singularity Update · December 22, 2026
+
+- Added the native Continuum Singularity Engine, TON 618, a responsive welcome and an optional compact scene during chat. Kept the original infinity theme.
+- Connected the status header to model requests, active checks, approval prompts, result output, errors and cancellation. Reserved conversation and editor rows separately.
+- Added `/settings`, `/theme`, `/ambient` and `/effects`. Nine keyboard pages link to existing model, memory, permission and integration commands.
+- Added private versioned preferences, project overrides, validated import and export, a reduced motion option, adaptive timing and renderer diagnostics.
+- Added a terminal acceptance test, frame benchmark and regression tests. No conversation schema changes.
+
 ## 2.2.1 · December 22, 2026
 
 - Added local project decisions with automatic lookup in ordinary local chat, source references and explicit controls for review, removal and opt-out.
