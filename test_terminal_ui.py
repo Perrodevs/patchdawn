@@ -96,8 +96,15 @@ class InteractiveWelcomeTests(unittest.TestCase):
         for columns, lines in ((126, 66), (80, 24), (48, 17), (35, 12)):
             with self.subTest(size=(columns, lines)):
                 out = io.StringIO()
-                ui = view.Composer()
-                ui.options["theme"] = "Original"
+                with patch.dict(
+                    os.environ,
+                    TERM="xterm-256color",
+                    NO_COLOR="",
+                    CONTINUUM_REDUCE_MOTION="1",
+                ):
+                    ui = view.Composer(
+                        {**view.DEFAULTS, "color": "256", "theme": "Original"}
+                    )
                 session = SimpleNamespace(
                     root=Path("sample"),
                     model="demo",

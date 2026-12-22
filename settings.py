@@ -6,7 +6,7 @@ import select
 import console_view as view
 from preferences import VALUES
 from providers import CLOUD, LOCAL
-from singularity import Engine, backdrop, depth
+from singularity import THEMES, Engine, backdrop, depth
 from sky_ui import at, tint
 from terminal_ui import fit
 
@@ -414,10 +414,10 @@ class Menu:
         options = self.prefs.options
         mode = depth(options["color"])
         preview = (
-            w >= 98 and h >= 17 and options["ambient"] and options["theme"] == "TON 618"
+            w >= 98 and h >= 17 and options["ambient"] and options["theme"] in THEMES
         )
         side = 25 if w >= 76 and h >= 15 else 0
-        panel = min(w // 3, 72) if preview else 0
+        panel = min(max(w // 3, w - 88), 96) if preview else 0
         length = w - side - panel - 3
         visible = h - 6
         offset = max(0, self.row - visible + 1)
@@ -433,7 +433,7 @@ class Menu:
                     )
                 )
 
-            for i in range(h):
+            for i in range(h + 5):
                 line(i, 1, " " * w)
             title = (
                 "Find / " + self.search if self.search is not None else TABS[self.tab]
@@ -559,9 +559,13 @@ def open_menu(session, tab, confirm, *, focus=None):
         prefs.update({}, replace=True)
         view.configure(prefs.options)
         print("  Defaults restored.")
-    elif action == "close" and ui and not session.history:
-        view.welcome(session, ui.commands)
-        session.hints = True
+    elif action == "close" and ui:
+        if session.history:
+            print("  /history to review the conversation")
+            session.last_result()
+        else:
+            view.welcome(session, ui.commands)
+            session.hints = True
 
 
 def shortcut(session, cmd, arg, confirm):

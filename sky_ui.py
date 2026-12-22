@@ -28,9 +28,10 @@ def header(width, height, model, percent, mode, ascii_only):
 
     def label(y, x, text, color, limit):
         if 0 < y <= rows and 0 < x <= width:
-            parts.extend(
-                (at(y, x), tint(fit(text, min(width - x + 1, limit)), color, mode))
-            )
+            label_text = fit(text, min(width - x + 1, limit))
+            if ascii_only:
+                label_text = label_text.replace("…", "~")
+            parts.extend((at(y, x), tint(label_text, color, mode)))
 
     if rows > 1:
         for j, line in enumerate(logo):
@@ -107,6 +108,8 @@ def dock(ui, visible):
         if ui.text
         else fit("Type a message or / for commands", w - 7 - len(hint))
     )
+    if ascii_only and not ui.text:
+        line = line.replace("…", "~")
     from console_view import cells
 
     color = "dda1ff"

@@ -57,3 +57,161 @@ class SceneTests(unittest.TestCase):
             react.set(state)
             react.step(react.since + 1, DEFAULTS)
             self.assertEqual(react.state, "IDLE")
+
+
+class IntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(
+            patch.dict(os.environ, {"TERM": "xterm-256color"}, clear=True)
+        )
+
+    def test_terminals_and_low_bandwidth(self):
+        for program, level in [
+            ("Apple_Terminal", "256"),
+            ("iTerm.app", "truecolor"),
+            ("vscode", "truecolor"),
+            ("ghostty", "truecolor"),
+        ]:
+            with patch.dict(os.environ, TERM_PROGRAM=program):
+                self.assertEqual(depth(), level)
+        for key, value in [("TERM", "xterm-kitty"), ("WT_SESSION", "test")]:
+            with patch.dict(os.environ, {key: value}):
+                self.assertEqual(depth(), "truecolor")
+        with patch.dict(os.environ, SSH_TTY="tty"):
+            engine = Engine(DEFAULTS)
+            engine.draw(1, 1, 100, 30)
+            self.assertLessEqual(engine.hz, 6)
+        with patch.dict(os.environ, CONTINUUM_REDUCE_MOTION="1"):
+            self.assertFalse(Engine(DEFAULTS).motion)
+
+    def test_menu_colors_and_picker_obey_preferences(self):
+        import console_view as view
+
+        for level in ("mono", "16"):
+            ui = view.Composer({**DEFAULTS, "color": level, "ambient": False})
+            with patch.object(view, "_active", ui), patch.object(view, "emit") as emit:
+                view.picker_mark(3)
+                emit.assert_not_called()
+                self.assertNotIn(";5;", view.paint("text", view.PURPLE))
+                if level == "mono":
+                    self.assertEqual(view.paint("text", view.PURPLE), "text")
+                self.assertIn("text", view.paint("text", view.BLUE))
+
+    def test_timing_cap_and_buffer_reuse(self):
+        engine = Engine({**DEFAULTS, "fps": 15, "particles": 80, "low_power": True})
+        engine.draw(1, 1, 240, 86)
+        a, b = engine.front, engine.back
+        self.assertEqual(len(engine.scene.dust), 180)
+        self.assertLessEqual(engine.hz, 6)
+        self.assertFalse(engine.draw(1, 1, 240, 86, now=engine.due - 0.001))
+        engine.draw(1, 1, 240, 86, now=engine.due)
+        self.assertIn(engine.hz, range(1, 7))
+        self.assertIs(engine.front, b)
+        self.assertIs(engine.back, a)
+
+    def test_idle_resize_and_ascii(self):
+        from types import SimpleNamespace
+
+        import console_view as view
+
+        ui = view.Composer({**DEFAULTS, "ascii": True})
+        model = SimpleNamespace(provider="LM Studio")
+        ui.session = SimpleNamespace(history=[], model=model, mode="isolated")
+        with patch.object(view, "_active", ui), patch.object(view, "emit") as emit:
+            for w, h in [(39, 19), (165, 49), (78, 24)]:
+                with patch(
+                    "shutil.get_terminal_size", return_value=os.terminal_size((w, h))
+                ):
+                    view.welcome(ui.session, {})
+                    self.assertTrue(emit.call_args.args[0].isascii())
+                    ui.scene()
+                    top, left, width, height = ui.engine.region
+                    self.assertLessEqual(top + height, h - 4)
+                    self.assertLessEqual(left + width, w)
+                    view.welcome(ui.session, {}, False)
+                    self.assertFalse(ui.full)
+                    if ui.margin:
+                        self.assertEqual(ui.engine.region[-1], 3)
+
+    def test_transition_yields_to_input(self):
+        import console_view as view
+
+        ui = view.Composer()
+        ui.size = os.terminal_size((110, 40))
+        ui.width, ui.bottom, ui.header, ui.full = 109, 35, 7, True
+        with (
+            patch("shutil.get_terminal_size", return_value=ui.size),
+            patch("select.select") as select,
+            patch.object(view, "emit"),
+        ):
+            select.return_value = ([0], [], [])
+            ui.shrink(0)
+            self.assertEqual(ui.engine.frames, 0)
+            select.return_value = ([], [], [])
+            with patch(
+                "console_view.time.monotonic", return_value=ui.engine.react.last
+            ):
+                ui.shrink(0)
+            self.assertEqual(ui.engine.frames, 4)
+            self.assertLess(ui.engine.region[2], 25)
+            ui.options["conversation"] = False
+            ui.shrink(0)
+            self.assertEqual(ui.engine.frames, 4)
+
+    def test_response_excludes_background_updates(self):
+        from threading import Event, Thread
+
+        import console_view as view
+
+        ui = view.Composer()
+        ui.full = True
+        ui.bottom, ui.width, ui.header = 35, 99, 7
+        pending = Event()
+        done = Event()
+
+        def redraw():
+            pending.set()
+            with view._output:
+                ui.tick()
+            done.set()
+
+        with patch.object(view, "_active", ui), patch.object(view, "emit") as emit:
+            with view.output_stream():
+                worker = Thread(target=redraw)
+                worker.start()
+                self.assertTrue(pending.wait(1))
+                self.assertEqual(ui.engine.react.state, "STREAMING")
+                for part in ("reply", " ", "line"):
+                    view.emit(part)
+                    ui.tick()
+                self.assertFalse(done.is_set())
+                self.assertEqual(
+                    "".join(c.args[0] for c in emit.call_args_list), "reply line"
+                )
+            worker.join(timeout=1)
+            self.assertTrue(done.is_set())
+            self.assertEqual(ui.engine.react.state, "IDLE")
+            self.assertIn("\x1b[", emit.call_args.args[0])
+
+    def test_restore_after_interrupt_and_redirect(self):
+        import io
+        from contextlib import redirect_stdout
+
+        import console_view as view
+
+        with redirect_stdout(io.StringIO()) as out:
+            with view.interactive():
+                self.assertFalse(view.active())
+            self.assertEqual(out.getvalue(), "")
+            with (
+                patch("sys.stdin.isatty", return_value=True),
+                patch.object(out, "isatty", return_value=True),
+                patch("storage.home", side_effect=ValueError),
+                patch(
+                    "shutil.get_terminal_size", return_value=os.terminal_size((80, 24))
+                ),
+            ):
+                with self.assertRaises(KeyboardInterrupt), view.interactive():
+                    raise KeyboardInterrupt
+                self.assertFalse(view.active())
+                self.assertTrue(out.getvalue().endswith("\x1b[r\x1b[?25h\x1b[?1049l"))

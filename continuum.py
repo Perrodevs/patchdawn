@@ -760,6 +760,7 @@ class Session:
                 )
             self.apply(name, expected=expected)
             self.verified = None
+            view.event("SUCCESS", "Changes applied")
         else:
             print("  Original unchanged · /diff, /apply or /discard [file]")
 
@@ -1215,6 +1216,13 @@ class Session:
             print("  /memory · project decisions, sources, omissions and pins")
         if title := self.store.title():
             print("  Name ·", clean(title))
+        self.last_result()
+        if self.store.last_batch():
+            self.batch()
+        if self.pending():
+            print("  Proposals restored · /diff to review")
+
+    def last_result(self):
         for item in reversed(self.history):
             if item["role"] == "assistant":
                 if item["content"].startswith(("Proposal · ", "Propuesta · ")):
@@ -1222,10 +1230,6 @@ class Session:
                 else:
                     print("  Last result ·", clean(redact(item["content"]))[:350])
                 break
-        if self.store.last_batch():
-            self.batch()
-        if self.pending():
-            print("  Proposals restored · /diff to review")
 
     def finder(self, name=""):
         if not name:

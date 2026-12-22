@@ -47,7 +47,9 @@ class Terminal:
         )
 
     def ink(self, text, color):
-        return f"\033[38;5;{color}m{text}\033[0m" if self.color else text
+        from console_view import paint
+
+        return paint(text, f"38;5;{color}") if self.color else text
 
     def rule(self, left, right=""):
         if self.width < len(left) + 3:
@@ -64,6 +66,10 @@ class Terminal:
         logo = LOGO if self.height >= 20 and self.width >= len(LOGO[0]) else SMALL_LOGO
         if self.width < len(logo[0]) or self.height < 13:
             logo = ("∞ CONTINUUM",)
+        from console_view import current
+
+        if current() and current().options["ascii"]:
+            logo = tuple(line.translate(str.maketrans("█▄▀∞", "#%*~")) for line in logo)
         for row, color in zip(logo, (183, 147, 111, 117, 159)):
             print(
                 " " * max(0, (self.columns - len(row)) // 2)

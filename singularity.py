@@ -118,6 +118,7 @@ def depth(mode="auto"):
         return mode
     if (
         env.get("COLORTERM", "").lower() in ("truecolor", "24bit")
+        or env.get("WT_SESSION")
         or any(x in term for x in ("direct", "kitty", "ghostty"))
         or env.get("TERM_PROGRAM") in ("iTerm.app", "vscode", "ghostty", "WezTerm")
     ):
@@ -299,7 +300,9 @@ class Engine:
         spent = time.perf_counter() - start
         self.elapsed += spent
         ceiling = min(6, self.options["fps"]) if self.slow else self.options["fps"]
-        cost = max(spent * 5, size / (64000 if self.slow else 340000))
+        # Full repaints after a resize include the static field and the entire
+        # backdrop. Base the sustained rate on incremental updates.
+        cost = 0 if new else max(spent * 5, size / (64000 if self.slow else 340000))
         self.hz = (
             max(1, min(ceiling, int(1 / max(0.001, cost))))
             if self.options["adaptive"]

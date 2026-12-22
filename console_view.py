@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from functools import lru_cache
 
 import sky_ui
-from singularity import DEFAULTS, Engine, backdrop
+from singularity import DEFAULTS, THEMES, Engine, backdrop
 from terminal_ui import VERSION, fit
 
 _active = None
@@ -51,6 +51,15 @@ def emit(text):
 
 
 def paint(value, color):
+    if active() and _active.engine.mode == "mono":
+        return f"\033[7m{value}\033[0m" if color == BLUE else value
+    if active() and _active.engine.mode == "16":
+        if color.startswith(PANEL):
+            color = "100;97"
+        elif color == BLUE:
+            color = "104;97"
+        elif color.startswith("38;5;"):
+            color = {GRAY: "90", "38;5;223": "93", "38;5;117": "96"}.get(color, "95")
     return f"\033[{color}m{value}\033[0m"
 
 
@@ -77,10 +86,20 @@ def interactive():
         or os.getenv("TERM") == "dumb"
         or os.getenv("NO_COLOR")
         or os.getenv("CONTINUUM_SIMPLE")
+        or shutil.get_terminal_size().lines < 9
+        or shutil.get_terminal_size().columns < 24
     ):
         yield
         return
-    _active = Composer()
+    from preferences import BASE, read
+    from storage import home
+
+    try:
+        global_options = BASE | read(home() / "settings.json")
+    except (OSError, ValueError, RecursionError):
+        # Preferences handles recovery once the project lock is available.
+        global_options = BASE
+    _active = Composer(global_options)
     try:
         emit("\033[?1049h\033[H\033[2J")
         yield
@@ -159,7 +178,7 @@ def draw_infinity(top, left, height, frame):
 
 
 class Composer:
-    def __init__(self):
+    def __init__(self, options=None):
         self.text = ""
         self.pos = 0
         self.previous = []
@@ -173,7 +192,7 @@ class Composer:
         self.last_menu = 0
         self.session = None
         self.started = None
-        self.options = DEFAULTS.copy()
+        self.options = (options or DEFAULTS).copy()
         self.engine = Engine(self.options)
         self.full = False
         self.cursor = 3
@@ -190,6 +209,7 @@ class Composer:
             self.width = max(6, size.columns - 1)
             self.bottom = max(2, size.lines - 5)
             self.last_menu = 0
+            previous_margin = self.margin
             self.margin = (
                 3
                 if self.compact
@@ -200,6 +220,10 @@ class Composer:
             )
             self.badge = None
             self.engine.clear()
+            if previous_margin and not self.margin:
+                emit(
+                    "\0337" + "".join(at(i) + "\033[2K" for i in range(1, 4)) + "\0338"
+                )
             emit(f"\0337\033[{self.margin + 1};{self.bottom}r\0338")
 
     def indicator(self):
@@ -219,7 +243,7 @@ class Composer:
         seq = ""
         if self.badge != badge:
             self.badge = badge
-            w = self.width - 24
+            w = self.width - 24 if self.options["conversation"] else self.width
             color = {
                 "ERROR": "ff846e",
                 "THINKING": "ffcb76",
@@ -295,7 +319,7 @@ class Composer:
     def cosmic(self):
         return (
             self.options["ambient"]
-            and self.options["theme"] == "TON 618"
+            and self.options["theme"] in THEMES
             and self.width >= 32
             and self.bottom >= 9
         )
@@ -314,6 +338,8 @@ class Composer:
         )
 
     def tick(self):
+        if self.engine.react.state == "STREAMING":
+            return
         if self.full:
             delta = self.scene(self.last_menu)
         elif self.compact:
@@ -390,11 +416,9 @@ class Composer:
             )
         if working:
             elapsed = time.monotonic() - self.started
-            star = (
-                "✦"
-                if os.getenv("CONTINUUM_REDUCE_MOTION")
-                else "✦✧⋆✧"[int(elapsed * 5) % 4]
-            )
+            star = "✦" if not self.engine.motion else "✦✧⋆✧"[int(elapsed * 5) % 4]
+            if self.options["ascii"]:
+                star = "*"
             seq += at(h + 1) + paint(
                 fit(
                     f"{star} Working · {self.label} · {int(elapsed)} s · Esc to interrupt"
@@ -717,9 +741,23 @@ def working(tool=""):
 
 def picker_mark(rows):
     """Keep the project prompt in place while showing the static startup mark."""
-    if not active() or _active.size is not None:
+    if not active() or _active.size is not None or not _active.options["ambient"]:
         return
     size = shutil.get_terminal_size()
+    if _active.options["theme"] in THEMES:
+        width = min(144, size.columns - 2)
+        height = min(36, size.lines - rows - 5)
+        if width >= 32 and height >= 7:
+            top = rows + 3 + (size.lines - rows - 5 - height) // 2
+            left = (size.columns - width) // 2 + 1
+            emit(
+                "\0337"
+                + Engine(_active.options).draw(top, left, width, height)
+                + "\0338"
+            )
+        return
+    if _active.options["ascii"]:
+        return
     height = min(12, size.columns // 5, size.lines - rows - 5)
     if height >= 4:
         top = (size.lines + rows - height) // 2 + 1
