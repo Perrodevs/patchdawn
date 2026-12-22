@@ -14,7 +14,7 @@ from acceptance_local import DEFAULT, configure
 from install import install
 
 PYTHON = {
-    "AGENTS.md": "Mantén los comentarios y las pruebas intactos.\n",
+    "AGENTS.md": "Keep comments and tests intact.\n",
     "config.py": "# cambio manual\nimport json\n\ndef parse(text):\n    return json.load(text)\n",
     "test_config.py": """import unittest
 from config import parse
@@ -40,13 +40,13 @@ TASKS = [
     (
         "python",
         PYTHON,
-        "Corrige el error de lectura JSON en config.py. Conserva el comentario y las pruebas.",
+        "Fix JSON reading in config.py. Keep the comment and tests.",
         "config.py",
     ),
     (
         "javascript",
         JAVASCRIPT,
-        "Corrige total en precio.js. Debe multiplicar precio por unidades. Conserva el comentario y las pruebas.",
+        "Corrige total en precio.js. Debe multiplicar precio por unidades. Conserva el comentario y las tests.",
         "precio.js",
     ),
 ]
@@ -78,9 +78,9 @@ def trial(base, exe, task, mode):
             dimensions=(35, 100),
         )
         child.logfile_read = log
-        child.expect_exact("Proyecto › ")
+        child.expect_exact("Project › ")
         child.sendline("2")
-        child.expect_exact("Modo › ")
+        child.expect_exact("Mode › ")
         child.sendline("")
         child.expect_exact("❯ ")
         return child
@@ -94,33 +94,33 @@ def trial(base, exe, task, mode):
         return c.before
 
     def confirm():
-        c.expect_exact("[s/N] ")
+        c.expect_exact("[y/N] ")
         c.sendline("s")
 
     try:
         c.sendline("/test")
         confirm()
-        c.expect_exact("Verificación fallida")
+        c.expect_exact("Verification failed")
         c.expect_exact("❯ ")
-        if mode == "directo":
+        if mode == "direct":
             c.sendline("/workspace")
-            c.expect_exact("Modo › ")
+            c.expect_exact("Mode › ")
             c.sendline("2")
             confirm()
             c.expect_exact("❯ ")
         c.sendline(prompt)
         while True:
-            event = c.expect_exact(["[s/N] ", "❯ "])
+            event = c.expect_exact(["[y/N] ", "❯ "])
             if event:
-                raise AssertionError("No se propuso una corrección: " + c.before)
-            if "¿Ejecutar" in c.before:
+                raise AssertionError("No fix proposed: " + c.before)
+            if "Run" in c.before:
                 break
             raise AssertionError(c.before)
         c.sendline("s")
-        assert c.expect_exact(["Pruebas superadas", "❯ ", "¿Integrar"]) == 0, c.before
-        if mode == "aislado":
+        assert c.expect_exact(["Tests passed", "❯ ", "Apply"]) == 0, c.before
+        if mode == "isolated":
             assert p.read_text() == files[source]
-            c.expect_exact("[s/N] ")
+            c.expect_exact("[y/N] ")
             c.sendline("n")
             c.expect_exact("❯ ")
             assert p.read_text() == files[source]
@@ -128,7 +128,7 @@ def trial(base, exe, task, mode):
             c.expect(pexpect.EOF)
             install(exe)
             c = launch()
-            assert "Propuestas recuperadas" in send("/resume")
+            assert "Proposals restored" in send("/resume")
             diff = send("/diff " + source)
             assert "+++ " + source in diff, repr(diff)
             c.sendline("/apply " + source)
@@ -139,7 +139,7 @@ def trial(base, exe, task, mode):
         )
         c.sendline("/test")
         confirm()
-        assert c.expect_exact(["Pruebas superadas", "❯ "]) == 0, c.before
+        assert c.expect_exact(["Tests passed", "❯ "]) == 0, c.before
         c.expect_exact("❯ ")
         for name, text in files.items():
             if name != source:
@@ -151,7 +151,7 @@ def trial(base, exe, task, mode):
         c = launch()
         c.sendline("/undo " + source)
         confirm()
-        c.expect_exact("✓ Deshecho")
+        c.expect_exact("✓ Undone")
         c.expect_exact("❯ ")
         assert p.read_text() == files[source] + manual
         c.sendline("/exit")
@@ -170,7 +170,7 @@ def trial(base, exe, task, mode):
                         1,
                     ),
                     "model": DEFAULT,
-                    "attempts": transcript.count("Intento "),
+                    "attempts": transcript.count("Attempt "),
                     "context": next(
                         line.strip()
                         for line in transcript.splitlines()
@@ -206,7 +206,7 @@ if __name__ == "__main__":
         exe = base / "bin/continuum"
         install(exe)
         for task in TASKS:
-            for mode in ("aislado", "directo"):
+            for mode in ("isolated", "direct"):
                 trial(base, exe, task, mode)
         install(exe, remove=True)
         assert not exe.exists() and (base / "state/sessions.sqlite3").is_file()

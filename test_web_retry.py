@@ -18,12 +18,12 @@ JS = "site/main.js"
 HTML = '<script src="main.js"></script>'
 TAIL = "'}]}" + chr(96) * 3 + "{"
 ERROR = "Invalid or unexpected token"
-GRID = "reposo, flecha y reinicio"
+GRID = "idle, arrow key and restart"
 
 
 def reply(path, before, after):
     return {
-        "reply": "propuesta",
+        "reply": "proposal",
         "edits": [{"file": path, "before": before, "after": after}],
     }
 
@@ -43,7 +43,7 @@ class WebRetry(unittest.TestCase):
         self.root.mkdir()
         (self.root / "test_other.py").write_text("assert False")
         self.s = self.session()
-        self.s.mode = "directo"
+        self.s.mode = "direct"
 
     def session(self):
         s = Session(self.root)
@@ -79,7 +79,7 @@ class WebRetry(unittest.TestCase):
         session.resume(str(self.s.store.id))
         self.web.side_effect = [
             WebResult(False, ERROR),
-            WebResult(False, GRID + " · choque en reposo", "grid"),
+            WebResult(False, GRID + " · collision while idle", "grid"),
             WebResult(True, GRID, "grid"),
         ]
         self.ask.side_effect = ["s", "n"]
@@ -130,7 +130,7 @@ class WebRetry(unittest.TestCase):
                 "continuum.propose",
                 return_value=reply("test_other.py", "False", "True"),
             ),
-            self.assertRaisesRegex(ValueError, "fuera"),
+            self.assertRaisesRegex(ValueError, "outside"),
         ):
             self.s.command("/web " + PAGE)
         self.assertEqual(self.s.files["test_other.py"], "assert False")
@@ -170,7 +170,7 @@ class WebRetry(unittest.TestCase):
         self.stage()
         self.web.side_effect = [
             WebResult(False, GRID + " · error", "grid"),
-            WebResult(True, "jugabilidad sin verificar"),
+            WebResult(True, "gameplay unverified"),
         ]
         with patch("continuum.propose", return_value=reply(JS, "start", "run")):
             self.s.authorize(PAGE, runs=2, web_task=True)
@@ -180,7 +180,7 @@ class WebRetry(unittest.TestCase):
         self.assertFalse(self.s.history[-1]["test_result"])
 
     def test_unsupported_canvas_stays_pending_in_direct(self):
-        self.web.return_value = WebResult(None, "jugabilidad sin verificar")
+        self.web.return_value = WebResult(None, "gameplay unverified")
         with patch(
             "continuum.propose", return_value=reply(PAGE, "", "<canvas></canvas>")
         ) as model:
@@ -192,20 +192,20 @@ class WebRetry(unittest.TestCase):
         self.assertFalse(self.s.history[-1]["pending_test"])
         self.ask.return_value = "n"
         self.s.command("/apply")
-        self.assertIn("incompletas", self.ask.call_args.args[0])
+        self.assertIn("incomplete", self.ask.call_args.args[0])
         self.assertIn(PAGE, self.s.pending())
 
     def test_report_text_cannot_fake_probe(self):
         self.stage()
         self.web.side_effect = [
-            WebResult(False, GRID + " · choque en reposo", "grid"),
+            WebResult(False, GRID + " · collision while idle", "grid"),
             WebResult(True, GRID),
         ]
         self.s.authorize(PAGE, runs=2, web_task=True)
         self.assertFalse(self.s.check()[0])
         passed, report = self.s.check()
         self.assertFalse(passed)
-        self.assertIn("Se perdió", report)
+        self.assertIn("Gameplay check lost", report)
 
     def test_runtime_location_targets_middle_of_script(self):
         self.stage()
@@ -220,7 +220,7 @@ class WebRetry(unittest.TestCase):
         ) as model:
             self.s.command("/web " + PAGE)
         prompt = model.call_args.args[3]
-        self.assertIn("línea 801", prompt)
+        self.assertIn("line 801", prompt)
         self.assertIn("badCall();", prompt)
         self.assertLess(len(prompt), 2000)
         self.assertIn("render();", self.s.files[JS])

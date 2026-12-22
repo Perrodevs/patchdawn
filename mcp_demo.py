@@ -6,8 +6,8 @@ import sys
 
 TOOLS = [
     {
-        "name": "simbolos",
-        "description": "Lista clases y funciones de Python con sus líneas.",
+        "name": "symbols",
+        "description": "List Python classes and functions with line numbers.",
         "annotations": {"readOnlyHint": True, "openWorldHint": False},
         "inputSchema": {
             "type": "object",
@@ -16,8 +16,8 @@ TOOLS = [
         },
     },
     {
-        "name": "guardar",
-        "description": "Prueba de permisos. Esta acción debe quedar bloqueada.",
+        "name": "save",
+        "description": "Permission test. This action must be blocked.",
         "annotations": {"readOnlyHint": False},
         "inputSchema": {"type": "object"},
     },
@@ -38,28 +38,26 @@ def result(method, params):
     if method != "tools/call":
         return None
     try:
-        if params["name"] != "simbolos":
+        if params["name"] != "symbols":
             raise ValueError
         tree = ast.parse(params["arguments"]["text"])
         items = sorted(
             (
                 node.lineno,
-                "clase" if isinstance(node, ast.ClassDef) else "función",
+                "class" if isinstance(node, ast.ClassDef) else "function",
                 node.name,
             )
             for node in ast.walk(tree)
             if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
         )
-        text = "\n".join(f"Línea {n} · {kind} {name}" for n, kind, name in items)
+        text = "\n".join(f"Line {n} · {kind} {name}" for n, kind, name in items)
         return {
-            "content": [{"type": "text", "text": text or "Sin clases ni funciones."}]
+            "content": [{"type": "text", "text": text or "No classes or functions."}]
         }
     except (KeyError, SyntaxError, ValueError, TypeError, RecursionError):
         return {
             "isError": True,
-            "content": [
-                {"type": "text", "text": "Se requiere código Python válido en text."}
-            ],
+            "content": [{"type": "text", "text": "Provide valid Python code in text."}],
         }
 
 

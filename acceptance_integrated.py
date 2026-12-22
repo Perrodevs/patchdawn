@@ -38,10 +38,10 @@ def trial(folder, binary):
         )
         c.logfile_read = sys.stdout
         c.expect_exact(VERSION)
-        c.expect_exact("Proyecto › ")
+        c.expect_exact("Project › ")
         c.sendline("2")
         c.expect_exact(DEFAULT)
-        c.expect_exact("Modo › ")
+        c.expect_exact("Mode › ")
         c.sendline("1")
         c.expect_exact("❯ ")
         return c
@@ -49,31 +49,31 @@ def trial(folder, binary):
     def step(command, *answers):
         c.sendline(command)
         for answer in answers:
-            assert c.expect_exact(["[s/N] ", "❯ "]) == 0, c.before
+            assert c.expect_exact(["[y/N] ", "❯ "]) == 0, c.before
             c.sendline(answer)
-        assert c.expect_exact(["❯ ", "[s/N] "]) == 0, c.before
+        assert c.expect_exact(["❯ ", "[y/N] "]) == 0, c.before
         return c.before
 
     c = launch()
     try:
-        assert "Instalado" in step("/plugin demo", "s")
-        search = "/plugin run calidad buscar tienda.py"
-        assert "desactivado" in step(search)
-        assert "Activo" in step("/plugin enable calidad", "s")
-        assert "Operación cancelada" in step(search, "n")
+        assert "Installed" in step("/plugin demo", "s")
+        search = "/plugin run quality search tienda.py"
+        assert "disabled" in step(search)
+        assert "Enabled" in step("/plugin enable quality", "s")
+        assert "Operation cancelled" in step(search, "n")
         assert "1 │ # TODO:" in step(search, "s")
         baseline = step("/test", "s")
         assert "failures=2" in baseline, baseline
         output = step(
-            "/skill corregir En tienda.py el importe debe multiplicar precio por cantidad. Conserva el comentario y la validación.",
+            "/skill fix En tienda.py el importe debe multiplicar precio por cantidad. Conserva el comentario y la validación.",
             "s",
             "n",
         )
-        assert "Original intacto" in output, output
+        assert "Original unchanged" in output, output
         diff = step("/diff")
         assert "+    return precio * cantidad" in diff, diff
-        assert "OK · pruebas" in step("/history")
-        assert "Pendiente · tienda.py" in step("/status")
+        assert "OK · tests" in step("/history")
+        assert "Pending · tienda.py" in step("/status")
         unchanged()
         c.sendline("/exit")
         c.expect(pexpect.EOF)
@@ -81,27 +81,27 @@ def trial(folder, binary):
         c.close(force=True)
     c = launch()
     try:
-        assert "Propuestas recuperadas" in step("/resume")
+        assert "Proposals restored" in step("/resume")
         assert diff == step("/diff")
-        assert "calidad 1.0.0 · activo" in step("/plugins")
+        assert "quality 1.0.0 · enabled" in step("/plugins")
         review = step(
             "/agents pending tienda.py | Precio y cantidad son enteros no negativos. Cita el return y comprueba el producto para 3 piezas de 8 pesos.",
             "s",
         )
-        first, _, second = review.partition("[2/2] Diseño de pruebas")
+        first, _, second = review.partition("[2/2] Test design")
         assert "precio*cantidad" in first.replace(" ", "") and "24" in first, first
-        assert "Completado · 2/2" in second, second
-        assert "Pruebas superadas" in step("/test", "s")
+        assert "Completed · 2/2" in second, second
+        assert "Tests passed" in step("/test", "s")
         step("/apply", "n")
         unchanged()
-        assert "✓ Aplicado" in step("/apply", "s")
+        assert "✓ Applied" in step("/apply", "s")
         assert path.read_bytes() == before["tienda.py"].replace(
             b"precio + cantidad", b"precio * cantidad"
         )
-        assert "Sin propuestas" in step("/diff")
+        assert "No pending proposals" in step("/diff")
         assert step("/backups").count("tienda.py") == 1
-        assert "Pruebas superadas" in step("/test", "s")
-        assert "✓ Deshecho" in step("/undo tienda.py", "s")
+        assert "Tests passed" in step("/test", "s")
+        assert "✓ Undone" in step("/undo tienda.py", "s")
         assert "tienda.py" not in step("/backups")
         unchanged()
         c.sendline("/exit")
@@ -116,4 +116,4 @@ if __name__ == "__main__":
         binary = folder / "bin/continuum"
         install(binary)
         trial(folder, binary)
-    print("OK · plugin, habilidad, reinicio, agentes, pruebas, integración y reversión")
+    print("OK · plugin, habilidad, restart, agentes, tests, integración y reversión")

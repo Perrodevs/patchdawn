@@ -18,7 +18,7 @@ from web_check import WebResult
 class Stability(unittest.TestCase):
     def setUp(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        self.root = directory / "Proyecto local"
+        self.root = directory / "Project local"
         self.root.mkdir()
         self.enterContext(
             patch.dict(os.environ, CONTINUUM_HOME=str(directory / "state"))
@@ -27,7 +27,7 @@ class Stability(unittest.TestCase):
         self.path = self.root / "a.py"
         self.path.write_text("x=1")
         self.s = self.open()
-        self.s.mode = "directo"
+        self.s.mode = "direct"
 
     def open(self):
         s = Session(self.root)
@@ -94,7 +94,7 @@ class Stability(unittest.TestCase):
         self.assertEqual(self.path.read_text(), "x=1")
         with patch("builtins.input", return_value="s") as confirm:
             self.s.command("/apply")
-            self.assertIn("fallidas", confirm.call_args.args[0])
+            self.assertIn("failed", confirm.call_args.args[0])
             self.assertEqual(self.path.read_text(), "x=4")
             self.s.command("/batch undo")
         self.assertEqual(self.path.read_text(), "x=1")
@@ -106,7 +106,7 @@ class Stability(unittest.TestCase):
 
         def run(files, root):
             seen.append(files.get("b.py"))
-            other.write_text("cambio externo")
+            other.write_text("cambio external")
             return True, "ok"
 
         with (
@@ -115,7 +115,7 @@ class Stability(unittest.TestCase):
             patch("continuum.test", side_effect=run),
         ):
             self.s.command("cambia")
-        self.assertEqual(seen, [None, "cambio externo"])
+        self.assertEqual(seen, [None, "cambio external"])
         ask.assert_called_once()
         self.assertEqual(self.path.read_text(), "x=2")
 
@@ -130,7 +130,7 @@ class Stability(unittest.TestCase):
             self.propose(),
             patch("builtins.input", return_value="s"),
             patch("continuum.test", side_effect=run) as execute,
-            self.assertRaisesRegex(ValueError, "Autoriza"),
+            self.assertRaisesRegex(ValueError, "authorize"),
         ):
             self.s.command("cambia")
         execute.assert_called_once()
@@ -147,7 +147,7 @@ class Stability(unittest.TestCase):
             self.propose(),
             patch("builtins.input", return_value="s"),
             patch("continuum.test", side_effect=run),
-            self.assertRaisesRegex(ValueError, "Conflicto"),
+            self.assertRaisesRegex(ValueError, "[Cc]onflict"),
         ):
             self.s.command("cambia")
         self.assertEqual(self.path.read_text(), "manual")
@@ -222,7 +222,7 @@ class Stability(unittest.TestCase):
             with (
                 patch("providers.models", return_value=[]),
                 patch("http.client.HTTPConnection") as transport,
-                self.assertRaisesRegex(ValueError, "remoto"),
+                self.assertRaisesRegex(ValueError, "remote"),
             ):
                 request(provider, path, {"model": "local", "messages": ["private"]})
             transport.assert_not_called()
@@ -247,12 +247,12 @@ class Stability(unittest.TestCase):
             again.resume("")
             total = usage.summary(again.store)
             self.assertIn("total 22", total)
-            self.assertIn("incluida 3", total)
-            self.assertIn("parcial", total)
+            self.assertIn("cached tokens included 3", total)
+            self.assertIn("partial", total)
 
     def test_keyboard(self):
         editor = Composer()
-        editor.commands = {"/context": "uso", "/compact": "resumen"}
+        editor.commands = {"/context": "uso", "/compact": "summary"}
         editor.edit("/")
         editor.edit("\033[B")
         editor.edit("\t")
@@ -300,7 +300,7 @@ class Stability(unittest.TestCase):
                     change = ask(Model("Ollama", "local"), prompt, edit_path="a.py")
                     self.assertEqual(change["edits"][0]["after"], "    return 2")
                 else:
-                    with self.assertRaisesRegex(ValueError, "una sola línea"):
+                    with self.assertRaisesRegex(ValueError, "a single original line"):
                         ask(Model("Ollama", "local"), prompt, edit_path="a.py")
 
     def test_finder_denial_and_outside(self):
@@ -319,10 +319,10 @@ class TransportDiagnostics(unittest.TestCase):
         for status, message, expected in [
             (400, "exceeds context length", "/compact"),
             (400, "no model loaded", "/doctor"),
-            (400, "invalid json_schema", "estructurado"),
+            (400, "invalid json_schema", "structured"),
             (400, "unknown", "/provider"),
-            (503, "busy", "ocupado"),
-            (429, "retry", "ocupado"),
+            (503, "busy", "busy"),
+            (429, "retry", "busy"),
         ]:
             with (
                 self.subTest(status=status, message=message),

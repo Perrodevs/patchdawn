@@ -60,7 +60,7 @@ class Tests(unittest.TestCase):
     def test_project_switch(self):
         folder = self.root / "Otro proyecto"
         folder.mkdir()
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         self.s.history.append({"role": "user", "content": "old"})
         self.s.undo.append(("a.py", "x=0", "x=1"))
         with patch.object(c, "choose_project", return_value=None):
@@ -76,7 +76,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(self.s.root, self.root)
             self.s.command("/proyecto")
         self.assertEqual(self.s.root, folder)
-        self.assertEqual(self.s.mode, "aislado")
+        self.assertEqual(self.s.mode, "isolated")
         self.assertFalse(self.s.history or self.s.undo or self.s.files)
 
     def test_project_switch_protects_pending(self):
@@ -102,7 +102,7 @@ class Restrictions(unittest.TestCase):
         self.assertTrue(c.test({"test_block.py": source})[0])
 
     def test_direct(self):
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         with (
             patch.object(
                 c,

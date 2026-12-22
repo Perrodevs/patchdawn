@@ -1,11 +1,11 @@
-"""Presentación de la sesión interactiva de Continuum Code."""
+"""Interactive session display for Continuum Code."""
 
 import os
 import shutil
 import sys
 import unicodedata
 
-VERSION = "2.0.0"
+VERSION = "2.0.1"
 LOGO = (
     " ▄█████  ▄████▄  ██▄  ██ ███████ ██ ██▄  ██ ██   ██ ██   ██ ██▄   ▄██",
     "██▀     ██▀  ▀██ ███▄ ██   ██▀   ██ ███▄ ██ ██   ██ ██   ██ ███▄ ▄███",
@@ -37,6 +37,7 @@ def fit(value, width):
 class Terminal:
     def __init__(self):
         size = shutil.get_terminal_size()
+        self.columns = size.columns
         self.width = max(1, min(120, size.columns - 2))
         self.height = size.lines
         self.color = (
@@ -59,29 +60,46 @@ class Terminal:
             self.ink(left, LILAC) + self.ink(f" {line} ", MUTED) + self.ink(right, BLUE)
         )
 
+    def banner(self):
+        logo = LOGO if self.height >= 20 and self.width >= len(LOGO[0]) else SMALL_LOGO
+        if self.width < len(logo[0]) or self.height < 13:
+            logo = ("∞ CONTINUUM",)
+        for row, color in zip(logo, (183, 147, 111, 117, 159)):
+            print(
+                " " * max(0, (self.columns - len(row)) // 2)
+                + self.ink(fit(row, self.width), color)
+            )
+        print()
+        return len(logo) + 1
+
     def picker(self, cwd, favorite=None):
-        print("\n" + self.rule("∞  Continuum Code", VERSION))
+        rows = self.banner() + 1
+        print(self.rule("∞  Continuum Code", VERSION))
         for key, label in [
             ("Enter", favorite.name if favorite else None),
             (
                 "F" if favorite else "Enter",
-                "Elegir proyecto en Finder" if self.width >= 36 else "Abrir Finder",
+                "Choose project in Finder" if self.width >= 36 else "Open Finder",
             ),
-            ("2", f"Usar {cwd.name}" if cwd else None),
-            ("q", "Salir"),
+            ("2", f"Use {cwd.name}" if cwd else None),
+            ("q", "Quit"),
         ]:
             if label:
+                rows += 1
                 print(
                     "  "
                     + self.ink(f"[{key}]".ljust(9), BLUE)
                     + fit(label, self.width - 11)
                 )
 
-    def welcome(self, session):
+        return rows
+
+    def welcome(self, session, *, banner=True):
         from console_view import GRAY, PURPLE, active, emit, paint
 
         if active():
             emit("\033[r\033[H\033[2J")
+            rows = self.banner() if banner and self.height >= 25 else 0
             print(
                 "  "
                 + paint("∞", PURPLE)
@@ -91,18 +109,13 @@ class Terminal:
             )
             print("     " + paint(fit(session.root, self.width - 6), GRAY))
             print("     " + paint(fit(str(session.model), self.width - 6), "38;5;223"))
-            print("  Permisos · " + paint(session.mode, PURPLE))
-            return
+            print("  Permissions · " + paint(session.mode, PURPLE))
+            return rows + 4
         self.simple_welcome(session)
 
     def simple_welcome(self, session):
         print()
-        logo = LOGO if self.height >= 20 and self.width >= len(LOGO[0]) else SMALL_LOGO
-        if self.width < len(logo[0]) or self.height < 13:
-            logo = ("∞ CONTINUUM",)
-        for row, color in zip(logo, (183, 147, 111, 117, 159)):
-            print(self.ink(fit(row, self.width).center(self.width), color))
-        print()
+        self.banner()
         print(
             self.rule(
                 "∞  Continuum Code",
@@ -110,32 +123,32 @@ class Terminal:
             )
         )
         count = len(session.files)
-        files = "1 archivo" if count == 1 else f"{count} archivos"
+        files = "1 text file" if count == 1 else f"{count} text files"
         for label, value in (
-            ("Proyecto", session.root.name),
-            ("Modelo", session.model),
-            ("Contenido", files + (" de texto" if self.width >= 35 else "")),
+            ("Project", session.root.name),
+            ("Model", session.model),
+            ("Contents", files),
         ):
             print("  " + self.ink(label.ljust(11), BLUE) + fit(value, self.width - 13))
         print()
         hints = [
-            ("/project", "Cambiar carpeta"),
-            ("/setup", "Configurar modelo"),
-            ("/doctor", "Revisar conexión"),
-            ("/skills", "Ver habilidades"),
-            ("/workspace", "Modo de edición"),
-            ("/help", "Ver comandos"),
-            ("/mcp", "Herramientas locales"),
-            ("/plugins", "Plugins del proyecto"),
-            ("/team", "Coordinar agentes"),
-            ("/agents", "Subagentes locales"),
-            ("/test", "Probar en copia"),
-            ("/review", "Segunda opinión"),
-            ("/parallel", "Edición en paralelo"),
-            ("/status", "Propuestas y sesión"),
+            ("/project", "Switch folder"),
+            ("/setup", "Set up model"),
+            ("/doctor", "Check connection"),
+            ("/skills", "Show skills"),
+            ("/workspace", "Editing mode"),
+            ("/help", "Show commands"),
+            ("/mcp", "Local tools"),
+            ("/plugins", "Project plugins"),
+            ("/team", "Coordinate agents"),
+            ("/agents", "Local subagents"),
+            ("/test", "Test in a copy"),
+            ("/review", "Second opinion"),
+            ("/parallel", "Parallel editing"),
+            ("/status", "Session and proposals"),
         ]
         if self.height < 15:
-            print("  " + self.ink(fit("/help   Ver comandos", self.width - 2), LILAC))
+            print("  " + self.ink(fit("/help   Show commands", self.width - 2), LILAC))
             return
         columns = 2 if self.width >= 68 else 1
         for i in range(0, len(hints), columns):
@@ -155,27 +168,27 @@ class Terminal:
 
         if active():
             print(
-                "\n  1  Aislado · revisar antes de aplicar   [Enter]\n  2  Local · edición directa autorizada\n  3  Plan · solo lectura"
+                "\n  1  Isolated · review before applying   [Enter]\n  2  Local · authorize direct edits\n  3  Plan · read-only"
             )
-            return input("  Modo › ").strip().lower()
-        print("\n" + self.rule("◇ Espacio de trabajo", "/workspace para cambiar"))
+            return input("  Mode › ").strip().lower()
+        print("\n" + self.rule("◇ Workspace", "/workspace to switch"))
         for key, label in [
-            ("1", "Aislado   · Revisa con /diff y confirma con /apply  [Enter]"),
-            ("2", "Local     · Crea y edita directamente en tu carpeta"),
-            ("3", "Plan      · Solo lectura"),
+            ("1", "Isolated  · Review with /diff and confirm with /apply  [Enter]"),
+            ("2", "Local     · Create and edit files directly in your folder"),
+            ("3", "Plan      · Read-only"),
         ]:
             print("  " + self.ink(f"[{key}] ", BLUE) + fit(label, self.width - 6))
-        return input("  Modo › ").strip().lower()
+        return input("  Mode › ").strip().lower()
 
     def prompt(self, mode, percent=0):
         left = "◇ " + (
-            "local · directo" if mode == "directo" and self.width >= 48 else mode
+            "local · direct" if mode == "direct" and self.width >= 48 else mode
         )
-        meter = f"Contexto ~{percent}%"
+        meter = f"Context ~{percent}%"
         if self.width >= 70:
             filled = percent // 10
             meter = (
-                " / comandos · Tab completa  "
+                " / commands · Tab to complete  "
                 + "▪" * filled
                 + "▫" * (10 - filled)
                 + " "

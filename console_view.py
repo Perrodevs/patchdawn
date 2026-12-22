@@ -1,6 +1,7 @@
 """TTY composer. Keep commands and prompts on the main thread."""
 
 import codecs
+import math
 import os
 import select
 import shutil
@@ -12,6 +13,7 @@ import time
 import tty
 import unicodedata
 from contextlib import contextmanager
+from functools import lru_cache
 
 from terminal_ui import fit
 
@@ -64,11 +66,6 @@ def interactive():
     _active = Composer()
     try:
         emit("\033[?1049h\033[H\033[2J")
-        if not os.getenv("CONTINUUM_REDUCE_MOTION"):
-            for symbol in ("∞", "⤢", "8", "⤡", "✦", "∞"):
-                emit("\r  " + paint(symbol, PURPLE) + "  Continuum Code")
-                time.sleep(0.068)
-        emit("\r\033[K")
         yield
     finally:
         restore()
@@ -106,6 +103,44 @@ def key(fd, decoder):
     return decoder.decode(chunk)
 
 
+# Unicode braille cells hold two columns of four dots.
+DOTS = ((1, 8), (2, 16), (4, 32), (64, 128))
+
+
+@lru_cache(maxsize=64)
+def infinity(rows, frame):
+    """Project a round lavender stroke into terminal cells, rotating around Y."""
+    width = 4 * rows
+    pixels = [[0] * width for _ in range(rows)]
+    angle = math.pi * frame / 18
+    radius = max(1, rows * 0.29)
+    # Trace the two loops at sub-dot intervals, then fill a circular brush.
+    for i in range(width * 8):
+        t = math.tau * i / (width * 8)
+        x = (width - radius) * math.sin(t) * (1 - 0.30 * math.cos(t) ** 2)
+        z = radius * math.cos(t)
+        cx = width - 0.5 + x * math.cos(angle) + z * math.sin(angle)
+        cy = rows * 2 - 0.5 + (rows * 2 - radius) * math.sin(2 * t)
+        for y in range(
+            max(0, math.ceil(cy - radius)), min(4 * rows, int(cy + radius) + 1)
+        ):
+            dx = math.sqrt(max(0, radius**2 - (y - cy) ** 2))
+            for col in range(
+                max(0, math.ceil(cx - dx)), min(2 * width, int(cx + dx) + 1)
+            ):
+                pixels[y // 4][col // 2] |= DOTS[y % 4][col % 2]
+    return tuple(
+        "".join(chr(0x2800 + dots) if dots else " " for dots in row) for row in pixels
+    )
+
+
+def draw_infinity(top, left, height, frame):
+    return "".join(
+        at(top + i, left) + paint(line, "38;5;141")
+        for i, line in enumerate(infinity(height, frame))
+    )
+
+
 class Composer:
     def __init__(self):
         self.text = ""
@@ -115,6 +150,9 @@ class Composer:
         self.dismiss = False
         self.paste = False
         self.size = None
+        self.mark = None
+        self.header = 0
+        self.intro = 0
         self.last_menu = 0
         self.session = None
         self.started = None
@@ -134,6 +172,34 @@ class Composer:
             return []
         return [c for c in self.commands if c.startswith(self.text)]
 
+    def watermark(self, visible):
+        """Draw only on the empty welcome screen. Never scroll chat or menu rows."""
+        rows = min(12, self.width // 5, self.bottom - self.header - 3)
+        mark = None
+        if visible and self.header and rows >= 4:
+            elapsed = time.monotonic() - self.intro
+            frame = 0
+            if not os.getenv("CONTINUUM_REDUCE_MOTION") and 0.32 < elapsed < 1.76:
+                frame = round((elapsed - 0.32) * 12.5) % 18
+            mark = (
+                (self.header + self.bottom - rows) // 2 + 1,
+                (self.width - 4 * rows) // 2 + 1,
+                rows,
+                frame,
+            )
+        if self.mark == mark:
+            return ""
+        seq = ""
+        if self.mark and (not mark or self.mark[:3] != mark[:3]):
+            top, left, height, _ = self.mark
+            for y in range(top, min(top + height, self.bottom + 1)):
+                if left <= self.width:
+                    seq += at(y, left) + " " * min(height * 4, self.width - left + 1)
+        self.mark = mark
+        if mark:
+            seq += draw_infinity(*mark)
+        return seq
+
     def draw(self, working=False):
         self.resize()
         s = self.session
@@ -143,6 +209,9 @@ class Composer:
         self.menu %= max(len(items), 1)
         start = max(0, self.menu - count + 1)
         seq = "\033[?25l"
+        seq += self.watermark(
+            not working and not items and not self.text and not s.history
+        )
         for i in range(max(count, self.last_menu, 1)):
             seq += at(h + 1 - i) + "\033[2K"
         self.last_menu = count
@@ -161,7 +230,7 @@ class Composer:
                 else "✦✧⋆✧"[int(elapsed * 5) % 4]
             )
             seq += at(h + 1) + paint(
-                fit(f"{star} Análisis · {int(elapsed)} s · Esc para interrumpir", w),
+                fit(f"{star} Working · {int(elapsed)} s · Esc to interrupt", w),
                 PURPLE,
             )
         left = self.text[: self.pos]
@@ -172,14 +241,14 @@ class Composer:
             left = "…" + left
         visible = fit(left + self.text[self.pos :], w - 2)
         bar = "› " + (
-            visible if self.text else fit("Escribe un mensaje o / para comandos", w - 2)
+            visible if self.text else fit("Type a message or / for commands", w - 2)
         )
         for row, line in enumerate(("", bar, ""), h + 2):
             seq += at(row) + paint(
                 line + " " * max(0, w - cells(line)),
                 PANEL + (";38;5;249" if not self.text else ""),
             )
-        meter = f"~{self.percent}% contexto"
+        meter = f"~{self.percent}% context"
         info = fit(f"{s.model} · {s.root.name} · {s.mode}", max(0, w - len(meter) - 3))
         seq += (
             at(h + 5)
@@ -279,9 +348,30 @@ class Composer:
             with keys() as fd:
                 while True:
                     self.draw()
-                    while not select.select([fd], [], [], 0.15)[0]:
+                    while not select.select(
+                        [fd],
+                        [],
+                        [],
+                        0.08
+                        if self.mark and time.monotonic() - self.intro < 1.85
+                        else 0.15,
+                    )[0]:
                         if self.size != shutil.get_terminal_size():
+                            if self.header:
+                                intro = self.intro
+                                welcome(session, commands)
+                                self.intro = intro
+                                emit("\0337")
                             self.draw()
+                        elif self.mark:
+                            update = self.watermark(True)
+                            if update:
+                                emit(
+                                    "\033[?25l"
+                                    + update
+                                    + at(self.bottom + 3, 3)
+                                    + "\033[?25h"
+                                )
                     while True:
                         if self.edit(key(fd, self.decoder)):
                             line = self.text.strip()
@@ -296,7 +386,8 @@ class Composer:
                             break
         finally:
             emit(
-                at(
+                self.watermark(False)
+                + at(
                     self.bottom + 2 - self.last_menu
                     if self.last_menu
                     else self.bottom + 1
@@ -357,31 +448,59 @@ def working():
             emit(at(ui.bottom + 1) + "\033[J\0338")
 
 
+def picker_mark(rows):
+    """Keep the project prompt in place while showing the static startup mark."""
+    if not active() or _active.size is not None:
+        return
+    size = shutil.get_terminal_size()
+    height = min(12, size.columns // 5, size.lines - rows - 5)
+    if height >= 4:
+        top = (size.lines + rows - height) // 2 + 1
+        left = (size.columns - 4 * height) // 2 + 1
+        emit("\0337" + draw_infinity(top, left, height, 0) + "\0338")
+
+
 def welcome(session, commands, hints=True):
     from terminal_ui import Terminal
 
     if not active():
         return
-    Terminal().welcome(session)
+    fresh = hints and not session.history
+    rows = Terminal().welcome(session, banner=fresh)
+    _active.header = 0
+    _active.mark = None
     _active.size = None
     _active.resize()
-    if hints and _active.bottom >= 12:
-        print(paint("\n  Describe una tarea o elige un comando.\n", GRAY))
-        for name in (
-            "/project",
-            "/chats",
-            "/status",
-            "/permissions",
-            "/model",
-            "/help",
-        ):
+    if not fresh:
+        return
+    # Leave room for the mark, the input dock and a possible pause notice.
+    if _active.width >= 39 and _active.bottom - rows >= 10:
+        names = ("/project", "/chats", "/status", "/permissions", "/model", "/help")
+        if _active.bottom - rows < 17:
+            names = ("/chats", "/status", "/help")
+        else:
+            print(paint("\n  Describe a task or try a command.\n", GRAY))
+            rows += 3
+        for name in names:
             print(
                 "  "
                 + name.ljust(15)
                 + paint(fit(commands[name], _active.width - 18), GRAY)
             )
-    if session.store.id is None and session.store.latest_id() is not None:
-        print(paint("  /resume        Última sesión · /chats para elegir", GRAY))
+            rows += 1
+        if session.store.id is None and session.store.latest_id() is not None:
+            print(
+                paint(
+                    fit(
+                        "  /resume        Resume the last session · /chats to browse",
+                        _active.width,
+                    ),
+                    GRAY,
+                )
+            )
+            rows += 1
+    _active.header = rows
+    _active.intro = time.monotonic()
 
 
 def details(lines):
@@ -402,7 +521,7 @@ def details(lines):
                         emit(
                             paint(
                                 fit(
-                                    "  Espacio para seguir · Esc para cancelar",
+                                    "  Space to continue · Esc to cancel",
                                     ui.width,
                                 ),
                                 GRAY,
@@ -434,16 +553,16 @@ def details(lines):
 
 
 def chat_lines(rows, width, selected, query, pending, offset, more):
-    title = "Chats pendientes" if pending else "Chats del proyecto"
+    title = "Pending chats" if pending else "Project chats"
     page = (
         f" · {offset + 1}–{offset + len(rows)}" + ("+" if more else "") if rows else ""
     )
     yield paint(fit("  " + title + page, width), PURPLE)
-    yield fit("  Buscar › " + query + "▏", width)
+    yield fit("  Search › " + query + "▏", width)
     if not rows:
         yield paint(
             fit(
-                "  Sin coincidencias" if query or pending else "  Sin chats guardados",
+                "  No matches" if query or pending else "  No saved chats",
                 width,
             ),
             GRAY,
@@ -452,7 +571,7 @@ def chat_lines(rows, width, selected, query, pending, offset, more):
         prefix = ("› " if selected == i else "  ") + f"#{row.number} "
         if width >= 64:
             prefix += row.when + "  "
-        suffix = (" · actual" if row.current else "") + (
+        suffix = (" · current" if row.current else "") + (
             " · " + row.status if row.pending else ""
         )
         label = fit(row.label, width - cells(prefix + suffix))
@@ -460,11 +579,11 @@ def chat_lines(rows, width, selected, query, pending, offset, more):
         if selected == i:
             line = paint(line + " " * (width - cells(line)), BLUE)
         yield line
-    hint = "↑↓ elegir · Enter abrir · Esc salir · Tab " + (
-        "todos" if pending else "pendientes"
+    hint = "↑↓ select · Enter open · Esc close · Tab " + (
+        "all" if pending else "pending"
     )
     yield paint(
-        fit("  " + (hint if width >= 55 else "↑↓  Enter  Esc  Tab filtro"), width), GRAY
+        fit("  " + (hint if width >= 55 else "↑↓  Enter  Esc  Tab filter"), width), GRAY
     )
 
 
@@ -480,7 +599,7 @@ def pick_chat(store, query=""):
             while True:
                 ui.resize()
                 if ui.bottom < 5 or ui.width < 24:
-                    raise ValueError("Amplía la terminal o usa /sessions.")
+                    raise ValueError("Enlarge the terminal or use /sessions.")
                 size = min(10, ui.bottom - 4)
                 target = (query, pending, offset, size)
                 if loaded != target and not pasting:

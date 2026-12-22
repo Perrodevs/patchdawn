@@ -26,9 +26,9 @@ def parse_json(raw):
         # Reject non-finite numbers and unpaired surrogates before display.
         json.dumps(obj, ensure_ascii=False, allow_nan=False).encode()
     except (ValueError, RecursionError) as exc:
-        raise ValueError("JSON de MCP no válido.") from exc
+        raise ValueError("Invalid MCP JSON.") from exc
     if not isinstance(obj, dict):
-        raise TypeError("Se esperaba un objeto JSON.")
+        raise TypeError("Expected a JSON object.")
     return obj
 
 
@@ -39,7 +39,7 @@ def demo_source():
 def start(root):
     sandbox = "/usr/bin/sandbox-exec"
     if not os.access(sandbox, os.X_OK):
-        raise ValueError("MCP requiere sandbox-exec en macOS.")
+        raise ValueError("MCP requires sandbox-exec on macOS.")
     exe = os.path.realpath(sys.executable)
     runtime = os.path.realpath(sys.base_prefix)
     paths = [
@@ -141,14 +141,14 @@ class Client:
                 or not isinstance(caps, dict)
                 or not isinstance(caps.get("tools"), dict)
             ):
-                raise ValueError("Versión MCP incompatible o sin herramientas.")
+                raise ValueError("Unsupported MCP version or missing tools.")
             self.send(
                 {"method": "notifications/initialized"}, time.monotonic() + TIMEOUT
             )
             page = self.rpc("tools/list", {})
             tools = page.get("tools")
             if not isinstance(tools, list) or len(tools) > 64 or page.get("nextCursor"):
-                raise ValueError("Se admite una página de hasta 64 herramientas MCP.")
+                raise ValueError("Only one page of up to 64 MCP tools is supported.")
             for tool in tools:
                 name = tool.get("name") if isinstance(tool, dict) else None
                 if (
@@ -157,7 +157,7 @@ class Client:
                     or name in self.tools
                     or not isinstance(tool.get("inputSchema"), dict)
                 ):
-                    raise ValueError("Herramienta MCP inválida o repetida.")
+                    raise ValueError("Invalid or duplicate MCP tool.")
                 self.tools[name] = tool
         except BaseException:
             self.close()
@@ -169,12 +169,12 @@ class Client:
             + b"\n"
         )
         if len(data) > MAX_FRAME:
-            raise ValueError("Mensaje MCP demasiado grande.")
+            raise ValueError("MCP message too large.")
         fd = self.proc.stdin.fileno()
         while data:
             left = deadline - time.monotonic()
             if left <= 0 or not select.select([], [fd], [], left)[1]:
-                raise ValueError("Tiempo de envío MCP agotado.")
+                raise ValueError("MCP send timed out.")
             data = data[os.write(fd, data) :]
 
     def receive(self, deadline):
@@ -182,15 +182,13 @@ class Client:
         while b"\n" not in self.buffer:
             left = deadline - time.monotonic()
             if left <= 0 or not select.select([fd], [], [], left)[0]:
-                raise ValueError("Tiempo de respuesta MCP agotado.")
+                raise ValueError("MCP response timed out.")
             chunk = os.read(fd, 8192)
             if not chunk:
-                raise ValueError(
-                    "Se desconectó el servidor MCP. El chat sigue disponible."
-                )
+                raise ValueError("MCP server disconnected. Chat remains available.")
             self.buffer.extend(chunk)
             if len(self.buffer) > MAX_FRAME:
-                raise ValueError("Respuesta MCP demasiado grande.")
+                raise ValueError("MCP response too large.")
         line, _, self.buffer = self.buffer.partition(b"\n")
         return parse_json(line.decode("utf-8"))
 
@@ -204,7 +202,7 @@ class Client:
                 break
             if "method" in msg:
                 if msg["method"] == "notifications/tools/list_changed":
-                    raise ValueError("Cambió el catálogo MCP. Vuelve a conectar.")
+                    raise ValueError("MCP catalog changed. Reconnect.")
                 if "id" in msg:
                     reply = (
                         {"result": {}}
@@ -216,19 +214,17 @@ class Client:
             if type(msg.get("id")) is not int or msg["id"] != self.counter:
                 break
             if "error" in msg:
-                raise ValueError(f"El servidor MCP rechazó {method}.")
+                raise ValueError(f"MCP server rejected {method}.")
             if isinstance(msg.get("result"), dict):
                 return msg["result"]
             break
-        raise ValueError("Respuesta MCP inesperada.")
+        raise ValueError("Unexpected MCP response.")
 
     def allowed(self, name):
         if name not in self.tools:
-            raise ValueError("Herramienta desconocida. Consulta /mcp.")
+            raise ValueError("Unknown tool. See /mcp.")
         if not readable(self.tools[name]):
-            raise ValueError(
-                "Bloqueada · MCP solo admite herramientas declaradas de lectura."
-            )
+            raise ValueError("Blocked · MCP only supports declared read-only tools.")
 
     def call(self, name, args):
         self.allowed(name)
@@ -240,7 +236,7 @@ class Client:
             raise
         blocks = data.get("content")
         if not isinstance(blocks, list):
-            raise TypeError("Resultado MCP inválido.")
+            raise TypeError("Invalid MCP result.")
         text = "\n".join(
             b["text"]
             for b in blocks
@@ -250,10 +246,10 @@ class Client:
         )
         text = redact(clean(text))
         if data.get("isError"):
-            raise ValueError("Falló la herramienta MCP · " + text[:250])
+            raise ValueError("MCP tool failed · " + text[:250])
         if not text.strip():
-            raise ValueError("La herramienta no devolvió texto.")
+            raise ValueError("Tool returned no text.")
         if len(text) > 3000:
-            text = text[:3000] + "\n[resultado truncado]"
+            text = text[:3000] + "\n[result truncated]"
         self.last = (name, text)
         return text

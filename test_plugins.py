@@ -12,10 +12,10 @@ from plugins import DEMO, complete, entries, lookup, manifest, parse
 from providers import Model
 from providers import ask as ask_model
 
-EXAMPLE = Path(__file__).resolve().parent / "examples/plugins/notas.json"
-FIND = "/plugin run calidad buscar mi archivo.py"
-REPLACE = "/plugin run calidad traducir mi archivo.py"
-REVIEW = "/plugin run calidad revisar mi archivo.py"
+EXAMPLE = Path(__file__).resolve().parent / "examples/plugins/notes.json"
+FIND = "/plugin run quality search mi archivo.py"
+REPLACE = "/plugin run quality translate mi archivo.py"
+REVIEW = "/plugin run quality review mi archivo.py"
 
 
 class Plugins(unittest.TestCase):
@@ -51,7 +51,7 @@ class Plugins(unittest.TestCase):
 
     def demo(self):
         self.confirm("/plugin demo")
-        self.confirm("/plugin enable calidad")
+        self.confirm("/plugin enable quality")
 
     def test_strict_version_and_keys(self):
         for delta in [
@@ -123,42 +123,42 @@ class Plugins(unittest.TestCase):
     def test_disabled_by_default_and_project_specific(self):
         self.confirm("/plugin demo")
         with patch("builtins.input", return_value="n"):
-            self.cmd("/plugin enable calidad")
+            self.cmd("/plugin enable quality")
         with (
             patch("plugins.read") as read,
-            self.assertRaisesRegex(ValueError, "desactivado"),
+            self.assertRaisesRegex(ValueError, "disabled"),
         ):
             self.cmd(FIND)
         read.assert_not_called()
-        self.confirm("/plugin enable calidad")
-        self.assertEqual(lookup(self.open_session().store, "calidad")[0]["enabled"], 1)
+        self.confirm("/plugin enable quality")
+        self.assertEqual(lookup(self.open_session().store, "quality")[0]["enabled"], 1)
         other = self.base / "otro"
         other.mkdir()
         self.assertFalse(entries(self.open_session(other).store))
 
     def test_example_snapshot_and_duplicate(self):
-        source = self.base / "ejemplo de notas.json"
+        source = self.base / "ejemplo de notes.json"
         source.write_bytes(EXAMPLE.read_bytes())
         with patch("plugins.select_manifest", return_value=str(source)):
             self.confirm("/plugin install")
         source.write_text("{}")
-        self.confirm("/plugin enable notas")
+        self.confirm("/plugin enable notes")
         with self.assertRaises(ValueError):
             self.confirm("/plugin install " + str(EXAMPLE))
-        self.assertEqual(lookup(self.store, "notas")[0]["enabled"], 1)
-        self.cmd("/plugin show notas")
-        self.assertIn("normalizar", self.out.getvalue())
+        self.assertEqual(lookup(self.store, "notes")[0]["enabled"], 1)
+        self.cmd("/plugin show notes")
+        self.assertIn("normalize", self.out.getvalue())
 
     def test_remove_disable_and_completion(self):
         self.demo()
-        self.assertIn("calidad", complete(self.store, "/plugin run"))
-        self.assertIn("buscar", complete(self.store, "/plugin run calidad"))
-        self.cmd("/plugin disable calidad")
-        self.assertFalse(complete(self.store, "/plugin run calidad"))
+        self.assertIn("quality", complete(self.store, "/plugin run"))
+        self.assertIn("search", complete(self.store, "/plugin run quality"))
+        self.cmd("/plugin disable quality")
+        self.assertFalse(complete(self.store, "/plugin run quality"))
         with patch("builtins.input", return_value="n"):
-            self.cmd("/plugin remove calidad")
+            self.cmd("/plugin remove quality")
         self.assertTrue(entries(self.store))
-        self.confirm("/plugin remove calidad")
+        self.confirm("/plugin remove quality")
         self.assertFalse(entries(self.store))
 
     def test_per_operation_no_read_on_rejection(self):
@@ -181,13 +181,13 @@ class Plugins(unittest.TestCase):
         other = self.open_session()
 
         def revoke(_):
-            other.command("/plugin disable calidad")
+            other.command("/plugin disable quality")
             return "s"
 
         with (
             patch("builtins.input", side_effect=revoke),
             patch("plugins.read") as read,
-            self.assertRaisesRegex(ValueError, "cambió"),
+            self.assertRaisesRegex(ValueError, "changed"),
         ):
             self.cmd(FIND)
         read.assert_not_called()
@@ -196,7 +196,7 @@ class Plugins(unittest.TestCase):
         self.demo()
         self.session.mode = "plan"
         self.confirm(FIND)
-        self.assertIn("2 líneas con coincidencias", self.out.getvalue())
+        self.assertIn("2 matching lines", self.out.getvalue())
         self.assertFalse(self.session.history)
         with patch("builtins.input") as ask, self.assertRaises(ValueError):
             self.cmd(REPLACE)
@@ -219,12 +219,12 @@ class Plugins(unittest.TestCase):
                 patch("plugins.ask") as propose,
                 self.assertRaises(ValueError),
             ):
-                self.confirm("/plugin run calidad revisar " + path)
+                self.confirm("/plugin run quality review " + path)
             propose.assert_not_called()
 
     def test_local_review_cannot_edit_or_expose_history(self):
         self.demo()
-        self.session.mode = "directo"
+        self.session.mode = "direct"
         self.session.log("user", "historial privado")
         result = {
             "reply": "ok",
@@ -248,7 +248,7 @@ class Plugins(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "desconexión"):
                 self.confirm(REVIEW)
             self.assertEqual(self.session.model.provider, "LM Studio")
-            self.session.model = Model("OpenAI", "externo")
+            self.session.model = Model("OpenAI", "external")
             with self.assertRaisesRegex(ValueError, "local"):
                 self.cmd(REVIEW)
             ask.assert_called_once()
@@ -263,16 +263,16 @@ class Plugins(unittest.TestCase):
         with patch("builtins.input", side_effect=["s", "s"]):
             resumed.command("/apply")
             self.assertEqual(
-                self.p.read_bytes(), self.original.replace(b"TODO:", b"PENDIENTE:")
+                self.p.read_bytes(), self.original.replace(b"TODO:", b"TO DO:")
             )
             resumed.command("/undo mi archivo.py")
         self.assertEqual(self.p.read_bytes(), self.original)
 
     def test_direct_mode_requires_diff_and_apply(self):
         self.demo()
-        self.session.mode = "directo"
+        self.session.mode = "direct"
         self.confirm(REPLACE)
-        self.assertIn("+# PENDIENTE", self.out.getvalue())
+        self.assertIn("+# TO DO", self.out.getvalue())
         self.assertEqual(self.p.read_bytes(), self.original)
         with self.assertRaises(ValueError):
             self.cmd(REPLACE)
@@ -296,7 +296,7 @@ class Plugins(unittest.TestCase):
         other.resume("")
         other.log("user", "concurrente")
         other.save()
-        with self.assertRaisesRegex(ValueError, "Otra terminal"):
+        with self.assertRaisesRegex(ValueError, "Another terminal"):
             self.confirm(REPLACE)
         self.assertFalse(self.session.pending())
         self.assertEqual(len(self.session.history), 1)
@@ -306,7 +306,7 @@ class Plugins(unittest.TestCase):
         self.demo()
         (self.root / "test_ejemplo.py").write_bytes(self.original)
         with self.assertRaises(ValueError):
-            self.confirm("/plugin run calidad traducir test_ejemplo.py")
+            self.confirm("/plugin run quality translate test_ejemplo.py")
         self.p.write_text("ok")
         self.confirm(REPLACE)
         self.assertFalse(self.session.pending())
@@ -316,15 +316,15 @@ class Plugins(unittest.TestCase):
         self.confirm("/plugin install " + str(EXAMPLE))
         with self.store.db:
             self.store.db.execute(
-                "UPDATE plugins SET manifest='{}' WHERE name='calidad'"
+                "UPDATE plugins SET manifest='{}' WHERE name='quality'"
             )
         self.cmd("/plugins")
         self.assertIn("incompatible", self.out.getvalue())
-        self.assertIn("notas 1.0.0", self.out.getvalue())
+        self.assertIn("notes 1.0.0", self.out.getvalue())
         with self.assertRaises(ValueError):
             self.cmd(FIND)
-        self.cmd("/plugin disable calidad")
-        self.confirm("/plugin remove calidad")
+        self.cmd("/plugin disable quality")
+        self.confirm("/plugin remove quality")
         self.assertEqual(len(entries(self.store)), 1)
 
     def test_reply_schema_has_no_tools(self):
@@ -343,7 +343,7 @@ class Plugins(unittest.TestCase):
             ]
             self.assertEqual(list(schema["properties"]), ["reply"])
             with self.assertRaises(ValueError):
-                ask_model(Model("OpenAI", "externo"), [], review_only=True)
+                ask_model(Model("OpenAI", "external"), [], review_only=True)
             request.assert_called_once()
 
     def test_no_model_for_oversized_review(self):

@@ -50,7 +50,7 @@ class WelcomeTests(unittest.TestCase):
                     title,
                     "Mi proyecto",
                     "qwen/local",
-                    "1 archivo",
+                    "1 text file",
                     "/help",
                     "◇ plan",
                 ]:
@@ -60,8 +60,102 @@ class WelcomeTests(unittest.TestCase):
         text = self.render(80, 24, "1")
         self.assertNotIn("\033", text)
         self.assertIn("─", text)
-        self.assertIn("1 archivo de texto", text)
+        self.assertIn("1 text file", text)
 
     def test_folder_name_stays_on_one_line(self):
         self.assertEqual(fit("a\nb\033", 4), "a b ")
         self.assertEqual(fit("界界界", 4), "界…")
+
+
+class InteractiveWelcomeTests(unittest.TestCase):
+    def test_infinity_fits_and_rotates(self):
+        from console_view import infinity
+
+        for height in (4, 7, 12):
+            front = infinity(height, 0)
+            edge = infinity(height, 9)
+            self.assertEqual(len(front), height)
+            self.assertTrue(all(len(line) == height * 4 for line in front))
+            self.assertLess(
+                sum(len(line.strip()) for line in edge),
+                sum(len(line.strip()) for line in front),
+            )
+            # Two open lobes and a solid crossover.
+            self.assertEqual(len(front[height // 2].split()), 3)
+            self.assertTrue(
+                all(
+                    c != " "
+                    for c in front[height // 2][2 * height - 1 : 2 * height + 1]
+                )
+            )
+
+    def test_brand_in_empty_terminal_only(self):
+        import console_view as view
+        from continuum import COMMANDS
+
+        for columns, lines in ((126, 66), (80, 24), (48, 17), (35, 12)):
+            with self.subTest(size=(columns, lines)):
+                out = io.StringIO()
+                ui = view.Composer()
+                session = SimpleNamespace(
+                    root=Path("sample"),
+                    model="demo",
+                    mode="isolated",
+                    history=[],
+                    store=SimpleNamespace(id=None, latest_id=lambda: 1),
+                )
+                ui.session, ui.percent, ui.commands = session, 0, COMMANDS
+                with (
+                    patch.object(view, "_active", ui),
+                    patch(
+                        "shutil.get_terminal_size",
+                        return_value=os.terminal_size((columns, lines)),
+                    ),
+                    patch.dict(
+                        os.environ,
+                        CONTINUUM_REDUCE_MOTION="1",
+                        TERM="xterm-256color",
+                        NO_COLOR="",
+                    ),
+                    redirect_stdout(out),
+                    patch.object(out, "isatty", return_value=True),
+                ):
+                    view.welcome(session, COMMANDS)
+                    ui.draw()
+                    text = out.getvalue()
+                    if lines == 66:
+                        self.assertIn(LOGO[0], text)
+                    self.assertIn("Permissions · ", text)
+                    self.assertIn("Type a message", text)
+                    if lines >= 17:
+                        self.assertIn("\033[38;5;141m", text)
+                        top, left, height, frame = ui.mark
+                        self.assertGreater(top, ui.header)
+                        self.assertLess(top + height, ui.bottom + 1)
+                        self.assertLessEqual(abs(left * 2 + 4 * height - columns), 2)
+                        self.assertEqual(frame, 0)
+                        self.assertEqual(ui.watermark(True), "")
+                    else:
+                        self.assertIsNone(ui.mark)
+                    ui.text = "/"
+                    ui.draw()
+                    self.assertIsNone(ui.mark)
+                    ui.text = ""
+                    session.history.append({"role": "user", "content": "hello"})
+                    ui.draw()
+                    self.assertIsNone(ui.mark)
+
+    def test_english_confirmation_defaults_to_no(self):
+        from continuum import yes
+
+        for value, allowed in [
+            ("Y", True),
+            ("yes", True),
+            ("sí", True),
+            ("", False),
+            ("N", False),
+            ("maybe", False),
+        ]:
+            with patch("builtins.input", return_value=value) as ask:
+                self.assertEqual(yes("Apply?"), allowed)
+                ask.assert_called_once_with("Apply? [y/N] ")

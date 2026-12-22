@@ -48,8 +48,8 @@ def exercise():
             ):
                 matched += 1
             else:
-                print(f"Falta el caso correcto para {amount} → {expected}")
-    print(f"{matched}/12 ejemplos correctos · revisar los planes manualmente")
+                print(f"Missing el caso correcto para {amount} → {expected}")
+    print(f"{matched}/12 ejemplos correctos · review los planes manualmente")
     return matched == 12
 
 

@@ -46,12 +46,12 @@ class Project(unittest.TestCase):
             second.command(f"/resume {self.s.store.id}")
 
     def test_reopen_without_permissions(self):
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         self.s.files["a.py"] = "x=3\n"
         self.s.save()
         other = self.session()
         other.command("/resume")
-        self.assertEqual(other.mode, "aislado")
+        self.assertEqual(other.mode, "isolated")
         self.assertEqual(other.files["a.py"], "x=3\n")
         self.assertIn("manual", self.a.read_text())
         self.a.write_text("# editado en otro editor")
@@ -255,7 +255,7 @@ assert.throws(()=>fs.readFileSync({json.dumps(str(self.a))}));
         self.s.log("user", "no modificar pruebas")
         for i in range(600):
             self.s.log("user", str(i) + " antiguo" * 100)
-        self.s.log("assistant", "FALLO · JSON inválido")
+        self.s.log("assistant", "FAILED · JSON inválido")
         self.s.save()
         summary = ai.compact(self.s.history, 32000 - 2048)
         text = json.dumps(summary, ensure_ascii=False)
@@ -323,7 +323,7 @@ class Transport(unittest.TestCase):
                     }
                 ]
                 ai.propose(
-                    ai.Model(name, "modelo"),
+                    ai.Model(name, "model"),
                     {"unrelated.py": "sensitive_file"},
                     history,
                     "continúa",
@@ -350,5 +350,5 @@ class Transport(unittest.TestCase):
             ) as ask,
             self.assertRaises(ValueError),
         ):
-            ai.propose(ai.Model(), {"a.py": "x=1"}, [], "lectura")
+            ai.propose(ai.Model(), {"a.py": "x=1"}, [], "read-only")
         self.assertEqual(ask.call_count, 2)

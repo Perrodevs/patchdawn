@@ -35,11 +35,11 @@ def describe_suites(files):
     for suite in suites(files):
         if suite == "unittest":
             count = sum(is_python_test(n) for n in files)
-            noun = "archivo" if count == 1 else "archivos"
-            labels.append(f"unittest ({count} {noun} test*.py, incluidas subcarpetas)")
+            noun = "file" if count == 1 else "files"
+            labels.append(f"unittest ({count} {noun} test*.py, including subfolders)")
         else:
             labels.append(suite)
-    return " y ".join(labels)
+    return " and ".join(labels)
 
 
 # Executed only by the isolated interpreter inside the existing sandbox.
@@ -89,20 +89,20 @@ for start in sorted(starts):
     try:
         suite.addTests(Loader().discover(str(start)))
     except ImportError as error:
-        print("Descubrimiento incompleto. Revisa importaciones y nombres repetidos.", error)
+        print("Incomplete discovery. Check imports and duplicate names.", error)
         sys.exit(1)
     finally:
         sys.path[:] = previous
 
 result = unittest.TextTestRunner().run(suite)
 missing = expected - visited
-for paths, reason in ((missing, "sin cargar"), (empty, "sin casos de unittest")):
+for paths, reason in ((missing, "not loaded"), (empty, "without unittest cases")):
     if paths:
-        print("Descubrimiento incompleto. Archivos", reason, len(paths))
+        print("Incomplete discovery. Files", reason, len(paths))
         for path in sorted(paths)[:5]:
             print("  ", path.relative_to(root))
 if not result.testsRun or result.testsRun == len(result.skipped):
-    sys.exit("No se ejecutó ninguna prueba efectiva de unittest.")
+    sys.exit("No effective unittest cases ran.")
 if missing or empty:
     sys.exit(1)
 sys.exit(0 if result.wasSuccessful() else 1)
@@ -130,19 +130,19 @@ def node_executable(project=None):
 def test(files, project=None):
     runners = suites(files)
     if not runners:
-        return False, "Sin pruebas compatibles."
+        return False, "No supported tests."
     results = [run_suite(files, runner, project) for runner in runners]
     return all(passed for passed, _ in results), "\n".join(log for _, log in results)
 
 
 def run_suite(files, runner, project=None):
     if not os.access("/usr/bin/sandbox-exec", os.X_OK):
-        return False, "No se ejecutaron pruebas. Falta sandbox-exec en esta Mac."
+        return False, "No tests ran. This Mac lacks sandbox-exec."
     js = runner == "node"
     if js:
         node = node_executable(project)
         if not node:
-            return False, "Node no está instalado."
+            return False, "Node is not installed."
         exe = os.path.realpath(node)
         args = [
             exe,
@@ -154,12 +154,12 @@ def run_suite(files, runner, project=None):
     else:
         exe = os.path.realpath(sys.executable)
         args = [exe, "-I", "-B", "-c", PYTHON_DISCOVERY]
-    print("  ›", runner, "· copia temporal restringida", flush=True)
+    print("  ›", runner, "· restricted temporary copy", flush=True)
     with tempfile.TemporaryDirectory() as d:
         root = Path(d).resolve()
         for name, s in files.items():
             if not safe_name(name):
-                raise ValueError("Ruta de prueba no válida.")
+                raise ValueError("Invalid test path.")
             p = root / name
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(s)
@@ -213,9 +213,7 @@ def run_suite(files, runner, project=None):
                         remaining <= 0
                         or not select.select([proc.stdout], [], [], remaining)[0]
                     ):
-                        raise ValueError(
-                            "La verificación superó 20 segundos y se detuvo."
-                        )
+                        raise ValueError("Verification stopped after 20 seconds.")
                     chunk = os.read(proc.stdout.fileno(), 8192)
                     if not chunk:
                         break

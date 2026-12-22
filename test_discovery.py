@@ -16,7 +16,7 @@ FAIL = PASS.replace("self.assertTrue(True)", "self.fail('pedido incorrecto')")
 class DiscoveryTests(unittest.TestCase):
     def test_nested_failure_cannot_hide_behind_smoke_test(self):
         files = {"test_root.py": PASS, "tests/pedidos/test_order.py": FAIL}
-        self.assertIn("2 archivos", describe_suites(files))
+        self.assertIn("2 files", describe_suites(files))
         passed, log = test(files)
         self.assertFalse(passed)
         self.assertIn("Ran 2 tests", log)
@@ -55,7 +55,7 @@ class DiscoveryTests(unittest.TestCase):
     def test_same_module_in_two_non_packages_cannot_shadow(self):
         passed, log = test({"uno/test_total.py": PASS, "dos/test_total.py": FAIL})
         self.assertFalse(passed)
-        self.assertIn("Descubrimiento incompleto", log)
+        self.assertIn("Incomplete discovery", log)
 
     def test_load_tests_cannot_silently_omit_submodule(self):
         passed, log = test(
@@ -76,12 +76,12 @@ class DiscoveryTests(unittest.TestCase):
     def test_empty_or_skipped_suite_is_incomplete(self):
         for content in (
             "",
-            PASS.replace("class Smoke", "@unittest.skip('pendiente')\nclass Smoke"),
+            PASS.replace("class Smoke", "@unittest.skip('pending')\nclass Smoke"),
         ):
             with self.subTest(content=content):
                 passed, log = test({"tests/test_empty.py": content})
                 self.assertFalse(passed)
-                self.assertIn("ninguna prueba efectiva", log)
+                self.assertIn("No effective unittest cases", log)
 
     def test_no_sandbox_no_execution(self):
         with (
@@ -99,7 +99,7 @@ class DiscoveryTests(unittest.TestCase):
             }
         )
         self.assertFalse(passed)
-        self.assertIn("sin casos de unittest", log)
+        self.assertIn("without unittest cases", log)
         self.assertIn("qa/test_extra.py", log)
 
     def test_syntax_error_keeps_the_failure_visible(self):

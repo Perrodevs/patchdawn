@@ -44,7 +44,7 @@ class Reviewers(unittest.TestCase):
     def test_refusal_skips_read_and_requests_in_every_mode(self):
         self.confirm.return_value = ""
         with patch("subagents.read") as read:
-            for mode in ("plan", "aislado", "directo"):
+            for mode in ("plan", "isolated", "direct"):
                 self.session.mode = mode
                 self.cmd(RUN)
             read.assert_not_called()
@@ -103,11 +103,11 @@ class Reviewers(unittest.TestCase):
         for data in (" ", "á" * 4001, "password='demo'", "a\x00b"):
             self.file.write_text(data)
             self.cmd(RUN)
-            self.assertEqual(self.session.agent_report.status, "Interrumpido")
+            self.assertEqual(self.session.agent_report.status, "Interrupted")
         self.file.write_text("valor=3")
         self.budget.return_value = Budget(64)
         self.cmd(RUN)
-        self.assertIn("no caben", self.out.getvalue())
+        self.assertIn("exceed local context window", self.out.getvalue())
         self.models.assert_not_called()
         self.ask.assert_not_called()
 
@@ -128,7 +128,7 @@ class Reviewers(unittest.TestCase):
         self.ask.assert_not_called()
 
     def test_isolated_inputs_and_no_side_effects_in_direct_mode(self):
-        self.session.mode = "directo"
+        self.session.mode = "direct"
         self.session.log("user", "historial privado")
         self.session.save()
         self.ask.side_effect = [
@@ -139,7 +139,7 @@ class Reviewers(unittest.TestCase):
             },
             OK,
         ]
-        self.cmd(RUN + " | revisar valor")
+        self.cmd(RUN + " | review valor")
         self.confirm.assert_called_once()
         self.assertEqual(self.ask.call_count, 2)
         systems = []
@@ -152,9 +152,9 @@ class Reviewers(unittest.TestCase):
             self.assertEqual(
                 json.loads(user["content"]),
                 {
-                    "archivo": self.file.name,
-                    "contenido": "valor = 2",
-                    "objetivo": "revisar valor",
+                    "file": self.file.name,
+                    "content": "valor = 2",
+                    "objective": "review valor",
                 },
             )
             self.assertNotIn("primera respuesta", system["content"])
@@ -162,10 +162,10 @@ class Reviewers(unittest.TestCase):
         self.assertEqual(
             self.session.history, [{"role": "user", "content": "historial privado"}]
         )
-        self.assertEqual(self.session.mode, "directo")
+        self.assertEqual(self.session.mode, "direct")
         self.assertEqual(self.file.read_text(), "valor = 2")
         self.assertFalse(self.session.pending())
-        self.assertEqual(self.session.agent_report.status, "Completado")
+        self.assertEqual(self.session.agent_report.status, "Completed")
         self.assertNotIn(
             "primera respuesta", self.session.store.sessions()[0]["history"]
         )
@@ -197,7 +197,7 @@ class Reviewers(unittest.TestCase):
         self.cmd(RUN)
         self.cmd(PENDING)
         contents = [
-            json.loads(c.args[1][1]["content"])["contenido"]
+            json.loads(c.args[1][1]["content"])["content"]
             for c in self.ask.call_args_list
         ]
         self.assertEqual(contents, ["valor = 2"] * 2 + ["valor = 3"] * 2)
@@ -228,7 +228,7 @@ class Reviewers(unittest.TestCase):
         self.ask.side_effect = change
         self.cmd(RUN)
         self.ask.assert_called_once()
-        self.assertEqual(self.session.agent_report.status, "Interrumpido")
+        self.assertEqual(self.session.agent_report.status, "Interrupted")
         self.assertEqual(self.file.read_text(), "nuevo")
 
     def test_new_exclusion_blocks_next_request_and_report(self):
@@ -251,7 +251,7 @@ class Reviewers(unittest.TestCase):
         self.ask.side_effect = switch
         self.cmd(RUN)
         self.ask.assert_called_once()
-        self.assertEqual(self.session.agent_report.status, "Interrumpido")
+        self.assertEqual(self.session.agent_report.status, "Interrupted")
 
     def test_cancellation_preserves_partial_report(self):
         self.ask.side_effect = [OK, KeyboardInterrupt]
@@ -259,7 +259,7 @@ class Reviewers(unittest.TestCase):
         self.out.truncate(0)
         self.out.seek(0)
         self.cmd("/agents last")
-        self.assertIn("Cancelado · 1/2", self.out.getvalue())
+        self.assertIn("Cancelled · 1/2", self.out.getvalue())
         self.assertIn(OK["reply"], self.out.getvalue())
         self.assertIn("objetivo breve", self.out.getvalue())
         self.cmd("/agents clear")
@@ -285,7 +285,7 @@ class Reviewers(unittest.TestCase):
         with patch("subagents.SECONDS", 0.08):
             self.cmd(RUN)
         self.ask.assert_called_once()
-        self.assertEqual(self.session.agent_report.status, "Tiempo agotado")
+        self.assertEqual(self.session.agent_report.status, "Timed out")
         self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0, 0))
         self.assertEqual(signal.getsignal(signal.SIGALRM), previous)
 
@@ -299,7 +299,7 @@ class Reviewers(unittest.TestCase):
         self.assertEqual(self.ask.call_count, 2)
         self.assertNotIn("demo", self.out.getvalue())
         self.assertNotIn("\x1b", self.out.getvalue())
-        self.assertIn("[respuesta recortada]", self.out.getvalue())
+        self.assertIn("[response truncated]", self.out.getvalue())
 
     def test_new_and_resume_clear_report(self):
         self.session.log("user", "hola")
@@ -333,7 +333,7 @@ class Reviewers(unittest.TestCase):
         self.ask.side_effect = change
         self.cmd(PENDING)
         self.ask.assert_called_once()
-        self.assertEqual(self.session.agent_report.status, "Interrumpido")
+        self.assertEqual(self.session.agent_report.status, "Interrupted")
         self.assertEqual(
             self.session.pending()[self.file.name], ["valor = 2", "valor = 4"]
         )

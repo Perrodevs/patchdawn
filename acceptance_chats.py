@@ -15,7 +15,7 @@ from storage import Store
 def trial(folder, binary):
     state = folder / "estado"
     os.environ["CONTINUUM_HOME"] = str(state)
-    project = folder / "Proyecto de prueba"
+    project = folder / "Test project"
     project.mkdir()
     original = project / "precio.py"
     original.write_text("precio = 0\n")
@@ -30,7 +30,7 @@ def trial(folder, binary):
                 }
             ],
             {"precio.py": ["precio = 0\n", "precio = 5\n"]} if index == 1 else {},
-            title=f"Sesión {index}",
+            title=f"Session {index}",
         )
         store.db.close()
     env = {
@@ -50,11 +50,11 @@ def trial(folder, binary):
     )
     see = c.expect_exact
     try:
-        see("Proyecto › ")
+        see("Project › ")
         c.sendline("2")
-        see("Modo › ")
+        see("Mode › ")
         c.sendline("1")
-        see("Escribe un mensaje")
+        see("Type a message")
         c.send("/cha")
         see("› /chats")
         c.send("\r")
@@ -64,32 +64,32 @@ def trial(folder, binary):
         c.send("\033[B")
         see("› #14 ")
         c.setwinsize(17, 48)
-        see("Tab filtro")
+        see("Tab filter")
         c.send("\033")
-        see("Escribe un mensaje")
+        see("Type a message")
         c.sendline("/chats importe")
-        see("Buscar › importe")
+        see("Search › importe")
         c.send("\t")
-        see("Chats pendientes")
+        see("Pending chats")
         see("› #2 ")
         c.send("\r")
-        see("Propuestas recuperadas")
-        see("Escribe un mensaje")
+        see("Proposals restored")
+        see("Type a message")
         c.sendline("/chats")
         see("› #25 ")
         c.send("\r")
-        see("Usa /pause")
-        see("Escribe un mensaje")
+        see("Use /pause")
+        see("Type a message")
         c.sendline("/pause")
-        see("Sesión pausada")
-        see("Escribe un mensaje")
+        see("Session paused")
+        see("Type a message")
         c.sendline("/chats")
         see("› #2 ")
-        c.send("\033[200~sesión 23\r\033[201~")
+        c.send("\033[200~session 23\r\033[201~")
         see("› #24 ")
         c.send("\r")
-        see("Sesión 24 ·")
-        see("Escribe un mensaje")
+        see("Session 24 ·")
+        see("Type a message")
         c.sendline("/exit")
         see("/resume 24")
         c.expect(pexpect.EOF)
@@ -102,9 +102,7 @@ def trial(folder, binary):
         assert original.read_text() == "precio = 0\n"
     finally:
         store.db.close()
-    print(
-        "OK · 25 chats, teclado, páginas, tamaño, filtro, pegado, pausa y recuperación"
-    )
+    print("OK · 25 chats, keyboard, paging, resize, filters, paste, pause and recovery")
 
 
 if __name__ == "__main__":

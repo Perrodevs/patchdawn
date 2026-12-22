@@ -23,13 +23,13 @@ def preferred_model():
             return Model(value["provider"], value["name"])
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    print("  No se pudo leer el modelo local. Usa /setup para configurarlo.")
+    print("  Could not read the local model. Use /setup to configure it.")
     return Model()
 
 
 def remember_model(model):
     if model.provider not in LOCAL or not usable_model(model.name):
-        raise ValueError("Solo se puede recordar un modelo local.")
+        raise ValueError("Only local models can be remembered.")
     folder = home()
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         path = Path(temp) / "model.json"
@@ -46,33 +46,35 @@ def remember_model(model):
 def doctor(session):
     print(f"  Continuum Code {VERSION} · Python {sys.version.split()[0]}")
     print(
-        "  Proyecto ·",
+        "  Project ·",
         clean(session.root.name),
         "·",
         len(session.files),
-        "archivos ·",
+        "files ·",
         session.mode,
     )
     print(
-        "  Carpeta ·",
-        "permite escritura" if os.access(session.root, os.W_OK) else "solo lectura",
+        "  Folder ·",
+        "writable" if os.access(session.root, os.W_OK) else "read-only",
     )
     print(
-        "  Pruebas ·",
-        "sandbox-exec disponible"
+        "  Tests ·",
+        "sandbox-exec available"
         if os.access("/usr/bin/sandbox-exec", os.X_OK)
-        else "sin sandbox-exec, ejecución deshabilitada",
+        else "sandbox-exec missing, execution disabled",
     )
     print(
         "  JavaScript ·",
-        "Node detectado"
+        "Node detected"
         if node_executable(session.root)
-        else "Node opcional no encontrado",
+        else "Optional Node runtime missing",
     )
     model = session.model
     if model.provider not in LOCAL:
         print(
-            "  Proveedor externo ·", model.provider, "· diagnóstico sin envío de datos"
+            "  External provider ·",
+            model.provider,
+            "· diagnostics without sending data",
         )
         return
     try:
@@ -80,17 +82,17 @@ def doctor(session):
     except ValueError as exc:
         print("  ×", clean(exc))
         print(
-            f"  Inicia el servidor de {model.provider} en 127.0.0.1, puerto {LOCAL[model.provider]}. Luego usa /setup."
+            f"  Start the server for {model.provider} at 127.0.0.1, port {LOCAL[model.provider]}. Then use /setup."
         )
         return
     print(
-        "  Servidor local ·",
+        "  Local server ·",
         model.provider,
         "·",
         len(available),
-        "modelos de chat detectados",
+        "chat models detected",
     )
     if model.name in available:
-        print("  ✓ Modelo disponible ·", clean(model.name))
+        print("  ✓ Model available ·", clean(model.name))
     else:
-        print("  × El modelo actual no está disponible. Carga un modelo y usa /setup.")
+        print("  × Current model unavailable. Load a model and run /setup.")

@@ -24,7 +24,7 @@ def home():
         or p.stat().st_uid != os.getuid()
         or p.stat().st_mode & 0o077
     ):
-        raise ValueError("El directorio de sesiones debe ser privado (700).")
+        raise ValueError("Session directory must be private (700).")
     return p
 
 
@@ -35,11 +35,11 @@ def title_key(text):
 def session_title(text):
     if not text.isprintable() or len(text) > 80 or SECRET.search(text):
         raise ValueError(
-            "Elige un nombre visible sin credenciales de hasta 80 caracteres."
+            "Choose a visible name without credentials, up to 80 characters."
         )
     title = " ".join(text.split())
     if not title or title.isdecimal():
-        raise ValueError("Usa /rename nombre. Los números se reservan para /resume.")
+        raise ValueError("Use /rename name. Numbers are reserved for /resume.")
     return title
 
 
@@ -54,7 +54,7 @@ class ChatSummary:
     @property
     def status(self):
         if self.pending:
-            return f"{self.pending} pendiente" + ("s" if self.pending != 1 else "")
+            return f"{self.pending} pending"
         return ""
 
 
@@ -67,7 +67,7 @@ class Store:
         self.db.row_factory = sqlite3.Row
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         if version > 2:
-            raise ValueError("Esta base de datos requiere una versión más reciente.")
+            raise ValueError("This database requires a newer version.")
         if version < 1:
             self.db.executescript("""
             BEGIN;
@@ -118,9 +118,7 @@ class Store:
             fcntl.flock(lock, fcntl.LOCK_EX)
             info = self.root.stat()
             if json.dumps([str(self.root), info.st_dev, info.st_ino]) != self.key:
-                raise ValueError(
-                    "La carpeta fue sustituida. Vuelve a elegir el proyecto."
-                )
+                raise ValueError("Folder replaced. Choose the project again.")
             yield
 
     def check_revision(self):
@@ -130,7 +128,7 @@ class Store:
             "SELECT revision FROM chats WHERE id=? AND project=?", (self.id, self.key)
         ).fetchone()
         if not row or row["revision"] != self.rev:
-            raise ValueError("Otra terminal actualizó la sesión. Revisión bloqueada.")
+            raise ValueError("Another terminal updated this session. Revision locked.")
 
     def latest_id(self):
         # The picker and /resume need one identifier, not twenty full chats.
@@ -158,45 +156,45 @@ class Store:
             return self.latest_id()
         if arg.isdecimal():
             if len(arg) > 19 or not 0 < int(arg) < 2**63:
-                raise ValueError("Número de sesión fuera de rango.")
+                raise ValueError("Session number out of range.")
             return int(arg)
         row = self.db.execute(
             "SELECT chat FROM chat_titles WHERE project=? AND lookup=?",
             (self.key, title_key(arg)),
         ).fetchone()
         if not row:
-            raise ValueError(
-                "Sesión no encontrada en este proyecto. Consulta /sessions."
-            )
+            raise ValueError("Session not found in this project. See /sessions.")
         return row["chat"]
 
     def session_lines(self, arg):
         """Select by project, showing visible requests only, never raw proposals."""
         query = ""
         page = 1
-        if arg.startswith("buscar ") and arg[7:].strip():
+        if arg == "pendientes":
+            arg = "pending"
+        if arg.startswith(("search ", "buscar ")) and arg[7:].strip():
             query = title_key(arg[7:])
         elif arg.isdecimal() and len(arg) <= 8 and int(arg) > 0:
             page = int(arg)
-        elif arg not in ("", "pendientes"):
+        elif arg not in ("", "pending"):
             raise ValueError(
-                "Usa /sessions [página], /sessions pendientes o /sessions buscar texto."
+                "Use /sessions [page], /sessions pending or /sessions search text."
             )
-        paged = not query and arg != "pendientes"
+        paged = not query and arg != "pending"
         rows = self.chat_rows(
-            query, arg == "pendientes", 20 * (page - 1), 21 if paged else None
+            query, arg == "pending", 20 * (page - 1), 21 if paged else None
         )
         lines = []
         for row in rows:
             if paged and len(lines) == 20:
-                lines.append(f"  Más conversaciones · /sessions {page + 1}")
+                lines.append(f"  More conversations · /sessions {page + 1}")
                 break
             marker = "›" if row.current else " "
             suffix = " · " + row.status if row.pending else ""
             lines.append(
                 f"{marker} /resume {row.number} · {row.when} · {row.label}{suffix}"
             )
-        return lines or ["  Sin sesiones para esta consulta en el proyecto."]
+        return lines or ["  No matching sessions in this project."]
 
     def chat_rows(self, query="", pending=False, offset=0, limit=None):
         """Return only visible metadata. Close the cursor before waiting for keys."""
@@ -224,10 +222,15 @@ class Store:
                 and (
                     m.get("kind")
                     or not m["content"].startswith(
-                        ("Fragmento de ", "Fragmentos leídos")
+                        (
+                            "Excerpt from ",
+                            "Snippets read",
+                            "Fragmento de ",
+                            "Fragmentos leídos",
+                        )
                     )
                 )
-                and m["content"] != "Reintento tras fallo"
+                and m["content"] not in ("Retry after failure", "Reintento tras fallo")
             )
             if query and query not in title_key(title):
                 match = next(
@@ -237,7 +240,7 @@ class Store:
                     continue
                 label = (title + " · " if title else "") + match
             else:
-                label = title or next(requests, "Sin título")
+                label = title or next(requests, "Untitled")
             when = time.strftime("%d/%m %H:%M", time.localtime(row["updated"]))
             count = len(json.loads(row["pending"]))
             if offset:
@@ -255,7 +258,7 @@ class Store:
             "SELECT * FROM chats WHERE project=? AND id=?", (self.key, number)
         ).fetchone()
         if row is None:
-            raise ValueError("Sesión no encontrada en este proyecto.")
+            raise ValueError("Session not found in this project.")
         self.id = row["id"]
         self.rev = row["revision"]
         return json.loads(row["history"]), json.loads(row["pending"])
@@ -284,7 +287,7 @@ class Store:
                     (*args, self.id, self.rev),
                 ).rowcount:
                     raise ValueError(
-                        "Otra terminal actualizó la sesión. Usa /new o /resume."
+                        "Another terminal updated this session. Use /new or /resume."
                     )
                 rev += 1
             if title is not None:
@@ -297,7 +300,7 @@ class Store:
                     )
                 except sqlite3.IntegrityError as exc:
                     raise ValueError(
-                        "Ya existe una sesión con ese nombre en este proyecto."
+                        "A session with that name already exists in this project."
                     ) from exc
         self.id, self.rev = number, rev
 
@@ -339,7 +342,7 @@ class Store:
         history.append(
             {
                 "role": "assistant",
-                "content": "Aplicado en el original · " + name,
+                "content": "Applied to original · " + name,
                 "change_id": number,
             }
         )
@@ -406,7 +409,7 @@ class Store:
                 else "conflict"
             )
             self.finish(row["id"], state, row["target"])
-            print("  Recuperación sin repetir escrituras ·", clean(row["name"]), state)
+            print("  Recovered without repeating writes ·", clean(row["name"]), state)
 
     def commit(self, name, old, new, target=None):
         self.attempt = None
@@ -425,9 +428,7 @@ class Store:
                 (self.key, name),
             ).fetchone()
             if not latest or latest["id"] != target:
-                raise ValueError(
-                    "El respaldo cambió. Revisa /backups antes de deshacer."
-                )
+                raise ValueError("Backup changed. Check /backups before undoing.")
         if new is None:
             original = self.db.execute(
                 "SELECT name,new FROM changes WHERE id=? AND project=? AND old IS NULL AND state='applied'",
@@ -435,7 +436,7 @@ class Store:
             ).fetchone()
             if not original or tuple(original) != (name, old):
                 raise ValueError(
-                    "Solo se puede retirar una creación propia sin cambios."
+                    "Only unchanged files created by Continuum can be removed."
                 )
         validate(self.root, name, old)
         with self.db:

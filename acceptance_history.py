@@ -57,14 +57,14 @@ def fixture(project):
     print(
         "Textos de pip",
         len(files) - 1,
-        "y tres pruebas propias en un archivo",
+        "y tres tests propias en un archivo",
         flush=True,
     )
     return source, original, files
 
 
 def trial(folder, binary):
-    project = folder / "Proyecto temporal"
+    project = folder / "Project temporal"
     source, original, files = fixture(project)
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
     configure(env)
@@ -78,10 +78,10 @@ def trial(folder, binary):
             timeout=130,
         )
         child.expect_exact(VERSION)
-        child.expect_exact("Proyecto › ")
+        child.expect_exact("Project › ")
         child.sendline("2")
         child.expect_exact(DEFAULT)
-        child.expect_exact("Modo › ")
+        child.expect_exact("Mode › ")
         choose_edit_mode(child)
         child.expect_exact("❯ ")
         return child
@@ -90,12 +90,12 @@ def trial(folder, binary):
         c.sendline(command)
         chunks = []
         for question, answer in answers:
-            assert c.expect_exact(["[s/N] ", "❯ "]) == 0 and question in c.before, (
+            assert c.expect_exact(["[y/N] ", "❯ "]) == 0 and question in c.before, (
                 c.before
             )
             chunks.append(c.before)
             c.sendline(answer)
-        assert c.expect_exact(["❯ ", "[s/N] "]) == 0, c.before
+        assert c.expect_exact(["❯ ", "[y/N] "]) == 0, c.before
         return "".join(chunks + [c.before]).replace("\r", "")
 
     c = launch()
@@ -103,24 +103,24 @@ def trial(folder, binary):
         start = time.monotonic()
         result = step(
             f"/team {TARGET} | Referencia Magnolia. En today_is_later_than devuelve True solo si hoy es estrictamente posterior a la fecha dada. Si es hoy devuelve False. No modificar parse_iso_datetime.",
-            ("modelo local", "s"),
-            ("copias restringidas", "s"),
+            ("local model", "s"),
+            ("restricted copies", "s"),
         )
         print(result, flush=True)
-        assert "Antes · fallo" in result and "Propuesta · superadas" in result
+        assert "Before · failed" in result and "Proposal · passed" in result
         assert result.count("Ran 3 tests") == 2 and "failures=1" in result
         diff = step("/diff")
         assert "+    return today > given" in diff, diff
         print(
-            "Propuesta probada en segundos",
+            "Proposal probada en segundos",
             round(time.monotonic() - start, 2),
             flush=True,
         )
         for i in range(90):
             name = ("retry", "filetypes", "urls")[i % 3]
             output = step(f"/read pip/_internal/utils/{name}.py")
-            assert "Fragmento de pip/" in output
-            if "resumen automático" in output:
+            assert "Excerpt from pip/" in output
+            if "automatic summary" in output:
                 print(i + 1, output.split("✓")[-1].splitlines()[0], flush=True)
         assert snapshot(project) == files
     finally:
@@ -134,32 +134,32 @@ def trial(folder, binary):
     print("Entradas", len(history), "resúmenes", len(notes), flush=True)
     c = launch()
     try:
-        assert "Propuestas recuperadas" in step("/resume")
+        assert "Proposals restored" in step("/resume")
         assert "Fechas" in step("/rename Fechas")
-        assert "Sesión pausada" in step("/pause Revisión de fechas")
-        assert "Sin propuestas pendientes" in step("/diff")
-        assert "Revisión de fechas" in step("/sessions pendientes")
-        assert "/resume 1" in step("/sessions buscar FECHAS")
+        assert "Session paused" in step("/pause Review de fechas")
+        assert "No pending proposals" in step("/diff")
+        assert "Review de fechas" in step("/sessions pending")
+        assert "/resume 1" in step("/sessions search FECHAS")
         assert snapshot(project) == files
         c.close(force=True)
         c = launch()
-        assert "Propuestas recuperadas" in step("/resume revisión de fechas")
-        assert "aislado" in step("/status")
-        print("OK · pausa, búsqueda y reanudación por nombre", flush=True)
+        assert "Proposals restored" in step("/resume review de fechas")
+        assert "isolated" in step("/status")
+        print("OK · pause, search and resume by name", flush=True)
         recovered = step("/diff")
         # Usage changes as history grows. Compare every character above the meter.
         assert "\n◇ " in diff and "\n◇ " in recovered
         assert diff.rsplit("\n◇ ", 1)[0] == recovered.rsplit("\n◇ ", 1)[0]
         assert "Magnolia" in step("/history 1")
-        assert "No modificar parse_iso_datetime" in step("/context resumen")
-        assert "/history 1 " in step("/history buscar magnolia")
-        assert "Pruebas superadas" in step("/test", ("Ejecutar", "s"))
-        step("/apply", ("Aplicar", "n"))
+        assert "No modificar parse_iso_datetime" in step("/context summary")
+        assert "/history 1 " in step("/history search magnolia")
+        assert "Tests passed" in step("/test", ("Run", "s"))
+        step("/apply", ("Apply", "n"))
         assert snapshot(project) == files
-        assert "✓ Aplicado" in step("/apply", ("Aplicar", "s"))
+        assert "✓ Applied" in step("/apply", ("Apply", "s"))
         assert (project / TARGET).read_text() == original[TARGET.removeprefix("pip/")]
-        assert "Pruebas superadas" in step("/test", ("Ejecutar", "s"))
-        assert "✓ Deshecho" in step("/undo " + TARGET, ("Deshacer", "s"))
+        assert "Tests passed" in step("/test", ("Run", "s"))
+        assert "✓ Undone" in step("/undo " + TARGET, ("Undo", "s"))
         assert snapshot(project) == files
         step("/plan")
         answer = step(
@@ -186,4 +186,4 @@ if __name__ == "__main__":
         if not args.binary:
             install(binary)
         trial(folder, binary.resolve())
-    print("OK · sesión larga, recuperación, pruebas y deshacer")
+    print("OK · long session, recovery, tests and undo")

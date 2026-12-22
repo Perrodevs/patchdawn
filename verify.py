@@ -13,7 +13,7 @@ from package_macos import CONTENTS, NAME, package
 
 
 def verify(root, skip_mcp=False):
-    user = root / "Cuenta de prueba"
+    user = root / "Test account"
     user.mkdir()
     env = {
         "HOME": str(user),
@@ -23,7 +23,7 @@ def verify(root, skip_mcp=False):
     }
     tests = ["discover"]
     if skip_mcp:
-        print("Pruebas MCP omitidas.", flush=True)
+        print("MCP tests skipped.", flush=True)
         tests = sorted(
             p.stem
             for p in SOURCE.glob("test_*.py")
@@ -37,10 +37,10 @@ def verify(root, skip_mcp=False):
     )
     archive_path = package(root / "a")
     if archive_path.read_bytes() != package(root / "b").read_bytes():
-        raise ValueError("Los paquetes difieren entre compilaciones.")
+        raise ValueError("Packages differ between builds.")
     with zipfile.ZipFile(archive_path) as z:
         if z.testzip() or set(z.namelist()) != {f"{NAME}/{item}" for item in CONTENTS}:
-            raise ValueError("Paquete inesperado.")
+            raise ValueError("Unexpected package contents.")
         z.extractall(root)
     installer = [sys.executable, "-I", "install.py"]
     folder = root / NAME
@@ -48,7 +48,7 @@ def verify(root, skip_mcp=False):
     sessions = user / ".local/share/continuum-code"
     sessions.mkdir(parents=True, mode=0o700)
     marker = sessions / "preservar.txt"
-    marker.write_text("sesión")
+    marker.write_text("session")
     for _ in range(2):
         subprocess.run(installer, cwd=folder, env=env, check=True)
         with zipfile.ZipFile(binary) as executable:
@@ -57,7 +57,7 @@ def verify(root, skip_mcp=False):
                     executable.read(module + ".py")
                     != (SOURCE / (module + ".py")).read_bytes()
                 ):
-                    raise ValueError("Módulo distinto al original.")
+                    raise ValueError("Module differs from source.")
         result = subprocess.run(
             [str(binary)],
             cwd=root,
@@ -66,19 +66,17 @@ def verify(root, skip_mcp=False):
             capture_output=True,
             check=False,
         )
-        if result.returncode != 2 or b"Solo interactivo" not in result.stderr:
-            raise ValueError("El comando instalado no arrancó correctamente.")
+        if result.returncode != 2 or b"Interactive only" not in result.stderr:
+            raise ValueError("Installed command failed to start.")
     subprocess.run([*installer, "--remove"], cwd=folder, env=env, check=True)
-    if binary.exists() or marker.read_text() != "sesión":
-        raise ValueError("Falló la desinstalación o se perdieron datos.")
-    print("OK · pruebas, empaquetado reproducible, instalación, actualización y retiro")
+    if binary.exists() or marker.read_text() != "session":
+        raise ValueError("Uninstall failed or data was lost.")
+    print("OK · tests, reproducible package, install, update and removal")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--skip-mcp", action="store_true", help="Omitir todas las pruebas de MCP"
-    )
+    parser.add_argument("--skip-mcp", action="store_true", help="Skip all MCP tests")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         verify(Path(temp).resolve(), skip_mcp=args.skip_mcp)

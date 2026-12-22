@@ -21,9 +21,9 @@ def trial(folder, qwen):
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
     configure(env)
     source = project / "mi archivo.py"
-    original = "# TODO: revisar\ndef calcular_total(precio, unidades):\n    return precio * unidades\n"
+    original = "# TODO: review\ndef calcular_total(precio, unidades):\n    return precio * unidades\n"
     source.write_text(original)
-    example = SOURCE / "examples/plugins/notas.json"
+    example = SOURCE / "examples/plugins/notes.json"
 
     def launch(mode):
         c = pexpect.spawn(
@@ -34,12 +34,12 @@ def trial(folder, qwen):
             timeout=15,
         )
         c.logfile_read = sys.stdout
-        c.expect_exact("Proyecto › ")
+        c.expect_exact("Project › ")
         c.sendline("2")
-        c.expect_exact("Modo › ")
+        c.expect_exact("Mode › ")
         c.sendline(mode)
         if mode == "2":
-            c.expect_exact("[s/N] ")
+            c.expect_exact("[y/N] ")
             c.sendline("s")
         c.expect_exact("❯ ")
         return c
@@ -47,25 +47,23 @@ def trial(folder, qwen):
     def action(line, expected, confirm=None):
         c.sendline(line)
         if confirm:
-            c.expect_exact("[s/N] ")
+            c.expect_exact("[y/N] ")
             c.sendline(confirm)
-        c.expect_exact("❯ ", timeout=125 if "revisar" in line else 15)
+        c.expect_exact("❯ ", timeout=125 if "review" in line else 15)
         assert expected in c.before, c.before
 
     c = launch("2")
     try:
-        action("/plugin install " + str(example), "Instalado", "s")
-        action("/plugin demo", "Instalado", "s")
-        action("/plugin run calidad buscar mi archivo.py", "desactivado")
-        action("/plugin enable calidad", "Activo", "s")
-        action("/plugin run calidad buscar mi archivo.py", "Operación cancelada", "n")
-        action("/plugin run calidad buscar mi archivo.py", "1 │ # TODO: revisar", "s")
+        action("/plugin install " + str(example), "Installed", "s")
+        action("/plugin demo", "Installed", "s")
+        action("/plugin run quality search mi archivo.py", "disabled")
+        action("/plugin enable quality", "Enabled", "s")
+        action("/plugin run quality search mi archivo.py", "Operation cancelled", "n")
+        action("/plugin run quality search mi archivo.py", "1 │ # TODO: review", "s")
         if qwen:
-            action("/plugin run calidad revisar mi archivo.py", "Revisión local ·", "s")
+            action("/plugin run quality review mi archivo.py", "Local review ·", "s")
             assert "calcular_total" in c.before and DEFAULT in c.before, c.before
-        action(
-            "/plugin run calidad traducir mi archivo.py", "+# PENDIENTE: revisar", "s"
-        )
+        action("/plugin run quality translate mi archivo.py", "+# TO DO: review", "s")
         assert source.read_text() == original
         c.sendline("/exit")
         c.expect(pexpect.EOF)
@@ -75,17 +73,17 @@ def trial(folder, qwen):
     install(binary)
     c = launch("1")
     try:
-        action("/plugins", "calidad 1.0.0 · activo")
-        action("/resume", "Propuestas recuperadas")
-        action("/apply", "✓ Aplicado", "s")
-        assert source.read_text() == original.replace("TODO:", "PENDIENTE:")
-        action("/undo mi archivo.py", "✓ Deshecho", "s")
+        action("/plugins", "quality 1.0.0 · enabled")
+        action("/resume", "Proposals restored")
+        action("/apply", "✓ Applied", "s")
+        assert source.read_text() == original.replace("TODO:", "TO DO:")
+        action("/undo mi archivo.py", "✓ Undone", "s")
         assert source.read_text() == original
-        action("/plugin disable calidad", "Desactivado")
-        action("/plugin run calidad buscar mi archivo.py", "desactivado")
-        action("/plugin remove calidad", "Retirado", "s")
-        action("/plugins", "notas 1.0.0 · desactivado")
-        assert "calidad 1.0.0" not in c.before
+        action("/plugin disable quality", "Disabled")
+        action("/plugin run quality search mi archivo.py", "disabled")
+        action("/plugin remove quality", "Removed", "s")
+        action("/plugins", "notes 1.0.0 · disabled")
+        assert "quality 1.0.0" not in c.before
         c.sendline("/exit")
         c.expect(pexpect.EOF)
     finally:
@@ -99,4 +97,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=args.lab.resolve()) as temp:
         trial(Path(temp), args.qwen)
-    print("OK · instalación, permisos, reinicio, integración y reversión de plugins")
+    print("OK · plugin installation, permissions, restart, apply and undo")

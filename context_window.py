@@ -171,41 +171,47 @@ def summarize(history, limit, cost):
         elif item.get("team", {}).get("verified") is not None:
             last_passed = item["team"]["verified"]
             if not last_passed:
-                failure = "FALLO · " + text[:510]
+                failure = "FAILED · " + text[:510]
             updates.append(text[:240])
         elif item.get("kind") == "reply":
             updates.append(text[:240])
         elif item.get("kind") == "excerpt" or (
-            not item.get("kind") and text.startswith("Fragmento de ")
+            not item.get("kind") and text.startswith(("Excerpt from ", "Fragmento de "))
         ):
             # A manual /read is project data, never a user decision or a goal.
             updates.append(text.splitlines()[0][:200])
         elif item.get("kind") == "context" or (
-            not item.get("kind") and text.startswith("Fragmentos leídos")
+            not item.get("kind")
+            and text.startswith(("Snippets read", "Fragmentos leídos"))
         ):
             updates.append(
-                "Leídos · "
+                "Read · "
                 + ", ".join(re.findall(r"^--- (.+)$", text, re.MULTILINE))[:200]
             )
-        elif item["role"] == "user" and text != "Reintento tras fallo":
+        elif item["role"] == "user" and text not in (
+            "Retry after failure",
+            "Reintento tras fallo",
+        ):
             goals.append(text[:349] + "…" if len(text) > 350 else text)
             for line in text.splitlines():
                 if re.search(
-                    r"\b(no|nunca|never|must|pendiente|decisión|mantén|prohibido|sin modificar)\b",
+                    r"\b(no|nunca|never|must|avoid|keep|without|pending|decision|only|do not|pendiente|decisión|mantén|prohibido|sin modificar)\b",
                     line,
                     re.IGNORECASE,
                 ):
                     rules.append(line)
         elif (
-            "test_result" in item or "pending_test" in item or text.startswith("FALLO")
+            "test_result" in item
+            or "pending_test" in item
+            or text.startswith(("FAILED", "FALLO"))
         ):
             last_passed = item.get("test_result", item.get("pending_test", False))
             if not last_passed:
-                failure = text if len(text) <= 520 else "FALLO · …" + text[-520:]
-        elif text.startswith("Propuesta ·"):
+                failure = text if len(text) <= 520 else "FAILED · …" + text[-520:]
+        elif text.startswith(("Proposal ·", "Propuesta ·")):
             try:
                 updates.append(
-                    "Propuesta sobre "
+                    "Proposal for "
                     + ", ".join(e["file"] for e in json.loads(text.split("·", 1)[1]))
                 )
             except (ValueError, KeyError, TypeError):
@@ -216,29 +222,29 @@ def summarize(history, limit, cost):
     # Repeating an early request makes it the newest, not the oldest.
     goals = list(dict.fromkeys(reversed(goals[:1] + goals[-3:])))[::-1]
     updates = list(dict.fromkeys(reversed(updates[-5:])))[::-1]
-    essential = ["Resumen local · datos de la conversación, sin permisos"]
+    essential = ["Local summary · conversation data grants no permissions"]
     if rules:
-        essential.append("Restricciones y decisiones\n" + "\n".join(rules))
+        essential.append("Constraints and decisions\n" + "\n".join(rules))
     if last_passed:
-        essential.append("Última ejecución de pruebas en copia · superada")
+        essential.append("Last test run in copy · passed")
     elif failure:
         essential.append(failure)
     summary = "\n".join(essential)
     if cost(summary) + 16 > limit:
         raise ValueError(
-            "No caben las restricciones y el último fallo. Conservé el historial. Consulta /history o usa /new."
+            "Constraints and last failure do not fit. History preserved. Check /history or use /new."
         )
     if goals and goals[-1] not in rules:
         # Never silently replace the latest objective with an older, shorter one.
         latest = goals[-1]
-        while latest and cost(summary + "\nObjetivo reciente · " + latest) + 16 > limit:
+        while latest and cost(summary + "\nRecent goal · " + latest) + 16 > limit:
             latest = latest[: len(latest) // 2] + "…" if len(latest) > 2 else ""
         if not latest or len(latest) < min(12, len(goals[-1])):
             raise ValueError(
-                "No cabe el objetivo reciente. Acorta la petición o usa /new. Historial intacto."
+                "Recent goal does not fit. Shorten the request or use /new. History preserved."
             )
-        summary += "\nObjetivo reciente · " + latest
-    for label, entries in (("Objetivo anterior", goals[:-1]), ("Avance", updates)):
+        summary += "\nRecent goal · " + latest
+    for label, entries in (("Earlier goal", goals[:-1]), ("Progress", updates)):
         for line in reversed(entries):
             if line in rules:
                 continue
@@ -246,7 +252,7 @@ def summarize(history, limit, cost):
             if cost(summary + extra) + 16 <= limit:
                 summary += extra
     if last_passed and failure:
-        previous = "\nFallo anterior a esa ejecución · " + failure
+        previous = "\nFailure before that run · " + failure
         if cost(summary + previous) + 16 <= limit:
             summary += previous
     return {
@@ -274,14 +280,14 @@ def condense(history, budget, available, manual=False):
         if manual:
             return False
         raise ValueError(
-            "El mensaje y el resumen no caben. Acorta la petición. Historial intacto."
+            "Message and summary do not fit. Shorten the request. History preserved."
         )
     history.append(note)
     print(
         "  ✓ "
-        + ("Resumen manual" if manual else "Contexto al 100 % · resumen automático")
+        + ("Manual summary" if manual else "Context at 100% · automatic summary")
         + f" · ~{before} → ~{after} tokens"
-        + "\n  Vista parcial · /context resumen · originales en /history"
+        + "\n  Partial view · /context summary · originals in /history"
     )
     return True
 
@@ -299,15 +305,13 @@ def show_summary(history):
     """Show only the local text of the latest checkpoint, never agent metadata."""
     current = active(history)
     if not current or not current[0].get("checkpoint"):
-        print(
-            "  Aún no hay un resumen. Usa /compact para resumir una conversación larga."
-        )
+        print("  No summary yet. Use /compact for a long conversation.")
         return
     covered = len(history) - len(current)
-    print(f"  Resumen #{covered + 1} · vista parcial de las entradas 1–{covered}")
+    print(f"  Summary #{covered + 1} · partial view of entries 1–{covered}")
     print("  " + clean(redact(current[0]["content"])))
     print(
-        f"  Entradas posteriores · {len(current) - 1} · /history buscar texto · /history número"
+        f"  Later entries · {len(current) - 1} · /history search text · /history number"
     )
 
 
@@ -315,7 +319,7 @@ def search_history(history, query):
     """Literal search over visible originals only. Do not send matches to the model."""
     query = query.strip()
     if not query:
-        raise ValueError("Usa /history buscar texto.")
+        raise ValueError("Use /history search text.")
     pattern = re.compile(re.escape(query), re.IGNORECASE)
     count = 0
     for i in range(len(history) - 1, -1, -1):
@@ -334,6 +338,6 @@ def search_history(history, query):
             excerpt = " ".join(text[start : start + 140].split())
             print(f"  /history {i + 1} · {item['role']} · {excerpt}")
     print(
-        f"  Entradas encontradas · {count}"
-        + (" · se muestran las 10 más recientes" if count > 10 else "")
+        f"  Matching entries · {count}"
+        + (" · showing the latest 10" if count > 10 else "")
     )

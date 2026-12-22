@@ -17,11 +17,11 @@ CONTENTS = (
     "CONTRIBUTING.md",
     "CHANGELOG.md",
     "SECURITY.md",
-    "INVESTIGACION.md",
-    "examples/plugins/notas.json",
-    "examples/tienda/AGENTS.md",
-    "examples/tienda/tienda.py",
-    "examples/tienda/test_tienda.py",
+    "RELEASE_NOTES.md",
+    "examples/plugins/notes.json",
+    "examples/store/AGENTS.md",
+    "examples/store/store.py",
+    "examples/store/test_store.py",
 )
 
 
@@ -32,7 +32,7 @@ def package(dest):
         for name in sorted(CONTENTS):
             source = SOURCE / name
             if source.is_symlink() or source.resolve() != source:
-                raise ValueError("El paquete no admite enlaces.")
+                raise ValueError("Package cannot contain links.")
             info = zipfile.ZipInfo(f"{NAME}/{name}", date_time=(2026, 1, 1, 0, 0, 0))
             info.external_attr = (stat.S_IFREG | 0o644) << 16
             archive.writestr(

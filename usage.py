@@ -54,7 +54,7 @@ def save(session, entries):
         return
     store = session.store
     if store.id is None:
-        session.log("assistant", "Registro de uso de la sesión")
+        session.log("assistant", "Session usage log")
         session.save()
     with store.db:
         store.db.executemany(
@@ -69,7 +69,7 @@ def summary(store):
         (store.id,),
     ).fetchone()
     if received is None and generated is None:
-        return "Tokens · sin datos reportados"
-    note = " (parcial)" if partial else ""
-    cache = f" · caché incluida {cached}" if cached is not None else ""
-    return f"Tokens{note} · total {(received or 0) + (generated or 0)} · entrada {received or 0} · salida {generated or 0}{cache}"
+        return "Tokens · no usage reported"
+    note = " (partial)" if partial else ""
+    cache = f" · cached tokens included {cached}" if cached is not None else ""
+    return f"Tokens{note} · total {(received or 0) + (generated or 0)} · input {received or 0} · output {generated or 0}{cache}"

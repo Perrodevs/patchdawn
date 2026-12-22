@@ -21,16 +21,16 @@ def load_patterns(folder):
         with os.fdopen(fd, "rb") as stream:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise ValueError("Archivo de exclusiones no admitido.")
+                raise ValueError("Unsupported exclusion file.")
             data = stream.read(100001)
         if len(data) > 100000 or b"\0" in data:
-            raise ValueError("Archivo de exclusiones demasiado grande o ilegible.")
+            raise ValueError("Exclusion file too large or unreadable.")
         for line in data.decode("utf-8-sig").splitlines():
             rule = line.strip()
             if not rule or rule.startswith(("#", "!")):
                 continue
             if len(rule) > 1024 or rule.count("**/") > 16:
-                raise ValueError("Patrón de exclusión demasiado complejo.")
+                raise ValueError("Exclusion pattern too complex.")
             rule = canonical(rule.removesuffix("/"))
             if rule:
                 yield rule

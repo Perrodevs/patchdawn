@@ -104,9 +104,9 @@ class Review(unittest.TestCase):
         self.assertIn("Multiplica", user["content"])
         for data in ("historial privado", "fuera del fragmento", "a + b", "oops"):
             self.assertNotIn(data, str(payload))
-        self.assertIn("Línea 5 · return a * b", self.out.getvalue())
-        self.assertIn("Completado · 1/1", self.out.getvalue())
-        self.assertIn("Resultado previsto · 24", self.out.getvalue())
+        self.assertIn("Line 5 · return a * b", self.out.getvalue())
+        self.assertIn("Completed · 1/1", self.out.getvalue())
+        self.assertIn("Predicted result · 24", self.out.getvalue())
         self.intact()
 
     def test_resume_uses_author_even_if_active_model_changes(self):
@@ -123,7 +123,7 @@ class Review(unittest.TestCase):
         self.catalog.return_value = ["autor"]
         self.run_review(["1"])
         self.send.assert_not_called()
-        self.assertIn("otro modelo", self.out.getvalue())
+        self.assertIn("other model", self.out.getvalue())
         self.intact()
 
     def test_denied_local_or_external_keeps_last_report_and_proposal(self):
@@ -157,17 +157,17 @@ class Review(unittest.TestCase):
                 self.assertEqual(payload["max_tokens"], 700)
                 self.assertNotIn("historial privado", str(payload))
                 self.assertIn("return a * b", str(payload))
-                self.assertEqual(self.s.agent_report.status, "Completado")
+                self.assertEqual(self.s.agent_report.status, "Completed")
                 self.intact()
 
     def test_missing_credentials_and_same_external_author(self):
         with (
             patch.dict(os.environ, OPENAI_API_KEY=""),
-            self.assertRaisesRegex(ValueError, "Falta"),
+            self.assertRaisesRegex(ValueError, "Missing"),
         ):
             self.run_review(REMOTE)
         self.s.history[-1]["implementation"] = ["OpenAI", "otro"]
-        with self.assertRaisesRegex(ValueError, "distinto"):
+        with self.assertRaisesRegex(ValueError, "different"):
             self.run_review(REMOTE)
         self.send.assert_not_called()
 
@@ -178,7 +178,7 @@ class Review(unittest.TestCase):
 
         with patch("continuum.yes", changed):
             self.run_review(["e", str(list(CLOUD).index("Compatible") + 1), "otro"])
-        self.assertIn("Cambió el destino", self.out.getvalue())
+        self.assertIn("Authorized destination changed", self.out.getvalue())
         self.send.assert_not_called()
         self.intact()
 
@@ -186,7 +186,7 @@ class Review(unittest.TestCase):
         self.available.return_value = []
         self.run_review()
         self.send.assert_not_called()
-        self.assertEqual(self.s.agent_report.status, "Interrumpido")
+        self.assertEqual(self.s.agent_report.status, "Interrupted")
         self.intact()
 
     def test_secret_checks(self):
@@ -221,7 +221,7 @@ class Review(unittest.TestCase):
 
         with patch("continuum.yes", discard):
             self.run_review(REMOTE[:-1])
-        self.assertIn("Otra terminal", self.out.getvalue())
+        self.assertIn("Another terminal", self.out.getvalue())
         self.send.assert_not_called()
 
     def test_exclusion_and_link(self):
@@ -239,7 +239,7 @@ class Review(unittest.TestCase):
 
     def test_budget_and_file_limits(self):
         self.budget.return_value = Budget(100)
-        with self.assertRaisesRegex(ValueError, "contexto"):
+        with self.assertRaisesRegex(ValueError, "context"):
             self.run_review()
         self.s.files[self.file.name] = "é" * 4001
         with self.assertRaisesRegex(ValueError, "bytes"):
@@ -257,7 +257,7 @@ class Review(unittest.TestCase):
         ):
             self.send.return_value = payload
             self.run_review()
-            self.assertEqual(self.s.agent_report.status, "Interrumpido")
+            self.assertEqual(self.s.agent_report.status, "Interrupted")
             self.assertFalse(self.s.agent_report.replies)
             self.intact()
 
@@ -265,9 +265,9 @@ class Review(unittest.TestCase):
         from review import DeadlineReached
 
         for exc, status in (
-            (KeyboardInterrupt, "Cancelado"),
-            (DeadlineReached, "Tiempo agotado"),
-            (OSError, "Interrumpido"),
+            (KeyboardInterrupt, "Cancelled"),
+            (DeadlineReached, "Timed out"),
+            (OSError, "Interrupted"),
         ):
             self.send.side_effect = exc
             self.run_review()

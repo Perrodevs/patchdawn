@@ -45,7 +45,7 @@ class IntegratedSimulation(unittest.TestCase):
                 }
             }
             for name, read_only, destructive in (
-                ("lectura", True, False),
+                ("read-only", True, False),
                 ("edicion", False, False),
                 ("borrar", True, True),
             )
@@ -70,8 +70,8 @@ class IntegratedSimulation(unittest.TestCase):
             read.assert_not_called()
         self.answer.assert_not_called()
         self.answer.return_value = "n"
-        self.s.command("/mcp file lectura tienda.py")
-        self.s.command('/mcp call lectura {"dato":"texto"}')
+        self.s.command("/mcp file read-only tienda.py")
+        self.s.command('/mcp call read-only {"dato":"texto"}')
         self.assertEqual(self.answer.call_count, 2)
         self.rpc.assert_not_called()
         self.request.assert_not_called()
@@ -83,15 +83,15 @@ class IntegratedSimulation(unittest.TestCase):
         (self.root / ".continuumignore").write_text("tienda.py")
         for name in ("../a.py", "link.py", "datos.py", "tienda.py"):
             with self.assertRaises(ValueError):
-                self.s.command("/mcp file lectura " + name)
+                self.s.command("/mcp file read-only " + name)
         self.answer.assert_not_called()
         self.rpc.assert_not_called()
 
     def test_combined_flow_survives_offline_provider_without_replay(self):
         cmd = self.s.command
         cmd("/plugin demo")
-        cmd("/plugin enable calidad")
-        cmd("/plugin run calidad buscar tienda.py")
+        cmd("/plugin enable quality")
+        cmd("/plugin run quality search tienda.py")
         self.assertIn("1 │ # TODO:", self.out.getvalue())
         self.rpc.side_effect = None
         marker = "DATO_EXTERNO_NO_REENVIAR"
@@ -103,7 +103,7 @@ class IntegratedSimulation(unittest.TestCase):
                 }
             ]
         }
-        cmd("/mcp file lectura tienda.py")
+        cmd("/mcp file read-only tienda.py")
         self.assertIn(marker, self.s.mcp.last[1])
         self.rpc.assert_called_once()
         proposal = {
@@ -120,17 +120,17 @@ class IntegratedSimulation(unittest.TestCase):
                 ]
             },
             {"data": [{"id": DEFAULT}]},
-            ValueError("Proveedor desconectado"),
+            ValueError("Proveedor disconnectado"),
         ]
         self.answer.return_value = "n"
-        cmd("/skill corregir Multiplica las piezas por el precio en tienda.py")
+        cmd("/skill fix Multiplica las piezas por el precio en tienda.py")
         expected = self.s.pending()
         self.assertEqual(expected["tienda.py"][1], "# TODO: importe\nimporte = 8 * 3\n")
         self.answer.return_value = "s"
-        with self.assertRaisesRegex(ValueError, "Bloqueada"):
+        with self.assertRaisesRegex(ValueError, "Blocked"):
             cmd("/mcp file edicion tienda.py")
         cmd("/agents pending tienda.py")
-        self.assertEqual(self.s.agent_report.status, "Interrumpido")
+        self.assertEqual(self.s.agent_report.status, "Interrupted")
         self.assertEqual(len(self.s.agent_report.replies), 1)
         self.assertEqual(self.s.pending(), expected)
         self.assertEqual(self.request.call_count, 5)
@@ -157,12 +157,12 @@ class IntegratedSimulation(unittest.TestCase):
 
     def test_tool_disconnect_preserves_plugin_proposal(self):
         self.s.command("/plugin demo")
-        self.s.command("/plugin enable calidad")
-        self.s.command("/plugin run calidad traducir tienda.py")
+        self.s.command("/plugin enable quality")
+        self.s.command("/plugin run quality translate tienda.py")
         expected = self.s.pending()
         self.rpc.side_effect = TimeoutError
         with self.assertRaises(TimeoutError):
-            self.s.command("/mcp file lectura tienda.py")
+            self.s.command("/mcp file read-only tienda.py")
         self.assertFalse(self.s.mcp.tools or self.s.mcp.last)
         self.assertTrue(expected)
         self.assertEqual(self.s.pending(), expected)

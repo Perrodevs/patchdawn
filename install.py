@@ -40,7 +40,7 @@ def build(path):
         # Pin the interpreter used to install, even with another python3 first on PATH.
         interpreter = os.path.abspath(sys.executable)
         if any(c in interpreter for c in ("\n", "\r", "\x00")):
-            raise ValueError("Ruta de Python no válida.")
+            raise ValueError("Invalid Python path.")
 
         out.write(
             (
@@ -63,37 +63,37 @@ def install(path, remove=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         if path.resolve() != SOURCE / "continuum.py":
-            raise ValueError("Existe un enlace ajeno a esta instalación.")
+            raise ValueError("Unrelated installation link already exists.")
     elif path.exists():
         if not zipfile.is_zipfile(path):
-            raise ValueError("Ya existe otro ejecutable con ese nombre.")
+            raise ValueError("Another executable already has this name.")
         with zipfile.ZipFile(path) as archive:
             if archive.comment != MARKER:
-                raise ValueError("No se reconoce la instalación.")
+                raise ValueError("Unrecognized installation.")
     if remove:
         path.unlink(missing_ok=True)
-        print("Comando desinstalado. Se conservan sesiones y respaldos.")
+        print("Command removed. Sessions and backups preserved.")
         return
     with tempfile.TemporaryDirectory(dir=path.parent) as directory:
         temp = Path(directory) / "continuum"
         build(temp)
         os.replace(temp, path)
-    print("Listo ·", path)
+    print("Ready ·", path)
 
 
 if __name__ == "__main__":
     if sys.platform != "darwin" or sys.version_info < (3, 12):
-        raise SystemExit("Se requiere macOS y Python 3.12 o posterior.")
+        raise SystemExit("Requires macOS and Python 3.12 or later.")
     if sys.argv[1:] not in ([], ["--remove"]):
-        raise SystemExit("Usa python3 install.py o python3 install.py --remove")
+        raise SystemExit("Use python3 install.py or python3 install.py --remove")
     target = Path.home() / ".local/bin/continuum"
     try:
         install(target, "--remove" in sys.argv)
     except (OSError, ValueError, zipfile.BadZipFile) as exc:
-        raise SystemExit(f"No se pudo actualizar Continuum · {exc}") from exc
+        raise SystemExit(f"Could not update Continuum · {exc}") from exc
     if "--remove" not in sys.argv:
         if str(target.parent) not in os.get_exec_path():
             print(
-                'Para usar el comando en esta terminal, ejecuta \nexport PATH="$HOME/.local/bin:$PATH"'
+                'To use the command in this terminal, run \nexport PATH="$HOME/.local/bin:$PATH"'
             )
-        print("Abre continuum, elige una carpeta y usa /setup o /doctor.")
+        print("Open continuum, choose a folder and run /setup or /doctor.")

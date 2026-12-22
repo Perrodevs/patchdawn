@@ -51,7 +51,7 @@ class Recovery(unittest.TestCase):
         self.out = self.enterContext(redirect_stdout(io.StringIO()))
         self.enterContext(patch.object(Budget, "for_model", return_value=Budget()))
         self.enterContext(patch("builtins.input", return_value="s"))
-        self.root = folder / "Proyecto temporal"
+        self.root = folder / "Project temporal"
         self.root.mkdir()
         self.a, self.b = self.root / "a.py", self.root / "b.py"
         self.a.write_text("a=1")
@@ -178,8 +178,8 @@ class Recovery(unittest.TestCase):
         s = self.session()
         s.resume("")
         s.command("/status")
-        self.assertIn("Conflicto o ruta bloqueada · a.py", self.out.getvalue())
-        self.assertIn("Pendiente · b.py", self.out.getvalue())
+        self.assertIn("Conflict or blocked path · a.py", self.out.getvalue())
+        self.assertIn("Pending · b.py", self.out.getvalue())
         self.assertFalse(s.store.active())
         with self.assertRaises(ValueError):
             s.command("/apply")
@@ -237,7 +237,7 @@ class Recovery(unittest.TestCase):
 
         def race(*args):
             history, pending = other.store.load(s.store.id)
-            with self.assertRaisesRegex(ValueError, "Otra terminal"):
+            with self.assertRaisesRegex(ValueError, "Another terminal"):
                 other.store.save(history, pending)
             original(*args)
 
@@ -257,7 +257,7 @@ class Recovery(unittest.TestCase):
         other.log("user", "mensaje desde otra terminal")
         other.save()
         with (
-            self.assertRaisesRegex(ValueError, "Otra terminal"),
+            self.assertRaisesRegex(ValueError, "Another terminal"),
             patch("storage.write") as writer,
         ):
             s.command("/undo a.py")
@@ -271,6 +271,6 @@ class Recovery(unittest.TestCase):
         first = s.store.active()[0]["id"]
         s.files["a.py"] = "a=3"
         s.apply()
-        with self.assertRaisesRegex(ValueError, "respaldo cambió"):
+        with self.assertRaisesRegex(ValueError, "Backup changed"):
             s.store.commit("a.py", "a=3", "a=1", first)
         self.assertEqual(self.a.read_text(), "a=3")

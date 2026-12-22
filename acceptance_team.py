@@ -111,7 +111,7 @@ def run(folder, binary, case, mode):
     name, files, goal = case
     pair = mode in ("pair", "pair-local", "scale")
     paths = [name, "envio.py"] if pair else [name]
-    project = folder / ("Proyecto " + name)
+    project = folder / ("Project " + name)
     project.mkdir()
     for path, text in files.items():
         (project / path).parent.mkdir(parents=True, exist_ok=True)
@@ -119,6 +119,9 @@ def run(folder, binary, case, mode):
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
     configure(env)
     version = "1.0.0" if mode == "legacy" else VERSION
+
+    legacy = mode == "legacy"
+    confirm = "[s/N] " if legacy else "[y/N] "
 
     def launch():
         c = pexpect.spawn(
@@ -130,15 +133,15 @@ def run(folder, binary, case, mode):
         )
         c.logfile_read = sys.stdout
         c.expect_exact(version)
-        c.expect_exact("Proyecto › ")
+        c.expect_exact("Proyecto › " if legacy else "Project › ")
         c.sendline("2")
         c.expect_exact(DEFAULT)
         if mode != "legacy":
-            c.expect_exact("Modo › ")
+            c.expect_exact("Mode › ")
             if mode == "pair-local":
                 c.sendline("2")
-                c.expect_exact("¿Autorizar edición directa")
-                c.expect_exact("[s/N] ")
+                c.expect_exact("Allow direct file edits")
+                c.expect_exact("[y/N] ")
                 c.sendline("s")
             else:
                 c.sendline("")
@@ -149,17 +152,32 @@ def run(folder, binary, case, mode):
         c.sendline(command)
         chunks = []
         for question, answer in answers:
-            assert c.expect_exact(["[s/N] ", "❯ "]) == 0 and question in c.before, (
+            if legacy:
+                question = {
+                    "Run": "Ejecutar",
+                    "Apply": "Integrar",
+                    "Undo": "Deshacer",
+                }.get(question, question)
+            assert c.expect_exact([confirm, "❯ "]) == 0 and question in c.before, (
                 c.before
             )
             chunks.append(c.before)
             c.sendline(answer)
-        assert c.expect_exact(["❯ ", "[s/N] "]) == 0, c.before
+        assert c.expect_exact(["❯ ", confirm]) == 0, c.before
         # The trailing prompt changes from Local to Aislado on /resume.
         body, _, prompt = transcript(c.before).rpartition("\n◇ ")
         if mode != "legacy":
             assert prompt, c.before
-        return transcript("".join([*chunks, body if prompt else c.before]))
+        result = transcript("".join([*chunks, body if prompt else c.before]))
+        if legacy:
+            for label, current in (
+                ("Verificación fallida", "Verification failed"),
+                ("Pruebas superadas", "Tests passed"),
+                ("Aplicado", "Applied"),
+                ("Deshecho", "Undone"),
+            ):
+                result = result.replace(label, current)
+        return result
 
     def unchanged():
         assert {
@@ -174,14 +192,14 @@ def run(folder, binary, case, mode):
         if mode == "team" or pair:
             out = step(
                 ("/team pair " if pair else "/team ") + f"{name} | {goal}",
-                ("modelo local", "s"),
-                ("copias restringidas", "s"),
+                ("local model", "s"),
+                ("restricted copies", "s"),
             )
             if mode == "scale":
                 assert out.count("Ran 50 tests") == 2 and "failures=3" in out, out
-                assert "48 archivos test*.py" in out, out
-            assert "Antes · fallo" in out and "Propuesta · superadas" in out, out
-            examples = [part.splitlines()[0] for part in out.split("│ Ejemplo · ")[1:]]
+                assert "48 files test*.py" in out, out
+            assert "Before · failed" in out and "Proposal · passed" in out, out
+            examples = [part.splitlines()[0] for part in out.split("│ Example · ")[1:]]
             example = examples[0]
             if name == "config.py":
                 assert "[1]" in example and "json_module" not in example, example
@@ -191,21 +209,21 @@ def run(folder, binary, case, mode):
             if pair:
                 assert "8/8" in out and len(examples) == 2, out
                 assert json.loads(examples[1]) == [24], out
-                assert "Resultado previsto · 5\n" in out, out
+                assert "Predicted result · 5\n" in out, out
             else:
                 assert "4/4" in out, out
-            assert f"Resultado previsto · {expected}\n" in out, out
+            assert f"Predicted result · {expected}\n" in out, out
         else:
-            assert "Verificación fallida" in step("/test", ("Ejecutar", "s"))
-            out = step(goal, ("Ejecutar", "s"), ("Integrar", "n"))
-            assert "Pruebas superadas" in out, out
+            assert "Verification failed" in step("/test", ("Run", "s"))
+            out = step(goal, ("Run", "s"), ("Apply", "n"))
+            assert "Tests passed" in out, out
         duration = time.monotonic() - start
         unchanged()
         diff = step("/diff")
         assert all("+++ " + path in diff for path in paths), diff
         if mode == "team" or pair:
             report = step("/team last")
-            assert "Propuesta · superadas" in report
+            assert "Proposal · passed" in report
             if pair:
                 step("/apply", ("original", "n"))
                 unchanged()
@@ -213,25 +231,25 @@ def run(folder, binary, case, mode):
             c.expect(pexpect.EOF)
             c.close()
             c = launch()
-            assert "Propuestas recuperadas" in step("/resume")
+            assert "Proposals restored" in step("/resume")
             assert report == step("/team last")
             assert diff == step("/diff")
             if pair:
-                step("/apply " + name, ("Integración parcial", "n"))
+                step("/apply " + name, ("Partial application", "n"))
                 unchanged()
             step("/apply", ("original", "n"))
             unchanged()
-        assert "Aplicado" in step("/apply", ("original", "s"))
+        assert "Applied" in step("/apply", ("original", "s"))
         for path in paths:
             assert (project / path).read_text() != files[path]
             if "cambio manual" in files[path]:
                 assert "cambio manual" in (project / path).read_text()
-        applied = step("/test", ("Ejecutar", "s"))
-        assert "Pruebas superadas" in applied
+        applied = step("/test", ("Run", "s"))
+        assert "Tests passed" in applied
         if mode == "scale":
             assert "Ran 50 tests" in applied, applied
         for path in paths:
-            assert "Deshecho" in step("/undo " + path, ("Deshacer", "s"))
+            assert "Undone" in step("/undo " + path, ("Undo", "s"))
         unchanged()
         c.sendline("/exit")
         c.expect(pexpect.EOF)

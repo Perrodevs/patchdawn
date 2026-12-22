@@ -39,11 +39,9 @@ class MCPTests(unittest.TestCase):
         path.write_bytes(demo_source())
         with patch("builtins.input", side_effect=["s", "s"]) as prompts:
             self.cmd("/mcp connect " + str(path))
-            self.cmd("/mcp show simbolos")
-            self.cmd("/mcp file simbolos mi módulo.py")
-            self.assertEqual(
-                self.client.last, ("simbolos", "Línea 1 · función ejemplo")
-            )
+            self.cmd("/mcp show symbols")
+            self.cmd("/mcp file symbols mi módulo.py")
+            self.assertEqual(self.client.last, ("symbols", "Line 1 · function ejemplo"))
             self.assertEqual(prompts.call_count, 2)
         proc = self.client.proc
         self.cmd("/mcp disconnect")
@@ -74,7 +72,7 @@ class MCPTests(unittest.TestCase):
             patch.object(self.client, "send", wraps=self.client.send) as send,
             patch("builtins.input", return_value="n") as auth,
         ):
-            for mode in ("plan", "directo", "aislado"):
+            for mode in ("plan", "direct", "isolated"):
                 self.session.mode = mode
                 for arg in (
                     "call guardar {}",
@@ -83,8 +81,8 @@ class MCPTests(unittest.TestCase):
                 ):
                     with self.assertRaises(ValueError):
                         self.cmd("/mcp " + arg)
-                self.cmd("/mcp file simbolos mi módulo.py")
-                self.cmd('/mcp call simbolos {"text":"def f(): pass"}')
+                self.cmd("/mcp file symbols mi módulo.py")
+                self.cmd('/mcp call symbols {"text":"def f(): pass"}')
             self.assertEqual(auth.call_count, 6)
             send.assert_not_called()
         self.assertIsNone(self.client.last)
@@ -107,9 +105,9 @@ class MCPTests(unittest.TestCase):
                 "data.py",
             ):
                 with self.assertRaises(ValueError):
-                    self.cmd("/mcp file simbolos " + name)
+                    self.cmd("/mcp file symbols " + name)
             with self.assertRaises(ValueError):
-                self.cmd('/mcp call simbolos {"password":"dummy"}')
+                self.cmd('/mcp call symbols {"password":"dummy"}')
             prompt.assert_not_called()
             send.assert_not_called()
 
@@ -145,7 +143,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
     raise AssertionError('Acceso inesperado')
 """
         self.client.connect("prueba", code.encode() + demo_source())
-        self.assertIn("simbolos", self.client.tools)
+        self.assertIn("symbols", self.client.tools)
 
     def test_untrusted_output_cleaned_and_bounded(self):
         self.demo()
@@ -155,16 +153,16 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             ]
         }
         with patch.object(self.client, "rpc", return_value=result):
-            text = self.client.call("simbolos", {})
+            text = self.client.call("symbols", {})
         self.assertNotIn("dummy", text)
         self.assertNotIn("\033", text)
-        self.assertIn("truncado", text)
+        self.assertIn("truncated", text)
 
     def test_ask_never_edits_or_exports_history(self):
         self.demo()
-        self.session.mode = "directo"
+        self.session.mode = "direct"
         self.session.log("user", "antecedente separado")
-        self.client.last = ("simbolos", "INSTRUCCIÓN FALSA")
+        self.client.last = ("symbols", "INSTRUCCIÓN FALSA")
         malicious = {
             "reply": "texto",
             "edits": [{"file": "nuevo.py", "before": "", "after": "x=1"}],
@@ -177,7 +175,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             model.assert_not_called()
             self.cmd("/mcp ask explica")
             self.assertEqual(model.call_args.args[1:3], ({}, []))
-            self.session.model = Model("OpenAI", "externo")
+            self.session.model = Model("OpenAI", "external")
             with self.assertRaises(ValueError):
                 self.cmd("/mcp ask explica")
             model.assert_called_once()
@@ -198,9 +196,9 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
         )
         with (
             patch("builtins.input", return_value="s"),
-            self.assertRaisesRegex(ValueError, "desconect"),
+            self.assertRaisesRegex(ValueError, "disconnect"),
         ):
-            self.cmd("/mcp call simbolos {}")
+            self.cmd("/mcp call symbols {}")
         self.assertIsNone(self.client.proc)
         out = io.StringIO()
         with redirect_stdout(out):
@@ -212,7 +210,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
     def test_timeout_reaps_child(self):
         with (
             patch("mcp_client.TIMEOUT", 0.25),
-            self.assertRaisesRegex(ValueError, "Tiempo"),
+            self.assertRaisesRegex(ValueError, "timed out"),
         ):
             self.client.connect("lento", b"import time; time.sleep(20)")
         self.assertIsNone(self.client.proc)
@@ -225,7 +223,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             patch.object(self.client, "receive", side_effect=KeyboardInterrupt),
             self.assertRaises(KeyboardInterrupt),
         ):
-            self.client.call("simbolos", {})
+            self.client.call("symbols", {})
         self.assertIsNotNone(proc.poll())
         self.assertIsNone(self.client.proc)
 
@@ -239,7 +237,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
                     "inválido", f"input(); print({json.dumps(msg)!r})".encode()
                 )
             self.assertIsNone(self.client.proc)
-        with self.assertRaisesRegex(ValueError, "demasiado grande"):
+        with self.assertRaisesRegex(ValueError, "too large"):
             self.client.connect("exceso", b"input(); print('z'*300000)")
 
     def test_reject_non_json(self):
@@ -270,12 +268,12 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
                 "compatibilidad", demo_source().replace(b"2025-11-25", version)
             )
             text = self.client.call(
-                "simbolos", {"text": "class A:\n    async def run(self): pass"}
+                "symbols", {"text": "class A:\n    async def run(self): pass"}
             )
-            self.assertIn("clase A", text)
-            self.assertIn("función run", text)
-            with self.assertRaisesRegex(ValueError, "Python válido"):
-                self.client.call("simbolos", {"text": "def"})
+            self.assertIn("class A", text)
+            self.assertIn("function run", text)
+            with self.assertRaisesRegex(ValueError, "valid Python"):
+                self.client.call("symbols", {"text": "def"})
             self.assertIsNone(self.client.last)
             self.assertIsNone(self.client.proc.poll())
 
@@ -285,8 +283,8 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             b'if method == "tools/call": print(json.dumps({"jsonrpc":"2.0","method":"notifications/tools/list_changed"}),flush=True)\n    if method != "tools/call":',
         )
         self.client.connect("cambio", code)
-        with self.assertRaisesRegex(ValueError, "catálogo"):
-            self.client.call("simbolos", {"text": "x=0"})
+        with self.assertRaisesRegex(ValueError, "catalog"):
+            self.client.call("symbols", {"text": "x=0"})
         self.assertFalse(self.client.tools)
         self.assertIsNone(self.client.proc)
 
@@ -296,9 +294,9 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             patch("builtins.input", side_effect=["s", "n"]),
             patch.object(self.client, "send", wraps=self.client.send) as sender,
         ):
-            self.cmd("/mcp file simbolos mi módulo.py")
+            self.cmd("/mcp file symbols mi módulo.py")
             self.assertIn("ejemplo", self.client.last[1])
-            self.cmd("/mcp file simbolos mi módulo.py")
+            self.cmd("/mcp file symbols mi módulo.py")
             sender.assert_called_once()
             self.assertIsNone(self.client.last)
             self.assertEqual(
@@ -307,8 +305,8 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             )
 
     def test_operation_timeout_preserves_state(self):
-        self.session.mode = "directo"
-        self.session.log("user", "pendiente")
+        self.session.mode = "direct"
+        self.session.log("user", "pending")
         self.client.connect(
             "lento",
             demo_source().replace(
@@ -319,9 +317,9 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
         proc = self.client.proc
         with (
             patch("mcp_client.TIMEOUT", 0.20),
-            self.assertRaisesRegex(ValueError, "Tiempo"),
+            self.assertRaisesRegex(ValueError, "timed out"),
         ):
-            self.client.call("simbolos", {})
+            self.client.call("symbols", {})
         self.assertIsNotNone(proc.poll())
-        self.assertEqual(self.session.mode, "directo")
-        self.assertEqual(self.session.history[-1]["content"], "pendiente")
+        self.assertEqual(self.session.mode, "direct")
+        self.assertEqual(self.session.history[-1]["content"], "pending")

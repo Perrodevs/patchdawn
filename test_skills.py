@@ -12,7 +12,7 @@ from procedures import find, names, save
 from providers import Model, propose
 
 EDIT = {
-    "reply": "propuesta",
+    "reply": "proposal",
     "edits": [{"file": "main.py", "before": "x=1", "after": "x=2"}],
 }
 
@@ -39,12 +39,12 @@ class Skills(unittest.TestCase):
 
     def test_personal_across_projects(self):
         with patch("builtins.input", side_effect=["Explica el resultado", ""]):
-            self.s.command("/skill add resumen")
+            self.s.command("/skill add summary")
         with patch("continuum.propose", return_value=EDIT) as ask:
             for s in (self.s, self.project("b")):
-                s.mode = "directo"
-                s.command("/skill resumen main.py")
-                self.assertEqual(s.mode, "directo")
+                s.mode = "direct"
+                s.command("/skill summary main.py")
+                self.assertEqual(s.mode, "direct")
                 self.assertIn("Explica el resultado", ask.call_args.args[3])
                 self.assertIn("main.py", ask.call_args.args[3])
                 self.assertEqual((s.root / "main.py").read_text(), "x=1")
@@ -54,7 +54,7 @@ class Skills(unittest.TestCase):
     def test_edit_in_plan(self):
         self.s.command("/plan")
         with patch("continuum.propose", return_value=EDIT):
-            self.s.command("/skill corregir x debe valer 2")
+            self.s.command("/skill fix x debe valer 2")
         self.assertEqual(self.path.read_text(), "x=1")
         self.assertFalse(self.s.pending())
         self.assertEqual(self.s.mode, "plan")
@@ -66,7 +66,7 @@ class Skills(unittest.TestCase):
             patch("builtins.input", return_value="n") as confirm,
         ):
             self.s.command("/skill arreglar")
-            self.s.command("/skill revisar")
+            self.s.command("/skill review")
             self.assertEqual(ask.call_args.args[1]["main.py"], "x=2")
             self.assertEqual(confirm.call_count, 1)
             self.assertEqual(self.s.pending(), {"main.py": ["x=1", "x=2"]})
@@ -75,12 +75,12 @@ class Skills(unittest.TestCase):
                 self.s.command("/skill arreglar")
 
     def test_editable_direct(self):
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         with (
             patch("continuum.propose", return_value=EDIT),
             patch("builtins.input", return_value="s") as consent,
         ):
-            self.s.command("/skill corregir usa x=2")
+            self.s.command("/skill fix usa x=2")
             consent.assert_called_once()
         self.assertEqual(self.path.read_text(), "x=2")
         self.assertEqual(len(self.s.store.active()), 1)
@@ -93,12 +93,12 @@ class Skills(unittest.TestCase):
             self.s.command("/skill remove personal")
             self.assertNotIn("personal", names(self.db))
         with self.assertRaises(ValueError):
-            self.s.command("/skill remove revisar")
+            self.s.command("/skill remove review")
 
     def test_validation(self):
         for name, prompt in [
             ("remove", "x"),
-            ("revisar", "x"),
+            ("review", "x"),
             ("../x", "x"),
             ("a", "/apply"),
             ("a", "s" * 1201),
@@ -115,11 +115,11 @@ class Skills(unittest.TestCase):
     def test_info_never_sends(self):
         with patch("continuum.propose") as ask, redirect_stdout(io.StringIO()) as out:
             self.s.command("/skills")
-            self.s.command("/skill show revisar")
+            self.s.command("/skill show review")
             with self.assertRaises(ValueError):
                 self.s.command("/skill ausente")
         ask.assert_not_called()
-        self.assertIn("solo lectura", out.getvalue())
+        self.assertIn("read-only", out.getvalue())
 
     def test_no_cloud_on_denial(self):
         self.s.model = Model("OpenAI", "model")
@@ -127,7 +127,7 @@ class Skills(unittest.TestCase):
             patch("providers.approve_cloud", return_value=False),
             patch("providers.request") as call,
         ):
-            self.s.command("/skill explicar")
+            self.s.command("/skill explain")
         call.assert_not_called()
         self.assertEqual(self.s.model, Model())
 
@@ -158,3 +158,14 @@ class Skills(unittest.TestCase):
             [""],
         )
         self.assertIn("x=1", data["messages"][0]["content"])
+
+    def test_old_personal_skill_sharing_a_new_builtin_name(self):
+        with self.db:
+            self.db.execute("INSERT INTO skills VALUES ('review','Read carefully',0)")
+        self.assertIn("personal:review", names(self.db))
+        self.assertEqual(find(self.db, "personal:review").prompt, "Read carefully")
+        self.assertNotEqual(find(self.db, "review").prompt, "Read carefully")
+        with patch("builtins.input", return_value="yes"):
+            self.s.command("/skill remove personal:review")
+        self.assertNotIn("personal:review", names(self.db))
+        self.assertIn("review", names(self.db))

@@ -62,7 +62,7 @@ class TeamTests(unittest.TestCase):
         return session
 
     def test_roles_use_independent_inputs_and_real_snapshots(self):
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         self.s.log("user", "HISTORIAL_PRIVADO")
         self.cmd(CMD)
         prompts = [str(call.args[1]) for call in self.ask.call_args_list]
@@ -96,10 +96,10 @@ class TeamTests(unittest.TestCase):
         next_prompt = messages_for("continúa", self.s.history, "", "", Budget())
         self.assertNotIn("PLAN_PRIVADO", str(next_prompt))
         self.assertNotIn("OPINION_PRIVADA", str(next_prompt))
-        self.assertIn("Propuesta · superadas", str(next_prompt))
+        self.assertIn("Proposal · passed", str(next_prompt))
         self.assertNotIn("private", str(self.s.history))
         self.assertEqual(self.input.call_count, 2)
-        self.assertIn("Propuesta · superadas", self.out.getvalue())
+        self.assertIn("Proposal · passed", self.out.getvalue())
 
     def test_report_and_diff_survive_restart_and_undo(self):
         self.cmd(CMD)
@@ -111,9 +111,9 @@ class TeamTests(unittest.TestCase):
         for expected in (
             "PLAN_PRIVADO",
             "CASOS_PRIVADOS",
-            "Resultado previsto · 24",
-            "Antes · fallo",
-            "Propuesta · superadas",
+            "Predicted result · 24",
+            "Before · failed",
+            "Proposal · passed",
         ):
             self.assertIn(expected, self.out.getvalue())
         self.assertEqual(self.ask.call_count, 4)
@@ -123,7 +123,7 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(), OLD)
         s.command("/new")
         s.command("/team last")
-        self.assertIn("Sin informes", self.out.getvalue())
+        self.assertIn("No team reports", self.out.getvalue())
 
     def test_cancel_picker_and_deny_send(self):
         self.input.side_effect = ["", PATH, "", PATH, "objetivo", "n"]
@@ -141,7 +141,7 @@ class TeamTests(unittest.TestCase):
         self.s.mode = "plan"
         with self.assertRaises(ValueError):
             self.cmd(CMD)
-        self.s.mode = "aislado"
+        self.s.mode = "isolated"
         self.s.files[PATH] = NEW
         with self.assertRaises(ValueError):
             self.cmd(CMD)
@@ -183,13 +183,13 @@ class TeamTests(unittest.TestCase):
         self.budget.return_value = Budget(window=128)
         self.cmd(CMD)
         self.ask.assert_not_called()
-        self.assertIn("contexto", self.out.getvalue())
+        self.assertIn("context", self.out.getvalue())
 
     def test_cancel_timeout_disconnect_after_staging(self):
         for failure, status in (
-            (KeyboardInterrupt, "Cancelado"),
-            (DeadlineReached, "Tiempo agotado"),
-            (OSError("desconexión"), "Interrumpido"),
+            (KeyboardInterrupt, "Cancelled"),
+            (DeadlineReached, "Timed out"),
+            (OSError("desconexión"), "Interrupted"),
         ):
             s = self.open_session()
             self.ask.side_effect = [PLAN, EDIT, failure]
@@ -205,7 +205,7 @@ class TeamTests(unittest.TestCase):
         self.input.side_effect = ["s", "n"]
         self.cmd(CMD)
         self.test.assert_not_called()
-        self.assertIn("rechazadas", self.s.history[-1]["content"])
+        self.assertIn("declined", self.s.history[-1]["content"])
         self.assertEqual(self.path.read_text(), OLD)
         self.assertTrue(self.s.pending())
 
@@ -214,32 +214,32 @@ class TeamTests(unittest.TestCase):
         self.cmd(CMD)
         self.test.assert_not_called()
         self.assertEqual(self.input.call_count, 1)
-        self.assertIn("sin verificar", self.s.history[-1]["content"])
+        self.assertIn("unverified", self.s.history[-1]["content"])
 
     def test_failing_proposal_kept_for_inspection(self):
         self.test.side_effect = [(True, ""), (False, "")]
         self.cmd(CMD)
-        self.assertIn("Propuesta · fallo", self.s.history[-1]["content"])
+        self.assertIn("Proposal · failed", self.s.history[-1]["content"])
         self.assertTrue(self.s.pending())
         self.assertEqual(self.path.read_text(), OLD)
 
     def test_source_echo_is_not_a_result(self):
         self.ask.side_effect = [PLAN, EDIT, CASES, dict(OPINION, result="return x * y")]
         self.cmd(CMD)
-        self.assertIn("Revisión incompleta", self.out.getvalue())
-        self.assertNotIn("Resultado previsto", self.out.getvalue())
+        self.assertIn("Incomplete review", self.out.getvalue())
+        self.assertNotIn("Predicted result", self.out.getvalue())
         self.assertEqual(self.test.call_count, 2)
 
     def test_changed_suites_stop_execution(self):
         def permission(question):
-            if "copias" in question:
+            if "copies" in question:
                 self.tests.write_text("# edición manual")
             return "s"
 
         self.input.side_effect = permission
         self.cmd(CMD)
         self.test.assert_not_called()
-        self.assertIn("proyecto cambió", self.out.getvalue())
+        self.assertIn("Project changed", self.out.getvalue())
 
     def test_changed_project_during_baseline_stops_second_execution(self):
         def run(*args):
@@ -249,18 +249,18 @@ class TeamTests(unittest.TestCase):
         self.test.side_effect = run
         self.cmd(CMD)
         self.test.assert_called_once()
-        self.assertNotIn("superadas", self.out.getvalue())
+        self.assertNotIn("passed", self.out.getvalue())
 
     def test_other_session_blocks_stale_commit(self):
         def another_terminal(*args, **kwargs):
             other = self.open_session()
             other.command("/resume")
-            other.log("user", "avance externo")
+            other.log("user", "avance external")
             other.save()
             return EDIT
 
         self.ask.side_effect = another_terminal
-        with self.assertRaisesRegex(ValueError, "Otra terminal"):
+        with self.assertRaisesRegex(ValueError, "Another terminal"):
             self.cmd(CMD)
         self.assertFalse(self.s.pending())
         self.ask.assert_called_once()
@@ -275,7 +275,7 @@ class TeamTests(unittest.TestCase):
             return next(replies)
 
         self.ask.side_effect = answer
-        with self.assertRaisesRegex(ValueError, "Conflicto"):
+        with self.assertRaisesRegex(ValueError, "[Cc]onflict"):
             self.cmd(CMD)
         self.test.assert_not_called()
         self.assertEqual(self.path.read_text(), "# manual")
@@ -284,7 +284,7 @@ class TeamTests(unittest.TestCase):
     def test_report_hidden_after_exclusion(self):
         self.cmd(CMD)
         (self.root / ".continuumignore").write_text(PATH)
-        with self.assertRaisesRegex(ValueError, "excluido"):
+        with self.assertRaisesRegex(ValueError, "excluded"):
             self.cmd("/team last")
 
     def test_cancel_between_copies_preserves_partial_record(self):
@@ -295,8 +295,8 @@ class TeamTests(unittest.TestCase):
         s.command("/team last")
         report = s.history[-1]["team"]
         self.assertEqual(report["calls"], 4)
-        self.assertIn("Antes · fallo", report["steps"][-2])
-        self.assertIn("Cancelado", report["steps"][-1])
+        self.assertIn("Before · failed", report["steps"][-2])
+        self.assertIn("Cancelled", report["steps"][-1])
         self.assertTrue(s.pending())
         self.assertEqual(self.path.read_text(), OLD)
 
@@ -306,7 +306,7 @@ class TeamTests(unittest.TestCase):
             return "s"
 
         self.input.side_effect = switch
-        with self.assertRaisesRegex(ValueError, "modelo"):
+        with self.assertRaisesRegex(ValueError, "model"):
             self.cmd(CMD)
         self.models.assert_not_called()
         self.ask.assert_not_called()
@@ -332,13 +332,13 @@ class TeamTests(unittest.TestCase):
         restored.command("/resume")
         self.input.return_value = "n"
         restored.command("/apply")
-        self.assertIn("Pruebas fallidas", self.input.call_args.args[0])
+        self.assertIn("Tests failed", self.input.call_args.args[0])
         self.assertEqual(self.path.read_text(), OLD)
         self.input.side_effect = ["s", "n"]
         with patch("continuum.test", return_value=(True, "")):
             restored.command("/test")
         restored.command("/apply")
-        self.assertEqual(self.input.call_args.args[0], "¿Aplicar al original? [s/N] ")
+        self.assertEqual(self.input.call_args.args[0], "Apply to original? [y/N] ")
 
     def test_warn_if_untested_and_ignore_checks_on_older_batches(self):
         self.input.side_effect = ["s", "n", "n"]
@@ -347,7 +347,7 @@ class TeamTests(unittest.TestCase):
         )
         self.cmd(CMD)
         self.cmd("/apply")
-        self.assertIn("sin verificar", self.input.call_args.args[0])
+        self.assertIn("Unverified", self.input.call_args.args[0])
         self.assertEqual(self.path.read_text(), OLD)
 
     def test_round_final_amount_exposes_passing_but_incorrect_change(self):
@@ -411,7 +411,7 @@ class TeamTests(unittest.TestCase):
         return f"/team pair {PATH} | multiplica 8 por 3 | envio.py | agrega cinco"
 
     def test_pair_separate_prompts_and_single_verification(self):
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         self.cmd(self.pair())
         self.assertEqual(self.input.call_count, 2)
         self.assertEqual(self.ask.call_count, 8)
@@ -499,16 +499,16 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(restored.pending().keys(), {PATH, "envio.py"})
         self.input.return_value = "n"
         restored.command("/apply")
-        self.assertIn("sin verificar", self.input.call_args.args[0])
+        self.assertIn("Unverified", self.input.call_args.args[0])
         self.test.assert_not_called()
         (self.root / ".continuumignore").write_text("envio.py")
-        with self.assertRaisesRegex(ValueError, "excluido"):
+        with self.assertRaisesRegex(ValueError, "excluded"):
             restored.command("/team last")
 
     def test_pair_conflict_on_second_path_prevents_first_write(self):
         self.cmd(self.pair())
         self.other.write_text("# otro editor")
-        with self.assertRaisesRegex(ValueError, "Conflicto"):
+        with self.assertRaisesRegex(ValueError, "[Cc]onflict"):
             self.cmd("/apply")
         self.assertEqual(self.path.read_text(), OLD)
         self.assertEqual(self.other.read_text(), "# otro editor")
@@ -517,12 +517,12 @@ class TeamTests(unittest.TestCase):
     def test_pair_partial_apply_warns_then_remaining_restores_tested_tree(self):
         self.cmd(self.pair())
         self.cmd("/apply " + PATH)
-        self.assertIn("parcial", self.input.call_args.args[0])
+        self.assertIn("Partial", self.input.call_args.args[0])
         restored = self.open_session()
         restored.command("/resume")
         self.assertEqual(restored.pending().keys(), {"envio.py"})
         restored.command("/apply")
-        self.assertEqual(self.input.call_args.args[0], "¿Aplicar al original? [s/N] ")
+        self.assertEqual(self.input.call_args.args[0], "Apply to original? [y/N] ")
         self.assertEqual(self.path.read_text(), NEW)
         self.assertIn("x + 5", self.other.read_text())
         restored.command("/undo envio.py")
@@ -535,7 +535,7 @@ class TeamTests(unittest.TestCase):
         self.cmd("/discard envio.py")
         self.input.return_value = "n"
         self.cmd("/apply")
-        self.assertIn("Repite /test", self.input.call_args.args[0])
+        self.assertIn("Run /test again", self.input.call_args.args[0])
         self.tests.write_text("# segunda versión")
         self.input.side_effect = ["s", "n"]
         with patch("continuum.test", return_value=(True, "")) as runner:
@@ -543,7 +543,7 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(runner.call_args.args[0][self.tests.name], "# segunda versión")
         self.assertEqual(runner.call_args.args[0]["envio.py"], self.other.read_text())
         self.cmd("/apply")
-        self.assertEqual(self.input.call_args.args[0], "¿Aplicar al original? [s/N] ")
+        self.assertEqual(self.input.call_args.args[0], "Apply to original? [y/N] ")
 
     def test_stale_test_after_resume_and_change_during_confirmation(self):
         self.cmd(CMD)
@@ -553,7 +553,7 @@ class TeamTests(unittest.TestCase):
             return "s"
 
         self.input.side_effect = change
-        with self.assertRaisesRegex(ValueError, "cambió"):
+        with self.assertRaisesRegex(ValueError, "changed"):
             self.cmd("/apply")
         self.assertEqual(self.path.read_text(), OLD)
         self.input.side_effect = None
@@ -561,7 +561,7 @@ class TeamTests(unittest.TestCase):
         restored = self.open_session()
         restored.command("/resume")
         restored.command("/apply")
-        self.assertIn("Repite /test", self.input.call_args.args[0])
+        self.assertIn("Run /test again", self.input.call_args.args[0])
 
     def test_previous_report_without_fingerprint_remains_readable(self):
         self.cmd(CMD)
@@ -572,17 +572,17 @@ class TeamTests(unittest.TestCase):
         restored = self.open_session()
         restored.command("/resume")
         restored.command("/team last")
-        self.assertIn("4/4 consultas", self.out.getvalue())
+        self.assertIn("4/4 queries", self.out.getvalue())
         self.input.return_value = "n"
         restored.command("/apply")
-        self.assertIn("sin verificar", self.input.call_args.args[0])
+        self.assertIn("Unverified", self.input.call_args.args[0])
 
     def test_pair_shared_deadline_not_reset_for_second_file(self):
         cmd = self.pair()
         with patch("team.time.monotonic", side_effect=[0, 40, 40, 91]):
             self.cmd(cmd)
         self.assertEqual(self.ask.call_count, 2)
-        self.assertIn("Tiempo agotado", self.out.getvalue())
+        self.assertIn("Timed out", self.out.getvalue())
         self.assertFalse(self.s.pending())
         self.test.assert_not_called()
 
@@ -595,7 +595,7 @@ class TeamTests(unittest.TestCase):
             return "s"
 
         self.input.side_effect = change
-        with self.assertRaisesRegex(ValueError, "enlace"):
+        with self.assertRaisesRegex(ValueError, "link"):
             self.cmd(cmd)
         self.budget.assert_not_called()
         self.models.assert_not_called()
@@ -607,7 +607,7 @@ class TeamTests(unittest.TestCase):
         self.other.write_text("# avance manual")
         with (
             patch("continuum.test") as run,
-            self.assertRaisesRegex(ValueError, "Conflicto"),
+            self.assertRaisesRegex(ValueError, "[Cc]onflict"),
         ):
             self.cmd("/test")
         run.assert_not_called()
@@ -620,19 +620,19 @@ class TeamTests(unittest.TestCase):
         report["snapshot"] = report["snapshot"].split(":")[-1]
         self.input.return_value = "n"
         self.cmd("/apply")
-        self.assertIn("sin verificar", self.input.call_args.args[0])
+        self.assertIn("Unverified", self.input.call_args.args[0])
 
     def test_cases_are_preview_only_and_persist_without_replay(self):
         self.cmd(CMD)
         self.assertTrue(self.ask.call_args_list[2].kwargs["design_cases"])
-        self.assertIn("Entrada · [8, 3] → Esperado · 24", self.out.getvalue())
+        self.assertIn("Input · [8, 3] → Expected · 24", self.out.getvalue())
         self.assertNotIn("CASOS_PRIVADOS", str(self.test.call_args_list))
         restored = self.open_session()
         restored.command("/resume")
         self.out.seek(0)
         self.out.truncate()
         restored.command("/team last")
-        self.assertIn("Entrada · [8, 3] → Esperado · 24", self.out.getvalue())
+        self.assertIn("Input · [8, 3] → Expected · 24", self.out.getvalue())
         self.assertEqual(self.ask.call_count, 4)
         self.assertEqual(self.test.call_count, 2)
 
@@ -642,7 +642,7 @@ class TeamTests(unittest.TestCase):
         self.input.side_effect = ["s", "n"]
         self.cmd(CMD)
         self.assertNotIn("not json", str(self.s.history))
-        self.assertIn("Casos omitidos", self.out.getvalue())
+        self.assertIn("Cases omitted", self.out.getvalue())
         self.assertIn("OPINION_PRIVADA", self.out.getvalue())
         self.test.assert_not_called()
 
@@ -654,8 +654,8 @@ class TeamTests(unittest.TestCase):
         self.ask.side_effect = [PLAN, EDIT, bad, dict(OPINION, example="[8]")]
         self.cmd(CMD)
         report = str(self.s.history)
-        self.assertIn("Casos omitidos", report)
-        self.assertIn("Revisión incompleta", report)
+        self.assertIn("Cases omitted", report)
+        self.assertIn("Incomplete review", report)
         self.assertNotIn("EJEMPLO_INVALIDO", report)
         self.assertNotIn("OPINION_PRIVADA", report)
         self.assertEqual(self.test.call_count, 2)

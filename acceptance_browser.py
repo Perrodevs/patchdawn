@@ -30,7 +30,7 @@ def blocked(model):
         except TimeoutError:
             return
         peer.close()
-        raise AssertionError("Se alcanzó el destino externo al proyecto.")
+        raise AssertionError("Reached a destination outside the project.")
 
 
 def interactions(model):
@@ -39,7 +39,9 @@ def interactions(model):
 
     counter = '<h1>Contador</h1><span id="count">0</span>'
     stalled = check(counter + "<button>+1</button>")
-    assert stalled.ok is False and "sin incremento" in stalled.report, stalled
+    assert stalled.ok is False and "No visible counter increment" in stalled.report, (
+        stalled
+    )
     good = check(
         counter
         + """<button onclick="document.getElementById('count').textContent=1">+1</button>"""
@@ -49,21 +51,19 @@ def interactions(model):
         '<button>Inicio</button><button onclick="throw Error(42)">Guardar</button>'
     )
     assert (
-        second.ok is False and "42" in second.report and "clic 2/2" in second.report
+        second.ok is False and "42" in second.report and "click 2/2" in second.report
     ), second
     capped = check(
         "<button>B</button>" * 3 + '<button onclick="throw Error(42)">Cuarto</button>'
     )
-    assert capped.ok is True and "sin probar" in capped.report, capped
+    assert capped.ok is True and "untested buttons" in capped.report, capped
     blank = check("<canvas></canvas>")
     assert blank.ok is None, blank
     broken = check(
         '<p>Web</p><script src="main.js"></script>', "\n" * 80 + "const answer = ;"
     )
     assert broken.ok is False and broken.location == ("main.js", 81), broken
-    print(
-        "OK · contador, segundo botón, límite de clics, canvas pendiente y ubicación JS"
-    )
+    print("OK · counter, second button, click limit, unverified canvas and JS location")
 
 
 def interrupt(model):
@@ -89,14 +89,14 @@ def interrupt(model):
             "index.html",
             model,
         )
-        raise AssertionError("No se interrumpió la página.")
+        raise AssertionError("Page failed to stop.")
     except KeyboardInterrupt:
         pass
     finally:
         timer.cancel()
         timer.join()
     assert not set(parent.glob("continuum-web-*")) - dirs
-    assert not profiles() - before, "Quedaron procesos activos del perfil temporal."
+    assert not profiles() - before, "Temporary profile left processes running."
 
 
 if __name__ == "__main__":
@@ -106,4 +106,4 @@ if __name__ == "__main__":
     blocked(local)
     interactions(local)
     interrupt(local)
-    print("OK · recursos bloqueados, error de clic, perfil temporal y cancelación")
+    print("OK · blocked resources, click error, temporary profile and cancellation")

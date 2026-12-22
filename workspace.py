@@ -60,7 +60,7 @@ SENSITIVE = re.compile(
 
 
 def redact(text):
-    return SECRET.sub("[OCULTO]", text)
+    return SECRET.sub("[REDACTED]", text)
 
 
 def clean(value):
@@ -94,7 +94,7 @@ def read(root, name, exclusions=None):
         or p.resolve() != p
         or (exclusions or Exclusions(root)).blocked(name)
     ):
-        raise ValueError("Ruta no autorizada.")
+        raise ValueError("Unauthorized path.")
     with os.fdopen(os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
         info = os.fstat(f.fileno())
         if (
@@ -102,10 +102,10 @@ def read(root, name, exclusions=None):
             or info.st_nlink != 1
             or info.st_size > 100000
         ):
-            raise ValueError("Archivo no admitido.")
+            raise ValueError("Unsupported file.")
         data = f.read(100001)
     if len(data) > 100000 or b"\0" in data:
-        raise ValueError("Contenido no admitido.")
+        raise ValueError("Unsupported content.")
     return data.decode()
 
 
@@ -116,7 +116,7 @@ def snapshot(root):
         or root.resolve() != root
         or not os.access(root, os.R_OK | os.X_OK)
     ):
-        raise ValueError("Abre una carpeta de proyecto accesible.")
+        raise ValueError("Open an accessible project folder.")
     exclusions = Exclusions(root)
     files = {}
     total = 0
@@ -145,17 +145,17 @@ def snapshot(root):
                 continue
             total += len(text)
             if total > 8000000 or len(files) >= 1500:
-                raise ValueError("Proyecto grande. Abre una subcarpeta.")
+                raise ValueError("Large project. Open a subfolder.")
             files[key] = text
     return files
 
 
 def validate(root, name, expected):
     if not safe_name(name) or PROTECTED.search(name):
-        raise ValueError("Ruta no autorizada o archivo protegido.")
+        raise ValueError("Unauthorized path or protected file.")
     path = root / name
     if path.resolve() != path or Exclusions(root).blocked(name):
-        raise ValueError("Ruta excluida o enlace. No se escribió el archivo.")
+        raise ValueError("Excluded path or link. File not written.")
     if expected is None:
         if (
             os.path.lexists(path)
@@ -166,9 +166,9 @@ def validate(root, name, expected):
                 if parent.is_relative_to(root)
             )
         ):
-            raise ValueError(f"Conflicto al crear {name}. No se sobrescribió nada.")
+            raise ValueError(f"Conflict creating {name}. Nothing overwritten.")
     elif read(root, name) != expected:
-        raise ValueError(f"Conflicto externo en {name}. Se conserva tu archivo.")
+        raise ValueError(f"External conflict in {name}. Your file was preserved.")
 
 
 @contextmanager
@@ -231,7 +231,7 @@ def write(root, name, old, new):
             if not os.path.samestat(original, current) or not os.path.samestat(
                 os.fstat(directory), (root / name).parent.stat()
             ):
-                raise ValueError("Cambió el destino durante la edición.")
+                raise ValueError("Destination changed during editing.")
             os.replace(tmp, target, src_dir_fd=directory, dst_dir_fd=directory)
         finally:
             try:
@@ -245,9 +245,7 @@ def reverse(old, new, current):
     if current == new:
         return old
     if old is None:
-        raise ValueError(
-            "El archivo nuevo se modificó después de crearlo. Se conserva."
-        )
+        raise ValueError("File changed after creation. Keeping it.")
     before, after, now = (s.splitlines(True) for s in (old, new, current))
     matcher = difflib.SequenceMatcher(None, after, now, autojunk=False)
     blocks = matcher.get_matching_blocks()
@@ -261,13 +259,13 @@ def reverse(old, new, current):
             (m for m in blocks if m.a <= i and j <= m.a + m.size and m.size), None
         )
         if not match or (i == j and (i == match.a or j == match.a + match.size)):
-            raise ValueError("Conflicto al deshacer. Revisa el cambio manual.")
+            raise ValueError("Undo conflict. Review your manual edit.")
         start = match.b + i - match.a
         if i != j and (
             "".join(now).count("".join(after[i:j])) != 1
             or "".join(after).count("".join(after[i:j])) != 1
         ):
-            raise ValueError("Cambio ambiguo. No se sobrescribió el archivo.")
+            raise ValueError("Ambiguous change. File not overwritten.")
         replacements.append((start, start + j - i, before[a:b]))
     for i, j, lines in reversed(replacements):
         now[i:j] = lines

@@ -125,7 +125,7 @@ class Parallel(unittest.TestCase):
         )
 
     def test_two_files_even_direct_requires_approval(self):
-        self.session.mode = "directo"
+        self.session.mode = "direct"
         self.session.log("user", "conversación privada")
         self.cmd(CMD)
         self.assertEqual(self.a.read_text(), "suma=1\ntotal=2\n")
@@ -183,7 +183,7 @@ class Parallel(unittest.TestCase):
         self.pair.return_value = [self.left, self.left]
         self.cmd(SAME)
         self.assertEqual(self.session.files[A], "suma=10\r\ntotal=2\r\n")
-        self.assertIn("idénticas", self.out.getvalue())
+        self.assertIn("Identical", self.out.getvalue())
 
     def test_conflict_including_same_line_different_columns(self):
         for first, second in [
@@ -192,11 +192,11 @@ class Parallel(unittest.TestCase):
             (result(A, "suma=1\n", "z"), result(A, "2", "5")),
         ]:
             self.pair.return_value = [first, second]
-            with self.assertRaisesRegex(ValueError, "Conflicto"):
+            with self.assertRaisesRegex(ValueError, "[Cc]onflict"):
                 self.cmd(SAME)
             self.assertFalse(self.session.pending())
             self.assertFalse(self.session.store.sessions())
-        self.assertIn("Agente B", self.out.getvalue())
+        self.assertIn("Agent B", self.out.getvalue())
 
     def test_decline_before_scan_or_network(self):
         self.confirm.return_value = ""
@@ -211,7 +211,7 @@ class Parallel(unittest.TestCase):
         self.session.mode = "plan"
         with self.assertRaises(ValueError):
             self.cmd(CMD)
-        self.session.mode = "aislado"
+        self.session.mode = "isolated"
         for model in (Model("OpenAI", "x"), Model("Ollama", "abc:cloud")):
             self.session.model = model
             with self.assertRaises(ValueError):
@@ -262,7 +262,7 @@ class Parallel(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.cmd(CMD)
         self.budget.return_value = Budget(window=50)
-        with self.assertRaisesRegex(ValueError, "ventana"):
+        with self.assertRaisesRegex(ValueError, "context"):
             self.cmd(CMD)
         self.pair.assert_not_called()
 
@@ -289,7 +289,7 @@ class Parallel(unittest.TestCase):
             return self.left, self.right
 
         self.pair.side_effect = change
-        with self.assertRaisesRegex(ValueError, "Conflicto"):
+        with self.assertRaisesRegex(ValueError, "[Cc]onflict"):
             self.cmd(CMD)
         self.assertFalse(self.session.pending())
         self.assertEqual(self.b.read_text(), "manual")
@@ -326,7 +326,7 @@ class Parallel(unittest.TestCase):
             return self.left, self.right
 
         self.pair.side_effect = other_save
-        with self.assertRaisesRegex(ValueError, "Otra terminal"):
+        with self.assertRaisesRegex(ValueError, "Another terminal"):
             self.cmd(CMD)
         self.assertFalse(self.session.pending())
 

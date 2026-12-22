@@ -40,9 +40,9 @@ class Community(unittest.TestCase):
         ):
             self.s.command("/setup")
         self.assertEqual(preferred_model(), Model("Ollama", "small:1b"))
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         self.s.command("/new")
-        self.assertEqual(self.s.mode, "aislado")
+        self.assertEqual(self.s.mode, "isolated")
         self.assertEqual(self.s.model, preferred_model())
         self.assertEqual((self.state / "model.json").stat().st_mode & 0o777, 0o600)
         with self.assertRaises(ValueError):

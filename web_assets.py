@@ -36,7 +36,7 @@ class Links(HTMLParser):
             or not name.lower().endswith((".js", ".mjs", ".css"))
         ):
             raise ValueError(
-                "Referencia web no admitida. Usa rutas relativas dentro del proyecto."
+                "Unsupported web reference. Use relative paths inside the project."
             )
         self.files.add(name)
 
@@ -54,7 +54,7 @@ def missing_assets(pages, files):
 def split_page(task, edits):
     """Extract only plain, single inline style/script blocks when separation is explicit."""
     if len(edits) != 1 or not re.search(
-        r"\b(?:(?:tres|3) (?:archivos|files)|archivos (?:por )?separados|separate files)\b",
+        r"\b(?:(?:three|tres|3) (?:archivos|files)|archivos (?:por )?separados|separate files)\b",
         task,
         re.IGNORECASE,
     ):

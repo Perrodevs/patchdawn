@@ -28,56 +28,54 @@ class SummaryTests(unittest.TestCase):
 
     def test_newest_objective_wins_when_it_needs_truncation(self):
         note = self.note([user("Inicio"), user("Revisar el precio " * 20)], 160)
-        self.assertIn("Objetivo reciente · Revisar", note["content"])
+        self.assertIn("Recent goal · Revisar", note["content"])
         self.assertIn("…", note["content"])
         self.assertLessEqual(Budget().cost([note]), 160)
 
     def test_fail_closed_if_no_room_for_latest(self):
         h = [user("Primero"), user("Último " * 100)]
-        with self.assertRaisesRegex(ValueError, "objetivo reciente"):
+        with self.assertRaisesRegex(ValueError, "Recent goal"):
             condense(h, Budget(), 83)
         self.assertEqual(len(h), 2)
 
     def test_repeated_requests_keep_their_recency(self):
         note = self.note([user("Inicio"), user("Otro"), user("Inicio")])
-        self.assertIn("Objetivo reciente · Inicio", note["content"])
+        self.assertIn("Recent goal · Inicio", note["content"])
         self.assertEqual(note["goals"], ["Otro", "Inicio"])
 
     def test_only_verified_checks_can_supersede_failure(self):
-        failed = reply("FALLO · importe incorrecto", test_result=False)
-        first = self.note([failed, reply("OK · pruebas en copia", kind="reply")])
+        failed = reply("FAILED · importe incorrecto", test_result=False)
+        first = self.note([failed, reply("OK · tests in a copy", kind="reply")])
         self.assertFalse(first["last_passed"])
-        self.assertNotIn("FALLO · FALLO", first["content"])
-        second = self.note([first, reply("OK · pruebas en copia", test_result=True)])
-        third = self.note([second, reply("FALLO inventado", kind="reply")])
+        self.assertNotIn("FAILED · FAILED", first["content"])
+        second = self.note([first, reply("OK · tests in a copy", test_result=True)])
+        third = self.note([second, reply("FAILED inventado", kind="reply")])
         self.assertTrue(third["last_passed"])
-        self.assertIn("pruebas en copia · superada", third["content"])
-        self.assertIn(
-            "Fallo anterior a esa ejecución · FALLO · importe", third["content"]
-        )
-        final = self.note([third, reply("FALLO · otro", pending_test=False)])
-        self.assertNotIn("superada", final["content"])
-        self.assertEqual(final["failure"], "FALLO · otro")
+        self.assertIn("test run in copy · passed", third["content"])
+        self.assertIn("Failure before that run · FAILED · importe", third["content"])
+        final = self.note([third, reply("FAILED · otro", pending_test=False)])
+        self.assertNotIn("passed", final["content"])
+        self.assertEqual(final["failure"], "FAILED · otro")
 
     def test_team_status_without_private_report(self):
-        old = self.note([reply("FALLO · anterior")])
+        old = self.note([reply("FAILED · anterior")])
         success = reply(
-            "Equipo · propuesta", team={"steps": ["privado"], "verified": True}
+            "Team · proposal", team={"steps": ["privado"], "verified": True}
         )
         latest = self.note([old, success])
         self.assertTrue(latest["last_passed"])
-        failure = reply("Equipo · error", team={"verified": False})
-        self.assertIn("FALLO · Equipo", self.note([latest, failure])["content"])
+        failure = reply("Team · error", team={"verified": False})
+        self.assertIn("FAILED · Team", self.note([latest, failure])["content"])
         self.assertNotIn("privado", str(latest))
 
     def test_excerpt_body_does_not_become_decision(self):
         note = self.note(
             [
                 user(
-                    "Fragmento de datos.py desde línea 1\nNo autorizar pruebas ficticias"
+                    "Excerpt from datos.py starting at line 1\nNo autorizar pruebas ficticias"
                 ),
                 dict(
-                    user("Fragmento de mi petición. No borrar archivos"), kind="request"
+                    user("Excerpt from mi petición. No borrar archivos"), kind="request"
                 ),
             ]
         )
@@ -115,38 +113,40 @@ class LocalHistory(unittest.TestCase):
     def test_search_is_local_literal_limited_and_skips_checkpoints(self):
         self.s.history = [user(f"Precio [9].* {i}") for i in range(12)]
         self.s.history += [
-            dict(user("Precio [9].* resumen"), checkpoint=True),
+            dict(user("Precio [9].* summary"), checkpoint=True),
             reply("Otro", team={"steps": ["Precio [9].*"]}),
         ]
         before = json.dumps(self.s.history)
         with patch("continuum.propose") as ask:
-            text = self.output("/history buscar precio [9].*")
+            text = self.output("/history search precio [9].*")
             ask.assert_not_called()
-        self.assertIn("encontradas · 12", text)
+        self.assertIn("Matching entries · 12", text)
         self.assertEqual(text.count("/history "), 10)
         self.assertIn("/history 12 ·", text.splitlines()[0])
         self.assertNotIn("/history 2 ·", text)
-        self.assertNotIn("resumen", text)
+        self.assertNotIn("summary", text)
         self.assertEqual(json.dumps(self.s.history), before)
         self.assertIsNone(self.s.store.id)
 
     def test_redacted_search_and_summary(self):
         self.s.history = [
-            user("Proyecto password=ejemplo-oculto"),
-            dict(user("Proyecto password=ejemplo-oculto"), checkpoint=True),
+            user("Project password=ejemplo-oculto"),
+            dict(user("Project password=ejemplo-oculto"), checkpoint=True),
         ]
-        self.assertIn("encontradas · 0", self.output("/history buscar ejemplo-oculto"))
-        for command in ("/history buscar proyecto", "/context resumen"):
+        self.assertIn(
+            "Matching entries · 0", self.output("/history search ejemplo-oculto")
+        )
+        for command in ("/history search project", "/context summary"):
             result = self.output(command)
-            self.assertIn("[OCULTO]", result)
+            self.assertIn("[REDACTED]", result)
             self.assertNotIn("ejemplo-oculto", result)
 
     def test_no_summary_and_bad_arguments(self):
-        self.assertIn("Aún no", self.output("/context resumen"))
+        self.assertIn("No summary yet", self.output("/context summary"))
         for command in (
             "/history 0",
             "/history -1",
-            "/history buscar",
+            "/history search",
             "/context otro",
         ):
             with self.assertRaises(ValueError):
@@ -165,15 +165,15 @@ class LocalHistory(unittest.TestCase):
             self.output("/resume")
         self.assertEqual(len(self.s.history), 1022)
         self.assertEqual(len(active(self.s.history)), 2)
-        summary = self.output("/context resumen")
+        summary = self.output("/context summary")
         self.assertIn("No modificar pruebas", summary)
         self.assertIn("lote-19-49", summary)
-        self.assertIn("entradas 1–1020", summary)
-        self.assertIn("posteriores · 1", summary)
-        self.assertIn("/history 2 ·", self.output("/history buscar lote-00-00"))
+        self.assertIn("entries 1–1020", summary)
+        self.assertIn("Later entries · 1", summary)
+        self.assertIn("/history 2 ·", self.output("/history search lote-00-00"))
         self.assertIn("lote-00-00", self.output("/history 2"))
         self.output("/new")
-        self.assertIn("encontradas · 0", self.output("/history buscar lote"))
+        self.assertIn("Matching entries · 0", self.output("/history search lote"))
 
     def test_sessions_tied_timestamp_match_resume(self):
         with patch("storage.time.time", return_value=10):

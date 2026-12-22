@@ -35,20 +35,20 @@ def trial(folder):
 
     def authorize():
         c.sendline(cmd)
-        c.expect_exact("[s/N] ")
+        c.expect_exact("[y/N] ")
         c.sendline("s")
-        c.expect_exact("[1/2] Revisión")
+        c.expect_exact("[1/2] Review")
 
     try:
-        c.expect_exact("Proyecto › ")
+        c.expect_exact("Project › ")
         c.sendline("2")
-        c.expect_exact("Modo › ")
+        c.expect_exact("Mode › ")
         c.sendline("3")
         c.expect_exact("❯ ")
         c.sendline("/read mi tienda.py")
         c.expect_exact("❯ ")
         authorize()
-        c.expect_exact("[2/2] Diseño de pruebas", timeout=95)
+        c.expect_exact("[2/2] Test design", timeout=95)
         review = c.before.lower()
         assert (
             ("importe" in review or "precio + cantidad" in review)
@@ -63,24 +63,24 @@ def trial(folder):
                 )
             )
         ), review
-        c.expect_exact("Completado · 2/2", timeout=95)
+        c.expect_exact("Completed · 2/2", timeout=95)
         assert "24" in c.before, c.before
         c.expect_exact("❯ ")
         c.sendline("/agents last")
-        c.expect_exact("Análisis anterior")
-        c.expect_exact("Completado · 2/2")
+        c.expect_exact("Previous analysis")
+        c.expect_exact("Completed · 2/2")
         c.expect_exact("❯ ")
         authorize()
         c.expect(pexpect.TIMEOUT, timeout=0.25)
         c.sendcontrol("c")
-        c.expect_exact("Cancelado · 0/2", timeout=4)
+        c.expect_exact("Cancelled · 0/2", timeout=4)
         assert "[2/2]" not in c.before
         c.expect_exact("❯ ")
         c.sendline("/history")
-        c.expect_exact("Fragmento de mi tienda.py")
+        c.expect_exact("Excerpt from mi tienda.py")
         c.expect_exact("❯ ")
         c.sendline("/diff")
-        c.expect_exact("Sin propuestas pendientes.")
+        c.expect_exact("No pending proposals.")
         c.expect_exact("❯ ")
         assert source.read_text() == original
         # Create a known proposal without depending on a model to edit correctly.
@@ -93,7 +93,7 @@ def trial(folder):
                     "version": "1.0.0",
                     "permissions": ["read", "propose"],
                     "commands": {
-                        "corregir": {
+                        "fix": {
                             "type": "replace",
                             "before": "precio + cantidad",
                             "after": "precio * cantidad",
@@ -103,33 +103,33 @@ def trial(folder):
             )
         )
         c.sendline("/workspace")
-        c.expect_exact("Modo › ")
+        c.expect_exact("Mode › ")
         choose_edit_mode(c)
         c.expect_exact("❯ ")
         for line, expected in [
-            (f"/plugin install {plugin}", "Instalado"),
-            ("/plugin enable tienda", "Activo"),
+            (f"/plugin install {plugin}", "Installed"),
+            ("/plugin enable tienda", "Enabled"),
             (
-                "/plugin run tienda corregir mi tienda.py",
+                "/plugin run tienda fix mi tienda.py",
                 "+    return precio * cantidad",
             ),
         ]:
             c.sendline(line)
-            c.expect_exact("[s/N] ")
+            c.expect_exact("[y/N] ")
             c.sendline("s")
             c.expect_exact("❯ ")
             assert expected in c.before, c.before
         c.sendline(
             "/agents pending mi tienda.py | Precio y cantidad son enteros no negativos. Cita el return y comprueba el producto para 3 piezas de 8 pesos."
         )
-        c.expect_exact("propuesta · mi tienda.py")
-        c.expect_exact("[s/N] ")
+        c.expect_exact("proposal · mi tienda.py")
+        c.expect_exact("[y/N] ")
         c.sendline("s")
         c.expect_exact("❯ ", timeout=95)
-        review, _, tests = c.before.partition("[2/2] Diseño de pruebas")
+        review, _, tests = c.before.partition("[2/2] Test design")
         assert "precio*cantidad" in review.replace(" ", ""), review
         assert "24" in review and "24.0" not in review, review
-        assert "Completado · 2/2" in tests and "24" in tests, tests
+        assert "Completed · 2/2" in tests and "24" in tests, tests
         c.sendline("/diff")
         c.expect_exact("+    return precio * cantidad")
         c.expect_exact("❯ ")
@@ -143,6 +143,4 @@ def trial(folder):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=Path(sys.argv[1]).resolve()) as temp:
         trial(Path(temp))
-    print(
-        "OK · disco, propuesta aislada, diseño de pruebas, cancelación y chat intacto"
-    )
+    print("OK · disk, proposal aislada, diseño de tests, cancelación y chat intacto")

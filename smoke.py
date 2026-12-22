@@ -25,19 +25,19 @@ with tempfile.TemporaryDirectory() as d:
         c.expect_exact(prompt)
         c.sendline(line)
 
-    send("Proyecto › ", "2")
-    send("Modo › ", "")
+    send("Project › ", "2")
+    send("Mode › ", "")
     send("❯ ", "/test")
-    send("[s/N] ", "s")
+    send("[y/N] ", "s")
     c.expect_exact("FAILED")
-    send("❯ ", "Corrige la suma en calc.py")
-    send("[s/N] ", "s")
-    c.expect_exact("Pruebas superadas")
+    send("❯ ", "Fix addition in calc.py")
+    send("[y/N] ", "s")
+    c.expect_exact("Tests passed")
     assert p.read_text() == orig
-    send("[s/N] ", "s")
+    send("[y/N] ", "s")
     send("❯ ", "/undo")
     assert p.read_text() != orig
-    send("[s/N] ", "s")
+    send("[y/N] ", "s")
     send("❯ ", "/exit")
     c.expect(pexpect.EOF)
     assert p.read_text() == orig

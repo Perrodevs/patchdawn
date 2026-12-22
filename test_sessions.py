@@ -40,18 +40,39 @@ class Sessions(unittest.TestCase):
         self.s.files["docs/nota.md"] = "texto nuevo"
         self.s.log(
             "assistant",
-            "Propuesta · datos internos",
+            "Proposal · datos internos",
             implementation=["LM Studio", "qwen"],
         )
         self.s.save()
         return self.s.store.id
 
+    def test_legacy_history_is_data_and_commands_still_work(self):
+        history = [
+            {"role": "user", "content": "Fragmento de file.txt\nSECRET_SNIPPET"},
+            {"role": "user", "content": "Reintento tras fallo"},
+            {"role": "user", "content": "Revisa el total"},
+            {"role": "assistant", "content": "Propuesta · INTERNAL_EDITS"},
+        ]
+        self.s.store.save(history, {})
+        number = self.s.store.id
+        self.cmd("/new")
+        self.assertNotIn("SECRET_SNIPPET", self.cmd("/sessions search SECRET_SNIPPET"))
+        self.assertNotIn("Reintento", self.cmd("/sessions buscar Reintento"))
+        self.assertIn(f"/resume {number}", self.cmd("/sessions buscar total"))
+        output = self.cmd(f"/resume {number}")
+        self.assertNotIn("INTERNAL_EDITS", output)
+        self.assertEqual(self.s.history, history)
+        self.assertEqual(
+            self.cmd("/history buscar total"), self.cmd("/history search total")
+        )
+        self.assertEqual(self.cmd("/context resumen"), self.cmd("/context summary"))
+
     def test_pause_resume_no_overwrite_no_implicit_permissions(self):
         number = self.edit()
         original = self.s.pending()
         history = self.s.history.copy()
-        self.s.mode = "directo"
-        self.s.model = Model("OpenAI", "externo")
+        self.s.mode = "direct"
+        self.s.model = Model("OpenAI", "external")
         self.s.agent_report = {"result": "old"}
         self.s.verified = {"runs": 2}
         self.s.interactive = True
@@ -67,19 +88,19 @@ class Sessions(unittest.TestCase):
             self.assertIsNone(self.s.store.id)
             self.assertIsNone(self.s.agent_report)
             self.assertIsNone(self.s.verified)
-            self.assertEqual(self.s.mode, "aislado")
+            self.assertEqual(self.s.mode, "isolated")
             self.assertEqual(self.s.model, Model())
             self.assertFalse(self.s.pending())
             self.assertEqual(self.file.read_text(), "x = 1")
             self.assertFalse((self.root / "docs").exists())
             self.s = self.open(self.root)
-            self.assertIn("Mi página", self.cmd("/sessions pendientes"))
+            self.assertIn("Mi página", self.cmd("/sessions pending"))
             output = self.cmd("/resume MI   PA\u0301GINA")
             self.assertNotIn("datos internos", output)
             self.assertEqual(self.s.store.id, number)
             self.assertEqual(self.s.history, history)
             self.assertEqual(self.s.pending(), original)
-            self.assertEqual(self.s.mode, "aislado")
+            self.assertEqual(self.s.mode, "isolated")
             self.assertIn("Mi página", self.cmd("/status"))
         with patch("builtins.input", return_value="s"):
             self.cmd("/apply")
@@ -88,42 +109,42 @@ class Sessions(unittest.TestCase):
             self.cmd("/batch undo")
         self.assertEqual(self.file.read_text(), "x = 1")
         self.assertFalse((self.root / "docs/nota.md").exists())
-        self.assertNotIn("Mi página", self.cmd("/sessions pendientes"))
+        self.assertNotIn("Mi página", self.cmd("/sessions pending"))
 
     def test_duplicate_title_rolls_back_new_and_existing_chat(self):
         self.edit()
         self.cmd("/pause Primer lote")
         self.s.log("user", "otra tarea")
-        with self.assertRaisesRegex(ValueError, "Ya existe"):
+        with self.assertRaisesRegex(ValueError, "already exists"):
             self.cmd("/pause primer LOTE")
         self.assertIsNone(self.s.store.id)
         self.assertEqual(len(self.s.store.sessions()), 1)
         self.cmd("/rename Otro")
         rev = self.s.store.rev
-        self.s.files["main.py"] = "distinto"
-        with self.assertRaisesRegex(ValueError, "Ya existe"):
+        self.s.files["main.py"] = "different"
+        with self.assertRaisesRegex(ValueError, "already exists"):
             self.cmd("/pause PRIMER LOTE")
         self.assertEqual(self.s.store.rev, rev)
         self.assertEqual(self.s.store.title(), "Otro")
-        self.assertEqual(self.s.files["main.py"], "distinto")
+        self.assertEqual(self.s.files["main.py"], "different")
         self.assertEqual(json.loads(self.s.store.sessions()[0]["pending"]), {})
         self.cmd("/pause")
         self.cmd("/resume Otro")
-        self.assertEqual(self.s.files["main.py"], "distinto")
+        self.assertEqual(self.s.files["main.py"], "different")
 
     def test_other_terminal_and_manual_disk_edits(self):
         number = self.edit()
         other = self.open(self.root)
         other.command("/resume")
         other.command("/rename Actualizado")
-        with self.assertRaisesRegex(ValueError, "Otra terminal"):
+        with self.assertRaisesRegex(ValueError, "Another terminal"):
             self.cmd("/pause")
         self.assertEqual(self.s.store.id, number)
         self.assertEqual(len(self.s.pending()), 2)
         self.file.write_text("manual")
         other.command("/pause")
         self.s = self.open(self.root)
-        self.assertIn("Conflicto externo", self.cmd("/resume Actualizado"))
+        self.assertIn("External conflict", self.cmd("/resume Actualizado"))
         with self.assertRaises(ValueError):
             self.cmd("/apply")
         self.assertEqual(self.file.read_text(), "manual")
@@ -131,17 +152,17 @@ class Sessions(unittest.TestCase):
 
     def test_titles_are_per_project_and_never_in_history(self):
         number = self.edit()
-        self.cmd("/pause Proyecto privado")
+        self.cmd("/pause Project privado")
         other = self.root.parent / "Otro"
         other.mkdir()
         self.s = self.open(other)
-        for target in (str(number), "Proyecto privado"):
+        for target in (str(number), "Project privado"):
             with self.assertRaises(ValueError):
                 self.cmd("/resume " + target)
-        self.assertNotIn("privado", self.cmd("/sessions buscar privado"))
+        self.assertNotIn("privado", self.cmd("/sessions search privado"))
         self.s.log("user", "diferente")
-        self.cmd("/pause Proyecto privado")
-        self.cmd("/resume Proyecto privado")
+        self.cmd("/pause Project privado")
+        self.cmd("/resume Project privado")
         self.assertNotEqual(number, self.s.store.id)
         self.assertNotIn("privado", self.cmd("/history"))
         self.assertFalse(self.s.pending())
@@ -164,7 +185,7 @@ class Sessions(unittest.TestCase):
         self.cmd("/pause")
         for bad in (
             "/sessions 0",
-            "/sessions buscar",
+            "/sessions search",
             "/sessions foo",
             "/resume " + "9" * 90,
             "/resume 0",
@@ -176,11 +197,11 @@ class Sessions(unittest.TestCase):
         self.s.log("user", "Pregunta [7].* password=oculto123", kind="request")
         self.s.log("user", "contenido excluido", kind="context")
         self.s.log("assistant", "datos de modelo")
-        self.s.log("user", "Fragmento de legacy.py\ndatos antiguos")
-        self.s.log("user", "resumen intermedio", checkpoint=True)
+        self.s.log("user", "Excerpt from legacy.py\ndatos antiguos")
+        self.s.log("user", "summary intermedio", checkpoint=True)
         self.cmd("/pause")
         for n in range(21):
-            self.s.log("user", f"Sesión {n}", kind="request")
+            self.s.log("user", f"Session {n}", kind="request")
             self.cmd("/pause")
         first = self.cmd("/sessions")
         self.assertEqual(first.count("/resume"), 20)
@@ -188,15 +209,15 @@ class Sessions(unittest.TestCase):
         second = self.cmd("/sessions 2")
         self.assertIn("Pregunta", second)
         self.assertNotIn("oculto123", second)
-        self.assertIn("[OCULTO]", self.cmd("/sessions buscar [7].*"))
+        self.assertIn("[REDACTED]", self.cmd("/sessions search [7].*"))
         for text in (
             "oculto123",
-            "excluido",
+            "excluded",
             "datos de modelo",
             "intermedio",
             "antiguos",
         ):
-            self.assertNotIn("/resume", self.cmd("/sessions buscar " + text))
+            self.assertNotIn("/resume", self.cmd("/sessions search " + text))
 
     def test_rename_preserves_id_usage_and_full_history(self):
         number = self.edit()
@@ -213,7 +234,7 @@ class Sessions(unittest.TestCase):
         self.assertIn("Reparar suma", self.cmd("/history 1"))
 
     def test_chats_simple_lookup_is_local_only(self):
-        self.assertIn("Sin sesiones", self.cmd("/chats"))
+        self.assertIn("No matching sessions", self.cmd("/chats"))
         self.edit()
         self.cmd("/pause Tienda")
         self.s.log("user", "Otro mensaje")
@@ -223,7 +244,7 @@ class Sessions(unittest.TestCase):
             self.assertIn("› /resume 2", self.cmd("/chats"))
             result = self.cmd("/chats SUMA")
             self.assertIn("Tienda · Reparar suma", result)
-            self.assertIn("2 pendientes", result)
+            self.assertIn("2 pending", result)
             self.assertNotIn("Otro mensaje", result)
             self.assertNotIn("internos", result)
         self.assertEqual(before, self.s.history)
@@ -233,7 +254,7 @@ class Sessions(unittest.TestCase):
         self.cmd("/pause Otra")
         self.edit()
         original = self.s.pending()
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         with (
             patch("console_view.active", return_value=True),
             patch("console_view.pick_chat", side_effect=[None, self.s.store.id, 1]),
@@ -242,7 +263,7 @@ class Sessions(unittest.TestCase):
             self.cmd("/chats")
             with self.assertRaisesRegex(ValueError, "/pause"):
                 self.cmd("/chats")
-        self.assertEqual(self.s.mode, "directo")
+        self.assertEqual(self.s.mode, "direct")
         self.assertEqual(original, self.s.pending())
         self.assertEqual(self.file.read_text(), "x = 1")
 
@@ -293,14 +314,14 @@ class Sessions(unittest.TestCase):
             self.pick(["\x15", "s", "u", "x", "\x7f", "m", "\r"], "Nada"), 1
         )
         self.assertIsNone(self.pick(["\033[200~", "m", "i", "\r", "\033[201~", "\x1b"]))
-        self.assertIsNone(self.pick(["\r", "\x04"], "Sin coincidencias"))
+        self.assertIsNone(self.pick(["\r", "\x04"], "No matches"))
         with self.assertRaisesRegex(ValueError, "/sessions"):
             self.pick([], height=8)
 
     def test_picker_opens_isolated_and_does_not_replay(self):
         self.edit()
         self.cmd("/pause Mi tienda")
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         with (
             patch("console_view.active", return_value=True),
             patch("console_view.pick_chat", return_value=1) as picker,
@@ -308,8 +329,8 @@ class Sessions(unittest.TestCase):
             patch("builtins.input", side_effect=AssertionError),
             patch.object(self.s, "welcome"),
         ):
-            self.assertIn("Propuestas recuperadas", self.cmd("/chats tienda"))
+            self.assertIn("Proposals restored", self.cmd("/chats tienda"))
             picker.assert_called_once_with(self.s.store, "tienda")
-        self.assertEqual(self.s.mode, "aislado")
+        self.assertEqual(self.s.mode, "isolated")
         self.assertEqual(len(self.s.pending()), 2)
         self.assertEqual(self.file.read_text(), "x = 1")

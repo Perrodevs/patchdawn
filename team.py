@@ -29,23 +29,23 @@ def test_prompt(name, goal):
         {
             "role": "system",
             "content": (
-                "Diseña pruebas de caja negra usando la especificación dada. Es suficiente "
-                'para los ejemplos, nunca necesitas el código. Devuelve JSON con "cases" y "reply". '
-                'Propón tres casos distintos. Cada caso tiene dos cadenas. "args" '
-                'contiene la lista JSON de argumentos posicionales. "expected" contiene '
-                'el resultado en JSON. Para restar 8 y 3 usa {"args":"[8,3]","expected":"5"}. '
-                "Incluye el ejemplo solicitado. Si se compara con un umbral entero N, "
-                "elige las entradas en orden ascendente N-1, N, N+1. Comprueba que haya "
-                "una por debajo y otra por encima. Conserva el número de argumentos. "
-                "No incluyas nombres de variables, archivos ni comentarios como argumentos. "
-                "En reply explica en una frase qué comprobar. Si hay un ejemplo numérico, "
-                "debes incluirlo. Nunca solicites archivos. No has ejecutado pruebas."
+                "Design black-box tests using the given specification. It suffices "
+                'for examples. You never need source code. Return JSON with "cases" and "reply". '
+                'Propose three distinct cases. Each case has two strings. "args" '
+                'contains the JSON list of positional arguments. "expected" contains '
+                'the JSON result. To subtract 3 from 8 use {"args":"[8,3]","expected":"5"}. '
+                "Include the requested example. For an integer threshold N, "
+                "choose ascending inputs N-1, N, N+1. Include one below "
+                "and one above the threshold. Keep the argument count. "
+                "Never include variable names, files or comments as arguments. "
+                "Explain what to check in one sentence in reply. Include any numeric "
+                "example provided. Never ask for files. You have not run tests."
             ),
         },
         {
             "role": "user",
             "content": json.dumps(
-                {"archivo": name, "objetivo": goal}, ensure_ascii=False
+                {"file": name, "objective": goal}, ensure_ascii=False
             ),
         },
     ]
@@ -85,40 +85,40 @@ def suggested_cases(result, arity=None):
     """Render data only. Never evaluate suggestions or interpolate them into tests."""
     items = result.get("cases")
     if not isinstance(items, list) or len(items) > 3:
-        raise ValueError("Lista de ejemplos inválida.")
+        raise ValueError("Invalid example list.")
     note = reply_text(result)
     check_sensitive(note)
     rows = []
     seen = set()
     for item in items:
         if not isinstance(item, dict) or set(item) != {"args", "expected"}:
-            raise ValueError("Caso incompleto.")
+            raise ValueError("Incomplete case.")
         fields = []
         for key in ("args", "expected"):
             raw = item[key]
             if not isinstance(raw, str) or len(raw) > 300:
-                raise ValueError("Valor de ejemplo inválido.")
+                raise ValueError("Invalid example value.")
             value = json.loads(raw)
             text = json.dumps(
                 value, ensure_ascii=False, sort_keys=True, allow_nan=False
             )
             if not text.isprintable() or len(text) > 300:
-                raise ValueError("Valor de ejemplo inválido.")
+                raise ValueError("Invalid example value.")
             check_sensitive(raw, text, str(value))
             if key == "args":
                 if not isinstance(value, list) or (
                     arity is not None and len(value) != arity
                 ):
-                    raise ValueError("Argumentos incompatibles.")
+                    raise ValueError("Incompatible arguments.")
                 arity = len(value)
             fields.append(text)
         args, expected = fields
         if args in seen:
-            raise ValueError("Ejemplo repetido.")
+            raise ValueError("Duplicate example.")
         seen.add(args)
-        rows.append(f"Entrada · {args} → Esperado · {expected}")
+        rows.append(f"Input · {args} → Expected · {expected}")
     if not rows:
-        rows.append("Sin ejemplos concretos.")
+        rows.append("No concrete examples.")
     return "\n".join([*rows, note])
 
 
@@ -127,26 +127,26 @@ def tasks_for_team(arg):
         jobs = tasks(arg[4:].strip(), command="/team pair")
         if jobs and jobs[0][0] == jobs[1][0]:
             raise ValueError(
-                "Elige dos archivos distintos. Para dos zonas del mismo archivo usa /parallel."
+                "Choose two different files. Use /parallel for two sections of one file."
             )
         return jobs
     if arg:
         name, _, goal = arg.partition(" | ")
     else:
         print(
-            "  /team archivo | objetivo · /team pair para dos archivos · /team last recupera el informe"
+            "  /team file | goal · /team pair for two files · /team last to restore the report"
         )
-        name = input("  Archivo existente [Enter cancela] › ").strip()
+        name = input("  Existing file [Enter to cancel] › ").strip()
         if not name:
             return None
-        goal = input("  Objetivo y ejemplo esperado [Enter cancela] › ").strip()
+        goal = input("  Goal and expected example [Enter to cancel] › ").strip()
         if not goal:
             return None
     name, goal = name.strip(), goal.strip()
     if not safe_name(name) or PROTECTED.search(name):
-        raise ValueError("Elige un archivo editable de /files.")
+        raise ValueError("Choose an editable file from /files.")
     if not goal or not goal.isprintable() or len(goal) > 500:
-        raise ValueError("Usa /team archivo | objetivo de 1 a 500 caracteres.")
+        raise ValueError("Use /team file | goal with 1 to 500 characters.")
     check_sensitive(name, goal)
     return [(name, goal)]
 
@@ -158,15 +158,15 @@ def show_last(session):
             rules = Exclusions(session.root)
             paths = report.get("paths") or [report["path"]]
             if any(rules.blocked(path) for path in paths):
-                raise ValueError("El archivo del informe está excluido.")
-            print("  Informe histórico · no comprueba el estado actual")
+                raise ValueError("Report file excluded.")
+            print("  Historical report · current state unverified")
             for line in "\n".join(report["steps"]).splitlines():
                 print("  │", clean(line))
             print(
-                f"  {report['calls']}/{4 * len(paths)} consultas iniciadas · {report['elapsed']:.1f} s de consulta"
+                f"  {report['calls']}/{4 * len(paths)} queries started · {report['elapsed']:.1f} s query time"
             )
             return
-    print("  Sin informes de equipo en esta sesión.")
+    print("  No team reports in this session.")
 
 
 class Team:
@@ -177,7 +177,7 @@ class Team:
         self.model, self.mode = session.model, session.mode
         self.base = snapshot(session.root)
         if any(name not in self.base for name, _ in jobs):
-            raise ValueError("Archivo ausente, excluido o sensible. Revisa /files.")
+            raise ValueError("File missing, excluded or sensitive. Check /files.")
         self.edit_prompts = {
             name: messages(name, goal, self.base[name]) for name, goal in jobs
         }
@@ -194,15 +194,15 @@ class Team:
     def guard(self, *, project=False):
         s = self.session
         if self.model != s.model or self.mode != s.mode:
-            raise ValueError("Cambió el modelo o el modo autorizado.")
+            raise ValueError("Authorized model or mode changed.")
         with s.store.exclusive():
             s.store.check_revision()
             for name, _ in self.jobs:
                 validate(s.root, name, self.base[name])
             if s.pending() != self.pending(self.proposed):
-                raise ValueError("Las propuestas cambiaron durante la tarea.")
+                raise ValueError("Proposals changed during the task.")
             if project and snapshot(s.root) != self.base:
-                raise ValueError("El proyecto cambió. Revisa /diff y las pruebas.")
+                raise ValueError("Project changed. Check /diff and tests.")
 
     def record(self, summary, *, proposal=None, verified=None):
         # Update the same checkpoint. Free-form model output stays in metadata
@@ -214,7 +214,7 @@ class Team:
         files = {**self.base, **new}
         entry = {
             "role": "assistant",
-            "content": f"Equipo · {', '.join(paths)} · {summary.splitlines()[0]}",
+            "content": f"Team · {', '.join(paths)} · {summary.splitlines()[0]}",
             "team": {
                 "path": paths[
                     0
@@ -246,16 +246,16 @@ class Team:
         remaining = SECONDS - self.elapsed
         if remaining <= 0 or self.calls >= self.limit:
             raise DeadlineReached
-        print(f"  [{self.calls + 1}/{self.limit}] {label} · Ctrl+C cancela", flush=True)
+        print(f"  [{self.calls + 1}/{self.limit}] {label} · Ctrl+C cancels", flush=True)
         start = time.monotonic()
         try:
             with deadline(remaining):
                 self.guard()
                 budget = Budget.for_model(self.model)
                 if budget.cost(prompt) > budget.capacity:
-                    raise ValueError("La consulta excede el contexto del modelo local.")
+                    raise ValueError("Query exceeds local model context.")
                 if self.model.name not in models(self.model.provider):
-                    raise ValueError("Modelo local no disponible. Revisa /doctor.")
+                    raise ValueError("Local model unavailable. Check /doctor.")
                 self.guard()
                 self.calls += 1
                 result = ask(self.model, prompt, **options)
@@ -268,14 +268,14 @@ class Team:
         for name, goal in self.jobs:
             prompt = messages_for("plan", name, self.base[name], goal)
             result = self.query(
-                f"Arquitectura · {name}",
+                f"Architecture · {name}",
                 prompt,
                 review_only=True,
                 output_limit=OUTPUT_LIMIT,
             )
             plan = reply_text(result)
             check_sensitive(plan)
-            self.record(f"Plan sugerido · {name}\n" + plan)
+            self.record(f"Suggested plan · {name}\n" + plan)
 
         # Only persist the complete set. A failure on the second edit must
         # never leave the first one available to /apply.
@@ -283,18 +283,18 @@ class Team:
         edits = []
         for name, _ in self.jobs:
             result = self.query(
-                f"Implementación · {name}",
+                f"Implementation · {name}",
                 self.edit_prompts[name],
                 edit_path=name,
                 output_limit=1200,
             )
             new = replacement(name, self.base[name], result, changes).proposed
             if len(new.encode()) > MAX_BYTES:
-                raise ValueError("La propuesta excede el límite de revisión.")
+                raise ValueError("Proposal exceeds review limit.")
             updates[name] = new
             edits.extend(result["edits"])
         changes(self.base, edits)
-        self.record("Propuesta guardada · sin integrar", proposal=updates)
+        self.record("Proposal saved · unapplied", proposal=updates)
         self.session.preview()
 
         for name, goal in self.jobs:
@@ -302,7 +302,7 @@ class Team:
 
     def review(self, name, goal):
         result = self.query(
-            f"Diseño de pruebas · {name}",
+            f"Test design · {name}",
             test_prompt(name, goal),
             design_cases=True,
             review_only=True,
@@ -312,12 +312,11 @@ class Team:
         try:
             cases = suggested_cases(result, arity)
         except (ValueError, RecursionError):
-            cases = "Casos omitidos · respuesta inválida, repetida o sensible."
+            cases = "Cases omitted · invalid, duplicate or sensitive response."
             if arity is not None:
-                cases += f" Argumentos posicionales esperados · {arity}."
+                cases += f" Expected positional arguments · {arity}."
         self.record(
-            f"Casos sugeridos solo a partir del objetivo · {name} · sin ejecutar\n"
-            + cases
+            f"Suggested cases based only on the goal · {name} · unexecuted\n" + cases
         )
 
         prompt, evidence = review_messages(
@@ -325,10 +324,10 @@ class Team:
         )
         if arity is not None:
             prompt[0]["content"] += (
-                f" En example usa un arreglo JSON de {arity} argumentos posicionales."
+                f" Use a JSON array in example with {arity} positional arguments."
             )
         result = self.query(
-            f"Revisión · {name}",
+            f"Review · {name}",
             prompt,
             review_only=True,
             review_lines=tuple(evidence),
@@ -339,42 +338,36 @@ class Team:
             if arity is not None:
                 example = json.loads(result["example"])
                 if not isinstance(example, list) or len(example) != arity:
-                    raise ValueError("Ejemplo incompatible.")
+                    raise ValueError("Incompatible example.")
         except (ValueError, RecursionError):
-            self.record(f"Revisión incompleta · respuesta inválida o sensible · {name}")
+            self.record(f"Incomplete review · invalid or sensitive response · {name}")
         else:
-            self.record(f"Opinión del revisor · {name}\n" + opinion)
+            self.record(f"Reviewer feedback · {name}\n" + opinion)
 
     def verify(self, confirm):
         runners = suites(self.base)
         if not runners:
-            self.record("Sin pruebas compatibles · cambio sin verificar")
+            self.record("No supported tests · change unverified")
             return
         names = describe_suites(self.base)
-        print(
-            "  Solo se ejecutan las pruebas del proyecto. Revisa el código antes de aceptar."
-        )
-        if not confirm(
-            f"¿Ejecutar {names} en dos copias restringidas, antes y después?"
-        ):
-            self.record("Pruebas rechazadas · cambio sin verificar")
+        print("  Only project tests will run. Review code before accepting.")
+        if not confirm(f"Run {names} in two restricted copies, before and after?"):
+            self.record("Tests declined · change unverified")
             return
         for label, files in (
-            ("Antes", self.base),
-            ("Propuesta", {**self.base, **self.proposed}),
+            ("Before", self.base),
+            ("Proposal", {**self.base, **self.proposed}),
         ):
             self.guard(project=True)
             print(f"  {label} · {names}", flush=True)
             passed, _ = test(files, self.session.root)
             self.guard(project=True)
-            outcome = "superadas" if passed else "fallo o ejecución incompleta"
+            outcome = "passed" if passed else "failed or incomplete"
             self.record(
                 f"{label} · {outcome} · {names}",
-                verified=passed if label == "Propuesta" else None,
+                verified=passed if label == "Proposal" else None,
             )
-        print(
-            "  Cobertura limitada a las pruebas existentes. Revisa los casos sugeridos."
-        )
+        print("  Coverage limited to existing tests. Review suggested cases.")
 
 
 CHECK_VERSION = "v2:"
@@ -409,76 +402,76 @@ def latest_check(history):
 def apply_question(session, name):
     check = latest_check(session.history)
     if check is None:
-        return "¿Aplicar al original?"
+        return "Apply to original?"
     passed, tested = check
     warnings = []
     if name and len(session.pending()) > 1:
         warnings.append(
-            "Integración parcial. Las pruebas del conjunto no cubren este cambio por separado."
+            "Partial application. Combined tests do not cover this change independently."
         )
     if passed is False:
-        warnings.append("Pruebas fallidas o incompletas.")
+        warnings.append("Tests failed or incomplete.")
     elif not passed or not tested or not tested.startswith(CHECK_VERSION):
-        warnings.append("Propuesta sin verificar.")
+        warnings.append("Unverified proposal.")
     elif not warnings:
         current = snapshot(session.root)
         for path, (_, new) in session.review(name).items():
             current[path] = new
         if fingerprint(current) != tested:
-            warnings.append("El proyecto cambió desde las pruebas. Repite /test.")
+            warnings.append("Project changed since testing. Run /test again.")
     if warnings:
-        return " ".join(warnings) + " ¿Aplicar al original de todos modos?"
-    return "¿Aplicar al original?"
+        return " ".join(warnings) + " Apply to original anyway?"
+    return "Apply to original?"
 
 
 def team_command(session, arg, confirm, changes):
     if arg == "last":
         show_last(session)
         return
-    if session.mode not in ("aislado", "directo") or session.pending():
-        raise ValueError("Elige un modo de edición sin propuestas pendientes.")
+    if session.mode not in ("isolated", "direct") or session.pending():
+        raise ValueError("Choose an editing mode with no pending proposals.")
     model = session.model
     if model.provider not in LOCAL or not usable_model(model.name):
-        raise ValueError("El equipo requiere un modelo local. Usa /setup.")
+        raise ValueError("Team requires a local model. Use /setup.")
     check_sensitive(model.name)
     jobs = tasks_for_team(arg)
     if not jobs:
         return
     team = Team(session, jobs)
     team.guard()
-    print("  Equipo local ·", team.steps[0])
+    print("  Local team ·", team.steps[0])
     for line in team.steps[1:]:
         print("  ·", line)
-    print("  Plan → edición → diseño de pruebas → revisión → pruebas opcionales")
+    print("  Plan → edit → test design → review → optional tests")
     print(
-        f"  {team.limit} consultas independientes · {SECONDS} s compartidos · sin historial ni herramientas"
+        f"  {team.limit} independent queries · {SECONDS} s shared · no history or tools"
     )
     print(
-        "  Cada consulta recibe solo su objetivo y su ruta, con original o fragmentos según el rol."
+        "  Each query receives only its goal and path, with original or excerpts by role."
     )
     if len(jobs) == 2:
-        print("  Dos archivos · propuesta conjunta · pruebas sobre el conjunto")
-    print("  Una propuesta aislada · /apply requiere confirmación incluso en Local")
-    print("  /team last conserva el informe en el historial local.")
-    if not confirm("¿Autorizar estas consultas al modelo local?"):
-        print("  Cancelado antes del envío.")
+        print("  Two files · joint proposal · combined tests")
+    print("  One isolated proposal · /apply requires confirmation even in Local mode")
+    print("  /team last keeps the report in local history.")
+    if not confirm("Authorize these local model queries?"):
+        print("  Cancelled before sending.")
         return
-    team.record("Consultas locales autorizadas")
+    team.record("Authorized local queries")
     try:
         team.analyze(changes)
         team.verify(confirm)
     except (KeyboardInterrupt, DeadlineReached, OSError, ValueError) as exc:
-        status = "Interrumpido"
+        status = "Interrupted"
         if isinstance(exc, KeyboardInterrupt):
-            status = "Cancelado"
+            status = "Cancelled"
         elif isinstance(exc, DeadlineReached):
-            status = "Tiempo agotado"
+            status = "Timed out"
         if isinstance(exc, (OSError, ValueError)):
             print("  ×", redact(clean(exc))[:300])
-        team.record(f"{status} · verificación incompleta")
+        team.record(f"{status} · incomplete verification")
     finally:
         print(
-            f"  {team.calls}/{team.limit} consultas iniciadas · {team.elapsed:.1f} s de consulta · /team last"
+            f"  {team.calls}/{team.limit} queries started · {team.elapsed:.1f} s query time · /team last"
         )
         if session.pending():
-            print("  Sin integrar · /diff · /test · /apply · /discard")
+            print("  Unapplied · /diff · /test · /apply · /discard")

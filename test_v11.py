@@ -44,11 +44,11 @@ class Workflows(unittest.TestCase):
     def test_denied_returns_to_isolation(self):
         with patch("builtins.input", side_effect=["x", "2", "n", "2", "s", ""]):
             self.s.command("/permissions")
-            self.assertEqual(self.s.mode, "aislado")
+            self.assertEqual(self.s.mode, "isolated")
             self.s.command("/workspace")
-            self.assertEqual(self.s.mode, "directo")
+            self.assertEqual(self.s.mode, "direct")
             self.s.command("/workspace")
-            self.assertEqual(self.s.mode, "aislado")
+            self.assertEqual(self.s.mode, "isolated")
 
     def test_slash(self):
         with redirect_stdout(io.StringIO()) as output:
@@ -130,7 +130,7 @@ class Workflows(unittest.TestCase):
             "continuum.propose",
             side_effect=[{"reply": "p", "edits": [page]}, {"edits": [create()]}],
         ):
-            self.s.mode = "directo"
+            self.s.mode = "direct"
             with (
                 patch("continuum.web_ready", return_value=True),
                 patch("builtins.input", return_value="s"),
@@ -141,7 +141,7 @@ class Workflows(unittest.TestCase):
 
     def test_malformed_followup_writes_nothing(self):
         page = create("app/index.html", '<link rel="stylesheet" href="a.css">')
-        self.s.mode = "directo"
+        self.s.mode = "direct"
         with (
             patch(
                 "continuum.propose",
@@ -174,10 +174,10 @@ class Workflows(unittest.TestCase):
 
     def test_persistent_auto_summary(self):
         with patch.object(Budget, "for_model", return_value=Budget()):
-            self.s.log("user", "No tocar las pruebas")
+            self.s.log("user", "No tocar las tests")
             for i in range(55):
                 self.s.log("assistant", "datos " * 40 + str(i))
-            self.s.log("assistant", "FALLO · ejemplo")
+            self.s.log("assistant", "FAILED · ejemplo")
             self.s.save()
             self.assertLess(self.s.context_status(), 100)
             again = self.session()
@@ -185,7 +185,7 @@ class Workflows(unittest.TestCase):
             self.assertEqual(len(again.history), 58)
             self.assertEqual(len(active(again.history)), 1)
             self.assertIn("No tocar", active(again.history)[0]["content"])
-            self.assertIn("FALLO", active(again.history)[0]["content"])
+            self.assertIn("FAILED", active(again.history)[0]["content"])
             self.assertEqual(again.history[0], self.s.history[0])
 
 
@@ -231,7 +231,7 @@ class Retry(unittest.TestCase):
                 "ask",
                 side_effect=[
                     {"reply": "Crearé", "edits": []},
-                    {"reply": "Propuesta", "edits": [create()]},
+                    {"reply": "Proposal", "edits": [create()]},
                 ],
             ) as ask,
         ):
@@ -244,10 +244,10 @@ class Retry(unittest.TestCase):
 
     def test_no_forced_writes(self):
         for prompt in [
-            "Haz un resumen de mi archivo",
+            "Haz un summary de mi archivo",
             "Crea un plan para un juego",
             "Solo analiza y da un plan sin editar. Crea una web",
-            "Crea una web sin escribir archivos",
+            "Crea una web sin escribir files",
             "Hola",
         ]:
             with (
@@ -268,7 +268,7 @@ class Retry(unittest.TestCase):
                 "ask",
                 side_effect=[
                     {"reply": "Crearé", "edits": []},
-                    {"reply": "Propuesta", "edits": [{**create(), "before": "x"}]},
+                    {"reply": "Proposal", "edits": [{**create(), "before": "x"}]},
                 ],
             ),
             self.assertRaises(ValueError),

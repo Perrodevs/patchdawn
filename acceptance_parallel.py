@@ -45,86 +45,86 @@ def trial(folder, binary):
             c.sendline(answer)
 
         try:
-            reply("Proyecto › ", "2")
+            reply("Project › ", "2")
             c.expect_exact(DEFAULT)
-            c.expect_exact("Modo › ")
+            c.expect_exact("Mode › ")
             choose_edit_mode(c)
             if phase == "prepare":
                 reply("❯ ", command + improve)
-                reply("[s/N] ", "n")
-                c.expect_exact("Cancelado antes")
+                reply("[y/N] ", "n")
+                c.expect_exact("Cancelled before")
                 reply("❯ ", command + improve)
-                reply("[s/N] ", "s")
-                c.expect_exact("A y B en curso")
+                reply("[y/N] ", "s")
+                c.expect_exact("A and B running")
                 time.sleep(0.35)  # Interrupt during inference, after worker startup.
                 c.sendcontrol("c")
-                c.expect_exact("Cancelado")
+                c.expect_exact("Cancelled")
                 reply("❯ ", "/diff")
-                c.expect_exact("Sin propuestas pendientes")
+                c.expect_exact("No pending proposals")
                 reply("❯ ", command + subtract)
-                reply("[s/N] ", "s")
-                assert (
-                    c.expect_exact(["Conflicto en tienda.py · línea 5", "❯ "]) == 0
-                ), c.before
+                reply("[y/N] ", "s")
+                assert c.expect_exact(["Conflict in tienda.py · line 5", "❯ "]) == 0, (
+                    c.before
+                )
                 assert (
                     "return precio * cantidad" in c.before
                     and "return precio - cantidad" in c.before
                 )
                 reply("❯ ", "/diff")
-                c.expect_exact("Sin propuestas pendientes")
+                c.expect_exact("No pending proposals")
                 assert path.read_bytes() == original
                 reply("❯ ", command + improve)
-                reply("[s/N] ", "s")
-                assert c.expect_exact(["Vista previa conjunta", "❯ "]) == 0, c.before
-                c.expect_exact("Original intacto")
+                reply("[y/N] ", "s")
+                assert c.expect_exact(["Combined preview", "❯ "]) == 0, c.before
+                c.expect_exact("Original unchanged")
                 assert (
                     "Precio y cantidad deben ser no negativos" in c.before
                     and "return precio * cantidad" in c.before
                 )
                 reply("❯ ", "/test")
-                reply("[s/N] ", "s")
-                c.expect_exact("Pruebas superadas")
+                reply("[y/N] ", "s")
+                c.expect_exact("Tests passed")
             else:
                 reply("❯ ", "/resume")
-                c.expect_exact("Propuestas recuperadas")
+                c.expect_exact("Proposals restored")
                 reply("❯ ", "/apply")
-                reply("[s/N] ", "n")
+                reply("[y/N] ", "n")
                 c.expect_exact("❯ ")
                 assert path.read_bytes() == original
                 c.sendline("/apply")
-                reply("[s/N] ", "s")
-                c.expect_exact("Aplicado")
+                reply("[y/N] ", "s")
+                c.expect_exact("Applied")
                 assert "return precio * cantidad" in path.read_text()
                 assert "Precio y cantidad deben ser no negativos" in path.read_text()
                 reply("❯ ", "/test")
-                reply("[s/N] ", "s")
-                c.expect_exact("Pruebas superadas")
+                reply("[y/N] ", "s")
+                c.expect_exact("Tests passed")
                 reply("❯ ", "/undo tienda.py")
-                reply("[s/N] ", "s")
-                c.expect_exact("Deshecho")
+                reply("[y/N] ", "s")
+                c.expect_exact("Undone")
                 # A second fixture with two independent targets and guided input.
                 pair = [project / "uno.py", project / "dos.py"]
                 for item, value in zip(pair, ("uno", "dos")):
                     item.write_text(f"{value} = 0\n")
                 reply("❯ ", "/parallel")
                 for label, item, value in zip("AB", pair, (1, 2)):
-                    reply(f"Archivo {label} › ", item.name)
+                    reply(f"File {label} › ", item.name)
                     reply(
-                        f"Objetivo {label} › ",
+                        f"Goal {label} › ",
                         f"Cambia el valor de {item.stem} de 0 a {value}.",
                     )
-                reply("[s/N] ", "s")
-                assert c.expect_exact(["Vista previa conjunta", "❯ "]) == 0, c.before
+                reply("[y/N] ", "s")
+                assert c.expect_exact(["Combined preview", "❯ "]) == 0, c.before
                 reply("❯ ", "/apply")
-                reply("[s/N] ", "s")
+                reply("[y/N] ", "s")
                 c.expect_exact("❯ ")
                 for item, value in zip(pair, (1, 2)):
-                    assert "Aplicado " + item.name in c.before
+                    assert "Applied " + item.name in c.before
                     assert item.read_text().strip() == f"{item.stem} = {value}"
                 for item in pair:
                     c.sendline("/undo " + item.name)
-                    reply("[s/N] ", "s")
-                    c.expect_exact("Deshecho")
+                    reply("[y/N] ", "s")
+                    c.expect_exact("Undone")
                     if item == pair[0]:
                         c.expect_exact("❯ ")
                     assert item.read_text() == f"{item.stem} = 0\n"
@@ -141,4 +141,4 @@ if __name__ == "__main__":
         binary = folder / "bin/continuum"
         install(binary)
         trial(folder, binary)
-    print("OK · cancelación, conflicto, combinación, reanudación y deshacer")
+    print("OK · cancel, conflict, merge, resume and undo")

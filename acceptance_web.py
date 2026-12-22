@@ -21,16 +21,16 @@ def trial(project, mode):
     def confirm(question):
         answers.append(question)
         print(question, flush=True)
-        return "s" if "Ejecutar" in question or "Revertir" in question else "n"
+        return "s" if "Run" in question or "Revertir" in question else "n"
 
     try:
         with patch("builtins.input", side_effect=confirm):
             session.command(
-                "Crea una web con tres archivos separados index.html, style.css y app.js en la raíz. Un botón incrementa un contador visible desde 0. Usa solo rutas relativas y JavaScript local."
+                "Create a website with three separate files index.html, style.css and app.js in the root. A button increments a visible counter from 0. Use only relative paths and local JavaScript."
             )
             assert any("navegador local" in q for q in answers)
             assert [i["test_result"] for i in session.history if "test_result" in i][-1]
-            if mode == "aislado":
+            if mode == "isolated":
                 assert not list(project.iterdir()) and len(session.pending()) == 3
                 with patch("builtins.input", return_value="s"):
                     session.command("/apply")
@@ -52,5 +52,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=Path(sys.argv[1]).resolve()) as folder:
         os.environ["CONTINUUM_HOME"] = folder + "/state"
         configure(os.environ)
-        for mode in ("aislado", "directo"):
+        for mode in ("isolated", "direct"):
             trial(Path(folder) / mode, mode)
