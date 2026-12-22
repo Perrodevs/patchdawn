@@ -200,6 +200,7 @@ def run(folder, binary, case, mode):
                 assert "48 files test*.py" in out, out
             assert "Before · failed" in out and "Proposal · passed" in out, out
             examples = [part.splitlines()[0] for part in out.split("│ Example · ")[1:]]
+            assert examples, "Reviewer returned no usable example.\n" + out
             example = examples[0]
             if name == "config.py":
                 assert "[1]" in example and "json_module" not in example, example
@@ -228,6 +229,7 @@ def run(folder, binary, case, mode):
                 step("/apply", ("original", "n"))
                 unchanged()
             c.sendline("/exit")
+            c.expect_exact("    /resume ")
             c.expect(pexpect.EOF)
             c.close()
             c = launch()

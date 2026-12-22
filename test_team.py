@@ -539,6 +539,7 @@ class TeamTests(unittest.TestCase):
         restored = self.open_session()
         restored.command("/resume")
         self.assertEqual(restored.pending().keys(), {PATH, "envio.py"})
+        self.assertEqual(restored.history, self.s.history)
         self.input.return_value = "n"
         restored.command("/apply")
         self.assertIn("Unverified", self.input.call_args.args[0])

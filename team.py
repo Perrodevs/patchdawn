@@ -223,7 +223,7 @@ class Team:
             "content": f"Team · {', '.join(paths)} · {summary.splitlines()[0]}",
             "task_id": s.task_id,
             "team": {
-                "jobs": self.jobs,
+                "jobs": [list(job) for job in self.jobs],
                 "source": self.source,
                 "done": self.done,
                 "drafts": dict(self.drafts) if not new else {},
@@ -365,6 +365,10 @@ class Team:
             prompt[0]["content"] += (
                 ' For one input such as 7 write "[7]" in example. Use the input from the goal.'
             )
+        prompt[-1]["content"] += (
+            "\nDry-run the example in the goal. Fill example with a JSON input array "
+            "and result with the actual predicted output. Keep both fields free of source code."
+        )
         result = self.query(
             f"Review · {name}",
             prompt,
