@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.7 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.8 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-  ∞  Continuum Code  (2.0.0-rc.7)
+  ∞  Continuum Code  (2.0.0-rc.8)
      ~/tienda
      qwen/qwen3.5-9b
   Permisos · aislado
@@ -73,9 +73,9 @@ python3.14 -m venv "$HOME/.local/share/continuum-code/browser-venv"
 ```
 
 1. Abre la carpeta de una página estática de confianza. Comprueba que se detecten Chrome y el entorno con `/doctor`.
-2. Escribe `/web index.html` y revisa las pruebas detectadas. Con permiso se ejecutan hasta tres rondas, con una ventana de autorización de cinco minutos para iniciarlas. También se ejecutan las suites detectadas en la carpeta. Si cambian los scripts de pruebas o el modelo, vuelve a autorizar.
-3. El navegador usa un perfil temporal y carga HTML, CSS, JS y JSON de la copia. Comprueba recursos, errores de ejecución, Tab y el primer botón visible o clic y espacio en un canvas. Solo ciertos juegos con estado compatible tienen comprobaciones específicas de colisión, puntuación y reinicio. Un clic correcto por sí solo deja la jugabilidad pendiente. Una aplicación con backend, recursos remotos, imágenes externas o varias páginas puede necesitar pruebas adicionales.
-4. Si hay visión local compatible se contrasta una captura con el contenido y la posición de controles. La valoración puede equivocarse. Si falta visión, las pruebas funcionales continúan. Ante un fallo web en un proyecto sin propuestas pendientes y con modelo local, Continuum intenta corregir la copia y repetir la prueba. En Plan solo verifica. Sin Chrome o si la prueba queda incompleta, revisa los requisitos y vuelve a intentar.
+2. Escribe `/web index.html` y revisa las pruebas detectadas. Con permiso se ejecutan hasta tres rondas, con una ventana de autorización de cinco minutos para iniciarlas. En una subcarpeta nueva que solo contiene la página propuesta y sus scripts y estilos, si las únicas pruebas del proyecto son de Python, el aviso indica que se comprobará solo el sitio. Usa `/test` para incluir las pruebas de Python. En los demás casos se ejecutan también las suites detectadas. Si cambian los scripts de pruebas o el modelo, vuelve a autorizar.
+3. El navegador usa un perfil temporal y carga HTML, CSS, JS y JSON de la copia. Comprueba recursos, errores de ejecución, Tab y el primer botón visible o clic y espacio en un canvas. En juegos con estado compatible hay pruebas específicas de obstáculos y puntuación o de espera inicial, movimiento con flecha derecha y reinicio con R. Un clic correcto por sí solo deja la jugabilidad pendiente. Una aplicación con backend, recursos remotos, imágenes externas o varias páginas puede necesitar pruebas adicionales.
+4. Si hay visión local compatible se contrasta una captura con el contenido y la posición de controles. La valoración puede equivocarse. Si falta visión, las pruebas funcionales continúan. Con un modelo local, si autorizas la reparación, Continuum intenta corregir la copia y repetir la prueba. Si ya hay una propuesta, todas sus rutas deben pertenecer a la página y solo se pueden corregir esas rutas pendientes. Para recuperar una creación fallida usa `/resume` con el número de sesión y luego `/web ruta/index.html`. Tras una reparación exitosa de la propuesta recuperada se pide confirmación antes de integrar. Puedes rechazarla y revisar `/diff`. En Plan solo verifica. Sin Chrome o si la prueba queda incompleta, revisa los requisitos y vuelve a intentar.
 5. En Aislado, revisa la propuesta y decide si aplicarla. Ya en disco puedes usar `/finder index.html` para mostrar el archivo sin ejecutarlo.
 
 ## Comandos

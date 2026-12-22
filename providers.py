@@ -565,6 +565,7 @@ def propose(model, files, history, task, error=""):
             local
             and not result.get("read")
             and not result.get("edits")
+            and not error
             and CREATE_REQUEST.match(task)
             and re.search(
                 r"\b(?:archivos?|files?|página|pagina|web|sitio|juego|app|aplicación|script|proyecto|html|css|javascript|game|website)\b|\w+\.(?:py|js|md|txt|ts|json)\b",

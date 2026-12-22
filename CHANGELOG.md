@@ -1,5 +1,11 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.8 · 21 de diciembre de 2026
+
+- Una verificación web fallida pasa a corregir los archivos de la copia. El reintento de creación se reserva para la solicitud inicial. Se puede retomar una propuesta con `/resume` y autorizar su reparación con `/web ruta/index.html`.
+- Ante un error de sintaxis, se reconoce un cierre de respuesta sobrante al final de un único script nuevo. En juegos de cuadrícula compatibles se comprueban reposo, flecha y reinicio. Las correcciones se vuelven a probar dentro de las tres rondas autorizadas.
+- Si la propuesta completa es un sitio estático en una carpeta nueva y solo hay pruebas de Python en el resto del proyecto, se ofrece verificar el sitio por separado. `/test` conserva el recorrido completo.
+
 ## 2.0.0-rc.7 · 21 de diciembre de 2026
 
 - Consola interactiva con infinito morado, entrada inferior, menú filtrable, indicador de actividad y cancelación con Esc. Al cerrar se muestra cómo recuperar la sesión y el uso de tokens disponible.

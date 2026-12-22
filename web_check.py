@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import signal
 import subprocess
 import tempfile
@@ -190,6 +191,35 @@ PROBE = """() => {
 }"""
 
 
+# Only drive this keyboard contract when the initial state matches it.
+GRID_PROBE = """() => {
+ if(typeof snake==='undefined'||!Array.isArray(snake)||snake.length!==1||
+    typeof velocity!=='object'||!velocity||velocity.x!==0||velocity.y!==0||
+    typeof isGameOver!=='boolean'||typeof gameInterval!=='number'||
+    typeof resetGame!=='function'||typeof update!=='function'||
+    typeof draw!=='function'||typeof control!=='function'||
+    typeof gridSize!=='number'||typeof tileCount!=='number'||
+    typeof ctx==='undefined'||!ctx.getImageData) return null;
+ const errors=[], {x,y}=snake[0];
+ if(!Number.isInteger(x)||!Number.isInteger(y)||x+1>=tileCount) return null;
+ const press=key=>document.dispatchEvent(new KeyboardEvent('keydown',{key,code:key}));
+ const idle=()=> {
+   clearInterval(gameInterval);
+   update();
+   if(isGameOver) errors.push('choque en reposo');
+   if(snake[0].x!==x||snake[0].y!==y) errors.push('posición inicial incorrecta');
+   if(!ctx.getImageData(x*gridSize+1,y*gridSize+1,1,1).data[3])
+      errors.push('tablero vacío en reposo');
+ };
+ idle();
+ press('ArrowRight'); update();
+ if(isGameOver||snake[0].x!==x+1||snake[0].y!==y) errors.push('flecha sin respuesta');
+ press('r'); idle();
+ if(velocity.x!==0||velocity.y!==0||snake.length!==1) errors.push('reinicio incompleto');
+ return [...new Set(errors)];
+}"""
+
+
 def worker():
     import base64
     import sys
@@ -279,7 +309,13 @@ def worker():
                         error(issue)
                     steps.append("3 alturas, choques, puntuación y reinicio")
                 else:
-                    steps.append("jugabilidad sin verificar")
+                    grid = tab.evaluate(GRID_PROBE)
+                    if grid is None:
+                        steps.append("jugabilidad sin verificar")
+                    else:
+                        for issue in grid:
+                            error(issue)
+                        steps.append("reposo, flecha y reinicio")
             else:
                 tab.keyboard.press("Tab")
                 steps.append("teclado")
@@ -326,10 +362,35 @@ def worker():
     )
 
 
+def wrapper_repair(files, base, report):
+    """Remove a leaked edits envelope only on a unique, newly staged script."""
+    if "Invalid or unexpected token" not in report:
+        return None
+    candidates = []
+    for path, source in files.items():
+        if path in base or not path.lower().endswith((".js", ".mjs")):
+            continue
+        tail = re.search(r"""(?<=;)["']\}\]\}\x60{3}\{\s*\Z""", source)
+        if tail:
+            candidates.append(
+                {"file": path, "before": ";" + tail.group(), "after": ";"}
+            )
+    if len(candidates) == 1:
+        return {
+            "reply": "Retiré el cierre de respuesta sobrante en la copia. Voy a comprobarla.",
+            "edits": candidates,
+        }
+    return None
+
+
 def repair_context(files, paths, report):
     # Include relevant lines beyond the normal prefix excerpt without executing project code.
     if "paso bloqueado" not in report and "marcador cambia" not in report:
-        return ""
+        return "".join(
+            "\nFinal de " + path + "\n" + files[path][-500:]
+            for path in sorted(paths)
+            if path.lower().endswith((".js", ".mjs"))
+        )[:1300]
     fragments = []
     for path in sorted(paths):
         for line in files.get(path, "").splitlines():
@@ -353,10 +414,31 @@ def repair_context(files, paths, report):
 
 def bounded_repair(model, files, paths, report):
     """For a recognized canvas regression, constrain the model to one line per symptom."""
-    import re
-
     from providers import ask
 
+    # Keep the rest of the function intact. Asking for an entire function
+    # header here can produce a closing brace before the existing body.
+    if "choque en reposo" in report:
+        matches = []
+        for path in sorted(paths):
+            if not path.endswith((".js", ".mjs")):
+                continue
+            for match in re.finditer(
+                r"(?m)^function update\(\) \{\r?\n([ \t]+)"
+                r"const head = \{ x: snake\[0\]\.x \+ velocity\.x, y: snake\[0\]\.y \+ velocity\.y \};",
+                files[path],
+            ):
+                before = match.group()
+                guard = "if (velocity.x === 0 && velocity.y === 0) { draw(); return; }"
+                after = before.replace(
+                    "const head", guard + "\n" + match[1] + "const head"
+                )
+                matches.append({"file": path, "before": before, "after": after})
+        if len(matches) == 1:
+            return {
+                "reply": "Evité el choque antes de la primera flecha en la copia.",
+                "edits": matches,
+            }
     selectors = [
         (
             "paso bloqueado",
@@ -406,6 +488,6 @@ def bounded_repair(model, files, paths, report):
         if after != before:
             edits.append({"file": path, "before": before, "after": after})
     return {
-        "reply": "Revisión de dibujo, colisiones y marcador en la copia.",
+        "reply": "Revisión de la lógica del juego en la copia.",
         "edits": edits,
     }
