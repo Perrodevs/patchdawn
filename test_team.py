@@ -20,7 +20,7 @@ OLD = "def total(x, y):\n    return x + y\n"
 NEW = OLD.replace("+", "*")
 EDIT = {"edits": [{"file": PATH, "before": "x + y", "after": "x * y"}]}
 PLAN = {"reply": "PLAN_PRIVADO"}
-CASES = {"reply": "CASOS_PRIVADOS"}
+CASES = {"reply": "CASOS_PRIVADOS", "cases": [{"args": "[8, 3]", "expected": "24"}]}
 OPINION = {
     "line": "2",
     "example": "x=8, y=3",
@@ -613,3 +613,78 @@ class TeamTests(unittest.TestCase):
         run.assert_not_called()
         self.assertEqual(self.other.read_text(), "# avance manual")
         self.assertEqual(self.s.pending().keys(), {PATH, "envio.py"})
+
+    def test_legacy_check_does_not_cover_nested_tests(self):
+        self.cmd(CMD)
+        report = self.s.history[-1]["team"]
+        report["snapshot"] = report["snapshot"].split(":")[-1]
+        self.input.return_value = "n"
+        self.cmd("/apply")
+        self.assertIn("sin verificar", self.input.call_args.args[0])
+
+    def test_cases_are_preview_only_and_persist_without_replay(self):
+        self.cmd(CMD)
+        self.assertTrue(self.ask.call_args_list[2].kwargs["design_cases"])
+        self.assertIn("Entrada · [8, 3] → Esperado · 24", self.out.getvalue())
+        self.assertNotIn("CASOS_PRIVADOS", str(self.test.call_args_list))
+        restored = self.open_session()
+        restored.command("/resume")
+        self.out.seek(0)
+        self.out.truncate()
+        restored.command("/team last")
+        self.assertIn("Entrada · [8, 3] → Esperado · 24", self.out.getvalue())
+        self.assertEqual(self.ask.call_count, 4)
+        self.assertEqual(self.test.call_count, 2)
+
+    def test_bad_examples_omitted_without_blocking_review(self):
+        invalid = dict(CASES, cases=[{"args": "[2]", "expected": "not json"}])
+        self.ask.side_effect = [PLAN, EDIT, invalid, OPINION]
+        self.input.side_effect = ["s", "n"]
+        self.cmd(CMD)
+        self.assertNotIn("not json", str(self.s.history))
+        self.assertIn("Casos omitidos", self.out.getvalue())
+        self.assertIn("OPINION_PRIVADA", self.out.getvalue())
+        self.test.assert_not_called()
+
+    def test_reject_ambiguous_or_sensitive_cases(self):
+        from team import suggested_cases
+
+        first = CASES["cases"][0]
+        for items in (
+            [first, dict(first, args="[8,3]")],
+            [first, dict(first, args="[8]")],
+            [dict(first, expected="1e999")],
+            [dict(first, args="42")],
+            [dict(first, args='["token=ficticio"]')],
+            [dict(first, args='["\\ud800"]')],
+            [dict(first, expected="2 * 4")],
+            [dict(first, read="a.py")],
+            [first] * 4,
+            None,
+        ):
+            with self.subTest(items=items), self.assertRaises(ValueError):
+                suggested_cases(dict(CASES, cases=items))
+
+    def test_local_design_transport_ignores_edits(self):
+        import json
+
+        from providers import ask
+
+        payload = json.dumps({**CASES, "edits": EDIT["edits"]})
+        with patch(
+            "providers.request",
+            return_value={"choices": [{"message": {"content": payload}}]},
+        ) as request:
+            with self.assertRaises(ValueError):
+                ask(
+                    Model("OpenAI", "external"), [], review_only=True, design_cases=True
+                )
+            request.assert_not_called()
+            self.assertEqual(
+                ask(Model(), [], review_only=True, design_cases=True), CASES
+            )
+            schema = request.call_args.args[2]["response_format"]["json_schema"][
+                "schema"
+            ]
+            self.assertEqual(set(schema["properties"]), {"cases", "reply"})
+            self.assertEqual(schema["properties"]["cases"]["maxItems"], 3)

@@ -1,11 +1,11 @@
 # Continuum Code
 
-**2.0.0-rc.4 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.0.0-rc.5 · Candidata de prueba · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Un agente de programación para Terminal. Puedes pedirle que corrija un error o cree archivos, revisar el cambio línea por línea y ejecutar las pruebas en una copia temporal antes de aplicar la propuesta. Funciona con modelos locales de LM Studio y Ollama. Los proveedores externos son opcionales.
 
 ```text
-∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.4
+∞  Continuum Code ────────────────────────────── LM Studio · 2.0.0-rc.5
   Proyecto   tienda
   Modelo     qwen/qwen3.5-9b
 
@@ -90,6 +90,12 @@ Si se cierra Terminal durante `/apply`, vuelve a abrir el mismo proyecto. Contin
 
 La recuperación conserva las propuestas guardadas y el historial local. Una consulta interrumpida antes de generar una propuesta debe solicitarse de nuevo. Los informes de `/agents` duran solo durante la sesión abierta.
 
+## Comprobar pruebas en subcarpetas
+
+Antes de autorizar la ejecución, revisa cuántos archivos `test*.py` detectó Continuum en la copia. El número de archivos puede ser distinto al de pruebas. `/test` y `/team` buscan casos de `unittest` también en carpetas sin `__init__.py`. Si reanudas una propuesta de equipo de rc.4 o anterior, usa `/test` antes de integrarla.
+
+Si aparece «Descubrimiento incompleto», revisa las rutas indicadas. Evita nombres de módulo repetidos entre carpetas sin paquete. Los archivos vacíos o con solo funciones de pytest no aportan casos de `unittest`. Si falta un archivo previsto, alguno no aporta casos o se omiten todas las pruebas, la comprobación no se da por buena. Los archivos excluidos del análisis quedan fuera de la copia.
+
 ## Skills · Habilidades reutilizables
 
 Escribe `/skills` para ver el catálogo. Con `/skill show revisar` puedes inspeccionar las instrucciones antes de enviarlas. Tab completa los nombres.
@@ -123,6 +129,8 @@ Por cada archivo se admite un único reemplazo en texto existente de hasta 8000 
 **Cuándo usarlo.** En una corrida local de la candidata 2 con Qwen3.5-9B, tanto el chat como el equipo resolvieron los tres ejercicios de comparación descritos en [la guía de contribución](CONTRIBUTING.md). El chat tardó entre 2.8 y 4.1 segundos y el equipo entre 6.4 y 7.9 segundos. Son ejemplos pequeños en una sola Mac. Elige el chat si priorizas rapidez o necesitas crear archivos.
 
 **Incluye casos límite.** Si pides aplicar un descuento del 10 %, aclara qué se redondea. Con 1001 pesos, redondear el descuento y restarlo da 901. Redondear hacia abajo el importe final da 900. Una prueba que use solo 1000 pesos acepta ambas fórmulas. Incluye el caso que las distingue en las pruebas de tu proyecto. El plan y los casos sugeridos por el modelo pueden equivocarse.
+
+En el informe, cada ejemplo sugerido muestra sus argumentos y el resultado esperado. Son propuestas del modelo que pueden contener errores. Continuum descarta grupos con formato inválido o entradas repetidas. Solo las pruebas existentes que autorices cuentan para la verificación.
 
 ### Dos archivos con pruebas conjuntas
 

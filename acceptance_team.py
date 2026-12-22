@@ -65,6 +65,43 @@ CASES = (
 )
 
 
+def large_order():
+    """Synthetic import tree, one smoke test and 47 non-package test folders."""
+    name, original, goal = PAIR
+    files = dict(original)
+    files["tests/pedidos/test_pedido.py"] = files.pop("test_pedido.py")
+    files["test_smoke.py"] = """import unittest
+from subtotal import subtotal
+from envio import envio
+
+class Smoke(unittest.TestCase):
+    def test_imports(self):
+        self.assertTrue(callable(subtotal) and callable(envio))
+"""
+    for zone in range(46):
+        imports = []
+        checks = []
+        for index in range(25):
+            module = f"tarifa_{index}"
+            rate = 1 + zone * 25 + index
+            files[f"tarifas/zona_{zone}/{module}.py"] = (
+                f"def costo(piezas):\n    return piezas * {rate}\n"
+            )
+            imports.append(f"from tarifas.zona_{zone} import {module}")
+            checks.append(f"        self.assertEqual({module}.costo(3), {3 * rate})")
+        files[f"tests/zona_{zone}/test_zona_{zone}.py"] = "\n".join(
+            [
+                "import unittest",
+                *imports,
+                "class Tarifas(unittest.TestCase):",
+                "    def test_costos(self):",
+                *checks,
+                "",
+            ]
+        )
+    return name, files, goal
+
+
 def transcript(text):
     # macOS PTYs sometimes emit CR CR LF. Preserve every line and space.
     return re.sub(r"\r+\n", "\n", text)
@@ -72,11 +109,12 @@ def transcript(text):
 
 def run(folder, binary, case, mode):
     name, files, goal = case
-    pair = mode in ("pair", "pair-local")
+    pair = mode in ("pair", "pair-local", "scale")
     paths = [name, "envio.py"] if pair else [name]
     project = folder / ("Proyecto " + name)
     project.mkdir()
     for path, text in files.items():
+        (project / path).parent.mkdir(parents=True, exist_ok=True)
         (project / path).write_text(text)
     env = {**os.environ, "CONTINUUM_HOME": str(folder / "state"), "NO_COLOR": "1"}
     version = "1.0.0" if mode == "legacy" else VERSION
@@ -124,7 +162,9 @@ def run(folder, binary, case, mode):
 
     def unchanged():
         assert {
-            p.name: p.read_text() for p in project.iterdir() if p.is_file()
+            str(p.relative_to(project)): p.read_text()
+            for p in project.rglob("*")
+            if p.is_file()
         } == files
 
     c = launch()
@@ -136,6 +176,9 @@ def run(folder, binary, case, mode):
                 ("modelo local", "s"),
                 ("copias restringidas", "s"),
             )
+            if mode == "scale":
+                assert out.count("Ran 50 tests") == 2 and "failures=3" in out, out
+                assert "48 archivos test*.py" in out, out
             assert "Antes · fallo" in out and "Propuesta · superadas" in out, out
             examples = [part.splitlines()[0] for part in out.split("│ Ejemplo · ")[1:]]
             example = examples[0]
@@ -182,7 +225,10 @@ def run(folder, binary, case, mode):
             assert (project / path).read_text() != files[path]
             if "cambio manual" in files[path]:
                 assert "cambio manual" in (project / path).read_text()
-        assert "Pruebas superadas" in step("/test", ("Ejecutar", "s"))
+        applied = step("/test", ("Ejecutar", "s"))
+        assert "Pruebas superadas" in applied
+        if mode == "scale":
+            assert "Ran 50 tests" in applied, applied
         for path in paths:
             assert "Deshecho" in step("/undo " + path, ("Deshacer", "s"))
         unchanged()
@@ -210,7 +256,7 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path)
     parser.add_argument(
         "--mode",
-        choices=("team", "solo", "legacy", "pair", "pair-local"),
+        choices=("team", "solo", "legacy", "pair", "pair-local", "scale"),
         default="team",
     )
     args = parser.parse_args()
@@ -223,5 +269,10 @@ if __name__ == "__main__":
         else:
             binary = folder / "bin/continuum"
             install(binary)
-        for case in [PAIR] if args.mode in ("pair", "pair-local") else CASES:
+        cases = CASES
+        if args.mode == "scale":
+            cases = [large_order()]
+        elif args.mode in ("pair", "pair-local"):
+            cases = [PAIR]
+        for case in cases:
             run(folder, binary, case, args.mode)

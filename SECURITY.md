@@ -16,6 +16,8 @@ Al iniciar o reanudar, el cliente compara el contenido de una escritura interrum
 
 ## Equipo local
 
+La autorización de pruebas incluye los archivos `test*.py` de las subcarpetas de la copia, incluso sin `__init__.py`. Importarlos puede ejecutar código. Revisa también esos archivos antes de aceptar. Las sugerencias del modelo se interpretan como datos JSON y nunca se ejecutan. La verificación de equipo de versiones anteriores a rc.5 requiere repetir `/test` para retirar el aviso al integrar.
+
 `/team` presenta las rutas, los objetivos y el modelo antes de pedir permiso. Solo admite modelos locales. Son cuatro consultas consecutivas para un archivo u ocho para dos con `/team pair`. El límite de espera compartido sigue siendo de 90 segundos. El límite de salida solicitado es de 1200 tokens para la edición y 700 por cada otro rol, sujeto a la ventana detectada. El servidor puede seguir procesando una petición tras cancelar. No hay transferencia automática a otro proveedor.
 
 Planificación e implementación reciben el archivo original. Diseño de pruebas recibe la ruta y el objetivo. Revisión recibe fragmentos propuestos. Las respuestas de planificación, diseño de pruebas y revisión se tratan como texto. Cada edición debe reemplazar un fragmento único en su archivo. Las consultas de un archivo no reciben el otro archivo ni su objetivo. Una vez validadas todas las ediciones se guarda una sola propuesta antes del diseño de pruebas y la revisión. La escritura al integrar sigue siendo por archivo. Usa `/diff` si una falla. El último informe persiste en los metadatos de la conversación en SQLite, incluida la cita de código. Las consultas normales del chat pueden incluir el objetivo y el estado resumido. No incluyen los campos privados del informe.

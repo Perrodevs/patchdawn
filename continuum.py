@@ -30,7 +30,7 @@ from providers import (
     system_message,
 )
 from review import review_command
-from runner import suites, test
+from runner import describe_suites, suites, test
 from storage import Store, home
 from subagents import ACTIONS as AGENT_ACTIONS
 from subagents import agents_command
@@ -553,7 +553,7 @@ class Session:
             if not approved:
                 approved = yes(
                     "¿Ejecutar "
-                    + " y ".join(runners)
+                    + describe_suites(self.files)
                     + " en copia restringida hasta 3 veces para esta tarea?"
                 )
                 if not approved:
@@ -897,7 +897,9 @@ class Session:
             runners = suites(self.files)
             if not runners:
                 print("  Sin pruebas de unittest o Node compatibles.")
-            elif yes("¿Ejecutar " + " y ".join(runners) + " en copia restringida?"):
+            elif yes(
+                "¿Ejecutar " + describe_suites(self.files) + " en copia restringida?"
+            ):
                 self.check()
         else:
             print("Comando desconocido. Usa /help.")

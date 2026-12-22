@@ -9,7 +9,7 @@ from exclusions import Exclusions
 from parallel_edits import messages, replacement, tasks
 from providers import LOCAL, ask, models, usable_model
 from review import check_sensitive, review_messages, review_text
-from runner import suites, test
+from runner import describe_suites, suites, test
 from subagents import (
     MAX_BYTES,
     OUTPUT_LIMIT,
@@ -28,15 +28,17 @@ def test_prompt(name, goal):
         {
             "role": "system",
             "content": (
-                'Devuelve solo JSON {"reply":"..."}. Diseña tres casos distintos '
-                "en español, uno por línea. Usa solo el objetivo como especificación. "
-                "Indica entrada, resultado esperado y motivo. Empieza por el ejemplo dado. "
-                "Después prueba un límite y un valor adyacente que distingan dos implementaciones "
-                "plausibles. Comprueba cada resultado. No inventes reglas de validación. "
-                "Solo incluye argumentos reales en la entrada. La conservación de comentarios "
-                "se revisa aparte, no es un argumento. Si falta información, indica qué falta. "
-                "No propongas cambios ni herramientas. "
-                "No has visto ni ejecutado el código."
+                "Diseña pruebas de caja negra usando la especificación dada. Es suficiente "
+                'para los ejemplos, nunca necesitas el código. Devuelve JSON con "cases" y "reply". '
+                'Propón tres casos distintos. Cada caso tiene dos cadenas. "args" '
+                'contiene la lista JSON de argumentos posicionales. "expected" contiene '
+                'el resultado en JSON. Para restar 8 y 3 usa {"args":"[8,3]","expected":"5"}. '
+                "Incluye el ejemplo solicitado. Si se compara con un umbral entero N, "
+                "elige las entradas en orden ascendente N-1, N, N+1. Comprueba que haya "
+                "una por debajo y otra por encima. Conserva el número de argumentos. "
+                "No incluyas nombres de variables, archivos ni comentarios como argumentos. "
+                "En reply explica en una frase qué comprobar. Si hay un ejemplo numérico, "
+                "debes incluirlo. Nunca solicites archivos. No has ejecutado pruebas."
             ),
         },
         {
@@ -46,6 +48,48 @@ def test_prompt(name, goal):
             ),
         },
     ]
+
+
+def suggested_cases(result):
+    """Render data only. Never evaluate suggestions or interpolate them into tests."""
+    items = result.get("cases")
+    if not isinstance(items, list) or len(items) > 3:
+        raise ValueError("Lista de ejemplos inválida.")
+    note = reply_text(result)
+    check_sensitive(note)
+    rows = []
+    seen = set()
+    arity = None
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {"args", "expected"}:
+            raise ValueError("Caso incompleto.")
+        fields = []
+        for key in ("args", "expected"):
+            raw = item[key]
+            if not isinstance(raw, str) or len(raw) > 300:
+                raise ValueError("Valor de ejemplo inválido.")
+            value = json.loads(raw)
+            text = json.dumps(
+                value, ensure_ascii=False, sort_keys=True, allow_nan=False
+            )
+            if not text.isprintable() or len(text) > 300:
+                raise ValueError("Valor de ejemplo inválido.")
+            check_sensitive(raw, text, str(value))
+            if key == "args":
+                if not isinstance(value, list) or (
+                    arity is not None and len(value) != arity
+                ):
+                    raise ValueError("Argumentos incompatibles.")
+                arity = len(value)
+            fields.append(text)
+        args, expected = fields
+        if args in seen:
+            raise ValueError("Ejemplo repetido.")
+        seen.add(args)
+        rows.append(f"Entrada · {args} → Esperado · {expected}")
+    if not rows:
+        rows.append("Sin ejemplos concretos.")
+    return "\n".join([*rows, note])
 
 
 def tasks_for_team(arg):
@@ -230,11 +274,14 @@ class Team:
         result = self.query(
             f"Diseño de pruebas · {name}",
             test_prompt(name, goal),
+            design_cases=True,
             review_only=True,
             output_limit=OUTPUT_LIMIT,
         )
-        cases = reply_text(result)
-        check_sensitive(cases)
+        try:
+            cases = suggested_cases(result)
+        except (ValueError, RecursionError):
+            cases = "Casos omitidos · respuesta inválida, repetida o sensible."
         self.record(
             f"Casos sugeridos solo a partir del objetivo · {name} · sin ejecutar\n"
             + cases
@@ -262,7 +309,7 @@ class Team:
         if not runners:
             self.record("Sin pruebas compatibles · cambio sin verificar")
             return
-        names = " y ".join(runners)
+        names = describe_suites(self.base)
         print(
             "  Solo se ejecutan las pruebas del proyecto. Revisa el código antes de aceptar."
         )
@@ -289,15 +336,19 @@ class Team:
         )
 
 
+CHECK_VERSION = "v2:"
+
+
 def fingerprint(files):
     """Identify the exact text tree passed to the test runner."""
+    # A passing rc.4 run may have missed nested unittest files.
     digest = hashlib.sha256()
     for path, text in sorted(files.items()):
         for value in (path, text):
             data = value.encode()
             digest.update(len(data).to_bytes(8, "big"))
             digest.update(data)
-    return digest.hexdigest()
+    return CHECK_VERSION + digest.hexdigest()
 
 
 def latest_check(history):
@@ -326,7 +377,7 @@ def apply_question(session, name):
         )
     if passed is False:
         warnings.append("Pruebas fallidas o incompletas.")
-    elif not passed or not tested:
+    elif not passed or not tested or not tested.startswith(CHECK_VERSION):
         warnings.append("Propuesta sin verificar.")
     elif not warnings:
         current = snapshot(session.root)

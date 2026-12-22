@@ -16,13 +16,86 @@ JS_TEST = re.compile(
 )
 
 
+def is_python_test(name):
+    return name.endswith(".py") and Path(name).name.startswith("test")
+
+
 def suites(files):
     result = []
-    if any(Path(n).name.startswith("test") and n.endswith(".py") for n in files):
+    if any(is_python_test(n) for n in files):
         result.append("unittest")
     if any(JS_TEST.search(n) for n in files):
         result.append("node")
     return result
+
+
+def describe_suites(files):
+    labels = []
+    for suite in suites(files):
+        if suite == "unittest":
+            count = sum(is_python_test(n) for n in files)
+            noun = "archivo" if count == 1 else "archivos"
+            labels.append(f"unittest ({count} {noun} test*.py, incluidas subcarpetas)")
+        else:
+            labels.append(suite)
+    return " y ".join(labels)
+
+
+# Executed only by the isolated interpreter inside the existing sandbox.
+# Use one loader per discovery root, preserving package imports and load_tests.
+# Paths come from the disposable tree, never from interpolated Python code.
+PYTHON_DISCOVERY = """
+import sys
+import unittest
+from pathlib import Path
+
+root = Path.cwd()
+expected = {p for p in root.rglob("test*.py") if p.is_file()}
+starts = {root}
+for path in expected:
+    folder = path.parent
+    while folder != root and (folder / "__init__.py").is_file():
+        folder = folder.parent
+    starts.add(folder)
+
+visited = set()
+empty = set()
+class Loader(unittest.TestLoader):
+    def loadTestsFromModule(self, module, *args, **kwargs):
+        source = getattr(module, "__file__", None)
+        tests = super().loadTestsFromModule(module, *args, **kwargs)
+        if source:
+            path = Path(source).resolve()
+            visited.add(path)
+            if path in expected and not tests.countTestCases():
+                empty.add(path)
+        return tests
+
+sys.path.insert(0, str(root))
+suite = unittest.TestSuite()
+for start in sorted(starts):
+    previous = sys.path.copy()
+    try:
+        suite.addTests(Loader().discover(str(start)))
+    except ImportError as error:
+        print("Descubrimiento incompleto. Revisa módulos con nombres repetidos.", error)
+        sys.exit(1)
+    finally:
+        sys.path[:] = previous
+
+result = unittest.TextTestRunner().run(suite)
+missing = expected - visited
+for paths, reason in ((missing, "sin cargar"), (empty, "sin casos de unittest")):
+    if paths:
+        print("Descubrimiento incompleto. Archivos", reason, len(paths))
+        for path in sorted(paths)[:5]:
+            print("  ", path.relative_to(root))
+if not result.testsRun or result.testsRun == len(result.skipped):
+    sys.exit("No se ejecutó ninguna prueba efectiva de unittest.")
+if missing or empty:
+    sys.exit(1)
+sys.exit(0 if result.wasSuccessful() else 1)
+"""
 
 
 def node_executable(project=None):
@@ -69,7 +142,7 @@ def run_suite(files, runner, project=None):
         ]
     else:
         exe = os.path.realpath(sys.executable)
-        args = [exe, "-I", "-B", "-m", "unittest", "discover"]
+        args = [exe, "-I", "-B", "-c", PYTHON_DISCOVERY]
     print("  ›", runner, "· copia temporal restringida", flush=True)
     with tempfile.TemporaryDirectory() as d:
         root = Path(d).resolve()

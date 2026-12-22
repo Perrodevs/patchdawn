@@ -177,10 +177,22 @@ def ask(
     output_limit=None,
     approved_destination=None,
     review_lines=(),
+    design_cases=False,
     edit_path=None,
 ):
     schema = SCHEMA
-    if edit_path is not None:
+    if design_cases:
+        if not review_only or model.provider not in LOCAL:
+            raise ValueError("El diseño de casos requiere una revisión local.")
+        schema = obj(
+            cases={
+                "type": "array",
+                "maxItems": 3,
+                "items": obj(args=STRING, expected=STRING),
+            },
+            reply=STRING,
+        )
+    elif edit_path is not None:
         if model.provider not in LOCAL:
             raise ValueError("La edición en paralelo requiere un modelo local.")
         schema = obj(
@@ -310,6 +322,8 @@ def ask(
                 or not res["reply"].strip()
             ):
                 raise ValueError("Respuesta vacía en revisión.")
+            if design_cases:
+                return {"cases": res.get("cases"), "reply": res["reply"]}
             if review_lines:
                 if res.get("line") not in review_lines or any(
                     not isinstance(res.get(key), str) or not clean(res[key]).strip()

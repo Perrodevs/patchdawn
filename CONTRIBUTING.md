@@ -12,6 +12,10 @@ Para desarrollar necesitas macOS, Python 3.12 o posterior, Git y Node con soport
 
    Para validar dos archivos añade `--mode pair` o `--mode pair-local` a `acceptance_team.py`. El ejercicio corrige el subtotal y la tarifa de envío. Comprueba las dos revisiones, los límites de la tarifa, el pedido completo, la recuperación tras reiniciar, el rechazo de integración parcial y completa, la aplicación y el deshacer por archivo. Al reanudar, el cliente vuelve a Aislado.
 
+   Usa `--mode scale` para repetir el pedido en un proyecto sintético de 1200 archivos. Hay 48 archivos de pruebas, uno en la raíz y el resto en subcarpetas. Deben ejecutarse 50 casos, con tres fallos iniciales y ninguno tras la propuesta. Es una prueba de descubrimiento y recuperación en una estructura repetitiva.
+
+   Ejecuta `python3 acceptance_cases.py` con Qwen3.5-9B en LM Studio para comparar cuatro reglas de envío. Son ocho consultas locales. Se muestran los planes para revisión manual y se comprueban las doce combinaciones de entrada y resultado esperado. Si falta alguna, el programa termina con error. Registra también las corridas incompletas. El script no ejecuta código sugerido.
+
    Con Qwen3.5-9B en LM Studio, ejecuta `python3 acceptance_integrated.py /ruta/a/un/laboratorio`. El recorrido combina el plugin de calidad, una habilidad de corrección y los subagentes de lectura. Comprueba el fallo inicial, las pruebas en copia, el reinicio, la revisión pendiente, la integración y el deshacer, sin servidores MCP.
 
    Para probar la edición en paralelo con Qwen3.5-9B cargado en LM Studio, ejecuta `python3 acceptance_parallel.py /ruta/a/un/laboratorio`. Usa una instalación y copias temporales. Comprueba cancelación, conflicto en la misma línea, combinación, pruebas, reinicio, integración y reversión sobre uno y dos archivos. El caso de concurrencia de `test_parallel.py` sincroniza dos procesos de prueba sin llamar al modelo.

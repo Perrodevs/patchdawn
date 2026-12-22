@@ -1,5 +1,12 @@
 # Cambios de Continuum Code
 
+## 2.0.0-rc.5 · 21 de diciembre de 2026
+
+- Se corrigió un falso positivo en Python. Una prueba que pasaba en la raíz podía ocultar fallos en subcarpetas sin `__init__.py`. El permiso muestra cuántos archivos `test*.py` incluye la copia. El cliente avisa si el descubrimiento queda incompleto o se omiten todos los casos.
+- Las propuestas de equipo comprobadas con versiones anteriores vuelven a mostrar el aviso de verificación pendiente. Repite `/test` al reanudar.
+- `/team` separa los argumentos y el resultado esperado de los ejemplos sugeridos. Se comprueba el formato y se descartan grupos inválidos o repetidos. Los ejemplos no se ejecutan.
+- Se añadieron dos ejercicios locales reproducibles, uno de 1200 archivos y otro de límites numéricos con cuatro reglas de envío.
+
 ## 2.0.0-rc.4 · 21 de diciembre de 2026
 
 - `/team pair` prepara y revisa dos cambios en archivos distintos con el mismo modelo local. Las ocho consultas comparten 90 segundos. Las propuestas se guardan juntas y las pruebas comparan el proyecto original con el conjunto.
