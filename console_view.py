@@ -31,6 +31,20 @@ def active():
     return _active is not None
 
 
+def current():
+    return _active
+
+
+def configure(options):
+    if active() and options != _active.options:
+        ui = _active
+        ui.options = options
+        ui.engine = Engine(ui.options, ui.engine.react)
+        ui.badge = None
+        ui.size = None
+        ui.resize()
+
+
 def emit(text):
     sys.stdout.write(text)
     sys.stdout.flush()
@@ -435,6 +449,15 @@ class Composer:
         emit(seq + at(h + 3, self.cursor) + "\033[?25h")
 
     def edit(self, k, working=False):
+        if (
+            k == "\x07"
+            and not self.paste
+            and not self.text
+            and not working
+            and self.options.get("shortcut", True)
+        ):
+            self.text = "/settings"
+            return True
         if k == "\033[200~":
             self.paste = True
         elif k == "\033[201~":

@@ -20,6 +20,8 @@ MODULES = (
     "singularity",
     "ton618",
     "sky_ui",
+    "settings",
+    "preferences",
     "console_view",
     "web_assets",
     "web_check",

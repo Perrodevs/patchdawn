@@ -14,6 +14,7 @@ from pathlib import Path
 
 import console_view as view
 import project_memory
+import settings
 import tasks
 import usage
 from context_window import (
@@ -34,6 +35,7 @@ from onboarding import doctor, preferred_model, remember_model
 from parallel_edits import parallel_command
 from plugins import complete as plugin_complete
 from plugins import plugin_command
+from preferences import Preferences
 from procedures import names as skill_names
 from procedures import skill_command
 from providers import (
@@ -88,6 +90,7 @@ COMMANDS = {
     "/mcp": "Connect local tools · /mcp demo",
     "/skills": "List built-in and personal skills",
     "/skill": "Use a skill · /skill review [file]",
+    "/settings": "Open settings · Ctrl+G from an empty prompt",
     "/setup": "Choose and remember a local model",
     "/doctor": "Check the server, model and test environment",
     "/project": "Switch folders in Finder",
@@ -281,6 +284,7 @@ class Session:
         self.interactive = False
         self.reset()
         self.store = Store(self.root)
+        self.preferences = Preferences(self.store)
         self.undo = list(self.store.active())
 
     def choose_mode(self):
@@ -589,6 +593,7 @@ class Session:
 
     def authorize(self, page=None, runs=3, *, web_task=False):
         self.verified = None
+        runs = min(runs, self.preferences.options["attempts"])
         scripts = {
             k: v
             for k, v in self.files.items()
@@ -886,11 +891,13 @@ class Session:
                 return
         approved = bool(repair)
         started = time.monotonic()
-        attempts = self.verified["runs"] if repair else 3
+        attempts = (
+            self.verified["runs"] if repair else self.preferences.options["attempts"]
+        )
         for i in range(attempts):
             if not view.active():
                 print(
-                    f"  Attempt {i + 1}/3 · {'read-only' if read_only else self.mode}"
+                    f"  Attempt {i + 1}/{attempts} · {'read-only' if read_only else self.mode}"
                 )
             previous = len(self.history)
             try:
@@ -1113,6 +1120,7 @@ class Session:
 
         self.prompt_tokens = None
         readline.clear_history()
+        view.configure(self.preferences.options)
         Terminal().welcome(self)
         if self.store.id is None and not view.active() and self.store.unfinished():
             print("  /tasks     Review unfinished tasks · /continue [id]")
@@ -1120,7 +1128,11 @@ class Session:
             print("  /resume    Resume the last session · /chats to browse")
 
         if choose and self.interactive and self.store.id is None and not self.pending():
-            self.choose_mode()
+            startup = self.preferences.options["startup"]
+            if startup == "ask":
+                self.choose_mode()
+            else:
+                self.mode = startup
         if self.interactive:
             view.welcome(self, COMMANDS)
             self.hints = not self.history
@@ -1263,6 +1275,12 @@ class Session:
                 for key, text in COMMANDS.items()
                 if key.startswith(prefix)
             )
+        elif cmd == "/settings":
+            tab = next(
+                (name for name in settings.TABS if name.lower() == arg.lower()),
+                "General",
+            )
+            return settings.open_menu(self, tab, yes)
         elif cmd == "/memory":
             action, _, value = arg.partition(" ")
             if not action:
@@ -1667,7 +1685,14 @@ def launch():
 def chat(s, complete=None):
     s.interactive = True
     try:
-        s.welcome()
+        if (
+            s.preferences.options["restore"]
+            and s.store.latest_id() is not None
+            and yes("Resume the latest chat in Isolated mode?")
+        ):
+            s.resume("")
+        else:
+            s.welcome()
     except (EOFError, KeyboardInterrupt):
         return 0
     while True:

@@ -1,0 +1,562 @@
+"""Keyboard-driven, inline settings. Action rows delegate to existing commands."""
+
+import codecs
+import select
+
+import console_view as view
+from preferences import VALUES
+from providers import CLOUD, LOCAL
+from singularity import Engine, backdrop, depth
+from sky_ui import at, tint
+from terminal_ui import fit
+
+# Keys in VALUES are editable. Slash rows reuse the existing permission checks.
+# A dash is a read-only explanation rather than an inactive switch.
+PAGES = {
+    "General": (
+        (
+            "startup",
+            "Startup mode",
+            "Ask each time, or start in Isolated or Plan. Direct always needs consent.",
+        ),
+        (
+            "restore",
+            "Offer to resume",
+            "Ask about the last saved chat when opening a project.",
+        ),
+        ("shortcut", "Ctrl+G settings", "Open settings from an empty composer."),
+        (
+            "-",
+            "Language / English",
+            "Other interface languages are unavailable. Chat supports your model's languages.",
+        ),
+        (
+            "-",
+            "Confirmations / required",
+            "Approvals cannot be disabled or restored from preferences.",
+        ),
+        (
+            "-",
+            "Keyboard shortcuts",
+            "Tab completes commands. Ctrl+U clears input. Esc interrupts a model call.",
+        ),
+    ),
+    "Appearance": (
+        ("theme", "Theme", "TON 618 or the original lavender infinity."),
+        (
+            "ambient",
+            "Ambient scene",
+            "Enable the welcome scene and ambient indicators.",
+        ),
+        (
+            "motion",
+            "Animate",
+            "Turn off for still frames. Environment motion limits take precedence.",
+        ),
+        ("stars", "Stars", "Vary the intensity and twinkle of the background stars."),
+        ("nebula", "Nebula", "Add faint clouds behind the disk."),
+        (
+            "particles",
+            "Orbital particles",
+            "Density per 4,200 cells. At most 180 particles.",
+        ),
+        ("speed", "Orbit speed", "Multiplier for differential rotation."),
+        (
+            "intensity",
+            "Brightness",
+            "Change the light field before color quantization.",
+        ),
+        ("palette", "Palette", "Select a base palette for the scene."),
+        (
+            "reactive",
+            "Reactive lighting",
+            "Respond to real inference, tool, approval and result events.",
+        ),
+        (
+            "ascii",
+            "ASCII art only",
+            "Use plain ASCII for the scene, stars, wordmark and prompt border.",
+        ),
+        ("color", "Color depth", "Automatic, truecolor, 256, 16 or monochrome."),
+        (
+            "conversation",
+            "Chat animation",
+            "Keep a small scene in the reserved header during conversation.",
+        ),
+    ),
+    "Models & Providers": (
+        (
+            "/model",
+            "Active model",
+            "Choose an available model on the current provider.",
+        ),
+        ("/setup", "Local default", "Select and remember a local model on this Mac."),
+        (
+            "/provider",
+            "Switch provider",
+            "Select a provider for this session. External requests require approval.",
+        ),
+        ("-", "Available local servers", ", ".join(LOCAL)),
+        ("-", "External providers", ", ".join(CLOUD)),
+        (
+            "/doctor",
+            "Local availability",
+            "Check the selected local server without a project upload.",
+        ),
+        (
+            "/context",
+            "Context limits",
+            "Inspect the detected or estimated model window and reserve.",
+        ),
+        (
+            "-",
+            "Reasoning / hybrid",
+            "Unavailable. No automatic routing between local and cloud models.",
+        ),
+    ),
+    "Agent": (
+        (
+            "/workspace",
+            "Workspace mode",
+            "Choose Plan, Isolated or explicitly authorize direct changes.",
+        ),
+        ("/plan", "Plan only", "Switch to read-only planning."),
+        (
+            "attempts",
+            "Chat attempts",
+            "Maximum attempts for ordinary proposals and their authorized checks. 1 disables outer retries.",
+        ),
+        (
+            "/tasks",
+            "Recovery",
+            "Inspect interrupted work and safe continuation options.",
+        ),
+        (
+            "/skills",
+            "Execution strategies",
+            "Inspect reusable procedures and their effects.",
+        ),
+        (
+            "-",
+            "Tool behavior",
+            "Tools retain independent approvals, timeouts and execution limits.",
+        ),
+    ),
+    "Permissions & Security": (
+        (
+            "/permissions",
+            "Edit permissions",
+            "Review or change the mode. Direct access requires a fresh confirmation.",
+        ),
+        (
+            "/project",
+            "Project folder",
+            "Select another project using Finder. Pending edits must be resolved first.",
+        ),
+        (
+            "/files",
+            "Accessible files",
+            "List the current text snapshot after exclusions and secret checks.",
+        ),
+        (
+            "-",
+            "Terminal / restricted",
+            "No general shell. Approved tests run in a restricted copy.",
+        ),
+        (
+            "-",
+            "Network / approval",
+            "External inference requires destination and context review every time.",
+        ),
+        (
+            "/plugins",
+            "External tools",
+            "Inspect project extensions. Running a tool has its own permission checks.",
+        ),
+        (
+            "-",
+            "Approvals / required",
+            "Settings cannot grant access to files, commands, servers or credentials.",
+        ),
+    ),
+    "Memory & Context": (
+        (
+            "memory",
+            "Project memory",
+            "Pause indexing and lookup, or re-enable them including chats written while paused.",
+        ),
+        (
+            "/memory project",
+            "Project decisions",
+            "Inspect local decisions and their sources.",
+        ),
+        ("/context", "Context budget", "Review active context and omitted content."),
+        ("/history", "Chat history", "Inspect saved messages from this conversation."),
+        ("/chats", "Saved chats", "Browse and resume project sessions."),
+        (
+            "/memory",
+            "Pins and summaries",
+            "Inspect summary sources, pins and omissions.",
+        ),
+        (
+            "-",
+            "Repository instructions",
+            "Inspect AGENTS.md with /read AGENTS.md when accessible. Content grants no permissions.",
+        ),
+        (
+            "-",
+            "Privacy",
+            "History stays in local SQLite. Review every external transfer.",
+        ),
+    ),
+    "Performance": (
+        (
+            "fps",
+            "Maximum FPS",
+            "Upper bound. SSH and low power cap the scene at 6 FPS.",
+        ),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Reduce redraw rate for expensive frames and high output volume.",
+        ),
+        ("quality", "Render quality", "Standard removes the secondary turbulent wave."),
+        ("particles", "Orbital particles", "Also available in Appearance."),
+        ("low_power", "Low power", "Reduce motion rate and simplify the light field."),
+        ("motion", "Animate", "Pause motion while keeping the still scene."),
+        (
+            "pause_busy",
+            "Freeze during work",
+            "Freeze the small scene during tool and model waits.",
+        ),
+        (
+            "stats",
+            "Renderer diagnostics",
+            "View actual frame cost, output size and capabilities.",
+        ),
+    ),
+    "Integrations": (
+        (
+            "/mcp list",
+            "MCP connection",
+            "Inspect the active local server and available tools.",
+        ),
+        ("/plugins", "Project plugins", "Review installed integrations."),
+        (
+            "/provider",
+            "Model providers",
+            "Select from the built-in local and external providers.",
+        ),
+        ("/doctor", "Diagnostics", "Inspect tools and local server availability."),
+    ),
+    "Advanced": (
+        (
+            "stats",
+            "Renderer diagnostics",
+            "Inspect the current terminal and measured render costs.",
+        ),
+        (
+            "/status",
+            "Harness and session",
+            "Inspect project, provider, usage and outstanding changes.",
+        ),
+        (
+            "-",
+            "Logs / debug",
+            "Persistent debug logging unavailable. Diagnostics exclude credentials.",
+        ),
+        ("-", "Experimental", "No experimental switches are available in this build."),
+        (
+            "export",
+            "Export preferences",
+            "Write only effective, validated preferences to settings-export.json in private storage.",
+        ),
+        (
+            "import",
+            "Import preferences",
+            "Replace the selected scope with the private settings-export.json after confirmation.",
+        ),
+        (
+            "reset",
+            "Restore defaults",
+            "Clear this scope after confirmation. Chat history and model credentials remain intact.",
+        ),
+    ),
+}
+TABS = list(PAGES)
+
+
+def diagnostics(ui):
+    if not ui:
+        return "Line interface / renderer inactive"
+    e = ui.engine
+    return (
+        f"{ui.width + 1}x{ui.bottom + 5} / {e.mode} / {e.hz} FPS cap / {e.frames} frames / "
+        f"{1000 * e.elapsed / max(1, e.frames):.2f} ms mean / {e.bytes} bytes"
+    )
+
+
+class Menu:
+    def __init__(self, session, tab):
+        self.session = session
+        self.prefs = session.preferences
+        self.tab = TABS.index(tab)
+        self.row = 0
+        self.search = None
+        self.changed = set()
+        self.paste = False
+        self.preview = None
+        self.dirty = True
+        self.note = self.prefs.notice
+        store = session.store
+        self.memory = not store.db.execute(
+            "SELECT 1 FROM decision_opt_out WHERE project=?", (store.key,)
+        ).fetchone()
+
+    def rows(self):
+        if self.search is None:
+            return PAGES[TABS[self.tab]]
+        return [
+            row
+            for rows in PAGES.values()
+            for row in rows
+            if self.search.casefold() in row[1].casefold()
+        ]
+
+    def value(self, key):
+        s = self.session
+        if key in VALUES:
+            v = self.prefs.current(key)
+            return ("on" if v else "off") if type(v) is bool else str(v)
+        if key == "memory":
+            return "on" if self.memory else "off"
+        if key in ("/workspace", "/permissions"):
+            return s.mode
+        if key == "/model":
+            return str(s.model)
+        if key == "/provider":
+            return s.model.provider
+        if key == "/mcp list":
+            return f"{len(s.mcp.tools)} tools" if s.mcp.proc else "offline"
+        if key == "-":
+            return "info"
+        return key if key.startswith("/") else "open"
+
+    def handle(self, k):
+        self.dirty = True
+        rows = self.rows()
+        if k in ("\033[200~", "\033[201~"):
+            self.paste = k.endswith("200~")
+            return None
+        if self.paste:
+            return None
+        if k in ("\033", "\x04"):
+            if self.search is None:
+                return "close"
+            self.search = None
+            self.row = 0
+        elif self.search is not None and k in ("\b", "\x7f"):
+            self.search = self.search[:-1]
+            self.row = 0
+        elif self.search is not None and k.isprintable() and k != " ":
+            self.search = (self.search + k)[:42]
+            self.row = 0
+        elif k == "/":
+            self.search = ""
+            self.row = 0
+        elif k in ("\033[D", "\033[C", "\t", "\033[Z"):
+            self.tab = (self.tab + (-1 if k in ("\033[D", "\033[Z") else 1)) % len(TABS)
+            self.search = None
+            self.row = 0
+            self.note = ""
+        elif k in ("\033[A", "\033[B"):
+            self.row = (self.row + (1 if k.endswith("B") else -1)) % max(1, len(rows))
+            self.note = ""
+        elif k == "g":
+            self.prefs.scope = "project" if self.prefs.scope == "global" else "global"
+            self.note = "Project values take precedence over global defaults."
+            self.preview = None
+        elif k in (" ", "\n", "\r") and rows:
+            name, _, helptext = rows[self.row]
+            if name in VALUES:
+                choices = VALUES[name]
+                value = choices[
+                    (choices.index(self.prefs.current(name)) + 1) % len(choices)
+                ]
+                self.prefs.update({name: value})
+                self.changed.add(name)
+                self.preview = None
+                self.note = (
+                    "Saved. Project override active."
+                    if self.prefs.options[name] != value
+                    else "Saved"
+                )
+                view.configure(self.prefs.options)
+            elif name == "-":
+                self.note = helptext
+            elif name == "stats":
+                self.note = diagnostics(view.current())
+            elif name == "memory":
+                return "/memory off" if self.memory else "/memory on"
+            else:
+                return name
+        return None
+
+    def draw(self, ui):
+        rows = self.rows()
+        w, h = ui.width, ui.bottom - ui.margin
+        y = ui.margin + 1
+        if h < 10 or w < 40:
+            if self.dirty:
+                view.emit(at(y) + fit("Enlarge terminal / Esc to return", w))
+            self.dirty = False
+            return
+        options = self.prefs.options
+        mode = depth(options["color"])
+        preview = (
+            w >= 98 and h >= 17 and options["ambient"] and options["theme"] == "TON 618"
+        )
+        side = 25 if w >= 76 and h >= 15 else 0
+        panel = min(w // 3, 72) if preview else 0
+        length = w - side - panel - 3
+        visible = h - 6
+        offset = max(0, self.row - visible + 1)
+        parts = []
+        if self.dirty:
+
+            def line(i, x, txt, color="c5b9d9", width=w):
+                parts.extend(
+                    (
+                        at(y + i, x),
+                        backdrop(mode),
+                        tint(fit(txt, min(width, w - x + 1)), color, mode),
+                    )
+                )
+
+            for i in range(h):
+                line(i, 1, " " * w)
+            title = (
+                "Find / " + self.search if self.search is not None else TABS[self.tab]
+            )
+            line(0, 2, f"SETTINGS   /   {title}   [{self.prefs.scope}]", "e9c2ff")
+            if side:
+                for i, category in enumerate(TABS):
+                    line(
+                        i + 2,
+                        2,
+                        ("> " if i == self.tab else "  ") + category,
+                        "da88ff" if i == self.tab else "8c7ca2",
+                        side - 1,
+                    )
+            for i, (name, label, _) in enumerate(rows[offset : offset + visible]):
+                selected = i + offset == self.row
+                val = fit(self.value(name), max(6, length // 3))
+                mark = "*" if name in self.changed else " "
+                entry = fit(label, length - len(val) - 5).ljust(length - len(val) - 5)
+                line(
+                    i + 2,
+                    side + 2,
+                    ("> " if selected else "  ") + mark + entry + " " + val,
+                    "ffcf7f" if selected else "d6cde6",
+                    length,
+                )
+            if not rows:
+                line(2, side + 2, "No matching settings")
+            line(h - 4, 2, self.note, "f5b96e")
+            line(
+                h - 3,
+                2,
+                rows[self.row][2] if rows else "Backspace edits the filter.",
+                "c8b7df",
+            )
+            line(
+                h - 1,
+                2,
+                "Tab / Shift+Tab  categories    Up/Down  move    Enter/Space  select    /  find    g  scope    Esc  back"
+                if w >= 104
+                else "Tab page  Enter change  / find  g scope  Esc back",
+                "9f90b9",
+            )
+            self.dirty = False
+            self.preview = None
+            parts.append("\033[0m")
+        if preview:
+            if not self.preview:
+                self.preview = Engine(options)
+            parts.append(self.preview.draw(y + 2, w - panel, panel, min(h - 7, 21)))
+        view.emit("".join(parts))
+
+
+def select_item(menu, ui):
+    decoder = codecs.getincrementaldecoder("utf8")("replace")
+    with view.keys() as fd:
+        view.emit("\033[?25l")
+        try:
+            while True:
+                previous = ui.size
+                ui.resize()
+                if ui.size != previous:
+                    menu.dirty = True
+                menu.draw(ui)
+                if select.select([fd], [], [], 0.08)[0]:
+                    k = view.key(fd, decoder)
+                    if ui.width < 40 or ui.bottom - ui.margin < 10:
+                        if k in ("\033", "\x04"):
+                            return "close"
+                        continue
+                    action = menu.handle(k)
+                    if action:
+                        return action
+        finally:
+            view.emit(at(ui.margin + 1) + "\033[J\033[0m\033[?25h")
+            ui.engine.clear()
+            ui.badge = None
+
+
+def simple(menu):
+    while True:
+        print(f"  Settings / {TABS[menu.tab]} / {menu.prefs.scope}")
+        rows = menu.rows()
+        for i, (name, label, _) in enumerate(rows, 1):
+            print(f"  {i:2}  {label}  {menu.value(name)}")
+        print("  " + menu.note)
+        k = input("  Number, n/p page, g scope, Enter to close > ").strip()
+        if not k:
+            return "close"
+        if k.isdigit() and 1 <= int(k) <= len(rows):
+            menu.row = int(k) - 1
+            action = menu.handle("\n")
+            if action:
+                return action
+        elif k in ("n", "p", "g"):
+            menu.handle({"n": "\t", "p": "\033[Z", "g": "g"}[k])
+
+
+def open_menu(session, tab, confirm):
+    menu = Menu(session, tab)
+    ui = view.current()
+    action = select_item(menu, ui) if ui else simple(menu)
+    prefs = menu.prefs
+    if action.startswith("/"):
+        return session._command(action)
+    if action == "export":
+        if not prefs.export_file.exists() or confirm(
+            "Replace the private settings export?"
+        ):
+            prefs.export()
+            print("  Exported", prefs.export_file)
+    elif action == "import" and confirm(
+        f"Replace {prefs.scope} preferences from settings-export.json?"
+    ):
+        prefs.import_file()
+        view.configure(prefs.options)
+        print("  Settings imported.")
+    elif action == "reset" and confirm(
+        f"Reset {prefs.scope} preferences? Chats and permissions are preserved."
+    ):
+        prefs.update({}, replace=True)
+        view.configure(prefs.options)
+        print("  Defaults restored.")
+    elif action == "close" and ui and not session.history:
+        view.welcome(session, ui.commands)
+        session.hints = True
