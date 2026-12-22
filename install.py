@@ -11,6 +11,7 @@ SOURCE = Path(__file__).resolve().parent
 MODULES = (
     "continuum",
     "storage",
+    "tasks",
     "usage",
     "runner",
     "workspace",

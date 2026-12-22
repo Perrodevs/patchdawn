@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**2.0.1 · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.1.0 · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -47,6 +47,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Permissions | `/workspace`, `/permissions`, `/plan` |
 | Verify | `/test`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
+| Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename name`, `/pause [name]`, `/new` |
 | Context | `/context`, `/context summary`, `/compact`, `/history [number]`, `/history search text` |
 | Agents | `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
@@ -56,6 +57,15 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 ## Resume a conversation
 
 Type `/chats` to browse the current project by recent activity. Filter as you type, press Tab for pending changes, use arrows or Page Up and Page Down to navigate, then Enter to resume. Esc keeps the current conversation. In simple mode use `/sessions` and `/resume`. Titles must be unique in the project. Numeric names are reserved for IDs.
+
+### Continue interrupted work
+
+Use `/tasks` to list the most recent 20 tasks in this project. Use `/tasks 2` for the next page. Task IDs and chat IDs are separate. A task can be interrupted before its first chat entry. Open the same project after a restart and use `/continue 4` for task 4. Without an ID, Continuum chooses the newest unfinished task.
+
+- During a working prompt that shows task controls, type `/pause` or `/cancel` and press Enter. Esc interrupts the current call. In the simple terminal use Ctrl+C. A paused task can be continued. Cancellation stops further automatic continuation and keeps saved proposals and writes. Use `/discard` to drop proposals.
+- Continuation uses the configured local model and Isolated mode. Read-only tasks stay in Plan. An unfinished request can be sent again. Review and approve new test runs. An unchanged verified proposal can proceed to review without another test. Use `/test` or `/web` to retry a failed check.
+- A team resumes outstanding roles with renewed authorization and the same local model and project snapshot. A partial pair remains private until both drafts pass validation. Parallel and plugin edits enter the task list once staged. Independent reviews, MCP calls and read-only subagent runs have separate histories and cannot be restarted with this command.
+- Use `/rollback 4` to review and confirm reversal of active writes from task 4. Without an ID this selects the newest task with active writes. Later changes can block rollback. Check `/backups` and `/diff` before retrying. Multi-file operations commit one file at a time.
 
 Use `/pause Checkout` between turns to save proposals and open a fresh chat. Return with `/resume Checkout`. Continuum restores the local history and pending changes in Isolated mode. Review conflicts in `/status` and inspect `/diff`. If a write was interrupted, recovery compares the old, proposed and current contents before recording its outcome. Check `/batch` for partial writes. Never assume an interrupted operation completed.
 

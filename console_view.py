@@ -230,7 +230,11 @@ class Composer:
                 else "✦✧⋆✧"[int(elapsed * 5) % 4]
             )
             seq += at(h + 1) + paint(
-                fit(f"{star} Working · {int(elapsed)} s · Esc to interrupt", w),
+                fit(
+                    f"{star} Working · {int(elapsed)} s · Esc to interrupt"
+                    + (" · /pause · /cancel" if getattr(s, "task_id", None) else ""),
+                    w,
+                ),
                 PURPLE,
             )
         left = self.text[: self.pos]
@@ -432,6 +436,16 @@ def working():
                         k = key(fd, ui.decoder)
                     except EOFError:
                         return
+                    if (
+                        k in ("\r", "\n")
+                        and not ui.paste
+                        and ui.text.strip() in ("/pause", "/cancel")
+                        and getattr(ui.session, "task_id", None)
+                    ):
+                        ui.session.task_action = ui.text.strip()
+                        ui.text = ""
+                        ui.pos = ui.menu = 0
+                        k = "\x1b"
                     if k == "\x1b":
                         os.kill(os.getpid(), signal.SIGINT)
                         return
@@ -481,6 +495,12 @@ def welcome(session, commands, hints=True):
         else:
             print(paint("\n  Describe a task or try a command.\n", GRAY))
             rows += 3
+        if (
+            session.store.id is None
+            and "/tasks" in commands
+            and session.store.unfinished()
+        ):
+            names = (*names[:-1], "/tasks")
         for name in names:
             print(
                 "  "

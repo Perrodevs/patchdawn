@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 
 import console_view as view
+import tasks
 import usage
 from context_window import (
     Budget,
@@ -105,6 +106,10 @@ COMMANDS = {
     "/undo": "Undo the last change · optionally specify a file",
     "/backups": "List reversible changes in this project",
     "/pause": "Save pending changes and start a chat · /pause [name]",
+    "/tasks": "List tasks and checkpoints · /tasks [page]",
+    "/continue": "Resume a task in isolation · /continue [id]",
+    "/cancel": "Stop a task and keep saved work · /cancel [id]",
+    "/rollback": "Review and undo one task’s writes · /rollback [id]",
     "/rename": "Name this session · /rename name",
     "/chats": "Find and resume chats in this project",
     "/sessions": "List sessions · pending · search text · page",
@@ -253,6 +258,8 @@ def pick_model(provider, *, exclude=None):
 
 class Session:
     def __init__(self, root):
+        self.task_id = None
+        self.task_action = None
         self.mcp = Client()
         self.verified = None
         self.agent_report = None
@@ -332,8 +339,12 @@ class Session:
             if v != self.base.get(n)
         }
 
-    def save(self):
-        self.store.save(self.history, self.pending())
+    def save(self, *, step=None):
+        pending = self.pending()
+        task = self.task_id
+        if task is None and (pending or step == "discarded"):
+            task = tasks.proposal_id(self.history)
+        self.store.save(self.history, pending, task=task, step=step)
 
     def log(self, role, text, **metadata):
         self.history.append({"role": role, "content": text, **metadata})
@@ -384,7 +395,7 @@ class Session:
         self.log("assistant", f"Plugin proposal {plugin} · {command} · {path}")
         self.history[-1]["implementation"] = None
         try:
-            self.save()
+            self.save(step="proposal")
         except BaseException:
             self.history.pop()
             self.files = self.base.copy()
@@ -402,8 +413,16 @@ class Session:
         if action != "undo":
             print("  /batch undo to revert writes · /diff to review pending changes")
             return
+        self.undo_batch(rows)
+
+    def undo_batch(self, rows):
         if self.mode == "plan":
             raise ValueError("Undo is unavailable in plan mode.")
+        latest = {}
+        for row in self.store.active():
+            latest.setdefault(row["name"], row["id"])
+        if any(latest.get(r["name"]) != r["id"] for r in rows):
+            raise ValueError("Backup changed. Check /backups before undoing.")
         for r in rows:
             validate(self.root, r["name"], r["new"])
             show_diff(r["name"], r["new"], r["old"])
@@ -445,6 +464,8 @@ class Session:
                 if "batch_id" in e:
                     batch_id = e["batch_id"]
                     break
+        if task := tasks.proposal_id(self.history):
+            batch_id = f"task:{task}"
         for path, (old, new) in items.items():
             if (
                 expected is not None
@@ -655,7 +676,7 @@ class Session:
                 self.history[-1].update(
                     pending_test=passed, tested_snapshot=before, web_page=page
                 )
-            self.save()
+            self.save(step="verified" if passed else "failed")
             return passed, log
 
     def integrate(self, name="", *, automatic=False, question=None):
@@ -749,8 +770,60 @@ class Session:
             )
         return proposed
 
+    def validate_syntax(self):
+        for path, (_, new) in self.pending().items():
+            try:
+                if path.lower().endswith(".py"):
+                    ast.parse(new)
+                elif path.lower().endswith(".json"):
+                    json.loads(new)
+            except (ValueError, SyntaxError, RecursionError) as exc:
+                self.log(
+                    "assistant",
+                    "FAILED · syntax in " + path,
+                    test_result=False,
+                    pending_test=False,
+                    tested_snapshot=fingerprint(self.files),
+                )
+                self.save(step="failed")
+                raise ValueError(
+                    "Syntax error in " + path + ". Original unchanged. Check /diff."
+                ) from exc
+
+    def resume_proposal(self):
+        self.refresh()
+        self.preview()
+        checked = latest_check(self.history)
+        if checked and checked[1] == fingerprint(self.files):
+            if checked[0] is not True:
+                print(
+                    "  Last check failed. Use /web or /test to retry, /diff to review."
+                )
+                return
+            print("  Verified snapshot restored.")
+        else:
+            page = page_for(self.files, self.pending())
+            if page or suites(self.files):
+                if not self.authorize(page, web_task=True):
+                    return
+                passed, _ = self.check()
+                if not passed:
+                    if self.verified.get("web_failed") and self.verified.get("repair"):
+                        self.run("Fix for " + page, repair=self.verified["repair"])
+                    return
+            else:
+                self.validate_syntax()
+                print("  No compatible tests. Change unverified.")
+        self.integrate()
+
     def run(self, task, *, read_only=False, repair=None):
         read_only = read_only or self.mode == "plan"
+        if self.task_id is None and not self.pending() and not repair:
+            with tasks.execute(self, task, read_only):
+                return self._run(task, read_only=read_only)
+        return self._run(task, read_only=read_only, repair=repair)
+
+    def _run(self, task, *, read_only=False, repair=None):
         resumed = bool(repair and self.pending())
         if self.pending() and not read_only and not repair:
             raise ValueError(
@@ -811,6 +884,8 @@ class Session:
                 )
             except PermissionError:
                 self.model = preferred_model()
+                if self.task_id:
+                    tasks.update(self.store, self.task_id, "cancelled")
                 print("  Request cancelled. Switched back to the local model.")
                 return
             finally:
@@ -839,10 +914,14 @@ class Session:
             else:
                 print("  " + clean(result["reply"]))
             self.log("assistant", result["reply"], kind="reply")
-            self.save()
             edits = result.get("edits")
             if edits is None:
                 edits = [result] if result.get("file") else []
+            self.save(
+                step="reply"
+                if read_only or (not edits and not self.pending())
+                else None
+            )
             if read_only and edits:
                 print("  Read-only. No edits applied.")
             if not edits and not read_only and not view.active():
@@ -880,10 +959,14 @@ class Session:
                 continue
             for path in {edit["file"] for edit in edits}:
                 validate(self.root, path, self.base.get(path))
+            previous_task = tasks.proposal_id(self.history) if self.pending() else None
             self.files = proposed
             self.log("assistant", "Proposal · " + json.dumps(edits, ensure_ascii=False))
             self.history[-1]["implementation"] = [self.model.provider, self.model.name]
-            self.save()
+            task_id = self.task_id or previous_task
+            if task_id:
+                self.history[-1]["task_id"] = task_id
+            self.save(step="proposal")
             if not self.pending():
                 break
             self.refresh()
@@ -895,26 +978,7 @@ class Session:
             if approved and not suites(self.files) and not page:
                 raise ValueError("Authorized tests lost. Check /diff.")
             if not suites(self.files) and not page:
-                for path, (_, new) in self.pending().items():
-                    try:
-                        if path.lower().endswith(".py"):
-                            ast.parse(new)
-                        elif path.lower().endswith(".json"):
-                            json.loads(new)
-                    except (ValueError, SyntaxError, RecursionError) as exc:
-                        self.log(
-                            "assistant",
-                            "FAILED · syntax in " + path,
-                            test_result=False,
-                            pending_test=False,
-                            tested_snapshot=fingerprint(self.files),
-                        )
-                        self.save()
-                        raise ValueError(
-                            "Syntax error in "
-                            + path
-                            + ". Original unchanged. Check /diff."
-                        ) from exc
+                self.validate_syntax()
                 print("  No compatible tests. Change unverified.")
                 automatic = self.mode == "direct" and all(
                     old is None for old, _ in self.pending().values()
@@ -1002,6 +1066,8 @@ class Session:
         self.prompt_tokens = None
         readline.clear_history()
         Terminal().welcome(self)
+        if self.store.id is None and not view.active() and self.store.unfinished():
+            print("  /tasks     Review unfinished tasks · /continue [id]")
         if self.store.id is None and self.store.latest_id() is not None:
             print("  /resume    Resume the last session · /chats to browse")
 
@@ -1011,7 +1077,7 @@ class Session:
             view.welcome(self, COMMANDS)
             self.hints = True
 
-    def start_fresh(self, *, pause=False, title=""):
+    def start_fresh(self, *, pause=False, title="", choose=True):
         items = self.pending()
         if items and not pause:
             raise ValueError("Use /pause to save the proposal, /apply or /discard.")
@@ -1034,7 +1100,7 @@ class Session:
         self.history = []
         self.mode = "isolated"
         self.model = model
-        self.welcome(choose=not pause)
+        self.welcome(choose=choose and not pause)
         if pause:
             print(
                 f"  Session paused · {len(items)} pending · /resume {number} · New isolated chat"
@@ -1311,7 +1377,7 @@ class Session:
                     else:
                         self.files[name] = self.base[name]
                 self.log("assistant", "Proposals discarded · " + ", ".join(items))
-                self.save()
+                self.save(step=None if self.pending() else "discarded")
                 if not self.pending():
                     self.reset()
         elif cmd == "/apply":
@@ -1329,7 +1395,12 @@ class Session:
         elif cmd == "/new":
             self.start_fresh()
         elif cmd == "/pause":
+            number = tasks.proposal_id(self.history) if self.pending() else None
             self.start_fresh(pause=True, title=arg)
+            if number:
+                tasks.update(self.store, number, "paused")
+        elif cmd in ("/tasks", "/continue", "/cancel", "/rollback"):
+            tasks.command(self, cmd[1:], arg, yes, changes)
         elif cmd == "/rename":
             if not self.history and not self.pending():
                 raise ValueError("Start a chat before naming it.")
@@ -1553,7 +1624,9 @@ def chat(s, complete=None):
         except EOFError:
             return 0
         except KeyboardInterrupt:
-            print("\nCancelled. Check /diff or /undo.")
+            if not getattr(s, "task_action", None):
+                print("\nCancelled. Check /diff or /undo.")
+            s.task_action = None
         except (
             OSError,
             ValueError,

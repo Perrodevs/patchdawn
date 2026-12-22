@@ -22,3 +22,7 @@ See [notes.json](examples/plugins/notes.json). Supply exactly api, name, version
 | review | prompt | read, local-model |
 
 Test malformed JSON, extra keys, duplicated keys, paths, denial, disable, removal, restart, preview and rollback. Keep the host in charge of file selection, confirmations and writes. Preserve the interactive-only entry point and plain-text fallback.
+
+## Recovery checks
+
+Run `python3 -m unittest test_tasks test_team` for deterministic tests, including real process exits with simulated proposals. With a local model running, use `python3 acceptance_tasks.py /path/to/disposable-lab` in an environment with pexpect. The script terminates only its own test CLI and checks recovery in another process. Record real provider outcomes separately from simulated ones.

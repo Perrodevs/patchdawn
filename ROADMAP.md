@@ -5,7 +5,7 @@ These milestones describe proposed work. See [Changes](CHANGELOG.md) for shipped
 | Milestone | Acceptance target |
 |---|---|
 | 2.0 · Coordination | Demonstrate planning, implementation, review, test design and limited resources on one or two files. Verify denied operations, interruption, undo and restart. Test installation, update and removal on clean macOS. Separate model, browser and simulated results. |
-| 2.1 · Recovery | Resume interrupted work at its last safe step without replaying completed operations. Between-turn pause and chat selection already exist. |
+| 2.1 · Recovery | Resume interrupted work at its last safe step without replaying completed operations. 2.1.0 covers chat and team checkpoints, staged parallel and plugin proposals, cancellation and rollback. Further work includes recovery inside parallel workers and longer interruption trials. |
 | 2.2 · Context | Trace memory to sources, reverse a summary and list omitted details while retaining original history. |
 | 2.3 · Parallel work | Extend two-edit previews to isolated agent worktrees. Detect conflicts before explicit integration. |
 | 2.4 · Evaluation | Compare models with the same small and large projects, regressions and induced failures. Report methods, resource use and real outcomes separately. |

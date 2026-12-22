@@ -5,6 +5,7 @@ import hashlib
 import json
 import time
 
+import tasks as journal
 from context_window import Budget
 from exclusions import Exclusions
 from parallel_edits import messages, replacement, tasks
@@ -186,7 +187,12 @@ class Team:
         self.steps.extend(f"{name} · {goal}" for name, goal in jobs)
         self.initial_history = list(session.history)
         self.elapsed = 0
+        self.previous_calls = self.previous_seconds = 0
         self.calls = 0
+        self.done = 0
+        self.drafts = {}
+        self.baseline_done = False
+        self.source = fingerprint(self.base)
 
     def pending(self, updates):
         return {name: [self.base[name], text] for name, text in updates.items()}
@@ -204,7 +210,7 @@ class Team:
             if project and snapshot(s.root) != self.base:
                 raise ValueError("Project changed. Check /diff and tests.")
 
-    def record(self, summary, *, proposal=None, verified=None):
+    def record(self, summary, *, proposal=None, verified=None, step="team"):
         # Update the same checkpoint. Free-form model output stays in metadata
         # on the local machine and is never part of the next agent's prompt.
         s = self.session
@@ -215,14 +221,20 @@ class Team:
         entry = {
             "role": "assistant",
             "content": f"Team · {', '.join(paths)} · {summary.splitlines()[0]}",
+            "task_id": s.task_id,
             "team": {
+                "jobs": self.jobs,
+                "source": self.source,
+                "done": self.done,
+                "drafts": dict(self.drafts) if not new else {},
+                "baseline_done": self.baseline_done,
                 "path": paths[
                     0
                 ],  # Older clients expect this field for single-file reports.
                 "paths": paths,
                 "steps": steps,
-                "calls": self.calls,
-                "elapsed": self.elapsed,
+                "calls": self.calls + self.previous_calls,
+                "elapsed": self.elapsed + self.previous_seconds,
                 "verified": verified,
                 "snapshot": fingerprint(files) if verified else None,
             },
@@ -236,7 +248,7 @@ class Team:
             entry["implementation"] = [self.model.provider, self.model.name]
         history.append(entry)
         self.guard()
-        s.store.save(history, self.pending(new))
+        s.store.save(history, self.pending(new), task=s.task_id, step=step)
         s.history, s.base, s.files = history, self.base, files
         self.proposed, self.steps = new, steps
         for line in summary.splitlines():
@@ -265,7 +277,9 @@ class Team:
         return result
 
     def analyze(self, changes):
-        for name, goal in self.jobs:
+        for index, (name, goal) in enumerate(self.jobs):
+            if index < self.done:
+                continue
             prompt = messages_for("plan", name, self.base[name], goal)
             result = self.query(
                 f"Architecture · {name}",
@@ -275,56 +289,81 @@ class Team:
             )
             plan = reply_text(result)
             check_sensitive(plan)
+            self.done += 1
             self.record(f"Suggested plan · {name}\n" + plan)
 
-        # Only persist the complete set. A failure on the second edit must
-        # never leave the first one available to /apply.
-        updates = {}
-        edits = []
-        for name, _ in self.jobs:
-            result = self.query(
-                f"Implementation · {name}",
-                self.edit_prompts[name],
-                edit_path=name,
-                output_limit=1200,
+        # A partial pair is metadata only. Stage both paths together.
+        if not self.proposed:
+            for name, _ in self.jobs:
+                if name in self.drafts:
+                    continue
+                result = self.query(
+                    f"Implementation · {name}",
+                    self.edit_prompts[name],
+                    edit_path=name,
+                    output_limit=1200,
+                )
+                new = replacement(name, self.base[name], result, changes).proposed
+                if len(new.encode()) > MAX_BYTES:
+                    raise ValueError("Proposal exceeds review limit.")
+                self.drafts[name] = new
+                self.done += 1
+                if len(self.drafts) < len(self.jobs):
+                    self.record(f"Draft saved · {name} · waiting for the pair")
+            changes(
+                self.base,
+                [
+                    {"file": n, "before": self.base[n], "after": text}
+                    for n, text in self.drafts.items()
+                ],
             )
-            new = replacement(name, self.base[name], result, changes).proposed
-            if len(new.encode()) > MAX_BYTES:
-                raise ValueError("Proposal exceeds review limit.")
-            updates[name] = new
-            edits.extend(result["edits"])
-        changes(self.base, edits)
-        self.record("Proposal saved · unapplied", proposal=updates)
-        self.session.preview()
+            self.record("Proposal saved · unapplied", proposal=self.drafts)
+            self.session.preview()
 
-        for name, goal in self.jobs:
-            self.review(name, goal)
+        for index, (name, goal) in enumerate(self.jobs):
+            offset = 2 * len(self.jobs) + index * 2
+            if self.done < offset + 2:
+                self.review(name, goal, design=self.done == offset)
 
-    def review(self, name, goal):
-        result = self.query(
-            f"Test design · {name}",
-            test_prompt(name, goal),
-            design_cases=True,
-            review_only=True,
-            output_limit=OUTPUT_LIMIT,
-        )
+    def review(self, name, goal, *, design=True):
         arity = changed_arity(name, self.base[name], self.proposed[name])
-        try:
-            cases = suggested_cases(result, arity)
-        except (ValueError, RecursionError):
-            cases = "Cases omitted · invalid, duplicate or sensitive response."
+        if design:
+            design_prompt = test_prompt(name, goal)
             if arity is not None:
-                cases += f" Expected positional arguments · {arity}."
-        self.record(
-            f"Suggested cases based only on the goal · {name} · unexecuted\n" + cases
-        )
+                design_prompt[0]["content"] += (
+                    f" Each args string must encode exactly {arity} positional arguments as a JSON array. Never include expected outputs or thresholds as extra arguments."
+                )
+            result = self.query(
+                f"Test design · {name}",
+                design_prompt,
+                design_cases=True,
+                review_only=True,
+                output_limit=OUTPUT_LIMIT,
+            )
+            try:
+                cases = suggested_cases(result, arity)
+            except (ValueError, RecursionError):
+                cases = "Cases omitted · invalid, duplicate or sensitive response."
+                if arity is not None:
+                    cases += f" Expected positional arguments · {arity}."
+            self.done += 1
+            self.record(
+                f"Suggested cases based only on the goal · {name} · unexecuted\n"
+                + cases
+            )
 
         prompt, evidence = review_messages(
             name, goal, self.base[name], self.proposed[name]
         )
         if arity is not None:
             prompt[0]["content"] += (
-                f" Use a JSON array in example with {arity} positional arguments."
+                f" The function accepts exactly {arity} positional arguments. "
+                "Encode only the requested input in example as a JSON array. "
+                "Exclude comparison thresholds and expected outputs from that array."
+            )
+        if arity == 1:
+            prompt[0]["content"] += (
+                ' For one input such as 7 write "[7]" in example. Use the input from the goal.'
             )
         result = self.query(
             f"Review · {name}",
@@ -340,32 +379,43 @@ class Team:
                 if not isinstance(example, list) or len(example) != arity:
                     raise ValueError("Incompatible example.")
         except (ValueError, RecursionError):
+            self.done += 1
             self.record(f"Incomplete review · invalid or sensitive response · {name}")
         else:
+            self.done += 1
             self.record(f"Reviewer feedback · {name}\n" + opinion)
 
     def verify(self, confirm):
         runners = suites(self.base)
         if not runners:
-            self.record("No supported tests · change unverified")
+            self.record("No supported tests · change unverified", step="proposal")
             return
         names = describe_suites(self.base)
         print("  Only project tests will run. Review code before accepting.")
-        if not confirm(f"Run {names} in two restricted copies, before and after?"):
-            self.record("Tests declined · change unverified")
+        question = f"Run {names} in two restricted copies, before and after?"
+        if self.baseline_done:
+            question = f"Run {names} on the remaining proposal in a restricted copy?"
+        if not confirm(question):
+            self.record("Tests declined · change unverified", step="proposal")
             return
         for label, files in (
             ("Before", self.base),
             ("Proposal", {**self.base, **self.proposed}),
         ):
+            if label == "Before" and self.baseline_done:
+                continue
             self.guard(project=True)
             print(f"  {label} · {names}", flush=True)
             passed, _ = test(files, self.session.root)
             self.guard(project=True)
+            self.baseline_done = True
             outcome = "passed" if passed else "failed or incomplete"
             self.record(
                 f"{label} · {outcome} · {names}",
                 verified=passed if label == "Proposal" else None,
+                step=("verified" if passed else "failed")
+                if label == "Proposal"
+                else "team",
             )
         print("  Coverage limited to existing tests. Review suggested cases.")
 
@@ -456,11 +506,53 @@ def team_command(session, arg, confirm, changes):
     if not confirm("Authorize these local model queries?"):
         print("  Cancelled before sending.")
         return
-    team.record("Authorized local queries")
+    title = "/team " + " | ".join(f"{name} | {goal}" for name, goal in jobs)
+    with journal.execute(session, title, False, step="team"):
+        team.record("Authorized local queries")
+        run_team(team, confirm, changes)
+
+
+def resume_team(session, number, confirm, changes):
+    if not session.history or session.history[-1].get("task_id") != number:
+        raise ValueError("Team report changed. Review /team last before restarting.")
+    report = session.history[-1]["team"]
+    team = Team(session, report["jobs"])
+    if team.source != report["source"] or report["steps"][0] != team.steps[0]:
+        raise ValueError("Project or model changed. Review /team last and /diff.")
+    team.initial_history = session.history[:-2]
+    team.steps = report["steps"]
+    team.previous_calls = report["calls"]
+    team.previous_seconds = report["elapsed"]
+    team.done = report["done"]
+    team.drafts = report["drafts"].copy()
+    team.baseline_done = report["baseline_done"]
+    team.proposed = {name: pair[1] for name, pair in session.pending().items()}
+    if team.done >= 2 * len(team.jobs) and set(team.proposed) != {
+        name for name, _ in team.jobs
+    }:
+        raise ValueError("Proposal changed. Review /diff.")
+    team.guard(project=True)
+    # Resumption grants a new bounded time window only for outstanding roles.
+    team.limit -= team.done
+    if team.limit:
+        print("  Local team ·", clean(team.steps[0]))
+        for path, goal in team.jobs:
+            print("  ·", clean(path), clean(goal))
+        if not confirm(
+            f"Authorize {team.limit} remaining local queries within {SECONDS} s?"
+        ):
+            session.task_action = "/pause"
+            return
+    run_team(team, confirm, changes)
+
+
+def run_team(team, confirm, changes):
+    session = team.session
     try:
         team.analyze(changes)
         team.verify(confirm)
     except (KeyboardInterrupt, DeadlineReached, OSError, ValueError) as exc:
+        session.task_action = session.task_action or "/pause"
         status = "Interrupted"
         if isinstance(exc, KeyboardInterrupt):
             status = "Cancelled"

@@ -102,7 +102,9 @@ class InteractiveWelcomeTests(unittest.TestCase):
                     model="demo",
                     mode="isolated",
                     history=[],
-                    store=SimpleNamespace(id=None, latest_id=lambda: 1),
+                    store=SimpleNamespace(
+                        id=None, latest_id=lambda: 1, unfinished=lambda: True
+                    ),
                 )
                 ui.session, ui.percent, ui.commands = session, 0, COMMANDS
                 with (
@@ -125,6 +127,7 @@ class InteractiveWelcomeTests(unittest.TestCase):
                     text = out.getvalue()
                     if lines == 66:
                         self.assertIn(LOGO[0], text)
+                        self.assertIn("/tasks", text)
                     self.assertIn("Permissions · ", text)
                     self.assertIn("Type a message", text)
                     if lines >= 17:

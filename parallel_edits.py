@@ -261,7 +261,9 @@ def parallel_command(session, arg, confirm, changes, show_diff):
             },
         ]
         session.store.save(
-            history, {name: [base[name], text] for name, text in updates.items()}
+            history,
+            {name: [base[name], text] for name, text in updates.items()},
+            step="proposal",
         )
         session.base, session.files, session.history = base, proposed, history
     print(f"  Combined preview · {time.monotonic() - start:.1f} s")

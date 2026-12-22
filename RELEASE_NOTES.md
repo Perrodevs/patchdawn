@@ -1,6 +1,8 @@
-# Continuum Code 2.0.1 for macOS
+# Continuum Code 2.1.0 for macOS
 
-The terminal interface, installer, command help, permissions and default model instructions are now in English. The CONTINUUM banner is back. A dotted lavender infinity turns once when the chat opens and clears when you start typing. Set CONTINUUM_REDUCE_MOTION=1 to keep it still.
+Type /tasks to find interrupted work in this project. Use /continue with a task number to resume from a saved checkpoint. While a working prompt shows task controls, type /pause or /cancel and press Enter. Use /rollback to inspect a task’s active writes before reversing them. Saved chat sessions are still available through /chats.
+
+Recovery starts with a local model and isolated or read-only permissions. An unfinished model call may need to run again. Check the diff and test status after any interruption. Rollback checks each file and can stop on conflicts. The new task list covers work saved by this version.
 
 Close older sessions, back up your project and local session data, verify the ZIP checksum and extract the archive. From its folder run the following commands with Python 3.12 or later.
 

@@ -104,6 +104,11 @@ class Store:
         self.db.execute("""CREATE TABLE IF NOT EXISTS chat_titles(
                 chat INTEGER PRIMARY KEY, project TEXT NOT NULL, title TEXT NOT NULL,
                 lookup TEXT NOT NULL, UNIQUE(project,lookup))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS tasks(
+                id INTEGER PRIMARY KEY, project TEXT NOT NULL, chat INTEGER,
+                revision INTEGER NOT NULL, prompt TEXT NOT NULL, readonly INTEGER NOT NULL,
+                state TEXT NOT NULL, step TEXT NOT NULL)""")
+        self.db.execute("CREATE INDEX IF NOT EXISTS project_tasks ON tasks(project,id)")
         self.batch = None
         self.attempt = None
         self.id = None
@@ -129,6 +134,15 @@ class Store:
         ).fetchone()
         if not row or row["revision"] != self.rev:
             raise ValueError("Another terminal updated this session. Revision locked.")
+
+    def unfinished(self):
+        return (
+            self.db.execute(
+                "SELECT 1 FROM tasks WHERE project=? AND state IN ('running','pending','paused') LIMIT 1",
+                (self.key,),
+            ).fetchone()
+            is not None
+        )
 
     def latest_id(self):
         # The picker and /resume need one identifier, not twenty full chats.
@@ -263,16 +277,27 @@ class Store:
         self.rev = row["revision"]
         return json.loads(row["history"]), json.loads(row["pending"])
 
-    def save(self, history, pending, *, title=None):
+    def save(self, history, pending, *, title=None, task=None, step=None):
         if not history and not pending and self.id is None:
             return
-        args = (
-            time.time(),
-            json.dumps(history, ensure_ascii=False),
-            json.dumps(pending, ensure_ascii=False),
-        )
         number, rev = self.id, self.rev
+        new_task = task is None and pending and step == "proposal"
         with self.db:
+            saved = history
+            if new_task:
+                # Combined parallel and plugin proposals have no in-flight task.
+                # Publish their checkpoint and chat together, or neither.
+                task = self.db.execute(
+                    """INSERT INTO tasks(project,prompt,readonly,revision,state,step)
+                       VALUES(?,?,0,0,'pending','proposal')""",
+                    (self.key, redact(history[-1]["content"].splitlines()[0])[:140]),
+                ).lastrowid
+                saved = [*history[:-1], dict(history[-1], task_id=task)]
+            args = (
+                time.time(),
+                json.dumps(saved, ensure_ascii=False),
+                json.dumps(pending, ensure_ascii=False),
+            )
             if number is None:
                 number = self.db.execute(
                     "INSERT INTO chats(updated,history,pending,project) VALUES(?,?,?,?)",
@@ -290,6 +315,15 @@ class Store:
                         "Another terminal updated this session. Use /new or /resume."
                     )
                 rev += 1
+            if task is not None:
+                self.db.execute(
+                    """UPDATE tasks SET chat=?,revision=?,step=coalesce(?,step),
+                       state=CASE WHEN ?='reply' THEN 'completed'
+                                  WHEN ?='discarded' THEN 'cancelled' ELSE state END
+                       WHERE id=? AND project=? AND (chat IS NULL OR chat=?)
+                       AND state IN ('running','paused','pending')""",
+                    (number, rev, step, step, step, task, self.key, number),
+                )
             if title is not None:
                 title = session_title(title)
                 try:
@@ -302,6 +336,8 @@ class Store:
                     raise ValueError(
                         "A session with that name already exists in this project."
                     ) from exc
+        if new_task:
+            history[-1]["task_id"] = task
         self.id, self.rev = number, rev
 
     def active(self):
@@ -351,6 +387,18 @@ class Store:
         ).fetchone()
         if batch:
             history[-1]["batch_id"] = batch[0]
+            if batch[0].startswith("task:"):
+                self.db.execute(
+                    """UPDATE tasks SET step=?,state=CASE WHEN ? THEN state ELSE 'completed' END
+                       WHERE id=? AND project=? AND chat=?""",
+                    (
+                        "partial" if pending else "applied",
+                        bool(pending),
+                        batch[0][5:],
+                        self.key,
+                        row["id"],
+                    ),
+                )
         self.db.execute(
             """
             UPDATE chats SET history=?,pending=?,revision=revision+1,updated=?
@@ -383,6 +431,13 @@ class Store:
             if state == "applied" and target is not None:
                 self.db.execute(
                     "UPDATE changes SET state='undone' WHERE project=? AND id=?",
+                    (self.key, target),
+                )
+                self.db.execute(
+                    """UPDATE tasks SET state='reverted' WHERE project=? AND step='applied'
+                       AND 'task:'||id=(SELECT batch FROM batches WHERE change_id=?)
+                       AND NOT EXISTS (SELECT 1 FROM batches b JOIN changes c ON c.id=b.change_id
+                                       WHERE b.batch='task:'||tasks.id AND c.state='applied')""",
                     (self.key, target),
                 )
                 state = "reverted"

@@ -10,6 +10,8 @@ Chats, snippets, proposals, usage and undo records live in a local SQLite databa
 
 Check the process listening on the local loopback port and how it handles data. A local service can log or forward requests. Known remote identifiers are rejected for local-only workflows. Cloud providers require explicit selection and per-request confirmation. Inspect the destination, excerpts and history preview. Requests may incur costs. Cancelling after sending cannot recall data. The client does not automatically switch providers after a failure.
 
+Task checkpoints include prompts, chat links and local team progress. A pair may contain one unfinished draft in local metadata. Prompt filtering is best effort. A live task holds a local file lock until its process exits. Resuming never restores direct permissions or a cloud destination. Test approvals stay in memory. An interrupted inference may have reached the model before the client stopped. An interrupted check may need to run again. Back up the session directory before upgrading. Older clients can read chats but cannot maintain task checkpoints.
+
 ## Testing and browser checks
 
 Approving tests runs project code, including imports in nested test*.py files with or without __init__.py. Review those files and dependencies first. The temporary copy uses macOS restrictions on writes and network access. Runtime libraries and some system paths remain readable. Missing sandbox-exec blocks execution. This setup is unsuitable for hostile projects.

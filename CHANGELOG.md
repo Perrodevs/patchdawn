@@ -1,5 +1,12 @@
 # Continuum Code changes
 
+## 2.1.0 · December 22, 2026
+
+- Added a project task list, pause and cancellation during inference, explicit local continuation and task-specific rollback.
+- Saved progress with chat revisions and file acknowledgements. Recovery skips committed writes and reuses verified results for matching snapshots.
+- Checkpointed team plans, private paired drafts, cases, reviews and baseline checks. A resumed team asks before dispatching remaining queries.
+- Corrected English browser acceptance prompts and clarified how the local reviewer should represent function inputs.
+
 ## 2.0.1 · December 22, 2026
 
 - English project selection, permission prompts, diagnostics, commands, installer, usage summaries and default model instructions. English confirmations use y or yes. Earlier affirmative replies and session command forms remain recognized.

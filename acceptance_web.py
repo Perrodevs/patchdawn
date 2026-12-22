@@ -21,18 +21,18 @@ def trial(project, mode):
     def confirm(question):
         answers.append(question)
         print(question, flush=True)
-        return "s" if "Run" in question or "Revertir" in question else "n"
+        return "y" if "Run" in question or "Undo files" in question else "n"
 
     try:
         with patch("builtins.input", side_effect=confirm):
             session.command(
                 "Create a website with three separate files index.html, style.css and app.js in the root. A button increments a visible counter from 0. Use only relative paths and local JavaScript."
             )
-            assert any("navegador local" in q for q in answers)
+            assert any("local browser" in q for q in answers)
             assert [i["test_result"] for i in session.history if "test_result" in i][-1]
             if mode == "isolated":
                 assert not list(project.iterdir()) and len(session.pending()) == 3
-                with patch("builtins.input", return_value="s"):
+                with patch("builtins.input", return_value="y"):
                     session.command("/apply")
             assert len(session.store.last_batch()) == 3
             assert {p.suffix for p in project.rglob("*") if p.is_file()} == {

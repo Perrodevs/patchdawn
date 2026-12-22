@@ -410,6 +410,48 @@ class TeamTests(unittest.TestCase):
         self.ask.side_effect = self.replies
         return f"/team pair {PATH} | multiplica 8 por 3 | envio.py | agrega cinco"
 
+    def test_continue_pair_keeps_first_draft_private(self):
+        cmd = self.pair()
+        self.ask.side_effect = [PLAN, PLAN, EDIT, OSError("offline")]
+        self.cmd(cmd)
+        self.assertFalse(self.s.pending())
+        self.ask.reset_mock()
+        self.ask.side_effect = self.replies[3:]
+        fresh = self.open_session()
+        fresh.command("/continue 1")
+        self.assertEqual(self.ask.call_count, 5)
+        self.assertEqual(self.ask.call_args_list[0].kwargs["edit_path"], "envio.py")
+        self.assertEqual(set(fresh.pending()), {PATH, "envio.py"})
+        self.assertEqual(self.path.read_text(), OLD)
+        self.assertTrue(fresh.history[-1]["team"]["verified"])
+
+    def test_continue_team_does_not_repeat_baseline(self):
+        self.test.side_effect = [
+            (False, "baseline"),
+            KeyboardInterrupt,
+            (True, "fixed"),
+        ]
+        self.cmd(CMD)
+        self.open_session().command("/continue")
+        self.assertEqual(self.ask.call_count, 4)
+        self.assertEqual(
+            [call.args[0][PATH] for call in self.test.call_args_list], [OLD, NEW, NEW]
+        )
+
+    def test_resume_team_denial_and_changed_project(self):
+        self.ask.side_effect = [PLAN, EDIT, CASES, KeyboardInterrupt]
+        self.cmd(CMD)
+        self.ask.reset_mock()
+        self.input.return_value = "n"
+        self.open_session().command("/continue")
+        self.input.return_value = "y"
+        self.tests.write_text("# changed")
+        with self.assertRaisesRegex(ValueError, "Project or model changed"):
+            self.open_session().command("/continue")
+        self.ask.assert_not_called()
+        self.test.assert_not_called()
+        self.assertEqual(self.path.read_text(), OLD)
+
     def test_pair_separate_prompts_and_single_verification(self):
         self.s.mode = "direct"
         self.cmd(self.pair())
