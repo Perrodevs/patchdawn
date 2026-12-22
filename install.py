@@ -17,6 +17,8 @@ MODULES = (
     "workspace",
     "providers",
     "terminal_ui",
+    "singularity",
+    "ton618",
     "console_view",
     "web_assets",
     "web_check",
