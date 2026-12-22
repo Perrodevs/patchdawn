@@ -17,9 +17,10 @@ from functools import lru_cache
 
 import sky_ui
 from singularity import DEFAULTS, Engine, backdrop
-from terminal_ui import fit
+from terminal_ui import VERSION, fit
 
 _active = None
+_output = threading.RLock()
 PURPLE = "38;5;183"
 GRAY = "38;5;245"
 PANEL = "48;5;238"
@@ -163,6 +164,9 @@ class Composer:
         self.full = False
         self.cursor = 3
         self.compact = False
+        self.margin = 0
+        self.label = ""
+        self.badge = None
         self.decoder = codecs.getincrementaldecoder("utf8")("replace")
 
     def resize(self):
@@ -172,7 +176,101 @@ class Composer:
             self.width = max(6, size.columns - 1)
             self.bottom = max(2, size.lines - 5)
             self.last_menu = 0
-            emit(f"\0337\033[1;{self.bottom}r\0338")
+            self.margin = (
+                3
+                if self.compact
+                and self.cosmic
+                and self.width >= 58
+                and self.bottom >= 14
+                else 0
+            )
+            self.badge = None
+            self.engine.clear()
+            emit(f"\0337\033[{self.margin + 1};{self.bottom}r\0338")
+
+    def indicator(self):
+        """Only the first three reserved rows can be animated during chat."""
+        if not self.margin or self.engine.react.state == "STREAMING":
+            return ""
+        engine = self.engine
+        state = engine.react.state
+        if (
+            state in ("SUCCESS", "ERROR", "CANCELLED")
+            and time.monotonic() - engine.react.since > 0.95
+        ):
+            engine.react.set("IDLE")
+            state = "IDLE"
+            self.label = ""
+        badge = (state, self.label, self.width, self.session.mode, self.session.model)
+        seq = ""
+        if self.badge != badge:
+            self.badge = badge
+            w = self.width - 24
+            color = {
+                "ERROR": "ff846e",
+                "THINKING": "ffcb76",
+                "EXECUTING": "87afff",
+                "WAITING FOR APPROVAL": "ffbf63",
+                "SUCCESS": "ffe0a4",
+            }.get(state, "c497ff")
+            for y, text in enumerate(
+                (
+                    f"  CONTINUUM CODE  v{VERSION} / {self.session.mode}",
+                    f"  {state}  {self.label}",
+                    "",
+                ),
+                1,
+            ):
+                seq += (
+                    at(y)
+                    + backdrop(engine.mode)
+                    + sky_ui.tint(
+                        fit(text, w).ljust(w),
+                        color if y == 2 else "b8a4db",
+                        engine.mode,
+                    )
+                    + "\033[0m"
+                )
+        busy = state in ("EXECUTING", "THINKING")
+        if self.options["conversation"] and not (busy and self.options["pause_busy"]):
+            seq += engine.draw(1, self.width - 23, 24, 3)
+        return seq
+
+    def shrink(self, fd):
+        # Before dispatch only. A queued keystroke skips the transition.
+        if (
+            not self.full
+            or not self.engine.motion
+            or self.engine.slow
+            or self.last_menu
+            or not self.options["conversation"]
+        ):
+            return
+        start = time.monotonic()
+        w, h = min(self.width, 240), min(self.bottom - self.header, 86)
+        if h < 9:
+            return
+        for factor in (0.78, 0.52, 0.31, 0.16):
+            if (
+                self.size != shutil.get_terminal_size()
+                or time.monotonic() - start > 0.16
+                or select.select([fd], [], [], 0)[0]
+            ):
+                break
+            width = max(12, int(w * factor))
+            height = max(3, int(h * factor))
+            y = self.header + 1 + (self.bottom - self.header - height) // 2
+            x = (self.width - width) // 2 + 1
+            blank = backdrop(self.engine.mode) + "".join(
+                at(i) + " " * self.width
+                for i in range(self.header + 1, self.bottom + 1)
+            )
+            emit(
+                "\033[?25l" + blank + self.engine.draw(y, x, width, height) + "\033[0m"
+            )
+            if select.select([fd], [], [], 0.026)[0]:
+                break
+        emit("\033[?25h")
 
     def choices(self):
         if self.dismiss or not self.text.startswith("/") or " " in self.text:
@@ -204,6 +302,8 @@ class Composer:
     def tick(self):
         if self.full:
             delta = self.scene(self.last_menu)
+        elif self.compact:
+            delta = self.indicator()
         elif self.mark:
             delta = self.watermark(True)
         else:
@@ -250,10 +350,10 @@ class Composer:
         s = self.session
         h, w = self.bottom, self.width
         items = [] if working else self.choices()
-        count = min(len(items), 8, max(0, h - 3))
+        count = min(len(items), 8, max(0, h - 3 - self.margin))
         self.menu %= max(len(items), 1)
         start = max(0, self.menu - count + 1)
-        seq = "\033[?25l"
+        seq = "\033[?25l" + self.indicator()
         if self.full:
             for i in range(max(self.last_menu - count, 0)):
                 seq += at(h + 2 - self.last_menu + i) + "\033[2K"
@@ -283,7 +383,7 @@ class Composer:
             )
             seq += at(h + 1) + paint(
                 fit(
-                    f"{star} Working · {int(elapsed)} s · Esc to interrupt"
+                    f"{star} Working · {self.label} · {int(elapsed)} s · Esc to interrupt"
                     + (" · /pause · /cancel" if getattr(s, "task_id", None) else ""),
                     w,
                 ),
@@ -451,6 +551,8 @@ class Composer:
                     while True:
                         if self.edit(key(fd, self.decoder)):
                             line = self.text.strip()
+                            if line and not line.startswith("/"):
+                                self.shrink(fd)
                             if line:
                                 self.previous = (self.previous + [line])[-100:]
                             self.text = ""
@@ -486,8 +588,46 @@ def message(text):
     print(paint(" " * w, PANEL))
 
 
+def event(state, label=""):
+    if active():
+        _active.label = label
+        _active.engine.react.set(state)
+        _active.engine.due = 0
+
+
 @contextmanager
-def working():
+def output_stream():
+    """Serialize a response write, whether one complete reply or multiple chunks."""
+    with _output:
+        event("STREAMING")
+        try:
+            yield
+        finally:
+            event("IDLE")
+
+
+def approval(question):
+    ui = _active
+    if not ui or not ui.margin or not sys.stdin.isatty():
+        return input(question)
+    event("WAITING FOR APPROVAL")
+    emit("\0337" + ui.indicator() + "\0338" + question)
+    try:
+        while not select.select([sys.stdin], [], [], 0.12)[0]:
+            if ui.size == shutil.get_terminal_size():
+                delta = ui.indicator()
+                if delta:
+                    emit("\0337" + delta + "\0338")
+        line = sys.stdin.readline()
+        if not line:
+            raise EOFError
+        return line.rstrip("\r\n")
+    finally:
+        event("IDLE")
+
+
+@contextmanager
+def working(tool=""):
     ui = _active
     if (
         ui is None
@@ -497,13 +637,30 @@ def working():
     ):
         yield
         return
+    event("EXECUTING" if tool else "THINKING", tool or ui.session.model.provider)
     done = threading.Event()
     with keys() as fd:
 
         def monitor():
+            changed = True
+            second = -1
             while not done.is_set():
-                ui.draw(True)
-                if select.select([fd], [], [], 0.12)[0] and not done.is_set():
+                with _output:
+                    if done.is_set():
+                        return
+                    if ui.engine.react.state != "STREAMING":
+                        if (
+                            changed
+                            or second != int(time.monotonic())
+                            or ui.size != shutil.get_terminal_size()
+                        ):
+                            ui.draw(True)
+                            second = int(time.monotonic())
+                            changed = False
+                        else:
+                            ui.tick()
+                if select.select([fd], [], [], 0.06)[0] and not done.is_set():
+                    changed = True
                     try:
                         k = key(fd, ui.decoder)
                     except EOFError:
@@ -530,7 +687,8 @@ def working():
             yield
         finally:
             done.set()
-            watcher.join(0.3)
+            watcher.join()
+            event("IDLE")
             emit(at(ui.bottom + 1) + "\033[J\0338")
 
 
@@ -553,6 +711,7 @@ def welcome(session, commands, hints=True):
         return
     fresh = hints and not session.history
     ui = _active
+    ui.compact = not fresh
     ui.size = None
     ui.resize()
     ui.full = fresh and ui.cosmic
@@ -568,6 +727,11 @@ def welcome(session, commands, hints=True):
             ui.options["ascii"],
         )
         emit("\033[H\033[2J" + layout + at(ui.header + 1))
+        return
+    if ui.compact and ui.cosmic:
+        ui.header = 0
+        ui.session = session
+        emit("\033[H\033[2J" + ui.indicator() + at(ui.margin + 1))
         return
     rows = Terminal().welcome(session, banner=fresh)
     _active.header = 0
@@ -625,7 +789,7 @@ def details(lines):
         for part in line.expandtabs(4).split("\n"):
             offset = 0
             while True:
-                if used >= max(1, ui.bottom - 3):
+                if used >= max(1, ui.bottom - 3 - ui.margin):
                     with keys() as fd:
                         emit(
                             paint(
@@ -709,7 +873,7 @@ def pick_chat(store, query=""):
                 ui.resize()
                 if ui.bottom < 5 or ui.width < 24:
                     raise ValueError("Enlarge the terminal or use /sessions.")
-                size = min(10, ui.bottom - 4)
+                size = min(10, ui.bottom - 4 - ui.margin)
                 target = (query, pending, offset, size)
                 if loaded != target and not pasting:
                     rows = store.chat_rows(query, pending, offset, size + 1)

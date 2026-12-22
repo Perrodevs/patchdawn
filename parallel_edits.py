@@ -219,7 +219,7 @@ def parallel_command(session, arg, confirm, changes, show_diff):
                 for name, _ in jobs:
                     validate(session.root, name, base[name])
             print("  A and B running · waiting for local server", flush=True)
-            with console_view.working():
+            with console_view.working("Parallel edits"):
                 results = run_pair(model, prompts)
     except DeadlineReached as exc:
         raise ValueError("Timed out. Both tasks cancelled.") from exc

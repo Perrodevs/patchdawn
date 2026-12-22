@@ -164,7 +164,10 @@ def mcp_command(session, arg, yes):
         print(f"  {client.source} · {name} · read · {preview}")
         if not yes("Send this data to the local server once?"):
             return
-        text = client.call(name, args)
+        from console_view import working
+
+        with working("MCP"):
+            text = client.call(name, args)
         print("  External result · kept only in memory")
         for line in text.splitlines():
             print("  │", line)

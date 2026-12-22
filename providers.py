@@ -510,7 +510,7 @@ def approve_cloud(model, messages):
     )
     for item in messages:
         print("  ›", item["role"], clean(item["content"]))
-    return input(
+    return console_view.approval(
         "Send this context to the external provider? [y/N] "
     ).strip().lower() in ("y", "yes", "s", "si", "sí")
 

@@ -137,7 +137,13 @@ end try
 
 
 def yes(question):
-    return input(question + " [y/N] ").strip().lower() in ("y", "yes", "s", "sí", "si")
+    return view.approval(question + " [y/N] ").strip().lower() in (
+        "y",
+        "yes",
+        "s",
+        "sí",
+        "si",
+    )
 
 
 def choose_project():
@@ -699,6 +705,7 @@ class Session:
                     pending_test=passed, tested_snapshot=before, web_page=page
                 )
             self.save(step="verified" if passed else "failed")
+            view.event("SUCCESS" if passed else "ERROR", "Verification")
             return passed, log
 
     def integrate(self, name="", *, automatic=False, question=None):
@@ -924,6 +931,7 @@ class Session:
                 self.model = preferred_model()
                 if self.task_id:
                     tasks.update(self.store, self.task_id, "cancelled")
+                view.event("CANCELLED")
                 print("  Request cancelled. Switched back to the local model.")
                 return
             finally:
@@ -941,16 +949,17 @@ class Session:
                     "Snippets read this turn · data\n" + result["context"],
                     kind="context",
                 )
-            if view.active():
-                label = view.paint("Message · ", view.GRAY)
-                print(
-                    "\n"
-                    + view.paint("• ", view.PURPLE)
-                    + label
-                    + clean(result["reply"])
-                )
-            else:
-                print("  " + clean(result["reply"]))
+            with view.output_stream():
+                if view.active():
+                    label = view.paint("Message · ", view.GRAY)
+                    print(
+                        "\n"
+                        + view.paint("• ", view.PURPLE)
+                        + label
+                        + clean(result["reply"])
+                    )
+                else:
+                    print("  " + clean(result["reply"]))
             self.log("assistant", result["reply"], kind="reply")
             edits = result.get("edits")
             if edits is None:
@@ -968,6 +977,7 @@ class Session:
                 error = "\nThe last response included no changes. Return edits with an exact nonempty before and a corrected after."
                 continue
             if not edits or read_only:
+                view.event("SUCCESS", "Reply received")
                 break
             try:
                 if repair:
@@ -1113,7 +1123,7 @@ class Session:
             self.choose_mode()
         if self.interactive:
             view.welcome(self, COMMANDS)
-            self.hints = True
+            self.hints = not self.history
 
     def start_fresh(self, *, pause=False, title="", choose=True):
         items = self.pending()
@@ -1684,6 +1694,7 @@ def chat(s, complete=None):
         except EOFError:
             return 0
         except KeyboardInterrupt:
+            view.event("CANCELLED")
             if not getattr(s, "task_action", None):
                 print("\nCancelled. Check /diff or /undo.")
             s.task_action = None
@@ -1695,6 +1706,7 @@ def chat(s, complete=None):
             sqlite3.Error,
             subprocess.SubprocessError,
         ) as exc:
+            view.event("ERROR")
             print("  ×", clean(exc)[:450] or "No response. Check /provider.")
 
 

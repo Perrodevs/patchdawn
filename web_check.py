@@ -137,7 +137,7 @@ def inspect_web(files, page, model):
         try:
             from console_view import working
 
-            with working():
+            with working("Browser"):
                 raw, err = proc.communicate(payload, timeout=35)
         except subprocess.TimeoutExpired as exc:
             raise ValueError("Browser timed out. Verification pending.") from exc

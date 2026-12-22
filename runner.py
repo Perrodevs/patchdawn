@@ -202,7 +202,7 @@ def run_suite(files, runner, project=None):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
             ) as proc,
-            console_view.working(),
+            console_view.working("Test suite"),
         ):
             deadline = time.monotonic() + 20
             tail = b""
