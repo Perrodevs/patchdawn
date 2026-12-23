@@ -5,9 +5,14 @@ import os
 import time
 from functools import lru_cache
 
+from cell_color import encode
 from ton618 import RAMP, SPARKS, Ton618
+from winter import Memory, WinterWonderland
 
-THEMES = {"TON 618": Ton618}
+WINTER = "Winter Wonderland"
+# A world either returns indexed light, like TON 618, or sets direct = True and
+# packs its own glyph, ink and paper per cell. Both use the same Engine.
+THEMES = {"TON 618": Ton618, WINTER: WinterWonderland}
 DEFAULTS = {
     "theme": "TON 618",
     "ambient": True,
@@ -33,6 +38,19 @@ DEFAULTS = {
     "low_power": False,
     "pause_busy": False,
     "motion": True,
+    "winter_time": "real",
+    "winter_hour": 20,
+    "winter_cycle": 10,
+    "winter_weather": "Light Snow",
+    "winter_dynamic": False,
+    "winter_snow": 1.0,
+    "winter_snow_speed": 1.0,
+    "winter_wind": 1.0,
+    "winter_clouds": 1.0,
+    "winter_smoke": True,
+    "winter_lights": True,
+    "winter_reflections": True,
+    "winter_meteors": True,
 }
 PALETTES = {
     "solar": (
@@ -200,6 +218,8 @@ class Reaction:
         self.power = None
         self.colors = None
         self.jets = 0.0
+        # Worlds with continuous motion keep it here across resizes and options.
+        self.memory = Memory()
 
     def set(self, state):
         if state != self.state:
@@ -343,12 +363,17 @@ class Engine:
                 if visible
                 else None
             )
+            if getattr(self.scene, "direct", False):
+                self.scene.bind(self.react, self.mode)
             self.front = [-1] * (width * height)
             self.back = [0] * (width * height)
             self.region = region
             self.geometry = inset, aspect, visible
             self.lines = {}
         dt = now - self.react.last
+        direct = getattr(self.scene, "direct", False)
+        if direct:
+            self.scene.advance(dt, not self.motion)
         clock, power, palette, active = self.react.step(now, opt)
         progress = float(chat)
         if (
@@ -390,12 +415,13 @@ class Engine:
         else:
             self.back[:] = [0] * len(self.back)
         tones = self.react.tones(palette, gain, dt, moving)
-        chars, codes = paints(tones, self.mode, opt["ascii"])
-        changes = [
-            not self.last_palette or prev != cur
-            for prev, cur in zip(self.last_palette or codes, codes)
-        ]
-        self.last_palette = codes
+        if not direct:
+            chars, codes = paints(tones, self.mode, opt["ascii"])
+            changes = [
+                not self.last_palette or prev != cur
+                for prev, cur in zip(self.last_palette or codes, codes)
+            ]
+            self.last_palette = codes
 
         # Resolve the occupied cells before diffing. A wide glyph reserves
         # both columns. Revealed cells are repainted even on a frozen sky.
@@ -411,7 +437,14 @@ class Engine:
         chunks = []
         last = -2
         color = ""
-        for n, idx in enumerate(self.back):
+        if direct:
+            chunks = encode(
+                self.front, self.back, width, top, left, self.mode, opt["ascii"]
+            )
+            if chunks and self.mode not in ("mono", "16"):
+                # Text rows below rely on the shared dark paper.
+                chunks.append(backdrop(self.mode))
+        for n, idx in enumerate(() if direct else self.back):
             if idx < 0 or (idx == self.front[n] and (not idx or not changes[idx])):
                 continue
             if last + 1 != n or n % width == 0:

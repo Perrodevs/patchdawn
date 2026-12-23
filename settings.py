@@ -6,7 +6,7 @@ import select
 import console_view as view
 from preferences import VALUES
 from providers import CLOUD, LOCAL
-from singularity import THEMES, Engine, backdrop, depth
+from singularity import THEMES, WINTER, Engine, Reaction, backdrop, depth
 from sky_ui import at, tint
 from terminal_ui import fit
 
@@ -42,11 +42,20 @@ PAGES = {
         ),
     ),
     "Appearance": (
-        ("theme", "Theme", "TON 618 or the original lavender infinity."),
+        (
+            "theme",
+            "Theme",
+            "TON 618, Winter Wonderland or the original lavender infinity.",
+        ),
         (
             "ambient",
             "Ambient scene",
             "Enable the welcome scene and ambient indicators.",
+        ),
+        (
+            "winter",
+            "Winter Wonderland",
+            "Open time, weather, snow, lights and other options for this world.",
         ),
         (
             "motion",
@@ -355,6 +364,79 @@ PAGES = {
     ),
 }
 TABS = list(PAGES)
+WORLDS = "CONTINUUM WORLDS"
+# Pages opened from a row or a command. Esc returns to the category above.
+SUBPAGES = {
+    WINTER: (
+        ("motion", "Enable Animation", "Turn off for a still landscape."),
+        (
+            "winter_time",
+            "Time Mode",
+            "Real uses this Mac's clock. Accelerated runs a full day per cycle. Fixed holds one hour.",
+        ),
+        ("winter_hour", "Fixed Time", "Hour shown when Time Mode is fixed."),
+        (
+            "winter_cycle",
+            "Cycle Duration",
+            "Minutes for a full day when Time Mode is accelerated.",
+        ),
+        (
+            "winter_weather",
+            "Weather",
+            "Sets snow, wind, visibility and clouds. Changes blend in gradually.",
+        ),
+        (
+            "winter_dynamic",
+            "Dynamic Weather",
+            "Let the weather drift by itself. Simulated locally, without network data.",
+        ),
+        ("winter_snow", "Snow Density", "Multiplier for the current weather."),
+        ("winter_snow_speed", "Snow Speed", "Multiplier for falling speed."),
+        ("winter_wind", "Wind Intensity", "Moves snow, smoke and clouds."),
+        ("winter_clouds", "Cloud Density", "Multiplier for the current weather."),
+        ("winter_smoke", "Chimney Smoke", "Show smoke rising from the cabin."),
+        ("winter_lights", "Christmas Lights", "Show garlands and lit trees."),
+        (
+            "winter_reflections",
+            "Lake Reflections",
+            "Mirror the sky and shore in open water.",
+        ),
+        (
+            "winter_meteors",
+            "Shooting Stars",
+            "Allow occasional shooting stars at night.",
+        ),
+        (
+            "reactive",
+            "Reactive Effects",
+            "Windows, smoke and lamps follow model, tool, approval and result events.",
+        ),
+        ("intensity", "Ambient Intensity", "Adjust the welcome scene brightness."),
+        (
+            "chat_intensity",
+            "Conversation Intensity",
+            "Adjust the scene brightness behind a conversation.",
+        ),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Lower the frame rate for expensive frames and large updates.",
+        ),
+    ),
+    WORLDS: (
+        ("world:TON 618", "TON 618", "A supermassive black hole and its quasar disk."),
+        (
+            "world:" + WINTER,
+            WINTER,
+            "A snowy valley with a cabin, a lake and a living sky.",
+        ),
+        (
+            "world:Original",
+            "Original Continuum",
+            "The original lavender infinity, without a landscape.",
+        ),
+    ),
+}
 
 
 def diagnostics(ui):
@@ -373,10 +455,13 @@ class Menu:
         self.prefs = session.preferences
         self.tab = TABS.index(tab)
         self.row = 0
+        self.page = None
         self.search = None
         self.changed = set()
         self.paste = False
         self.preview = None
+        # Shared by every preview, so a new option does not restart its motion.
+        self.react = Reaction()
         self.dirty = True
         self.note = self.prefs.notice
         store = session.store
@@ -386,9 +471,9 @@ class Menu:
 
     def rows(self):
         if self.search is None:
-            return PAGES[TABS[self.tab]]
+            return SUBPAGES[self.page] if self.page else PAGES[TABS[self.tab]]
         matches = {}
-        for rows in PAGES.values():
+        for rows in (*PAGES.values(), SUBPAGES[WINTER]):
             for row in rows:
                 if self.search.casefold() in row[1].casefold():
                     matches.setdefault(row[1], row)
@@ -396,11 +481,36 @@ class Menu:
             matches.values(), key=lambda row: row[0] != self.search.casefold()
         )
 
+    def open(self, page):
+        self.page = page
+        self.row = 0
+        if page == WORLDS:
+            key = "world:" + self.prefs.current("theme")
+            self.row = next(i for i, row in enumerate(self.rows()) if row[0] == key)
+
+    def shown(self, key):
+        """Options for the preview. A world is previewed before it is saved."""
+        options = self.prefs.options
+        if key.startswith("world:"):
+            return options | {"theme": key[6:]}
+        if key.startswith("winter") or self.page == WINTER:
+            return options | {"theme": WINTER}
+        return options
+
     def value(self, key):
         s = self.session
+        if key.startswith("world:"):
+            return "active" if key[6:] == self.prefs.current("theme") else "select"
         if key in VALUES:
             v = self.prefs.current(key)
-            if key in ("intensity", "chat_intensity", "scale"):
+            if key == "winter_hour":
+                return f"{v:02}:00"
+            if key == "winter_cycle":
+                return f"{v} min"
+            if type(v) is float and (
+                key in ("intensity", "chat_intensity", "scale")
+                or key.startswith("winter_")
+            ):
                 return f"{v:.0%}"
             if key == "speed":
                 return f"{v:g}x"
@@ -431,6 +541,16 @@ class Menu:
         if self.paste:
             return None
         if k in ("\033", "\x04"):
+            if self.search is None and self.page:
+                back = self.page
+                self.page = None
+                self.note = ""
+                if back == WORLDS:
+                    return "close"
+                self.row = next(
+                    (i for i, row in enumerate(self.rows()) if row[0] == "winter"), 0
+                )
+                return None
             if self.search is None:
                 return "close"
             self.search = None
@@ -446,7 +566,7 @@ class Menu:
             self.row = 0
         elif k in ("\033[D", "\033[C", "\t", "\033[Z"):
             self.tab = (self.tab + (-1 if k in ("\033[D", "\033[Z") else 1)) % len(TABS)
-            self.search = None
+            self.search = self.page = None
             self.row = 0
             self.note = ""
         elif k in ("\033[A", "\033[B"):
@@ -472,6 +592,19 @@ class Menu:
                     else "Saved"
                 )
                 view.configure(self.prefs.options)
+            elif name == "winter":
+                self.search = None
+                self.note = ""
+                self.open(WINTER)
+            elif name.startswith("world:"):
+                self.prefs.update({"theme": name[6:]})
+                self.preview = None
+                self.note = (
+                    "Saved"
+                    if self.prefs.options["theme"] == name[6:]
+                    else "Saved. Project override active."
+                )
+                view.configure(self.prefs.options)
             elif name == "-":
                 self.note = helptext
             elif name == "stats":
@@ -491,7 +624,8 @@ class Menu:
                 view.emit(at(y) + fit("Enlarge terminal / Esc to return", w))
             self.dirty = False
             return
-        options = self.prefs.options
+        selected_key = rows[self.row][0] if rows else ""
+        options = self.shown(selected_key)
         mode = depth(options["color"])
         preview = (
             w >= 98 and h >= 17 and options["ambient"] and options["theme"] in THEMES
@@ -502,7 +636,6 @@ class Menu:
         visible = h - 6
         offset = max(0, self.row - visible + 1)
         parts = []
-        selected_key = rows[self.row][0] if rows else ""
         chat = selected_key in (
             "universe",
             "conversation",
@@ -525,7 +658,13 @@ class Menu:
             for i in range(h + 5):
                 line(i, 1, " " * w)
             title = (
-                "Find / " + self.search if self.search is not None else TABS[self.tab]
+                "Find / " + self.search
+                if self.search is not None
+                else self.page
+                if self.page == WORLDS
+                else f"{TABS[self.tab]} / {self.page}"
+                if self.page
+                else TABS[self.tab]
             )
             line(0, 2, f"SETTINGS   /   {title}   [{self.prefs.scope}]", "e9c2ff")
             if preview:
@@ -576,7 +715,7 @@ class Menu:
             parts.append("\033[0m")
         if preview:
             if not self.preview:
-                self.preview = Engine(options)
+                self.preview = Engine(options, self.react)
                 self.transition_start = (
                     self.preview.react.last if selected_key == "transition" else None
                 )
@@ -621,14 +760,16 @@ def select_item(menu, ui):
 
 def simple(menu):
     while True:
-        print(f"  Settings / {TABS[menu.tab]} / {menu.prefs.scope}")
+        print(f"  Settings / {menu.page or TABS[menu.tab]} / {menu.prefs.scope}")
         rows = menu.rows()
         for i, (name, label, _) in enumerate(rows, 1):
             print(f"  {i:2}  {label}  {menu.value(name)}")
         print("  " + menu.note)
         k = input("  Number, n/p page, g scope, Enter to close > ").strip()
         if not k:
-            return "close"
+            if menu.handle("\033"):
+                return "close"
+            continue
         if k.isdigit() and 1 <= int(k) <= len(rows):
             menu.row = int(k) - 1
             action = menu.handle("\n")
@@ -638,8 +779,10 @@ def simple(menu):
             menu.handle({"n": "\t", "p": "\033[Z", "g": "g"}[k])
 
 
-def open_menu(session, tab, confirm, *, focus=None):
+def open_menu(session, tab, confirm, *, focus=None, page=None):
     menu = Menu(session, tab)
+    if page:
+        menu.open(page)
     if focus:
         menu.row = next(i for i, row in enumerate(menu.rows()) if row[0] == focus)
     ui = view.current()
@@ -677,14 +820,18 @@ def shortcut(session, cmd, arg, confirm):
     prefs = session.preferences
     key = {"/theme": "theme", "/ambient": "ambient", "/effects": "reactive"}[cmd]
     if not arg:
+        if cmd == "/theme":
+            return open_menu(session, "Appearance", confirm, page=WORLDS)
         return open_menu(session, "Appearance", confirm, focus=key)
     if cmd == "/theme":
+        if arg.casefold() == "original continuum":
+            arg = "Original"
         value = next((v for v in VALUES[key] if v.casefold() == arg.casefold()), None)
     else:
         value = {"on": True, "off": False}.get(arg.casefold())
     if value is None:
         raise ValueError(
-            "Use /theme TON 618 or /theme Original."
+            "Use /theme TON 618, /theme Winter Wonderland or /theme Original."
             if cmd == "/theme"
             else f"Use {cmd} on or {cmd} off."
         )

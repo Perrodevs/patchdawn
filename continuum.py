@@ -100,7 +100,7 @@ COMMANDS = {
     "/mcp": "Connect local tools · /mcp demo",
     "/skills": "List built-in and personal skills",
     "/skill": "Use a skill · /skill review [file]",
-    "/theme": "Choose TON 618 or Original",
+    "/theme": "Choose a world: TON 618, Winter Wonderland or Original",
     "/ambient": "Welcome scene and indicator · on or off",
     "/effects": "Reactive lighting · on or off",
     "/settings": "Open settings · Ctrl+G from an empty prompt",

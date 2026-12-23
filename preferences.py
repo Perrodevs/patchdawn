@@ -7,10 +7,11 @@ import stat
 import tempfile
 import time
 
-from singularity import DEFAULTS, PALETTES, THEMES
+from singularity import DEFAULTS, PALETTES, THEMES, WINTER
 from storage import home
+from winter_light import WEATHER
 
-VERSION = 4
+VERSION = 5
 LIMITS = {"model_calls", "model_seconds", "client_mb", "output_cap", "workers"}
 BASE = {
     **DEFAULTS,
@@ -43,6 +44,14 @@ VALUES = {
     "model_seconds": (0, 30, 60, 120, 300, 600),
     "workers": ("auto", "single"),
     "client_mb": (0, 64, 128, 256, 512),
+    "winter_time": ("real", "accelerated", "fixed"),
+    "winter_hour": tuple(range(24)),
+    "winter_cycle": (1, 2, 5, 10, 20, 30, 60),
+    "winter_weather": tuple(WEATHER),
+    "winter_snow": (0.0, 0.5, 1.0, 1.5, 2.0),
+    "winter_snow_speed": (0.5, 0.75, 1.0, 1.5, 2.0),
+    "winter_wind": (0.0, 0.5, 1.0, 1.5, 2.0),
+    "winter_clouds": (0.0, 0.5, 1.0, 1.5, 2.0),
 }
 for name, default in BASE.items():
     if type(default) is bool:
@@ -84,7 +93,7 @@ def read(path):
             raise ValueError("Settings nesting is too deep.") from exc
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Invalid preferences document.")
-    if data["version"] not in (1, 2, 3, VERSION):
+    if data["version"] not in (1, 2, 3, 4, VERSION):
         raise Unsupported("Unsupported preferences version. File preserved.")
     if set(data) != {"version", "values"}:
         raise ValueError("Unrecognized preferences fields.")
@@ -94,12 +103,19 @@ def read(path):
     return check(values)
 
 
+def version(values):
+    """Oldest format that can hold these values, so older clients keep working."""
+    if values.get("theme") == WINTER or any(k.startswith("winter_") for k in values):
+        return VERSION
+    if "workers" in values:
+        return 4
+    return 3 if LIMITS.intersection(values) else 2
+
+
 def write(path, values):
     payload = json.dumps(
         {
-            "version": VERSION
-            if "workers" in values
-            else (3 if LIMITS.intersection(values) else 2),
+            "version": version(values),
             "values": check(values),
         },
         indent=2,

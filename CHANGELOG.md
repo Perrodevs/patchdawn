@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## Unreleased · Add Winter Wonderland and a world selector
+
+- Add Winter Wonderland, a procedural terminal landscape with a log cabin, pine forest, lake and mountains. Light follows the local clock, an accelerated cycle or a fixed hour. Weather, snow, smoke, clouds, lamps and reflections are simulated locally.
+- Open CONTINUUM WORLDS with /theme and preview each world before saving it. Add 18 options under Appearance / Winter Wonderland. TON 618 stays the default and keeps its own rendering path.
+- Save preferences in format 5 only when a winter option or theme is set. Older formats still load. Versions that predate this format leave the file untouched and use defaults.
+
 ## In development · Project plans
 
 - Save, inspect, accept and cancel user-written plans with `/goal`. Validate dependencies, paths and sensitive text before writing. Execution is outside this preview.

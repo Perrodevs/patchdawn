@@ -51,6 +51,38 @@ The fixed sky, orbital light, opaque text spans and reserved interface rows reso
 
 Open `/settings Appearance` to enable Persistent Universe, Persistent Singularity, Background Stars, Nebula Effects, Reactive Colors and Relativistic Jets independently where applicable. Welcome Intensity starts at 100%. Conversation Intensity starts at 30% with perceptual color mapping. Conversation Scale, Particle Density, Animation Speed and Transition Duration control geometry, motion and timing. Adaptive FPS limits expensive or high-bandwidth frames. Low power and SSH cap output at six updates per second. Focus Mode removes the sky during chat. Disabling motion leaves the activity text available. The preview uses the same renderer and never fabricates work.
 
+## Worlds
+
+`singularity.THEMES` maps a name to a scene factory. A world chooses one of two outputs. TON 618 fills the buffer with ramp indices and shares nine palette points. A world with `direct = True` packs a glyph, an ink and a paper color into each integer with `cell_color.pack`. `Engine` supplies the same buffers, clipping, text rows, clock, adaptive rate and lifecycle to both. `cell_color.encode` replaces only the final diff for direct worlds.
+
+A direct world also implements `bind(react, mode)` and `advance(dt, still)`. Keep moving state on `react.memory`, which outlives the scene, so a resize or a changed option never restarts the motion. To add a world, register it in `THEMES`, list its module in `install.MODULES`, add a row to `settings.SUBPAGES` under `CONTINUUM WORLDS`, a card in `sky_ui.CARDS` and typed values in `preferences.VALUES`.
+
+### Winter Wonderland
+
+`winter.WinterWonderland` paints the landscape once per geometry. Each cell stores a material, a shade and a distance instead of a color. `winter_light.daylight` interpolates twelve key hours of sky, ambient, direct and lamp light. A new light level recolors the material table without repainting the scene. Clouds scroll through a tileable noise field, the lake mirrors the finished sky and shore, and smoke starts at the chimney opening. Snow has three depths with up to 640 independent flakes. Near scenery hides the far layers. All of it uses characters and ANSI colors.
+
+| Setting | Values |
+|---|---|
+| Time Mode | `real` reads the local clock. `accelerated` runs a full day in Cycle Duration, 1 to 60 minutes. `fixed` holds Fixed Time. |
+| Weather | Clear Sky, Light Snow, Moderate Snow, Heavy Snow, Cloudy or Blizzard. Dynamic Weather drifts between them. No network data. |
+| Snow Density, Snow Speed, Wind Intensity, Cloud Density | Multipliers for the current weather. |
+| Chimney Smoke, Christmas Lights, Lake Reflections, Shooting Stars | Independent switches. |
+| Enable Animation, Reactive Effects, Ambient Intensity, Conversation Intensity, Adaptive FPS | Shared with TON 618. |
+
+THINKING brightens the windows and feeds the fire. EXECUTING adds smoke and quickens the garlands. WAITING FOR APPROVAL pulses an amber lamp at the door. SUCCESS launches a shooting star at night or a warm flash by day. ERROR makes the lights flicker briefly. CANCELLED eases back to idle. STREAMING pauses the scene. Persistent Universe and Focus Mode also apply. Palette, Nebula, Jets, Particle Density and Conversation Scale belong to TON 618 and have no effect here.
+
+Measured on this Apple Silicon Mac in truecolor with synthetic 20 FPS clocks, excluding terminal drawing:
+
+| Grid and case | Mean | p95 | First frame | Output |
+|---|---|---|---|---|
+| 165x44 TON 618 | 0.60 ms | 0.62 ms | 10 ms | 69 KB/s |
+| 165x44 Light Snow | 0.54 ms | 1.30 ms | 36 ms | 76 KB/s |
+| 165x44 Blizzard | 0.96 ms | 1.66 ms | 35 ms | 255 KB/s |
+| 165x44 one-minute day | 2.91 ms | 4.83 ms | 35 ms | 565 KB/s |
+| 262x64 Light Snow | 1.16 ms | 2.74 ms | 76 ms | 168 KB/s |
+
+Known limits: the cabin needs about 34 columns and a region tall enough for its walls, so very small windows show only the valley. 256 colors lose part of the night blue. With 16 colors, monochrome or ASCII the scene falls back to character density and silhouettes are coarser. Fonts that leave gaps around block characters show faint seams.
+
 ## Real activity
 
 | State | Source and behavior |

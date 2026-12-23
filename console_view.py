@@ -969,6 +969,7 @@ def welcome(session, commands, hints=True):
             getattr(ui, "percent", None),
             ui.engine.mode,
             ui.options["ascii"],
+            ui.options["theme"],
         )
         frame(at(1) + layout)
         return
