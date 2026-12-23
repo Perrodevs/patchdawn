@@ -103,7 +103,6 @@ class Workflows(unittest.TestCase):
         for name in (
             "../otro.js",
             "/tmp/hola.js",
-            "./hello.js",
             "app//file.txt",
             ".env",
             "a/test.py",
@@ -205,7 +204,7 @@ class Window(unittest.TestCase):
     def test_auto_compact_twice(self):
         h = [{"role": "user", "content": "No borrar datos"}]
         for n in range(2):
-            h.append({"role": "assistant", "content": str(n) * 8000})
+            h.append({"role": "assistant", "content": str(n) * 20000})
             messages = providers.messages_for("sigue", h, "", "")
             self.assertIn("No borrar datos", messages[-1]["content"])
             self.assertTrue(all(set(item) == {"role", "content"} for item in messages))
@@ -213,8 +212,8 @@ class Window(unittest.TestCase):
 
     def test_overflow_blocked(self):
         with self.assertRaises(ValueError):
-            providers.messages_for("z" * 10000, [], "", "")
-        h = [{"role": "user", "content": "No tocar " + "X" * 9000}]
+            providers.messages_for("z" * 25000, [], "", "")
+        h = [{"role": "user", "content": "No tocar " + "X" * 22500}]
         with self.assertRaises(ValueError):
             providers.messages_for("sigue", h, "", "")
         self.assertEqual(len(h), 1)

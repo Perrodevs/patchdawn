@@ -320,10 +320,10 @@ class Review(unittest.TestCase):
             "continuum_code.models.providers.ask", side_effect=[first, final]
         ) as ask:
             result = providers.propose(
-                AUTHOR, {"a.py": "a", "b.py": "b"}, [], "lee a.py"
+                AUTHOR, {"a.py": "a = 1\n" * 9000, "b.py": "b"}, [], "lee a.py"
             )
         self.assertEqual(ask.call_count, 2)
         self.assertTrue(ask.call_args.kwargs["final_read"])
         self.assertNotIn("unexpected", str(ask.call_args))
-        self.assertIn("b.py", result["context"])
+        self.assertIn("a.py (lines 1-", result["context"])
         self.assertFalse(result["edits"])

@@ -189,6 +189,13 @@ def languages(files, project):
     )
 
 
+def _stopped(reason):
+    """A run past its limit is a failed check that the model can still correct."""
+    print("  ×", reason)
+    activity.note("tests failed")
+    return False, "FAILED · " + reason + " Check for an endless loop or prints."
+
+
 def test(files, project=None):
     runners = suites(files)
     if not runners:
@@ -261,6 +268,10 @@ def run_suite(files, runner, project=None):
             + '))(allow sysctl-read)(allow file-read-metadata)(allow file-read* (literal "/"))(allow file-read* '
             + "".join("(subpath " + json.dumps(p) + ")" for p in paths)
             + ")"
+            # Native calls can read the environment of other processes through
+            # sysctl, and no profile rule blocks that. Keep Python away from them.
+            + '(deny file-read* file-map-executable (regex #"/_ctypes[^/]*[.]so$")'
+            + ' (regex #"/_cffi_backend[^/]*[.]so$"))'
         )
         with (
             subprocess.Popen(
@@ -282,13 +293,13 @@ def run_suite(files, runner, project=None):
                         remaining <= 0
                         or not select.select([proc.stdout], [], [], remaining)[0]
                     ):
-                        raise ValueError("Verification stopped after 20 seconds.")
+                        return _stopped("Stopped after 20 seconds.")
                     chunk = os.read(proc.stdout.fileno(), 8192)
                     if not chunk:
                         break
                     output.extend(chunk)
                     if len(output) > 1024 * 1024:
-                        raise ValueError("Verification output exceeded 1 MiB.")
+                        return _stopped("Stopped after 1 MiB of output.")
                 proc.wait(timeout=max(0, deadline - time.monotonic()))
             finally:
                 if proc.poll() is None:

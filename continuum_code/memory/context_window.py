@@ -141,8 +141,10 @@ class Budget:
                 for word in WORDS.findall(text)
                 for i in range(0, len(word), 96)
             )
-        # Unknown tokenizers use a deliberately conservative local input budget.
-        return len(text.encode())
+        # Unknown tokenizers use a conservative estimate. Code usually takes more
+        # than three bytes per token, while other alphabets can take one or two.
+        plain = len(text.encode("ascii", "ignore"))
+        return -(-plain * 2 // 5) + len(text.encode()) - plain
 
     def cost(self, items):
         return sum(self.tokens(item["content"]) + 12 for item in items)

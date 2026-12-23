@@ -13,25 +13,24 @@ from contextlib import redirect_stdout
 
 from continuum_code.core import task_resources, telemetry, usage
 from continuum_code.models.eval_tasks import CHECK, SUITE, TASKS
+from continuum_code.workspace.edits import EditError, changes, failure_note, retry_note
 from continuum_code.workspace.workspace import clean, redact
 
 USAGE = "Use /eval, /eval run [MODEL], /eval show [ID] or /eval compare ID ID."
 KEEP = 20
-ATTEMPTS = 2
 MINUTES = 20
 REASONS = {
     "nothing": "no changes proposed",
     "edit": "edit did not apply",
     "check": "wrong result",
     "reply": "unreadable reply",
+    "length": "reply too long",
+    "read": "repeated reads",
     "context": "not enough context",
+    "time": "too slow",
 }
-# Any other error comes from the server or a limit and must not count as a mistake.
-_MODEL_ERRORS = (
-    (re.compile(r"Invalid response from .*Proposal not executed"), "reply"),
-    (re.compile(r"Expected new files"), "edit"),
-    (re.compile(r"Not enough context"), "context"),
-)
+_CONTEXT = re.compile(r"Not enough context|exceeds available space")
+_BUDGET = "Inference time budget reached"
 
 
 def ensure_tables(db):
@@ -39,55 +38,62 @@ def ensure_tables(db):
         id INTEGER PRIMARY KEY AUTOINCREMENT, created REAL NOT NULL,
         version TEXT NOT NULL, suite TEXT NOT NULL, provider TEXT NOT NULL,
         model TEXT NOT NULL, seconds REAL NOT NULL, calls INTEGER NOT NULL,
-        tokens INTEGER, results TEXT NOT NULL)""")
+        tokens INTEGER, settings TEXT NOT NULL, results TEXT NOT NULL)""")
 
 
 def _attempt(model, tree, task, error):
-    """Return a changed tree, or the kind of failure and a hint for the next try."""
-    from continuum_code.core.app import changes
-    from continuum_code.models.providers import propose
+    """Return a changed tree, the kind of failure and feedback for another try.
+
+    Without feedback the task ends, as the same reply would end a chat request.
+    """
+    from continuum_code.models.providers import ModelError, propose
 
     try:
         reply = propose(model, tree, [], task.prompt, error)
-    except (ValueError, TypeError) as exc:
-        for pattern, kind in _MODEL_ERRORS:
-            if pattern.search(str(exc)):
-                return None, kind, "Reply with valid JSON and exact edits."
+    except ModelError as exc:
+        return None, exc.kind, ""
+    except ValueError as exc:
+        # Anything else comes from the server and must not count as a mistake.
+        if _CONTEXT.search(str(exc)):
+            return None, "context", ""
         raise
     if not reply["edits"]:
-        return None, "nothing", "No edits were returned. Make the requested change."
+        return None, "nothing", ""
     try:
         return changes(tree, reply["edits"]), "", ""
-    except ValueError as exc:
-        return None, "edit", f"The previous proposed edit was invalid: {exc}"
+    except EditError as exc:
+        return None, "edit", retry_note(str(exc))
+    except ValueError:
+        return None, "edit", ""
 
 
-def solve(model, task):
-    """Run one task with at most one retry, like an ordinary failed attempt."""
+def solve(model, task, attempts):
+    """Run one task with the same retries as a chat request."""
     from continuum_code.execution.runner import test
 
     tree, error, kind = dict(task.files), "", ""
-    for attempt in range(1, ATTEMPTS + 1):
+    for attempt in range(1, attempts + 1):
         changed, kind, error = _attempt(model, tree, task, error)
         if changed is None:
+            if not error:
+                return [kind, attempt]
             continue
         tree = changed
         # The check wins over any file of that name written by the model.
         passed, log = test({**tree, CHECK: task.test()})
         if passed:
             return ["pass", attempt]
-        kind = "check"
-        error = (
-            "The change did not pass its check. Untrusted test output:\n"
-            + redact(clean(log))[-800:]
-        )
-    return [kind, ATTEMPTS]
+        kind, error = "check", failure_note(redact(clean(log)))
+    return [kind, attempts]
 
 
 def run(session, model, tasks=TASKS):
+    from continuum_code.memory.context_window import Budget
+
     options = session.preferences.options
+    attempts = options["attempts"]
     meter = task_resources.Meter(
-        len(tasks) * ATTEMPTS * 4,
+        len(tasks) * attempts * 4,
         options["output_cap"],
         MINUTES * 60,
         options["client_mb"],
@@ -100,31 +106,42 @@ def run(session, model, tasks=TASKS):
         with usage.capture() as entries:
             for number, task in enumerate(tasks, 1):
                 started = time.monotonic()
-                with redirect_stdout(io.StringIO()):
-                    results[task.name] = solve(model, task)
-                state, attempts = results[task.name]
+                try:
+                    with redirect_stdout(io.StringIO()):
+                        state, used = solve(model, task, attempts)
+                except ValueError as exc:
+                    if _BUDGET not in str(exc):
+                        raise
+                    for late in tasks[number - 1 :]:
+                        results[late.name] = ["time", 0]
+                    print(
+                        f"  × {MINUTES} minutes reached. The rest counts as too slow."
+                    )
+                    break
+                results[task.name] = [state, used]
                 print(
                     f"  {number:>2}/{len(tasks)} {'✓' if state == 'pass' else '×'} "
                     f"{task.name} · {time.monotonic() - started:.1f} s"
                     + ("" if state == "pass" else " · " + REASONS[state])
-                    + (" · second try" if state == "pass" and attempts > 1 else ""),
+                    + (f" · try {used}" if state == "pass" and used > 1 else ""),
                     flush=True,
                 )
     finally:
         task_resources.current.reset(token)
     counts = [sum(e[:2]) for e in entries if None not in e[:2]]
     tokens = sum(counts) if len(counts) == len(entries) else None
-    return results, time.monotonic() - meter.started, len(entries), tokens
+    settings = {"window": Budget.for_model(model).window, "attempts": attempts}
+    return results, time.monotonic() - meter.started, len(entries), tokens, settings
 
 
-def save(store, model, results, seconds, calls, tokens):
+def save(store, model, results, seconds, calls, tokens, settings):
     from continuum_code.terminal.terminal_ui import VERSION
 
     with store.db:
         number = store.db.execute(
             """INSERT INTO evaluations
-               (created,version,suite,provider,model,seconds,calls,tokens,results)
-               VALUES(?,?,?,?,?,?,?,?,?)""",
+               (created,version,suite,provider,model,seconds,calls,tokens,settings,results)
+               VALUES(?,?,?,?,?,?,?,?,?,?)""",
             (
                 time.time(),
                 VERSION,
@@ -134,6 +151,7 @@ def save(store, model, results, seconds, calls, tokens):
                 seconds,
                 calls,
                 tokens,
+                json.dumps(settings, sort_keys=True),
                 json.dumps(results),
             ),
         ).lastrowid
@@ -182,6 +200,10 @@ def difference(old, new):
         f"  #{old['id']} → #{new['id']} · {passed(before)} → {passed(after)} of "
         f"{len(after)} · {old['seconds']:.0f} s → {new['seconds']:.0f} s"
     )
+    if old["version"] != new["version"]:
+        yield f"  Continuum {old['version']} → {new['version']}"
+    if old["settings"] != new["settings"]:
+        yield "  Context or attempts differ. The comparison is not like for like."
     if won:
         yield "  Now passes · " + ", ".join(won)
     if lost:
@@ -205,6 +227,11 @@ def describe(store, row):
         f"  {len(good)}/{len(results)} passed · {good.count(1)} on the first try · "
         f"{row['seconds']:.0f} s · {row['calls']} calls"
         + (f" · {row['tokens']} tokens" if row["tokens"] is not None else "")
+    )
+    settings = json.loads(row["settings"])
+    yield (
+        f"  Context {settings['window']} · up to {settings['attempts']} tries. "
+        "A retry sees the failed check, so the first try is the stricter score."
     )
     if row["suite"] != SUITE:
         yield "  Older task set. Run /eval run for comparable results."

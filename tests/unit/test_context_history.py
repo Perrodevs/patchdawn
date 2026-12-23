@@ -35,7 +35,7 @@ class SummaryTests(unittest.TestCase):
     def test_fail_closed_if_no_room_for_latest(self):
         h = [user("Primero"), user("Último " * 100)]
         with self.assertRaisesRegex(ValueError, "Recent goal"):
-            condense(h, Budget(), 83)
+            condense(h, Budget(), 45)
         self.assertEqual(len(h), 2)
 
     def test_repeated_requests_keep_their_recency(self):
@@ -157,7 +157,7 @@ class LocalHistory(unittest.TestCase):
         for block in range(20):
             for i in range(50):
                 self.s.log("user", f"lote-{block:02d}-{i:02d} " + "datos " * 20)
-            self.assertTrue(condense(self.s.history, Budget(), 4000))
+            self.assertTrue(condense(self.s.history, Budget(), 1500))
         self.s.log("assistant", "avance final")
         self.s.save()
         self.s = self.session()

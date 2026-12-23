@@ -61,5 +61,5 @@ class ProjectIndexTests(unittest.TestCase):
         )
         self.assertEqual(names[0], "large.py")
         self.assertIn("def calculate_total", context)
-        self.assertIn("from line 500", context)
-        self.assertLessEqual(len(context.encode()), 3100)
+        self.assertIn("lines 500-501 of 501", context)
+        self.assertLessEqual(Budget().tokens(context), Budget().capacity // 2)

@@ -13,6 +13,7 @@ from continuum_code.core import app, task_resources
 from continuum_code.models import eval_tasks, evaluation, providers
 
 SHORT = eval_tasks.TASKS[:4]
+SETTINGS = {"window": 8192, "attempts": 3}
 
 
 class Evaluation(unittest.TestCase):
@@ -81,7 +82,7 @@ class Evaluation(unittest.TestCase):
         self.run_eval()
 
         def malformed():
-            raise ValueError("Invalid response from LM Studio. Proposal not executed.")
+            raise providers.ModelError("reply", "Invalid response from LM Studio.")
 
         names = [t.name for t in SHORT]
         self.broken = {
@@ -96,7 +97,7 @@ class Evaluation(unittest.TestCase):
         results = json.loads(self.rows()[1]["results"])
         self.assertEqual(
             [results[n] for n in names],
-            [["nothing", 2], ["edit", 2], ["reply", 2], ["pass", 1]],
+            [["nothing", 1], ["edit", 3], ["reply", 1], ["pass", 1]],
         )
         text = self.out.getvalue()
         self.assertIn("4 → 1 of 4", text)
@@ -126,7 +127,7 @@ class Evaluation(unittest.TestCase):
         self.broken[name] = once
         self.run_eval()
         self.assertEqual(json.loads(self.rows()[0]["results"])[name], ["pass", 2])
-        self.assertIn("did not pass its check", self.sent[2])
+        self.assertIn("failed its check", self.sent[2])
 
     def test_server_failure_or_interrupt_saves_nothing(self):
         for error in (
@@ -161,7 +162,7 @@ class Evaluation(unittest.TestCase):
         model = providers.Model()
         good = {t.name: ["pass", 1] for t in SHORT}
         for _ in range(evaluation.KEEP + 3):
-            number = evaluation.save(self.s.store, model, good, 1, 4, 10)
+            number = evaluation.save(self.s.store, model, good, 1, 4, 10, SETTINGS)
         self.assertEqual(len(self.rows()), evaluation.KEEP)
         with self.s.store.db:
             self.s.store.db.execute(
@@ -177,9 +178,9 @@ class Evaluation(unittest.TestCase):
         names = [providers.Model().name, "other-7b", "huge-70b", "unknown"]
         good = {t.name: ["pass", 1] for t in SHORT}
         bad = {**good, SHORT[0].name: ["check", 2]}
-        evaluation.save(self.s.store, providers.Model(), good, 5, 4, None)
+        evaluation.save(self.s.store, providers.Model(), good, 5, 4, None, SETTINGS)
         evaluation.save(
-            self.s.store, providers.Model("LM Studio", names[1]), bad, 3, 4, 9
+            self.s.store, providers.Model("LM Studio", names[1]), bad, 3, 4, 9, SETTINGS
         )
         with patch(
             "continuum_code.core.telemetry.hardware", return_value=(24576, 8, 1)

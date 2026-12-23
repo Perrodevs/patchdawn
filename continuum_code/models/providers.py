@@ -25,6 +25,16 @@ from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, has_secret, redact
 
 DEFAULT = "qwen/qwen3.5-9b"
+
+
+class ModelError(ValueError):
+    """The server worked, but the model's reply cannot be used."""
+
+    def __init__(self, kind, text):
+        super().__init__(text)
+        self.kind = kind
+
+
 LOCAL = {"LM Studio": 1234, "Ollama": 11434}
 CLOUD = {
     "OpenAI": ("https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY"),
@@ -163,6 +173,11 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
                 f"Invalid response from {provider}. Check the server."
             ) from None
     except (OSError, http.client.HTTPException) as exc:
+        if chat and isinstance(exc, TimeoutError):
+            raise ModelError(
+                "time",
+                f"{provider} took too long to reply. Try a smaller task or model.",
+            ) from exc
         raise ValueError(
             f"Could not connect to {provider}. Reconnect and run /model. Provider unchanged."
         ) from exc
@@ -250,6 +265,24 @@ CREATE_REQUEST = re.compile(
     r"^\s*(?:(?:hey|hello|hi|please|oye|hola|bro|por favor)[,!\s]+)*[¿¡]?(?:crea(?:me)?|créame|genera|hazme|haz|puedes (?:crear|hacer|generar)|quiero que (?:crees|hagas)|(?:(?:can|could) you (?:please )?)?(?:create|build|make|generate))\s+",
     re.IGNORECASE,
 )
+
+
+def _unfenced(content):
+    """Drop one Markdown fence around the whole reply."""
+    if isinstance(content, str):
+        match = re.fullmatch(r"\s*```(?:json)?\s*\n(.*)\n```\s*", content, re.DOTALL)
+        if match:
+            return match[1]
+    return content
+
+
+def _cut(result):
+    """Whether the server ended the reply at the requested token limit."""
+    reasons = [result.get("done_reason"), result.get("stop_reason")]
+    choices = result.get("choices")
+    if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+        reasons.append(choices[0].get("finish_reason"))
+    return bool({"length", "max_tokens"}.intersection(r for r in reasons if r))
 
 
 def ask(
@@ -384,6 +417,7 @@ def ask(
     if output_limit is not None:
         reserve = min(reserve, output_limit)
     reserve = task_resources.reserve(1, reserve)
+    content = None
     try:
         with observations.request(model) as record:
             if model.node:
@@ -472,10 +506,16 @@ def ask(
                     )
                     content = result["choices"][0]["message"]["content"]
             try:
-                res = parse_json(content)
+                res = parse_json(_unfenced(content))
             except (TypeError, ValueError):
-                raise ValueError(
-                    f"Invalid response from {provider}. Proposal not executed."
+                if _cut(result):
+                    raise ModelError(
+                        "length",
+                        f"The reply reached its {reserve}-token limit. Nothing applied. "
+                        "Ask for a smaller change.",
+                    ) from None
+                raise ModelError(
+                    "reply", f"Invalid response from {provider}. Proposal not executed."
                 ) from None
             record(result)
         if draft_plan:
@@ -546,8 +586,12 @@ def ask(
         StopIteration,
         AttributeError,
     ) as exc:
-        raise ValueError(
-            f"Invalid response from {provider}. Proposal not executed."
+        if content is None:
+            raise ValueError(
+                f"{provider} returned an error instead of a reply. Check the server."
+            ) from exc
+        raise ModelError(
+            "reply", f"Invalid response from {provider}. Proposal not executed."
         ) from exc
 
 
@@ -587,9 +631,14 @@ def _history_message(item, files):
     return text
 
 
+def joined(task, *notes):
+    """Separate host feedback from the user's words."""
+    return "\n\n".join(part.strip("\n") for part in (task, *notes) if part)
+
+
 def messages_for(task, history, context, error, budget=None, *, files=None):
     budget = budget or Budget()
-    last = task + error
+    last = joined(task, error)
     system = system_message(context)
     available = budget.capacity - projected([], budget, system, last)
     if available <= 0:
@@ -668,40 +717,78 @@ def excerpts(files, task, error, limits, index=None):
             len(files[name]),
         )
 
+    spare = max(
+        0,
+        limits.capacity
+        - projected([], limits, system_message(""), joined(task, error))
+        - 300,
+    )
+    budget = min(limits.capacity // 2, spare, _MAX_EXCERPT)
+    background = min(budget, _MAX_BACKGROUND)
     context = ""
     seen = []
-    budget = min(
-        3100,
-        limits.capacity // 2 if not limits.qwen else 3100,
-        max(
-            0,
-            limits.capacity
-            - projected([], limits, system_message(""), task + error)
-            - 300,
-        ),
-    )
     for name in sorted(files, key=rank):
-        if budget < 60:
+        if budget < 25:
             break
-        source = files[name]
-        label = name
-        if name in hits and len(source.encode()) > min(budget, 1900):
-            line = hits[name][1]
-            lines = source.splitlines(keepends=True)
-            start = max(0, line - 1)
-            if start and len(lines[start - 1].encode()) < min(200, budget // 4):
-                start -= 1
-            source = "".join(lines[start:])
-            label += f" (from line {start + 1})"
-        chunk = (
-            ("\n--- " + label + "\n" + source)
-            .encode()[: min(budget, 1900)]
-            .decode(errors="ignore")
-        )
+        # Files with no visible link to the request only get a small share.
+        _, unnamed, _, overlap, _ = rank(name)
+        related = not unnamed or overlap < 0 or name in hits
+        room = budget if related else min(budget, background)
+        if name == "AGENTS.md":
+            room = min(room, max(100, budget // 4))
+        elif unnamed:
+            room = min(room, max(200, budget // 2))
+        if room < 25:
+            continue
+        chunk = _excerpt(name, files[name], room, limits, hits.get(name, (0, 1))[1])
+        cost = limits.tokens(chunk)
         context += chunk
-        budget -= len(chunk.encode())
+        budget -= cost
+        if not related:
+            background -= cost
         seen.append(name)
     return context, seen
+
+
+# Token shares. More source makes small models slower and easier to distract.
+_MAX_EXCERPT = 6000
+_MAX_BACKGROUND = 900
+
+
+def _excerpt(name, source, room, limits, line=1):
+    """Quote whole lines and say exactly what was left out."""
+    lines = source.splitlines(keepends=True)
+    if limits.tokens(source) + limits.tokens(name) + 8 <= room:
+        return f"\n--- {name}\n{source}"
+    start = min(max(0, line - 1), max(0, len(lines) - 1))
+    if start and not lines[start - 1][:1].isspace():
+        # Keep a decorator or comment that belongs to the definition.
+        start -= 1 if lines[start - 1].strip() else 0
+    left = room - limits.tokens(name) - 45
+    end = start
+    while end < len(lines) and (cost := limits.tokens(lines[end])) <= left:
+        left -= cost
+        end += 1
+    if end == start and lines:
+        return f"\n--- {name}\n[Not shown. {len(lines)} lines do not fit.]\n"
+    return (
+        f"\n--- {name} (lines {start + 1}-{end} of {len(lines)})\n"
+        + "".join(lines[start:end])
+        + f"\n[The rest of {name} is not shown.]\n"
+    )
+
+
+def _focus(source, task):
+    """First line of the definition whose name the request mentions."""
+    words = set(re.findall(r"\w{3,}", task.lower()))
+    for number, line in enumerate(source.splitlines(), 1):
+        match = re.match(
+            r"\s*(?:export\s+|pub\s+|async\s+)*(?:def|class|function|fn|func|struct|const|interface|type)\s+(\w+)",
+            line,
+        )
+        if match and match[1].lower() in words:
+            return number
+    return 1
 
 
 def propose(model, files, history, task, error="", *, decisions=(), index=None):
@@ -716,17 +803,26 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
     context, seen = excerpts(files, task, error, limits, index) if local else ("", [])
     if local and not console_view.active():
         print("  Local read ·", clean(", ".join(seen)) or "no excerpts")
+    missing = ""
     for step in range(2):
-        suffix = (
-            "\nThe requested source is now in Project excerpts. Answer the original request now. Set read to an empty string."
-            if step
-            else ""
-        )
+        suffix = ""
+        if missing:
+            suffix = (
+                f"{missing} does not exist. Answer the original request with the "
+                "current files. Set read to an empty string."
+            )
+        elif step:
+            suffix = (
+                "The requested source is now in Project excerpts. Answer the original "
+                "request now. Set read to an empty string."
+            )
         messages = messages_for(
-            task, history, context, error + suffix, limits, files=files
+            task, history, context, joined(error, suffix), limits, files=files
         )
         if local and decisions:
-            project_memory.attach(messages, decisions, limits, task + error + suffix)
+            project_memory.attach(
+                messages, decisions, limits, joined(task, joined(error, suffix))
+            )
         for item in messages:
             text = redact(item["content"] if local else clean(item["content"]))
             if not local:
@@ -789,19 +885,43 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
             raise ValueError(
                 "File not sent. Paste the text you want to share in your next request."
             )
-        if step or requested not in files:
-            raise ValueError("Invalid or repeated read. Task stopped.")
+        shown = requested in files and "\n--- " + requested + "\n" in context
+        if result["edits"] and shown:
+            # The model already had the whole file, so nothing is ambiguous.
+            result.update(read="", context=context, context_paths=seen)
+            return result
+        if step:
+            raise ModelError("read", "The model asked to read again. Task stopped.")
+        if requested not in files:
+            print("  ↳ Requested file does not exist. Asking again.")
+            missing = clean(requested)[:200]
+            continue
         if result["edits"]:
             # A read and an edit in the same response are ambiguous. Never stage
             # these edits. Use the one allowed read, then require a fresh answer.
             print("  ↳ Simultaneous read and edit. Dropping preliminary edit.")
         if not console_view.active():
             print("  Requested read ·", clean(requested))
-        source = "\n--- " + requested + "\n" + files[requested]
-        if requested in seen and source in context:
+        if shown:
             continue
-        context = source.encode()[:3000].decode(errors="ignore")
-        seen = [requested]
+        rules = context if seen == ["AGENTS.md"] else ""
+        if "AGENTS.md" in seen and not rules:
+            rules = _excerpt(
+                "AGENTS.md", files["AGENTS.md"], limits.capacity // 10, limits
+            )
+        room = (
+            limits.capacity
+            - projected([], limits, system_message(rules), joined(task, error))
+            - 300
+        )
+        context = rules + _excerpt(
+            requested,
+            files[requested],
+            max(100, min(room, _MAX_EXCERPT)),
+            limits,
+            _focus(files[requested], task),
+        )
+        seen = [*(["AGENTS.md"] if rules else []), requested]
 
 
 def vision_available(model):
