@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**4.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**4.1.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -83,7 +83,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Permissions | `/workspace`, `/permissions`, `/plan` |
 | Verify | `/languages`, `/test`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
-| Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
+| Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename name`, `/pause [name]`, `/new` |
 | Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
@@ -102,6 +102,8 @@ Type `/chats` to browse the current project by recent activity. Filter as you ty
 Use `/goal new Raise and report the retry limit`. Enter each step, optional relative file paths and optional step numbers it depends on. Separate multiple entries with commas. For example, enter “Raise the limit” with `conf.py` and no dependencies, then “Show the limit” with `report.py` and dependency `1`. Press Enter at the next empty step to review. A plan takes one to eight steps, up to 500 characters each.
 
 Decline to keep the draft. Use `/goal` to find its ID and `/goal show 1` to read it later. Only one plan can be active per project. Acceptance saves that choice. It grants no permissions. Cancellation keeps the plan in the local session database. For an optional local draft use `/goal draft OBJECTIVE`. That single planning call sends only the objective and instructions. Review the draft, set a limit with `/goal budget 1 6` (1–48 calls, default 12), then use `/goal accept 1`.
+
+Reuse a plan with `/goal template`. Built-in outlines cover implementation, research and verification. `/goal template show implement` previews one and `/goal template use implement Limit the retries` creates a draft. Adjust it with `/goal edit 1`. Save your own with `/goal template save 1 my-flow`. Saved templates work in all your projects, so keep private details out of the step text. File paths are never saved.
 
 Run `/goal next 1` to confirm one ready step. This uses the selected local model in isolated mode. Specify paths to restrict writes. Without paths, the usual project rules apply. Test and apply prompts still require separate approval. Model calls during execution, including retries, count toward the plan limit. Use `/tasks` and `/continue TASK` after an interruption.
 

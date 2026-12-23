@@ -8,7 +8,7 @@ import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from continuum_code.agents import goals
+from continuum_code.agents import goal_templates, goals
 from continuum_code.memory import project_memory, session_schema
 from continuum_code.memory.session_schema import home
 from continuum_code.workspace.workspace import (
@@ -113,6 +113,7 @@ class Store:
                 state TEXT NOT NULL, step TEXT NOT NULL)""")
         self.db.execute("CREATE INDEX IF NOT EXISTS project_tasks ON tasks(project,id)")
         goals.ensure_tables(self.db)
+        goal_templates.ensure_tables(self.db)
 
     @contextmanager
     def exclusive(self):

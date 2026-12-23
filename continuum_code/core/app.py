@@ -143,7 +143,7 @@ COMMANDS = {
     "/undo": "Undo the last change · optionally specify a file",
     "/backups": "List reversible changes in this project",
     "/pause": "Save pending changes and start a chat · /pause [name]",
-    "/goal": "Plan and run one step · /goal new|draft|show|budget|accept|next|verify|retry|link|cancel",
+    "/goal": "Plan and run one step · /goal new|draft|template|edit|show|budget|accept|next|verify|retry|link|cancel",
     "/tasks": "List tasks and checkpoints · /tasks [page]",
     "/continue": "Resume a task in isolation · /continue [id]",
     "/cancel": "Stop a task and keep saved work · /cancel [id]",
@@ -1848,6 +1848,8 @@ def launch():
             choices = (
                 "new",
                 "draft",
+                "template",
+                "edit",
                 "show",
                 "budget",
                 "accept",
@@ -1857,6 +1859,8 @@ def launch():
                 "link",
                 "cancel",
             )
+        elif prefix == "/goal template":
+            choices = ("show", "use", "save", "delete")
         elif prefix == "/sessions":
             choices = ["pending", "search"]
         elif prefix == "/team":

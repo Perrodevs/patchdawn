@@ -18,7 +18,7 @@ from continuum_code.workspace.workspace import (
 
 MAX_STEPS = 8
 MAX_CALLS = 48
-USAGE = "/goal [page] · /goal new OBJECTIVE · /goal draft OBJECTIVE · /goal show|accept|next|verify|cancel ID · /goal retry ID STEP · /goal budget ID CALLS · /goal link ID STEP DECISION"
+USAGE = "/goal [page] · /goal new OBJECTIVE · /goal draft OBJECTIVE · /goal template · /goal edit ID · /goal show|accept|next|verify|cancel ID · /goal retry ID STEP · /goal budget ID CALLS · /goal link ID STEP DECISION"
 
 
 @dataclass(frozen=True)
@@ -74,8 +74,8 @@ def _order(steps):
         raise ValueError("Dependency cycle. Check the step numbers.") from None
 
 
-def create(store, goal, steps):
-    title = _text(goal)
+def _rows(store, steps):
+    """Validate steps from any source before they reach the database."""
     if not 1 <= len(steps) <= MAX_STEPS:
         raise ValueError(f"Enter 1–{MAX_STEPS} steps.")
     _order(steps)
@@ -93,16 +93,71 @@ def create(store, goal, steps):
         if len({canonical(p) for p in step.paths}) != len(step.paths):
             raise ValueError("Duplicate path in step.")
         rows.append((_text(step.text), json.dumps(step.paths), json.dumps(step.deps)))
+    return rows
+
+
+def _insert(db, number, rows):
+    db.executemany(
+        "INSERT INTO goal_steps(goal,position,text,paths,deps) VALUES(?,?,?,?,?)",
+        ((number, i, *row) for i, row in enumerate(rows, 1)),
+    )
+
+
+def create(store, goal, steps):
+    title = _text(goal)
+    rows = _rows(store, steps)
     with store.exclusive(), store.db:
         number = store.db.execute(
             "INSERT INTO goals(project,goal,state) VALUES(?,?,'draft')",
             (store.key, title),
         ).lastrowid
-        store.db.executemany(
-            "INSERT INTO goal_steps(goal,position,text,paths,deps) VALUES(?,?,?,?,?)",
-            ((number, i, *row) for i, row in enumerate(rows, 1)),
-        )
+        _insert(store.db, number, rows)
     return number
+
+
+def edit(store, number, ask, yes):
+    """Edit a draft step by step. Nothing is saved before the final question."""
+    if _find(store, number)["state"] != "draft":
+        raise ValueError("Only drafts can be edited.")
+    _, original, _ = inspect_steps(store, number)
+    steps = []
+    print("  Enter keeps each value. A single hyphen clears files or dependencies.")
+    for pos, step in enumerate(original, 1):
+        text = ask(f"Step {pos} [{clean(redact(step.text))}] › ").strip()
+        paths = ask(f"Files [{clean(', '.join(step.paths)) or 'none'}] › ").strip()
+        deps = ask(
+            f"Depends on [{', '.join(map(str, step.deps)) or 'none'}] › "
+        ).strip()
+        steps.append(
+            Step(
+                _text(text) if text else step.text,
+                step.paths if not paths else () if paths == "-" else _items(paths),
+                step.deps if not deps else () if deps == "-" else _numbers(deps),
+            )
+        )
+    while len(steps) < MAX_STEPS:
+        text = ask(f"New step {len(steps) + 1} [Enter to finish] › ").strip()
+        if not text:
+            break
+        paths = _items(ask("Files [optional, comma-separated] › "))
+        deps = _numbers(
+            ask("Depends on [optional, step numbers separated by commas] › ")
+        )
+        steps.append(Step(_text(text), paths, deps))
+    rows = _rows(store, steps)
+    if not yes(f"Save these {len(steps)} steps in draft {number}?"):
+        print("  Draft unchanged.")
+        return
+    with store.exclusive(), store.db:
+        # Another terminal may have accepted or edited it during the questions.
+        if (
+            _find(store, number)["state"] != "draft"
+            or inspect_steps(store, number)[1] != original
+        ):
+            raise ValueError("Draft changed in another terminal. Review /goal.")
+        store.db.execute("DELETE FROM goal_steps WHERE goal=?", (number,))
+        _insert(store.db, number, rows)
+    print("  Draft saved.")
 
 
 def _find(store, number):
@@ -234,7 +289,8 @@ def inspect_steps(store, number):
         "SELECT * FROM goal_steps WHERE goal=? ORDER BY position", (number,)
     ).fetchall()
     steps = [
-        Step(r["text"], json.loads(r["paths"]), json.loads(r["deps"])) for r in rows
+        Step(r["text"], tuple(json.loads(r["paths"])), tuple(json.loads(r["deps"])))
+        for r in rows
     ]
     from continuum_code.agents.team import fingerprint
     from continuum_code.core import tasks
@@ -399,6 +455,13 @@ def _items(value):
     return tuple(item.strip() for item in value.split(",")) if value.strip() else ()
 
 
+def _numbers(value):
+    items = _items(value)
+    if any(not d.isascii() or not d.isdigit() or len(d) > 1 for d in items):
+        raise ValueError(f"Enter step numbers from 1 to {MAX_STEPS}.")
+    return tuple(map(int, items))
+
+
 def command(store, arg, ask, yes, session=None):
     action, _, value = arg.partition(" ")
     value = value.strip()
@@ -443,6 +506,15 @@ def command(store, arg, ask, yes, session=None):
                 )
             print("  Evidence linked.")
         return
+    if action == "template":
+        from continuum_code.agents import goal_templates
+
+        goal_templates.command(store, value, yes)
+        return
+    if action == "edit" and _id(value):
+        edit(store, int(value), ask, yes)
+        print(show(store, int(value)))
+        return
     if action == "budget":
         goal_id, _, limit = value.partition(" ")
         if not _id(goal_id) or not _id(limit) or not 1 <= int(limit) <= MAX_CALLS:
@@ -483,12 +555,10 @@ def command(store, arg, ask, yes, session=None):
                 break
             _text(text)
             paths = _items(ask("Files [optional, comma-separated] › "))
-            deps = _items(
+            deps = _numbers(
                 ask("Depends on [optional, step numbers separated by commas] › ")
             )
-            if any(not d.isascii() or not d.isdigit() or len(d) > 1 for d in deps):
-                raise ValueError("Enter step numbers from 1 to 8.")
-            steps.append(Step(text, paths, tuple(map(int, deps))))
+            steps.append(Step(text, paths, deps))
         if not steps:
             print("  No goal saved.")
             return

@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## 4.1.0 · Reusable plans (local)
+
+- Start from a built-in implementation, research or verification outline with `/goal template use NAME OBJECTIVE`. It only creates a draft.
+- Save your own plan with `/goal template save ID NAME`. Templates are available in all projects and never include file paths. Review, replace or delete them with confirmation.
+- Adjust the steps, files and dependencies of a draft with `/goal edit ID` before accepting it.
+
 ## 4.0.1 · Goal recovery (local)
 
 - Retry a discarded, cancelled or rolled back step with `/goal retry ID STEP`. Leftover writes and saved proposals must be resolved first. Earlier attempts stay in `/tasks` and keep counting toward the limit.
