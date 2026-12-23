@@ -67,6 +67,10 @@ def describe_suites(files):
                     "go": "Go (offline go test)",
                 }[suite]
             )
+    if {"rust", "go"}.intersection(discover(files)):
+        labels[-1] += (
+            ", native code that can read the environment of your other open programs"
+        )
     return " and ".join(labels)
 
 

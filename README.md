@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**5.1.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**6.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -96,7 +96,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
 | Project rules | `/rules`, `/rules PATH`, `/rules review` |
-| Model measurements | `/eval run [MODEL]`, `/eval show [ID]`, `/eval compare ID ID` |
+| Model choice and measurements | `/fit [GB]`, `/eval run [MODEL]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |
 | Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal auto ID [MINUTES]`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
@@ -128,9 +128,15 @@ A draft shows conflicts with current project decisions. Acceptance records the r
 
 Only applied changes with a passing check on matching files can unlock dependent steps. After an unchecked change, try `/goal verify 1` to run available tests with approval. One passing check covers every applied step. After a discarded, cancelled or rolled back step, `/goal retry 1 2` prepares step 2 of goal 1 to run again. If the call limit runs out, `/goal budget 1 20` asks before changing it. `/goal show 1` explains what blocks a plan. If no supported check exists or a step produced no changes, review the result and cancel or replace the plan. Use `/rollback TASK` to undo an applied task. Cancelling a plan leaves existing changes and its history intact. The separate `/plan` command still enables read-only mode.
 
+### Choose a model for your Mac
+
+Run `/fit` to read your chip, memory, GPU cores and free disk, and compare them with a short list of local coding models. It separates models that fit, are tight or are too large. A result from `/eval` on this Mac counts more than any estimate. Continuum prints the download command for LM Studio or Ollama and never downloads a model. If the best choice is already installed, it can select it after you confirm. `/fit 16` previews a Mac with 16 GB.
+
+Memory and speed are estimates from published file sizes and memory bandwidth. The list has a review date and does not update itself.
+
 ### Measure your local models
 
-Use `/eval run` to test the selected local model, or `/eval run MODEL` for another model on the same server. It runs 30 short Python tasks with fictional files and never reads your project or chats. A failed task gets one retry. Each run has a 20 minute limit and nothing is saved if you stop it or the server fails.
+Use `/eval run` to test the selected local model, or `/eval run MODEL` for another model on the same server. It runs 30 short Python tasks with fictional files and never reads your project or chats. A failed edit or check is retried with the same limit as your chats. Each run has a 20 minute limit and nothing is saved if you stop it or the server fails.
 
 `/eval` lists the latest result of each model. `/eval show` explains failures and compares the run with the previous one. Local models vary between runs, so Continuum warns when a difference can be chance. A high score on these tasks does not promise good results on a large project. `/setup` shows the results next to each model with a memory estimate based on its name.
 
@@ -291,7 +297,9 @@ Use `/agents run file` for two read-only roles on disk, `/agents pending file` f
 
 ## Troubleshooting and maintenance
 
-Run `/doctor` if a model is missing or busy. Check the server, port, loaded model and structured JSON support. Use `/setup` to switch to a working local model. A short context window may require a smaller change or `/compact`.
+Run `/doctor` if a model is missing or busy. Check the server, port, loaded model and structured JSON support. Use `/setup` to switch to a working local model. A short context window may require a smaller change or `/compact`. `/doctor` compares the context your server loaded with what the model allows. `/resources` separates the time a model spends reading the prompt from the time it spends writing.
+
+If a proposed edit does not match your file, Continuum repairs only clear slips: lost indentation, joined blank lines or `./` before a path. It never chooses between two possible places. Python and JSON that stop being valid are sent back to the model with the reason, within your attempt limit.
 
 External providers require explicit selection, a credential and confirmation before sending. Supported environment variables are `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and `OPENROUTER_API_KEY`. For a compatible service use a full HTTPS chat endpoint in `CONTINUUM_API_URL` and a key in `CONTINUUM_API_KEY`. Review cost and destination before accepting.
 

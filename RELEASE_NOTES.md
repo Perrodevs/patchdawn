@@ -1,4 +1,4 @@
-# Continuum Code 5.1.0 for macOS (private development build)
+# Continuum Code 6.0.0 for macOS (private development build)
 
 ## Local changes
 
@@ -6,7 +6,10 @@
 - Run the remaining steps in memory with `/goal auto ID MINUTES`, then review one combined diff.
 - Recover a plan with `/goal retry ID STEP` or a higher `/goal budget ID CALLS`.
 - Save a private review file with `/export goal ID` or `/export diff`.
-- Compare local models with `/eval run`.
+- Find a model for this Mac with `/fit` and compare local models with `/eval run`.
+- Get more edits right with small local models. Clear slips are repaired and the rest are explained to the model.
+- Write rules per folder in `AGENTS.md` and review them with `/rules`.
+- Run your project's own tests with its installed packages through `/test setup`, offline and in a copy.
 - Read offline guides with `/help topics`.
 
 An independent Mac, a physical Linux node, PS4 Slim, connections between machines and third-party MCP servers remain unverified.

@@ -13,6 +13,8 @@ review proposed edits before writing.
 Choose a local model and check it.
 /setup
 /doctor
+See which models suit this Mac.
+/fit
 Compare models with short tasks.
 /eval run
 

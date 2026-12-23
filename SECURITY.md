@@ -34,6 +34,8 @@ The visual theme computes characters locally. It reads no files, takes no screen
 
 Approving tests runs project code, including imports in nested test*.py files with or without __init__.py. Review those files and dependencies first. The temporary copy uses macOS restrictions on writes and network access. Runtime libraries and some system paths remain readable. Missing sandbox-exec blocks execution. This setup is unsuitable for hostile projects.
 
+The Python tests cannot load `ctypes`, which closes the usual way to call the system directly. Rust and Go tests are native code. They can read the arguments and environment variables of your other running programs through a system call that sandbox-exec cannot block. They have no network, but could print those values in the test output. Continuum repeats this before running them. Test code can also print a false summary, so a pass is evidence and never proof.
+
 ### Project test command
 
 `/test setup` lets one approved command use packages you already installed. That runs third-party code, including native modules, under your account. The macOS sandbox denies network access, writes outside the temporary copy, and reads outside the copy, the approved dependency folders, the language runtime and system libraries. Other files cannot be listed or probed either. The environment contains no inherited variables. Only the listed programs can start, so setuid tools such as `/bin/ps` cannot. Processes are stopped at the end, even if they leave the original process group.

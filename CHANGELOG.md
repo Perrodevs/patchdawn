@@ -1,6 +1,35 @@
 # Continuum Code changes
 
+## 6.0.0 · Tests with installed packages (local)
+
+- Approve one test command per project with `/test setup`. It uses the packages you already installed for Node, Python or Rust and runs offline in a temporary copy. Continuum installs nothing.
+- Ask again when the command, the program, a lockfile or the installed packages change. `/test show` reviews the approval and `/test forget` removes it.
+- Fail a proposal when fewer tests pass than before, and stop `/goal auto` when a step changes how tests run.
+- Say before running Rust, Go or package code that native code can read the environment of your other open programs. Python tests can no longer load `ctypes`.
+
+## 5.4.0 · Rules for each folder (local)
+
+- Apply nested `AGENTS.md` files from the project root to the file in question, after you review each new or changed one. `/rules` shows what applies.
+- Keep files out of requests with `.agentignore`.
+
+## 5.3.0 · Faster replies (local)
+
+- Send the text that never changes first, so LM Studio and Ollama can reuse the work of the previous message.
+- Show whether the model is reading or writing. `/resources` adds the time of each part.
+- Compare the loaded context with what the model allows in `/doctor`.
+- Keep more of a chat in the summary when the model has a larger window. Old wishes found in a chat no longer block it, and pinned ones always stay.
+
+## 5.2.0 · Reliable edits (local)
+
+- Repair lost indentation, joined blank lines and unchanged parts when only one place can match. Explain every other mistake to the model with the current lines.
+- Return Python or JSON that stops being valid to the model with the reason, before you see it.
+- Treat an endless loop or endless output in a test as a failed check that can be corrected.
+- Show every step in the `/goal auto` review and not only the final result.
+- Quote whole lines in the project excerpts and say which lines are missing.
+
 ## 5.1.0 · Measure local models (local)
+
+- Find models that fit this Mac with `/fit`. It reads the chip, memory and free disk, prefers results from `/eval` over estimates and never downloads anything.
 
 - Compare local models on your Mac with `/eval run`. It solves 30 short Python tasks in memory, checks them in the restricted copy and reports passes, time, calls and the kind of each failure.
 - Review a run with `/eval show` and two runs with `/eval compare ID ID`. Continuum says when a difference can be chance.

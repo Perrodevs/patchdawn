@@ -218,9 +218,10 @@ def command(session, value, yes):
     print(goals.show(store, number))
     session.reset()
     session.report_masks()
-    if project_tests.approved(store):
-        # Stops here, before any inference, when the approval is out of date.
-        print("  Tests ·", project_tests.describe_suites(session, session.files))
+    # Stops here, before any inference, when an approved command is out of date.
+    tests = project_tests.describe_suites(session, session.files)
+    if tests:
+        print("  Tests ·", tests)
     calls = goal["call_limit"] - goal["calls_used"]
     if session.interactive:
         # The run itself never stops to ask.
