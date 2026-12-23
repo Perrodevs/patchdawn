@@ -12,6 +12,10 @@ import zipfile
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
+# Paths relative to the source tree and zipapp, without the .py suffix.
+# Never discover runtime files by walking a user-controlled directory.
+NATIVE_MODULE = "native_index"
+RUST_SOURCE = "native/rust/native_index.rs"
 MODULES = (
     "continuum",
     "storage",
@@ -26,7 +30,7 @@ MODULES = (
     "compiled_tests",
     "workspace",
     "project_index",
-    "native_index",
+    NATIVE_MODULE,
     "multi_workspace",
     "workspace_plan",
     "source_symbols",
@@ -101,7 +105,7 @@ def payload(digest=""):
                 if not source.is_file() or source.resolve() != source:
                     raise ValueError(f"Missing or linked source module: {file}")
                 data = source.read_bytes()
-                if name == "native_index" and digest:
+                if name == NATIVE_MODULE and digest:
                     marker = b'NATIVE_SHA256 = ""'
                     if data.count(marker) != 1:
                         raise ValueError("Missing native index marker.")
@@ -133,8 +137,11 @@ def _native(path):
     if path.is_symlink() or not path.is_file() or not zipfile.is_zipfile(path):
         return ""
     with zipfile.ZipFile(path) as z:
-        if "native_index.py" in z.namelist():
-            with z.open("native_index.py") as f:
+        # A pre-3.13.3 launcher stores the pinned digest at the archive root.
+        for filename in (NATIVE_MODULE + ".py", "native_index.py"):
+            if filename not in z.namelist():
+                continue
+            with z.open(filename) as f:
                 match = re.search(
                     rb'^NATIVE_SHA256 = "([a-f0-9]{64})"$',
                     f.read(100_000),
@@ -164,8 +171,8 @@ def intact(lib, digest):
 
 
 def compile_index(temp, compiler="rustc"):
-    source = SOURCE / "native_index.rs"
-    if source.is_symlink() or not source.is_file():
+    source = SOURCE / RUST_SOURCE
+    if source.resolve() != source or not source.is_file():
         raise ValueError("Missing or linked Rust source.")
     output = temp.with_suffix(".dylib")
     subprocess.run(

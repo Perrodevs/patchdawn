@@ -30,8 +30,12 @@ class NativeInstallation(unittest.TestCase):
         )
         source = root / "source"
         source.mkdir()
-        self.rust = source / "native_index.rs"
-        for name in [self.rust.name, *(f"{module}.py" for module in install.MODULES)]:
+        self.rust = source / install.RUST_SOURCE
+        for name in [
+            install.RUST_SOURCE,
+            *(f"{module}.py" for module in install.MODULES),
+        ]:
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(install.SOURCE / name, source / name)
         self.enterContext(patch.object(install, "SOURCE", source))
 

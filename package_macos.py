@@ -7,14 +7,14 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from install import MODULES, SOURCE
+from install import MODULES, RUST_SOURCE, SOURCE
 from terminal_ui import VERSION
 
 NAME = f"Continuum-Code-{VERSION}"
 CONTENTS = (
     *(f"{item}.py" for item in MODULES),
     "install.py",
-    "native_index.rs",
+    RUST_SOURCE,
     "docs/workspaces.md",
     "docs/nodes.md",
     "docs/fleet.md",

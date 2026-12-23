@@ -24,6 +24,7 @@ class Distribution(unittest.TestCase):
         self.source = root / "source"
         self.source.mkdir()
         for name in install.MODULES:
+            (self.source / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(install.SOURCE / f"{name}.py", self.source / f"{name}.py")
         self.enterContext(patch.object(install, "SOURCE", self.source))
 
@@ -31,7 +32,7 @@ class Distribution(unittest.TestCase):
         first = self.source.parent / "first"
         second = self.source.parent / "second"
         install.build(first)
-        for module in self.source.glob("*.py"):
+        for module in self.source.rglob("*.py"):
             os.utime(module, (946684800, 946684800))
         install.build(second)
         self.assertEqual(first.read_bytes(), second.read_bytes())
