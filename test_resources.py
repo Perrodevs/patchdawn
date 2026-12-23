@@ -80,6 +80,24 @@ class Limits(unittest.TestCase):
         with resources.measure(self.app):
             self.assertEqual(resources.reserve(1, 200), 200)
 
+    def test_incomplete_plan_blocked_before_consent(self):
+        self.app.preferences.update({"model_calls": 1})
+        (self.app.root / "code.py").write_text("value=1")
+        with patch("continuum.yes") as confirm:
+            for cmd in (
+                "/agents run code.py",
+                "/team code.py | adjust",
+                "/parallel code.py | x | code.py | y",
+            ):
+                with (
+                    self.subTest(cmd=cmd),
+                    self.assertRaisesRegex(ValueError, "call limit"),
+                ):
+                    self.app.command(cmd)
+            confirm.assert_not_called()
+        self.assertFalse(self.app.store.unfinished())
+        self.assertFalse(self.app.pending())
+
     def test_both_slots_required_before_start(self):
         self.app.preferences.update({"model_calls": 1})
         with (
@@ -99,6 +117,7 @@ class Limits(unittest.TestCase):
             ):
                 providers.ask(Model(), [])
             with patch("task_resources.peak_mb", return_value=10):
+                m.reserve(1, 500)
                 m.started -= 32
                 with self.assertRaisesRegex(ValueError, "time budget"):
                     providers.ask(Model(), [])

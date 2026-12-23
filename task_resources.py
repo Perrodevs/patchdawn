@@ -26,15 +26,17 @@ class Meter:
     started: float | None = None
     elapsed: float = 0
 
-    def reserve(self, count, requested):
-        now = time.monotonic()
-        if self.started is None:
-            self.started = now
+    def check(self, count):
         if self.used + count > self.calls:
             raise ValueError("Model call limit reached. Check /resources and /tasks.")
         if self.memory and peak_mb() >= self.memory:
             raise ValueError("CLI memory budget reached. Restart or check /resources.")
         self.timeout(120)
+
+    def reserve(self, count, requested):
+        self.check(count)
+        if self.started is None:
+            self.started = time.monotonic()
         self.used += count
         return min(self.output, requested)
 
@@ -51,6 +53,12 @@ class Meter:
                 "Inference time budget reached. Check /resources and /tasks."
             )
         return min(left, default)
+
+
+def preflight(count):
+    """Decline a known multi-role plan before asking permission for a partial run."""
+    if meter := current.get():
+        meter.check(count)
 
 
 def reserve(count, requested):

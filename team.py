@@ -7,6 +7,7 @@ import time
 
 import activity
 import console_view
+import task_resources
 import tasks as journal
 from context_window import Budget
 from exclusions import Exclusions
@@ -497,6 +498,7 @@ def team_command(session, arg, confirm, changes):
     if not jobs:
         return
     team = Team(session, jobs)
+    task_resources.preflight(team.limit)
     team.guard()
     print("  Local team ·", team.steps[0])
     for line in team.steps[1:]:
@@ -550,6 +552,7 @@ def resume_team(session, number, confirm, changes):
     # Resumption grants a new bounded time window only for outstanding roles.
     team.limit -= team.done
     if team.limit:
+        task_resources.preflight(team.limit)
         print("  Local team ·", clean(team.steps[0]))
         for path, goal in team.jobs:
             print("  ·", clean(path), clean(goal))

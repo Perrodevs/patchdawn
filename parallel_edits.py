@@ -239,6 +239,7 @@ def parallel_command(session, arg, confirm, changes, show_diff):
     jobs = tasks(arg)
     if not jobs:
         return
+    task_resources.preflight(2)
     print(
         f"  {model.provider} · {model.name} · two isolated copies · {SECONDS} s · Ctrl+C cancels both"
     )

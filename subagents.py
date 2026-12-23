@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import activity
+import task_resources
 from context_window import Budget
 from exclusions import Exclusions
 from providers import LOCAL, ask, models, usable_model
@@ -266,6 +267,7 @@ def agents_command(session, arg, confirm):
     if pending and path not in session.pending():
         raise ValueError("No proposal for this file. Check /diff.")
     roles = (action,) if action in ROLES else tuple(ROLES)
+    task_resources.preflight(len(roles))
     source = "proposal" if pending else "disk"
     report = Report(
         path, source, f"{model.provider} · {clean(model)}", len(roles), goal
