@@ -10,11 +10,11 @@ The target is an interactive macOS terminal with Python 3.12–3.15. The local c
 
 ## Switching from Continuum Code
 
-A clean install creates `~/.local/bin/patchdawn`. On the first upgrade from a recognized Continuum Code zipapp, the installer creates that command and replaces the old launcher with a relative link to it. An unrelated program named `continuum` is left alone. To keep the optional Rust index, use `python3 -I install.py --native`. Run `python3 -I install.py --check` to verify the new command.
+A clean install creates `~/.local/bin/patchdawn` and adds `pd` as a shortcut if the destination is free and no executable named `pd` is on the installer’s PATH. On the first upgrade from a recognized Continuum Code zipapp, the installer creates that command and replaces the old launcher with a relative link to it. An unrelated program named `continuum` is left alone. To keep the optional Rust index, use `python3 -I install.py --native`. Run `python3 -I install.py --check` to verify the new command.
 
 No database move is needed. Keep `~/.local/share/continuum-code`, `CONTINUUM_HOME`, the other `CONTINUUM_*` variables and your project exclusions in place. Both `.continuumignore` and `.agentignore` still work. The source package stays `continuum_code` for import compatibility.
 
-To revert to a pre-rename build, close both commands and run the PatchDawn installer with `--remove` before reinstalling the previous package. This removes the compatibility link along with the launcher. Review the database downgrade instructions below before starting older versions.
+To revert to a pre-rename build, close all sessions and run the PatchDawn installer with `--remove` before reinstalling the previous package. This removes the installer shortcuts along with the launcher. Review the database downgrade instructions below before starting older versions.
 
 ## Before updating
 

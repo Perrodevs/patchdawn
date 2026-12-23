@@ -33,6 +33,7 @@ class Distribution(unittest.TestCase):
     def test_rename_keeps_history_memory_and_theme_in_place(self):
         target = self.binary.with_name("patchdawn")
         os.environ.pop("CONTINUUM_HOME")
+        self.enterContext(patch.dict(os.environ, PATH=str(target.parent)))
         history = [
             {
                 "role": "user",
@@ -52,6 +53,7 @@ class Distribution(unittest.TestCase):
         install.install(target)
         install.check(target)
         self.assertTrue(self.binary.samefile(target))
+        self.assertTrue(target.with_name("pd").samefile(target))
         reopened = Store(self.source)
         with closing(reopened.db):
             self.assertEqual(reopened.load(store.id), (history, {}))
@@ -60,6 +62,50 @@ class Distribution(unittest.TestCase):
         install.install(target, remove=True)
         self.assertFalse(self.binary.is_symlink())
         self.assertFalse(target.exists())
+
+    def test_short_command_follows_updates_and_is_removed(self):
+        target = self.binary.with_name("patchdawn")
+        short = target.with_name("pd")
+        with patch.dict(os.environ, PATH=str(target.parent)):
+            install.install(target)
+            self.assertEqual(shutil.which("pd"), str(short))
+            self.assertTrue(short.is_symlink())
+            with (self.source / "continuum.py").open("a") as f:
+                f.write("\n# newer build\n")
+            install.install(target)
+            self.assertTrue(short.samefile(target))
+            self.assertFalse(self.binary.exists())
+            install.install(target, remove=True)
+            self.assertFalse(os.path.lexists(short))
+
+    def test_short_command_never_shadows_other_executable(self):
+        target = self.binary.with_name("patchdawn")
+        other = self.source / "pd"
+        other.write_bytes(b"existing program")
+        other.chmod(0o755)
+        with patch.dict(
+            os.environ, PATH=os.pathsep.join(map(str, (target.parent, self.source)))
+        ):
+            install.install(target)
+            self.assertEqual(shutil.which("pd"), str(other))
+            self.assertFalse(os.path.lexists(target.with_name("pd")))
+            install.check(target)
+            install.install(target, remove=True)
+            self.assertEqual(other.read_bytes(), b"existing program")
+
+    def test_shortcut_preserves_unrelated_entries(self):
+        target = self.binary.with_name("patchdawn")
+        short = target.with_name("pd")
+        short.parent.mkdir(parents=True)
+        with patch.dict(os.environ, PATH=str(target.parent)):
+            short.symlink_to("missing")
+            install.install(target)
+            self.assertEqual(short.readlink(), Path("missing"))
+            short.unlink()
+            short.write_bytes(b"user data")
+            install.install(target)
+            install.install(target, remove=True)
+            self.assertEqual(short.read_bytes(), b"user data")
 
     def test_failed_rename_leaves_old_command_usable(self):
         install.install(self.binary)

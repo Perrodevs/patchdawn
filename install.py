@@ -6,6 +6,7 @@ import io
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -294,11 +295,29 @@ def _launcher(path):
         return archive.getinfo("__main__.py").comment != PINNED
 
 
+def _short_command(short, shortcut):
+    """Offer the shorter spelling without shadowing a program elsewhere on PATH."""
+    try:
+        if short.is_symlink() and os.readlink(short) == shortcut:
+            return
+        if shutil.which(short.name):
+            raise FileExistsError
+        # symlink creation also refuses a dangling link or a concurrent occupant.
+        short.symlink_to(shortcut)
+    except FileExistsError:
+        print("Skipped pd · name in use. Run patchdawn instead.", file=sys.stderr)
+    except OSError as exc:
+        print(f"Could not create pd · {exc}. Run patchdawn instead.", file=sys.stderr)
+    else:
+        print("Shortcut · pd")
+
+
 def install(path, remove=False, *, native=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     original = identity(path)
     legacy = False
     previous = path.with_name("continuum")
+    short = path.with_name("pd")
     prior = identity(previous) if path.name == "patchdawn" else None
     # Preserve the exact relative spelling so removal can distinguish a user's
     # ordinary "continuum -> patchdawn" link from the installer shortcut.
@@ -333,15 +352,16 @@ def install(path, remove=False, *, native=False):
         with guard():
             if identity(path) != original:
                 raise ValueError("Command changed during removal.")
-            alias = (
-                original
-                and prior
-                and previous.is_symlink()
-                and os.readlink(previous) == shortcut
-            )
+            shortcuts = {}
+            if original and path.name == "patchdawn":
+                for link in (previous, short):
+                    before = identity(link)
+                    if before and link.is_symlink() and os.readlink(link) == shortcut:
+                        shortcuts[link] = before
             path.unlink(missing_ok=True)
-            if alias and identity(previous) == prior:
-                previous.unlink()
+            for link, before in shortcuts.items():
+                if identity(link) == before:
+                    link.unlink()
         retire()
         print("Command removed. Sessions and backups preserved.")
         return
@@ -394,6 +414,8 @@ def install(path, remove=False, *, native=False):
         if digest != old:
             retire()
     print("Ready ·", path)
+    if path.name == "patchdawn":
+        _short_command(short, shortcut)
 
 
 if __name__ == "__main__":

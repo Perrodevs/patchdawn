@@ -2,6 +2,7 @@
 
 ## Local changes
 
+- Open PatchDawn with `pd` when the shortcut is available, or use `patchdawn`.
 - Reuse plans with `/goal template` and adjust a draft with `/goal edit ID`.
 - Run the remaining steps in memory with `/goal auto ID MINUTES`, then review one combined diff.
 - Recover a plan with `/goal retry ID STEP` or a higher `/goal budget ID CALLS`.

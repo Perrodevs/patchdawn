@@ -3,7 +3,7 @@
 ## Unreleased · PatchDawn
 
 - Rename Continuum Code to PatchDawn in the terminal, help, model instructions and macOS package.
-- Launch with `patchdawn`. Upgrading a recognized Continuum Code installation keeps `continuum` as a shortcut to the same executable.
+- Launch with `patchdawn` or the short command `pd` when available. Upgrading a recognized Continuum Code installation keeps `continuum` as a shortcut to the same executable.
 - Reuse existing conversations, memories, preferences, project exclusions and backups in place.
 
 ## 6.0.0 · Tests with installed packages (local)

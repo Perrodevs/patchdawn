@@ -8,7 +8,9 @@ Upgrading an existing installation? Read [backup and rollback](UPGRADING.md) bef
 
 ## Install and start
 
-PatchDawn was previously called Continuum Code. Run `patchdawn` after installing. Upgrading a recognized `continuum` installation keeps that command as a shortcut. Both names use the same chats, project memories, settings and backups. Keep your existing data directory and `CONTINUUM_*` variables.
+Run `patchdawn` or use **`pd`** for short. The installer skips the shortcut if the name is taken. If you have a shell alias or function named `pd`, use `patchdawn`.
+
+PatchDawn was previously called Continuum Code. Upgrading a recognized `continuum` installation keeps that command as a shortcut. All names use the same chats, project memories, settings and backups. Keep your existing data directory and `CONTINUUM_*` variables.
 
 Check the SHA-256 digest of the downloaded ZIP against the supplied checksum. Extract the archive, open its folder in Terminal and run the following commands.
 
