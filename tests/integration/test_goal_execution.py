@@ -162,3 +162,73 @@ class Execution(unittest.TestCase):
         self.assertIn("0/3", goals.show(self.store, 1))
         self.assertIsNone(self.db.execute("SELECT id FROM tasks").fetchone())
         self.assertFalse((self.root / "x.py").exists())
+
+    def test_draft_conflict_warns_without_learning_or_spending(self):
+        self.s.command("/memory remember database = SQLite")
+        goals.create(self.store, "Storage", [goals.Step("Usaremos PostgreSQL")])
+        self.assertIn("Decision conflict", goals.show(self.store, 1))
+        self.s.command("/goal accept 1")
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            self.s.command("/goal next 1")
+        self.model.assert_not_called()
+        self.assertIn("calls 0/", goals.show(self.store, 1))
+        self.assertEqual(
+            self.db.execute("SELECT count(*) FROM project_decisions").fetchone()[0], 1
+        )
+
+    def test_current_decisions_invalidate_only_pending_steps(self):
+        self.s.command("/memory remember database = SQLite")
+        goals.create(
+            self.store,
+            "Storage",
+            [
+                goals.Step("Add database setting"),
+                goals.Step("Change database setting", (), (1,)),
+            ],
+        )
+        goals.accept(self.store, 1)
+        self.s.command("/goal next 1")
+        other = self.session()
+        other.command("/memory remember theme = dark")
+        self.assertIn("[ready]", goals.show(self.store, 1))
+        other.command("/memory retract 1")
+        view = goals.show(self.store, 1)
+        self.assertIn("[done] Add", view)
+        self.assertIn("[stale] Change", view)
+        with self.assertRaises(ValueError):
+            self.s.command("/goal next 1")
+        self.assertEqual(self.model.call_count, 1)
+
+    def test_evidence_requires_confirmation_and_disappears_on_rollback(self):
+        self.s.command("/memory remember database = SQLite")
+        goals.create(self.store, "Storage", [goals.Step("Add database setting")])
+        goals.accept(self.store, 1)
+        with self.assertRaises(ValueError):
+            self.s.command("/goal link 1 1 1")
+        self.s.command("/goal next 1")
+        self.assertIn("/goal link 1 1 1", goals.show(self.store, 1))
+        with patch("continuum_code.core.app.yes", return_value=False):
+            self.s.command("/goal link 1 1 1")
+        self.assertNotIn("Verified evidence", goals.show(self.store, 1))
+        with self.assertRaises(ValueError):
+            self.s.command("/goal link 1 1 99")
+        self.s.command("/goal link 1 1 1")
+        self.assertIn("Verified evidence", goals.show(self.store, 1))
+        self.s.command("/memory off")
+        self.assertNotIn("Verified evidence", goals.show(self.store, 1))
+        self.s.command("/memory on")
+        self.s.command("/rollback 1")
+        self.assertIsNone(
+            self.db.execute("SELECT evidence FROM goal_context").fetchone()[0]
+        )
+        self.assertNotIn("Verified evidence", goals.show(self.store, 1))
+
+    def test_recheck_memory_before_applying_proposal(self):
+        goals.create(self.store, "Storage", [goals.Step("Add database setting")])
+        goals.accept(self.store, 1)
+        with patch("continuum_code.core.app.yes", side_effect=[True, False]):
+            self.s.command("/goal next 1")
+        self.session().command("/memory remember database = SQLite")
+        with self.assertRaisesRegex(ValueError, "decisions changed"):
+            self.s.command("/apply")
+        self.assertFalse((self.root / "config.py").exists())

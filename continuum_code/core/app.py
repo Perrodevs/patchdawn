@@ -120,7 +120,7 @@ COMMANDS = {
     "/status": "Show the project, model and pending changes",
     "/context": "Show usage and reserve · /context summary",
     "/compact": "Summarize locally · /compact undo to expand",
-    "/memory": "Project decisions, conflicts, chat sources, search and pins",
+    "/memory": "Project decisions, history, scopes, conflicts, search and pins",
     "/permissions": "Change editing permissions · /workspace",
     "/index": "Refresh the local code index or look up a symbol",
     "/refs": "Find references by name · /refs SYMBOL",
@@ -143,7 +143,7 @@ COMMANDS = {
     "/undo": "Undo the last change · optionally specify a file",
     "/backups": "List reversible changes in this project",
     "/pause": "Save pending changes and start a chat · /pause [name]",
-    "/goal": "Plan and run one step · /goal new|draft|show|budget|accept|next|verify|cancel",
+    "/goal": "Plan and run one step · /goal new|draft|show|budget|accept|next|verify|link|cancel",
     "/tasks": "List tasks and checkpoints · /tasks [page]",
     "/continue": "Resume a task in isolation · /continue [id]",
     "/cancel": "Stop a task and keep saved work · /cancel [id]",
@@ -1009,11 +1009,23 @@ class Session:
         self.report_masks()
         decisions = []
         if not repair and self.model.provider in LOCAL:
-            decisions, disputed = project_memory.lookup(self.store, task)
+            decisions, disputed = project_memory.lookup(
+                self.store,
+                task,
+                approve=yes
+                if self.interactive and not goals.linked(self.store, self.task_id)
+                else None,
+            )
             if disputed:
                 # Keep the new statement as evidence. No inference or file work
                 # until the user chooses which value to retain.
-                self.log("user", task, kind="request")
+                self.log(
+                    "user",
+                    task,
+                    kind="goal_request"
+                    if goals.linked(self.store, self.task_id)
+                    else "request",
+                )
                 self.log(
                     "assistant",
                     "Conflicting project decisions. Use /memory conflicts and /memory resolve ID.",
@@ -1841,6 +1853,7 @@ def launch():
                 "accept",
                 "next",
                 "verify",
+                "link",
                 "cancel",
             )
         elif prefix == "/sessions":

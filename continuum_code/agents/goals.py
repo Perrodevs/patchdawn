@@ -5,6 +5,7 @@ import json
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+from continuum_code.memory import project_memory
 from continuum_code.security.exclusions import Exclusions, canonical
 from continuum_code.workspace.workspace import (
     PROTECTED,
@@ -16,7 +17,7 @@ from continuum_code.workspace.workspace import (
 )
 
 MAX_STEPS = 8
-USAGE = "/goal [page] · /goal new OBJECTIVE · /goal draft OBJECTIVE · /goal show|accept|next|verify|cancel ID · /goal budget ID CALLS"
+USAGE = "/goal [page] · /goal new OBJECTIVE · /goal draft OBJECTIVE · /goal show|accept|next|verify|cancel ID · /goal budget ID CALLS · /goal link ID STEP DECISION"
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,10 @@ def ensure_tables(db):
         text TEXT NOT NULL, paths TEXT NOT NULL, deps TEXT NOT NULL,
         task INTEGER UNIQUE REFERENCES tasks(id), checked TEXT,
         PRIMARY KEY(goal,position))""")
+
+    db.execute("""CREATE TABLE IF NOT EXISTS goal_context(
+        goal INTEGER NOT NULL, position INTEGER NOT NULL, decisions TEXT NOT NULL,
+        evidence INTEGER, PRIMARY KEY(goal,position))""")
 
 
 def _text(value):
@@ -108,7 +113,26 @@ def _find(store, number):
     return row
 
 
+def _context(store, number):
+    title = _find(store, number)["goal"]
+    rows = project_memory.current(store)
+    return {
+        r["position"]: project_memory.plan_context(rows, title, r["text"])
+        for r in store.db.execute(
+            "SELECT position,text FROM goal_steps WHERE goal=?", (number,)
+        )
+    }
+
+
+def _previous(store, number):
+    return {
+        r["position"]: r
+        for r in store.db.execute("SELECT * FROM goal_context WHERE goal=?", (number,))
+    }
+
+
 def accept(store, number):
+    project_memory.records(store)
     with store.exclusive(), store.db:
         if _find(store, number)["state"] != "draft":
             raise ValueError("Only drafts can be accepted.")
@@ -116,6 +140,13 @@ def accept(store, number):
             "SELECT 1 FROM goals WHERE project=? AND state='active'", (store.key,)
         ).fetchone():
             raise ValueError("This project already has an active goal. Draft retained.")
+        store.db.executemany(
+            "INSERT INTO goal_context(goal,position,decisions) VALUES(?,?,?)",
+            (
+                (number, pos, json.dumps(ids))
+                for pos, (ids, _) in _context(store, number).items()
+            ),
+        )
         store.db.execute(
             "UPDATE goals SET state='active' WHERE project=? AND id=?",
             (store.key, number),
@@ -194,6 +225,8 @@ def inspect_steps(store, number):
             name = change["name"]
             if change["state"] == "applied" and files.get(name) == change["new"]:
                 files[name] = change["old"]
+    previous = _previous(store, number)
+    current_context = _context(store, number)
     for pos in _order(steps):
         row = rows[pos - 1]
         task, changes, observed = observations.get(pos, (None, (), None))
@@ -205,12 +238,19 @@ def inspect_steps(store, number):
             checked=row["checked"],
             current=current,
         )
+        ids, conflicts = current_context[pos]
+        if goal["state"] == "active" and states[pos] in ("ready", "blocked", "paused"):
+            if pos in previous and json.loads(previous[pos]["decisions"]) != ids:
+                states[pos] = "stale"
+            elif conflicts:
+                states[pos] = "conflict"
         if goal["state"] == "cancelled" and task is None:
             states[pos] = "cancelled"
     return goal, steps, states
 
 
 def show(store, number):
+    project_memory.records(store)
     goal, steps, states = inspect_steps(store, number)
     status = goal["state"]
     if status == "done" and set(states.values()) != {"done"}:
@@ -219,8 +259,30 @@ def show(store, number):
         f"Goal {number} · {status} · {goal['goal']}",
         f"No standing permissions · calls {goal['calls_used']}/{goal['call_limit']}",
     ]
+    contexts = _context(store, number)
+    previous = _previous(store, number)
     for pos, step in enumerate(steps, 1):
         lines.append(f"  {pos}. [{states[pos]}] {step.text}")
+        ids, conflicts = contexts[pos]
+        if conflicts:
+            lines.append(
+                "     Decision conflict · /memory project · "
+                + ", ".join(map(str, conflicts))
+            )
+        if (
+            states[pos] == "done"
+            and status != "cancelled"
+            and not conflicts
+            and pos in previous
+        ):
+            saved = previous[pos]
+            eligible = sorted(set(ids).intersection(json.loads(saved["decisions"])))
+            if saved["evidence"] in eligible:
+                lines.append(f"     Verified evidence for decision {saved['evidence']}")
+            elif eligible:
+                lines.append(
+                    f"     Link evidence · /goal link {number} {pos} {eligible[0]}"
+                )
         if step.paths:
             lines.append("     Files · " + ", ".join(step.paths))
         link = store.db.execute(
@@ -252,6 +314,34 @@ def command(store, arg, ask, yes, session=None):
             print(f"  {row['id']} · {row['state']} ·", clean(redact(row["goal"])))
         if not rows:
             print("  No goals on this page.")
+        return
+    if action == "link":
+        parts = value.split()
+        if len(parts) != 3 or not all(map(_id, parts)):
+            raise ValueError("Use /goal link ID STEP DECISION.")
+        number, pos, decision = map(int, parts)
+        print(show(store, number))
+        if yes(f"Link step {pos} to decision {decision}, replacing any previous link?"):
+            with store.exclusive(), store.db:
+                goal, _, states = inspect_steps(store, number)
+                saved = _previous(store, number).get(pos)
+                ids, conflicts = _context(store, number).get(pos, ([], []))
+                if (
+                    goal["state"] == "cancelled"
+                    or states.get(pos) != "done"
+                    or not saved
+                    or conflicts
+                    or decision not in ids
+                    or decision not in json.loads(saved["decisions"])
+                ):
+                    raise ValueError(
+                        "Choose a verified step and a matching current decision."
+                    )
+                store.db.execute(
+                    "UPDATE goal_context SET evidence=? WHERE goal=? AND position=?",
+                    (decision, number, pos),
+                )
+            print("  Evidence linked.")
         return
     if action == "budget":
         goal_id, _, limit = value.partition(" ")
@@ -380,6 +470,10 @@ def guard(store, task, names=()):
         return
     if row["state"] != "active":
         raise ValueError("Plan is no longer active. Review /goal.")
+    saved = _previous(store, row["goal"]).get(row["position"])
+    ids, conflicts = _context(store, row["goal"])[row["position"]]
+    if conflicts or (saved and json.loads(saved["decisions"]) != ids):
+        raise ValueError("Project decisions changed. Review /goal and /memory project.")
     paths = json.loads(row["paths"])
     if paths and set(names) - set(paths):
         raise ValueError("Outside the planned files. No changes permitted.")
@@ -434,10 +528,10 @@ def bind(store, task, link):
 
 def advance(session, number, yes):
     from continuum_code.core import tasks
-    from continuum_code.memory import project_memory
     from continuum_code.models.providers import LOCAL
 
     store = session.store
+    project_memory.records(store)
     goal, steps, states = inspect_steps(store, number)
     if goal["state"] != "active" or goal["calls_used"] >= goal["call_limit"]:
         raise ValueError("Plan inactive or call budget exhausted.")
@@ -449,6 +543,8 @@ def advance(session, number, yes):
         raise ValueError(
             "Use a local model, leave plan mode and resolve pending edits first."
         )
+    if "conflict" in states.values():
+        raise ValueError("Resolve conflicting project decisions before advancing.")
     if (
         set(states.values()) - {"done", "ready", "blocked"}
         or "ready" not in states.values()
@@ -524,11 +620,13 @@ def verify(session, number):
         print("  Verification pending. No check recorded.")
         return
     try:
-        if session.check()[0]:
+        task = store.db.execute(
+            "SELECT max(task) FROM goal_steps WHERE goal=?", (number,)
+        ).fetchone()[0]
+        with metered(store, task):
+            passed = session.check()[0]
+        if passed:
             checked(store, number, digest)
-            task = store.db.execute(
-                "SELECT max(task) FROM goal_steps WHERE goal=?", (number,)
-            ).fetchone()[0]
             finish(store, task)
     finally:
         session.verified = None

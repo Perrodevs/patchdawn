@@ -275,7 +275,7 @@ PAGES = {
         (
             "memory",
             "Project memory",
-            "Pause indexing and lookup, or re-enable them including chats written while paused.",
+            "Pause project recall and skip new decisions until re-enabled. Chat history stays local.",
         ),
         (
             "/memory project",

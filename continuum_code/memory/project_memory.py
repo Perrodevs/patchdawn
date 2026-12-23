@@ -527,22 +527,30 @@ def records(store, action="", arg="", notes=None):
                     raise ValueError("No conflict for that decision.")
                 for number in losers:
                     _archive(store, number, "superseded", row["id"])
-        aliases = defaultdict(list)
-        for alias, name in db.execute(
-            "SELECT alias,name FROM decision_aliases WHERE project=? ORDER BY alias",
+        return current(store)
+
+
+def current(store):
+    """Read the indexed choices without acquiring a second project lock."""
+    db, project = store.db, (store.key,)
+    if db.execute("SELECT 1 FROM decision_opt_out WHERE project=?", project).fetchone():
+        return None
+    aliases = defaultdict(list)
+    for alias, name in db.execute(
+        "SELECT alias,name FROM decision_aliases WHERE project=? ORDER BY alias",
+        project,
+    ):
+        aliases[name].append(alias)
+    rows = [
+        dict(row, aliases=aliases[row["name"]])
+        for row in db.execute(
+            """SELECT d.*,m.last_chat,m.last_entry,m.last_seq FROM project_decisions d
+               LEFT JOIN decision_mentions m ON m.id=d.id
+               WHERE d.project=? ORDER BY d.id DESC""",
             project,
-        ):
-            aliases[name].append(alias)
-        rows = [
-            dict(row, aliases=aliases[row["name"]])
-            for row in db.execute(
-                """SELECT d.*,m.last_chat,m.last_entry,m.last_seq FROM project_decisions d
-                   LEFT JOIN decision_mentions m ON m.id=d.id
-                   WHERE d.project=? ORDER BY d.id DESC""",
-                project,
-            )
-        ]
-        return _mark_latest(rows)
+        )
+    ]
+    return _mark_latest(rows)
 
 
 def groups(rows):
@@ -969,3 +977,25 @@ def attach(messages, decisions, budget, request):
         print(
             f"  Project memory · {len(decisions) - len(included)} omitted by context limits or privacy filters · /memory project"
         )
+
+
+def plan_context(rows, *texts):
+    """Return applicable IDs and conflicts without treating a plan as a request."""
+    ids, conflicts = set(), set()
+    for text in texts:
+        incoming = parse(text)
+        for options in relevant(rows or [], text):
+            if options[0]["reason"] in ("value", "scope", "overview"):
+                continue
+            for row in options:
+                ids.add(row["id"])
+                if len(options) > 1 or (
+                    incoming
+                    and row["name"] == key(incoming[0])
+                    and row["value_key"] != choice_key(row["name"], incoming[1])
+                ):
+                    conflicts.add(row["id"])
+        for row in _contradicted(rows or [], text):
+            ids.add(row["id"])
+            conflicts.add(row["id"])
+    return sorted(ids), sorted(conflicts)

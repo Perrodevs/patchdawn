@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**3.14.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**3.15.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -105,6 +105,8 @@ Decline to keep the draft. Use `/goal` to find its ID and `/goal show 1` to read
 
 Run `/goal next 1` to confirm one ready step. This uses the selected local model in isolated mode. Specify paths to restrict writes. Without paths, the usual project rules apply. Test and apply prompts still require separate approval. Model calls during execution, including retries, count toward the plan limit. Use `/tasks` and `/continue TASK` after an interruption.
 
+A draft shows conflicts with current project decisions. Acceptance records the relevant decision IDs for each step. Plans never teach memory. If a relevant decision changes, review the stale step, cancel the plan and create a new one. A conflicting step stops before inference. For a verified step, confirm the suggested `/goal link 1 2 3` to associate goal 1, step 2 with decision 3. Each step has one optional link. Undoing that change removes the link. Matching uses explicit statements and topic rules and can miss paraphrases.
+
 Only applied changes with a passing check on matching files can unlock dependent steps. After an unchecked change, try `/goal verify 1` to run available tests with approval. If no supported check exists or a step produced no changes, review the result and cancel or replace the plan. Use `/rollback TASK` to undo an applied task. Cancelling a plan leaves existing changes and its history intact. The separate `/plan` command still enables read-only mode.
 
 ### Continue interrupted work
@@ -149,9 +151,12 @@ Project memory is on by default for ordinary local chat. Start one conversation 
 | `/memory aliases` and `/memory unalias límite de reintentos` | Inspect or remove search aliases for this folder. Forgetting the final choice also removes its aliases. |
 | `/memory semantic How often should we try again?` | Preview similar topics with local LM Studio after approval. This works independently of automatic recall. |
 | `/memory conflicts` | List competing values by topic. Add a page number to continue. |
-| `/memory resolve 3` | Keep decision 3 and remove competing values for that topic from the index. |
-| `/memory forget 3` | Remove one decision from the index. The original chat remains available. |
-| `/memory off` and `/memory on` | Pause indexing and recall for this folder or re-enable them. Re-enabling covers messages written while paused. |
+| `/memory resolve 3` | Keep decision 3 and move competing values to local history. |
+| `/memory history` | Review earlier values, their origin and their last confirmation locally. |
+| `/memory remember database [tests] = SQLite` | Limit a choice to a named scope in the current project. |
+| `/memory retract 3` | Retire a decision while preserving its source in the local history. |
+| `/memory forget 3` | Erase the indexed value and its replacement trail. Original chats remain available. |
+| `/memory off` and `/memory on` | Pause indexing and recall for this folder or re-enable them. Messages written while paused remain in chat but are skipped by the decision index when re-enabled. |
 
 Value-only matches appear in `/memory recall` and cannot block or enter a task. Disabling memory retains decisions and aliases. Automatic recall requires complete phrases, with limited Spanish and English normalization. A match shows its reason and origin. A single word such as “back” in “back button” cannot trigger the “back end” alias. Aliases affect search only. Keep private information out of decisions, aliases and questions.
 

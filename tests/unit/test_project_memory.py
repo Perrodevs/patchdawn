@@ -225,7 +225,9 @@ class ProjectMemoryTests(unittest.TestCase):
         self.assertIsNone(self.rows())
         self.assertEqual(memory.records(self.session("other").store), [])
         self.session().command("/memory on")
-        self.assertEqual(len(self.rows()), 1)
+        self.assertEqual(self.rows(), [])
+        self.seed("Use PostgreSQL")
+        self.assertEqual([r["choice"] for r in self.rows()], ["PostgreSQL"])
 
     def test_exact_topic_beats_shared_words(self):
         self.seed(

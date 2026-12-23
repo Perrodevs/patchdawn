@@ -460,6 +460,12 @@ class Store:
                                        WHERE b.batch='task:'||tasks.id AND c.state='applied')""",
                     (self.key, target),
                 )
+                self.db.execute(
+                    """UPDATE goal_context SET evidence=NULL WHERE (goal,position) IN
+                    (SELECT goal,position FROM goal_steps WHERE 'task:'||task=
+                        (SELECT batch FROM batches WHERE change_id=?))""",
+                    (target,),
+                )
                 state = "reverted"
             self.db.execute("UPDATE changes SET state=? WHERE id=?", (state, number))
             if state == "applied":
@@ -520,6 +526,8 @@ class Store:
                 (self.key, self.id, name, old, new, target),
             ).lastrowid
             if self.batch and target is None:
+                if self.batch.startswith("task:") and self.batch[5:].isdigit():
+                    goals.guard(self, int(self.batch[5:]), (name,))
                 self.db.execute("INSERT INTO batches VALUES(?,?)", (number, self.batch))
             # The insert above takes SQLite's writer lock before the revision check.
             self.check_revision()

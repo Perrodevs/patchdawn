@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## 3.15.0 · Project decision history (local)
+
+- Track decision changes, scoped values, sources and confirmation history. Retire a decision without losing its origin. Forget a decision and its indexed predecessors while preserving original chats.
+- Skip messages from the period when project memory was disabled. Keep ambiguous choices out of automatic recall and prompt before retiring a choice from a user statement.
+- Warn about conflicts in plans. Stop pending steps if relevant decisions change. Link verified steps to current decisions with confirmation and clear links on undo.
+
 ## 3.14.0 · Guided execution (local)
 
 - Draft a plan with a local model, set its budget and run one approved step at a time. Record linked tasks, check dependencies, constrain proposed edits and preserve the existing verification and rollback flow.

@@ -1,4 +1,8 @@
-# Moving to Continuum Code 3.6.0
+# Upgrading Continuum Code
+
+## Decision history from 3.15.0
+
+Retired and superseded values live in separate local tables. Existing chat JSON and current decision IDs stay intact. Older versions can read current choices but lack history management. Keep memory off until returning to the new version if you want to skip statements made while paused. Re-enabling it in an older version can index those statements. If an older client forgets a choice and creates another under the same topic before upgrade, an earlier trail may remain. Inspect `/memory history` after switching versions. Confirmation order for previously unindexed chats follows scan order.
 
 ## Compatibility
 
