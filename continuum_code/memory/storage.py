@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 from continuum_code.agents import goals
-from continuum_code.memory import session_schema
+from continuum_code.memory import project_memory, session_schema
 from continuum_code.memory.session_schema import home
 from continuum_code.workspace.workspace import (
     clean,
@@ -106,6 +106,7 @@ class Store:
                 PRIMARY KEY(project,alias))""")
         self.db.execute("""CREATE TABLE IF NOT EXISTS decision_opt_out(
                 project TEXT PRIMARY KEY)""")
+        project_memory.ensure_tables(self.db)
         self.db.execute("""CREATE TABLE IF NOT EXISTS tasks(
                 id INTEGER PRIMARY KEY, project TEXT NOT NULL, chat INTEGER,
                 revision INTEGER NOT NULL, prompt TEXT NOT NULL, readonly INTEGER NOT NULL,
