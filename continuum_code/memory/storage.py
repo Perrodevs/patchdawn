@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from continuum_code.agents import goal_templates, goals
 from continuum_code.execution import project_tests
-from continuum_code.memory import project_memory, session_schema
+from continuum_code.memory import project_memory, rewind, session_schema
 from continuum_code.memory.session_schema import home
 from continuum_code.models import evaluation
 from continuum_code.workspace import project_rules
@@ -119,6 +119,7 @@ class Store:
         goals.ensure_tables(self.db)
         goal_templates.ensure_tables(self.db)
         evaluation.ensure_tables(self.db)
+        rewind.ensure_tables(self.db)
         project_rules.ensure_tables(self.db)
         project_tests.ensure_tables(self.db)
 
@@ -454,26 +455,31 @@ class Store:
                 return history[-1]
         return None
 
+    def mark_undone(self, target):
+        self.db.execute(
+            "UPDATE changes SET state='undone' WHERE project=? AND id=?",
+            (self.key, target),
+        )
+        task = self.db.execute(
+            """UPDATE tasks SET state='reverted' WHERE project=? AND step='applied' AND state='completed'
+               AND 'task:'||id=(SELECT batch FROM batches WHERE change_id=?)
+               AND NOT EXISTS (SELECT 1 FROM batches b JOIN changes c ON c.id=b.change_id
+                               WHERE b.batch='task:'||tasks.id AND c.state='applied') RETURNING id""",
+            (self.key, target),
+        )
+        task = task.fetchone()
+        self.db.execute(
+            """UPDATE goal_context SET evidence=NULL WHERE (goal,position) IN
+            (SELECT goal,position FROM goal_steps WHERE 'task:'||task=
+                (SELECT batch FROM batches WHERE change_id=?))""",
+            (target,),
+        )
+        return task[0] if task else None
+
     def finish(self, number, state, target):
         with self.db:
             if state == "applied" and target is not None:
-                self.db.execute(
-                    "UPDATE changes SET state='undone' WHERE project=? AND id=?",
-                    (self.key, target),
-                )
-                self.db.execute(
-                    """UPDATE tasks SET state='reverted' WHERE project=? AND step='applied'
-                       AND 'task:'||id=(SELECT batch FROM batches WHERE change_id=?)
-                       AND NOT EXISTS (SELECT 1 FROM batches b JOIN changes c ON c.id=b.change_id
-                                       WHERE b.batch='task:'||tasks.id AND c.state='applied')""",
-                    (self.key, target),
-                )
-                self.db.execute(
-                    """UPDATE goal_context SET evidence=NULL WHERE (goal,position) IN
-                    (SELECT goal,position FROM goal_steps WHERE 'task:'||task=
-                        (SELECT batch FROM batches WHERE change_id=?))""",
-                    (target,),
-                )
+                self.mark_undone(target)
                 state = "reverted"
             self.db.execute("UPDATE changes SET state=? WHERE id=?", (state, number))
             if state == "applied":
@@ -481,6 +487,7 @@ class Store:
             self.db.execute("DELETE FROM applying WHERE change_id=?", (number,))
 
     def recover(self):
+        self.recovered_rewind = rewind.recover(self)
         for row in self.db.execute(
             "SELECT * FROM changes WHERE project=? AND state='writing'", (self.key,)
         ).fetchall():

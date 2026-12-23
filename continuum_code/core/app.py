@@ -51,7 +51,7 @@ from continuum_code.integrations.plugins import complete as plugin_complete
 from continuum_code.integrations.plugins import plugin_command
 from continuum_code.integrations.procedures import names as skill_names
 from continuum_code.integrations.procedures import skill_command
-from continuum_code.memory import project_memory
+from continuum_code.memory import project_memory, rewind
 from continuum_code.memory.context_window import (
     Budget,
     active,
@@ -152,6 +152,7 @@ COMMANDS = {
     "/diff": "Review proposals · optionally specify a file",
     "/apply": "Apply proposals · optionally specify a file",
     "/discard": "Discard proposals · optionally specify a file",
+    "/rewind": "Preview or restore a turn · /rewind N chat|files|both · /rewind undo",
     "/undo": "Undo the last change · optionally specify a file",
     "/backups": "List reversible changes in this project",
     "/pause": "Save pending changes and start a chat · /pause [name]",
@@ -339,6 +340,8 @@ class Session:
         self.interactive = False
         self.reset()
         self.store = Store(self.root)
+        if self.store.recovered_rewind:
+            self.reset()
         self.index = project_index.Index()
         self.preferences = Preferences(self.store)
         self.routes = {}
@@ -466,6 +469,8 @@ class Session:
         self.store.save(self.history, pending, task=task, step=step)
 
     def log(self, role, text, **metadata):
+        if role == "user" and metadata.get("kind") in ("request", "goal_request"):
+            metadata["rewind_at"] = time.time()
         self.history.append({"role": role, "content": redact(clean(text)), **metadata})
 
     def review(self, name=""):
@@ -1667,6 +1672,8 @@ class Session:
             self.batch(arg)
         elif cmd == "/finder":
             self.finder(arg)
+        elif cmd == "/rewind":
+            rewind.command(self, arg, yes, show_diff, view.details)
         elif cmd == "/undo":
             self.revert(arg)
         elif cmd == "/backups":

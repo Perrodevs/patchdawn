@@ -106,6 +106,15 @@ it to keep the work already saved.
 /continue 7
 /cancel 7
 
+List turns, then preview a rewind.
+/rewind
+/rewind 2 chat
+/rewind 2 files
+/rewind 2 both
+The original chat stays available.
+Undo the last rewind before editing.
+/rewind undo
+
 Check backups before undoing writes.
 /backups
 /rollback 7

@@ -68,6 +68,7 @@ MODULES = (
     "continuum_code/memory/context_window",
     "continuum_code/memory/observations",
     "continuum_code/memory/project_memory",
+    "continuum_code/memory/rewind",
     "continuum_code/memory/semantic_memory",
     "continuum_code/memory/session_schema",
     "continuum_code/memory/storage",

@@ -1,0 +1,368 @@
+"""Rewind an approved set of changes, preserving the original chat and manual edits."""
+
+import json
+import time
+from datetime import datetime
+
+from continuum_code.workspace.workspace import (
+    clean,
+    has_secret,
+    read,
+    redact,
+    remove_partial,
+    reverse,
+    validate,
+    write,
+)
+
+USAGE = "/rewind [N chat|files|both] or /rewind undo"
+
+
+def ensure_tables(db):
+    # One recovery intent and one reversible operation per project. Both are
+    # private, additive tables. Existing chats and change IDs stay in place.
+    db.execute("""CREATE TABLE IF NOT EXISTS rewind_intents(
+        project TEXT PRIMARY KEY, edits TEXT NOT NULL, started INTEGER NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS rewind_last(
+        project TEXT PRIMARY KEY, source INTEGER NOT NULL, result INTEGER NOT NULL,
+        revision INTEGER NOT NULL, watermark INTEGER NOT NULL,
+        edits TEXT NOT NULL, tasks TEXT NOT NULL)""")
+
+
+def _read(root, name):
+    try:
+        return read(root, name)
+    except FileNotFoundError:
+        validate(root, name, None)
+        return None
+
+
+def recover(store):
+    """Roll back an interrupted group, including a crash during rollback.
+
+    Must hold writes.lock. Never replay the rest of a partially executed plan.
+    Compare the bytes before restoring, even for a file we created ourselves.
+    """
+    row = store.db.execute(
+        "SELECT edits,started FROM rewind_intents WHERE project=?", (store.key,)
+    ).fetchone()
+    if not row:
+        return False
+    edits = json.loads(row["edits"])
+    for edit in reversed(edits[: row["started"]]):
+        name, old, new = edit["name"], edit["old"], edit["new"]
+        if new is not None:
+            remove_partial(store.root, name, new)
+        if old is not None:
+            remove_partial(store.root, name, old)
+        current = _read(store.root, name)
+        if current == old:
+            continue
+        if current != new:
+            print("  Rewind interrupted · external change preserved ·", clean(name))
+            continue
+        write(store.root, name, new, old)
+    with store.db:
+        store.db.execute("DELETE FROM rewind_intents WHERE project=?", (store.key,))
+    print("  Interrupted rewind cancelled. Check /backups.")
+    return True
+
+
+def _chat(store, number):
+    row = store.db.execute(
+        "SELECT * FROM chats WHERE project=? AND id=?", (store.key, number)
+    ).fetchone()
+    if not row:
+        raise ValueError("Open a saved chat with /resume first.")
+    return row
+
+
+def _watermark(store):
+    return store.db.execute(
+        "SELECT coalesce(max(id),0) FROM changes WHERE project=?", (store.key,)
+    ).fetchone()[0]
+
+
+def _points(history):
+    # IDs are entry positions in the immutable prefix, never counts from a
+    # moving list of active files. Old chats have no per-message timestamps.
+    return [
+        i
+        for i, item in enumerate(history)
+        if item.get("role") == "user"
+        and item.get("kind") in (None, "request", "goal_request")
+    ] or ([0] if history else [])
+
+
+def _label(item):
+    when = item.get("rewind_at")
+    clock = (
+        datetime.fromtimestamp(when).strftime("%Y-%m-%d %H:%M:%S")
+        if when
+        else "time unavailable"
+    )
+    return f"{clock} · {' '.join(redact(clean(item['content'])).split())[:110]}"
+
+
+def _change_ids(history):
+    return {item["change_id"] for item in history if item.get("change_id")}
+
+
+def _list(store, history, points):
+    active = {r["id"]: r["name"] for r in store.active() if r["chat"] == store.id}
+    yield "  Restore to just before a request · active files per turn"
+    for n, i in enumerate(points, 1):
+        section = history[i : points[n] if n < len(points) else None]
+        names = sorted({clean(active[k]) for k in _change_ids(section) if k in active})
+        yield (
+            f"  {n} · {_label(history[i])} · {', '.join(names) or 'no active writes'}"
+        )
+    yield "  " + USAGE
+
+
+def _safe(text):
+    if text is not None and (has_secret(text) or len(text.encode()) > 100000):
+        raise ValueError("Sensitive or oversized file. Review it manually.")
+    return text
+
+
+def _backwards(store, history):
+    wanted = _change_ids(history)
+    groups = {}
+    newer = set()
+    for row in store.active():
+        name = row["name"]
+        if row["id"] not in wanted or row["chat"] != store.id:
+            newer.add(name)
+            continue
+        if name in newer:
+            raise ValueError("A newer edit overlaps this rewind. Review /backups.")
+        if name not in groups:
+            current = _safe(read(store.root, name))
+            groups[name] = {"name": name, "old": current, "new": current, "ids": []}
+        edit = groups[name]
+        if edit["new"] is None:
+            raise ValueError("Ambiguous file history. Review /backups.")
+        edit["new"] = _safe(reverse(row["old"], row["new"], edit["new"]))
+        edit["ids"].append(row["id"])
+    return list(groups.values())
+
+
+def _forwards(store, last):
+    if _watermark(store) != last["watermark"]:
+        raise ValueError("Project writes changed since rewind. Check /backups.")
+    edits = []
+    for edit in json.loads(last["edits"]):
+        current = _safe(_read(store.root, edit["name"]))
+        if current != edit["new"] and (current is None or edit["new"] is None):
+            raise ValueError(
+                "A file was created or removed manually. Nothing overwritten."
+            )
+        restored = _safe(reverse(edit["old"], edit["new"], current))
+        edits.append(dict(edit, old=current, new=restored))
+    return edits
+
+
+def _fork(store, history):
+    number = store.db.execute(
+        "INSERT INTO chats(project,updated,history,pending) VALUES(?,?,?,'{}')",
+        (store.key, time.time(), json.dumps(history, ensure_ascii=False)),
+    ).lastrowid
+    # Copied requests must not reintroduce forgotten or superseded decisions.
+    store.db.execute(
+        "INSERT INTO decision_scans(project,chat,revision,entries) VALUES(?,?,0,?)",
+        (store.key, number, len(history)),
+    )
+    return number
+
+
+def _finish(store, edits, prefix, last):
+    db = store.db
+    source = store.id
+    if last:
+        for edit in edits:
+            for number in edit["ids"]:
+                if not db.execute(
+                    """UPDATE changes SET state='applied'
+                    WHERE project=? AND id=? AND state='undone' AND chat=?""",
+                    (store.key, number, last["source"]),
+                ).rowcount:
+                    raise ValueError("Backup changed. Reopen the chat.")
+        for task in json.loads(last["tasks"]):
+            db.execute(
+                "UPDATE tasks SET state='completed' WHERE project=? AND id=? AND state='reverted'",
+                (store.key, task),
+            )
+        db.execute("DELETE FROM rewind_last WHERE project=?", (store.key,))
+        result = last["source"]
+    else:
+        tasks = []
+        for edit in edits:
+            for number in edit["ids"]:
+                task = store.mark_undone(number)
+                if task is not None:
+                    tasks.append(task)
+        result = _fork(store, prefix) if prefix is not None else source
+        db.execute(
+            "INSERT OR REPLACE INTO rewind_last VALUES(?,?,?,?,?,?,?)",
+            (
+                store.key,
+                source,
+                result,
+                store.rev + 1,
+                _watermark(store),
+                json.dumps(edits),
+                json.dumps(tasks),
+            ),
+        )
+    # Invalidate other open copies without replacing any history.
+    db.execute(
+        "UPDATE chats SET revision=revision+1 WHERE project=? AND id=?",
+        (store.key, source),
+    )
+    db.execute(
+        "UPDATE chats SET updated=? WHERE project=? AND id=?",
+        (time.time(), store.key, result),
+    )
+    db.execute("DELETE FROM rewind_intents WHERE project=?", (store.key,))
+    return result
+
+
+def _check(store, session, history):
+    store.check_revision()
+    row = _chat(store, store.id)
+    if (
+        session.pending()
+        or json.loads(row["pending"])
+        or json.loads(json.dumps(session.history)) != history
+        or json.loads(row["history"]) != history
+        or store.db.execute(
+            """SELECT 1 FROM tasks WHERE project=? AND chat=? AND
+               state IN ('running','paused','pending')""",
+            (store.key, store.id),
+        ).fetchone()
+    ):
+        raise ValueError("Finish or cancel pending work and save this chat first.")
+
+
+def command(session, arg, confirm, show_diff, details):
+    store = session.store
+    if store.id is None:
+        print("  No saved turns. Send a message or use /resume.")
+        return
+    store.check_revision()
+    history = json.loads(_chat(store, store.id)["history"])
+    points = _points(history)
+    if arg in ("", "list"):
+        details(_list(store, history, points))
+        return
+    _check(store, session, history)
+    original = store.id, store.rev, store.key, session.mode
+    prefix = None
+    last = store.db.execute(
+        "SELECT * FROM rewind_last WHERE project=?", (store.key,)
+    ).fetchone()
+    mode = None
+    if arg == "undo":
+        if not last or last["result"] != store.id:
+            raise ValueError("No reversible rewind in this chat.")
+        _check_last(store, last)
+        edits = _forwards(store, last) if json.loads(last["edits"]) else []
+        print(f"  Return to original chat {last['source']} · current chat kept.")
+    else:
+        parts = arg.split()
+        if (
+            len(parts) not in (1, 2)
+            or not parts[0].isdecimal()
+            or not 1 <= int(parts[0]) <= len(points)
+        ):
+            raise ValueError(USAGE)
+        mode = parts[1] if len(parts) == 2 else "both"
+        if mode not in ("chat", "files", "both"):
+            raise ValueError(USAGE)
+        i = points[int(parts[0]) - 1]
+        edits = _backwards(store, history[i:]) if mode != "chat" else []
+        print("  Before ·", _label(history[i]))
+        if mode != "files":
+            prefix = history[:i]
+            print(
+                f"  New chat · keep {i} of {len(history)} entries. Original stays at /resume {store.id}."
+            )
+        elif not edits:
+            print("  No active writes to reverse.")
+            return
+        else:
+            print("  Keep this chat unchanged.")
+        if last:
+            print("  Replaces the previous project rewind undo point.")
+    for edit in edits:
+        validate(store.root, edit["name"], edit["old"])
+        print("  File ·", clean(edit["name"]))
+        show_diff(edit["name"], edit["old"], edit["new"])
+    if not edits:
+        print("  No file changes.")
+    if edits and session.mode == "plan":
+        raise ValueError("Leave plan mode before changing files.")
+    if not confirm("Undo this rewind?" if arg == "undo" else "Rewind as shown?"):
+        print("  Cancelled.")
+        return
+    with store.exclusive():
+        store.recover()
+        if (
+            original != (store.id, store.rev, store.key, session.mode)
+            or store is not session.store
+        ):
+            raise ValueError("Session changed during approval.")
+        _check(store, session, history)
+        current = store.db.execute(
+            "SELECT * FROM rewind_last WHERE project=?", (store.key,)
+        ).fetchone()
+        if current != last:
+            raise ValueError("Rewind changed during approval.")
+        if arg == "undo":
+            _check_last(store, last)
+        elif mode != "chat" and edits != _backwards(store, history[i:]):
+            raise ValueError("Files changed during approval.")
+        for edit in edits:
+            validate(store.root, edit["name"], edit["old"])
+        result = _apply(store, edits, prefix, last if arg == "undo" else None)
+    session.resume(str(result))
+    if original[3] == "plan":
+        session.mode = "plan"
+    print(f"  Restored · /resume {result}", "" if arg == "undo" else "· /rewind undo")
+
+
+def _check_last(store, last):
+    if _chat(store, last["source"])["revision"] != last["revision"] or (
+        last["source"] != store.id and store.rev != 0
+    ):
+        raise ValueError("Chat changed since rewind. Both chats were kept.")
+
+
+def _apply(store, edits, prefix, last):
+    db = store.db
+    try:
+        if edits:
+            with db:
+                db.execute(
+                    "INSERT INTO rewind_intents VALUES(?,?,0)",
+                    (store.key, json.dumps(edits)),
+                )
+            for pos, edit in enumerate(edits, 1):
+                with db:
+                    db.execute(
+                        "UPDATE rewind_intents SET started=? WHERE project=?",
+                        (pos, store.key),
+                    )
+                write(store.root, edit["name"], edit["old"], edit["new"])
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            store.check_revision()
+            if last:
+                _check_last(store, last)
+            for edit in edits:
+                validate(store.root, edit["name"], edit["new"])
+            return _finish(store, edits, prefix, last)
+    except BaseException:
+        recover(store)
+        raise
