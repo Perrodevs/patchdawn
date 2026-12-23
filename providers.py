@@ -4,6 +4,7 @@ import http.client
 import json
 import os
 import re
+import time
 import urllib.parse
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -118,6 +119,7 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
             dest.port or 443,
             timeout=task_resources.timeout(120 if data else 3),
         )
+    started = time.monotonic()
     try:
         conn.request(
             "POST" if data else "GET",
@@ -150,6 +152,8 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
             f"Could not connect to {provider}. Reconnect and run /model. Provider unchanged."
         ) from exc
     finally:
+        if data and path != "/api/show":
+            task_resources.record_latency(started)
         conn.close()
 
 

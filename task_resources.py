@@ -5,7 +5,9 @@ import sys
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+import telemetry
 
 ROLES = ("team", "agents", "parallel")
 current = ContextVar("resources", default=None)
@@ -25,6 +27,10 @@ class Meter:
     used: int = 0
     started: float | None = None
     elapsed: float = 0
+    cli_cpu: float = 0
+    duration: float = 0
+    workers: int = 2
+    latencies: list[float] = field(default_factory=list)
 
     def check(self, count):
         if self.used + count > self.calls:
@@ -71,6 +77,26 @@ def timeout(default):
     return meter.timeout(default) if meter else default
 
 
+def plan_workers(options, hardware):
+    memory, cores, pressure = hardware
+    if options["workers"] == "single":
+        return 1, "single agent mode"
+    if options["low_power"]:
+        return 1, "low power"
+    if memory is None or cores is None:
+        return 1, "hardware details unavailable"
+    if memory < 16384 or cores < 4:
+        return 1, "limited hardware"
+    if pressure is not None and pressure != 1:
+        return 1, "memory pressure"
+    return 2, "automatic"
+
+
+def record_latency(start):
+    if meter := current.get():
+        meter.latencies.append(time.monotonic() - start)
+
+
 @contextmanager
 def measure(session):
     options = session.preferences.options
@@ -80,6 +106,7 @@ def measure(session):
             for key in ("model_calls", "output_cap", "model_seconds", "client_mb")
         )
     )
+    start, cpu = time.perf_counter(), time.process_time()
     token = current.set(meter)
     try:
         yield meter
@@ -87,6 +114,8 @@ def measure(session):
         current.reset(token)
         if meter.started is not None:
             meter.elapsed = time.monotonic() - meter.started
+            meter.cli_cpu = time.process_time() - cpu
+            meter.duration = time.perf_counter() - start
             session.last_meter = meter
 
 
@@ -99,11 +128,29 @@ def describe(session):
     peak = f"{p['client_mb']} MiB" if p["client_mb"] else "off"
     print(f"  Inference window · {window} · CLI peak budget · {peak}")
     print(f"  CLI peak · {peak_mb():.1f} MiB · excludes model servers and workers")
+    hardware = telemetry.hardware()
+    workers, reason = plan_workers(p, hardware)
+    ram, cores, _ = hardware
+    gpu = telemetry.gpu_percent()
+    system_ram = f"{ram / 1024:g} GiB" if ram else "unavailable"
+    load = f"{gpu:g}%" if gpu is not None else "unavailable"
+    print(
+        f"  System RAM · {system_ram} · logical CPUs {cores or 'unavailable'} · GPU now {load} (system-wide)"
+    )
+    print(f"  /parallel · up to {workers} concurrent · {reason}")
     meter = session.last_meter
     if meter:
         print(
             f"  Last inference window · {meter.used}/{meter.calls} calls reserved · {meter.elapsed:.2f} s through command end"
         )
+        print(
+            f"  CLI CPU · {meter.cli_cpu:.3f} s over {meter.duration:.2f} s wall time · parent process only"
+        )
+        times = meter.latencies
+        if times:
+            print(
+                f"  Model requests · {len(times)} · mean {sum(times) / len(times):.2f} s · max {max(times):.2f} s"
+            )
     print("  Adjust limits in /settings Agent. Server limits may be lower.")
 
 

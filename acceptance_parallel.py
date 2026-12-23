@@ -55,7 +55,7 @@ def trial(folder, binary):
                 c.expect_exact("Cancelled before")
                 reply("❯ ", command + improve)
                 reply("[y/N] ", "s")
-                c.expect_exact("A and B running")
+                c.expect_exact(["A and B running", "A running · B queued"])
                 time.sleep(0.35)  # Interrupt during inference, after worker startup.
                 c.sendcontrol("c")
                 c.expect_exact("Cancelled")

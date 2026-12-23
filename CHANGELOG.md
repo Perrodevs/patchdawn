@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.5.0 · Adapt concurrent edits to available resources and measure local load
+
+- Add automatic and single-worker execution with shared budgets. Report CPU time, request latency, RAM and optional system GPU utilization on demand.
+
 ## 3.4.0 · Reduce retained diagnostics and filter sensitive project context
 
 - Redact new history and known provider credentials. Preserve exact recovery data, keep old chats local, recheck excerpts and restrict browser diagnostics and repair hints.

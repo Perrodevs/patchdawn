@@ -183,6 +183,11 @@ PAGES = {
             "0 disables this check. Stop new calls if this process peak reaches the limit. Excludes model server RAM.",
         ),
         (
+            "workers",
+            "Agent concurrency",
+            "Auto runs up to two agents based on RAM, CPUs and memory pressure. Single queues one at a time. Low power also queues them.",
+        ),
+        (
             "/resources",
             "Resource diagnostics",
             "Inspect limits, CLI peak memory and the last inference window.",

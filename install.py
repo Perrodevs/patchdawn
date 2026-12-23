@@ -16,6 +16,7 @@ MODULES = (
     "usage",
     "activity",
     "task_resources",
+    "telemetry",
     "runner",
     "compiled_tests",
     "workspace",

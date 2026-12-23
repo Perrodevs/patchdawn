@@ -10,8 +10,8 @@ import time
 from singularity import DEFAULTS, PALETTES, THEMES
 from storage import home
 
-VERSION = 3
-LIMITS = {"model_calls", "model_seconds", "client_mb", "output_cap"}
+VERSION = 4
+LIMITS = {"model_calls", "model_seconds", "client_mb", "output_cap", "workers"}
 BASE = {
     **DEFAULTS,
     "startup": "ask",
@@ -22,6 +22,7 @@ BASE = {
     "output_cap": 8192,
     "model_seconds": 0,
     "client_mb": 0,
+    "workers": "auto",
 }
 VALUES = {
     "theme": (*THEMES, "Original"),
@@ -40,6 +41,7 @@ VALUES = {
     "model_calls": (1, 2, 4, 8, 12, 20, 32),
     "output_cap": (512, 1024, 2048, 4096, 8192),
     "model_seconds": (0, 30, 60, 120, 300, 600),
+    "workers": ("auto", "single"),
     "client_mb": (0, 64, 128, 256, 512),
 }
 for name, default in BASE.items():
@@ -82,7 +84,7 @@ def read(path):
             raise ValueError("Settings nesting is too deep.") from exc
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Invalid preferences document.")
-    if data["version"] not in (1, 2, VERSION):
+    if data["version"] not in (1, 2, 3, VERSION):
         raise Unsupported("Unsupported preferences version. File preserved.")
     if set(data) != {"version", "values"}:
         raise ValueError("Unrecognized preferences fields.")
@@ -95,7 +97,9 @@ def read(path):
 def write(path, values):
     payload = json.dumps(
         {
-            "version": VERSION if LIMITS.intersection(values) else 2,
+            "version": VERSION
+            if "workers" in values
+            else (3 if LIMITS.intersection(values) else 2),
             "values": check(values),
         },
         indent=2,

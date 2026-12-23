@@ -13,6 +13,7 @@ from typing import NamedTuple
 import activity
 import console_view
 import task_resources
+import telemetry
 import usage
 from context_window import Budget
 from exclusions import canonical
@@ -118,16 +119,28 @@ def worker(pipe, model, name, task):
         except (OSError, ValueError) as exc:
             result = {"error": str(exc)[:250]}
         result["_usage"] = counts
+        result["_latencies"] = task.meter.latencies if task.meter else []
         pipe.send_bytes(json.dumps(result, ensure_ascii=True).encode())
 
 
 def run_pair(model, prompts):
+    meter = task_resources.current.get()
+    size = meter.workers if meter else 2
+    results = [None, None]
+    for first in range(0, 2, size):
+        if meter:
+            meter.timeout(SECONDS)
+        _run_batch(model, prompts, range(first, first + size), results)
+    return results
+
+
+def _run_batch(model, prompts, indices, results):
     ctx = multiprocessing.get_context("spawn")
     running = {}
-    results = [None, None]
     processes = []
     try:
-        for index, (name, prompt) in enumerate(prompts):
+        for index in indices:
+            name, prompt = prompts[index]
             receive, send = ctx.Pipe(duplex=False)
             running[receive] = index
             with send:
@@ -143,6 +156,9 @@ def run_pair(model, prompts):
                     result = json.loads(pipe.recv_bytes(250000))
                 except (EOFError, OSError, ValueError, RecursionError) as exc:
                     raise ValueError(f"Agent {label} no valid response.") from exc
+                timings = result.pop("_latencies", [])
+                if meter := task_resources.current.get():
+                    meter.latencies.extend(timings)
                 counts = result.pop("_usage", [])
                 if usage.ledger.get() is not None:
                     usage.ledger.get().extend(counts)
@@ -161,7 +177,6 @@ def run_pair(model, prompts):
                     print(f"  Agent {label} · response received", flush=True)
                 pipe.close()
                 del running[pipe]
-        return results
     finally:
         for pipe in running:
             pipe.close()
@@ -270,7 +285,13 @@ def parallel_command(session, arg, confirm, changes, show_diff):
                 check_session(session, model)
                 for name, _ in jobs:
                     validate(session.root, name, base[name])
-            print("  A and B running · waiting for local server", flush=True)
+            workers, reason = task_resources.plan_workers(
+                session.preferences.options, telemetry.hardware()
+            )
+            if meter := task_resources.current.get():
+                meter.workers = workers
+            progress = "A and B running" if workers == 2 else "A running · B queued"
+            print(f"  {progress} · {reason} · waiting for local server", flush=True)
             with console_view.working("Parallel edits"):
                 edits = isolated_edits(model, jobs, base, changes, session.root)
     except DeadlineReached as exc:

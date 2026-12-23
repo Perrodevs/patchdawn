@@ -201,7 +201,11 @@ In `/settings Agent`, choose global or project limits for calls per command, per
 
 The team plans, edits, designs examples and reviews the proposal. After separate authorization it runs existing tests before and after the change. Use `/team pair` for two files and `/team last` for the saved report. Suggested examples are data. Review them independently.
 
-Use `/parallel fileA | goalA | fileB | goalB` for two concurrent local edits. Each gets a single source file and a goal. The same file may be used twice for separate lines. Inspect the combined preview and verify behavior before applying.
+In `/settings Agent`, choose **Agent concurrency**. Auto allows two simultaneous workers for at least 16 GiB RAM and four logical CPUs. A memory pressure warning, missing RAM or CPU data, Low power, or Single mode queues the second job until the first exits. Both still use separate copies, one shared deadline and the same approval. Other review roles already run sequentially.
+
+`/resources` shows the parent process CPU time, mean and maximum HTTP request latency (including failed requests), and the highest current GPU load reported by macOS across the system. GPU readings are on demand and can be unavailable. The command never attributes total GPU usage to a model.
+
+Use `/parallel fileA | goalA | fileB | goalB` for two local edits. Each gets a single source file and a goal. The same file may be used twice for separate lines. Inspect the combined preview and verify behavior before applying.
 
 Use `/agents run file` for two read-only roles on disk, `/agents pending file` for a proposal, or `/agents review file` and `/agents tests file` for individual roles. Append a goal after a vertical bar. Use `/agents last` or `/agents clear` to manage the in-memory report. The independent `/review` command excludes the recorded implementation model when available.
 
