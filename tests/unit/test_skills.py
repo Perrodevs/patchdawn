@@ -161,7 +161,7 @@ class Skills(unittest.TestCase):
             ],
             [""],
         )
-        self.assertIn("x=1", data["messages"][0]["content"])
+        self.assertIn("x=1", data["messages"][-1]["content"])
 
     def test_old_personal_skill_sharing_a_new_builtin_name(self):
         with self.db:

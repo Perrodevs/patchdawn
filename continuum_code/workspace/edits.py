@@ -1,7 +1,9 @@
 """Turn proposed replacements into a new in-memory tree, or explain the mistake."""
 
 import difflib
+import json
 import re
+import warnings
 from collections import Counter
 from pathlib import Path
 
@@ -42,15 +44,16 @@ def _lines(text):
 
 
 def _windows(source, wanted):
-    """Start lines where whole lines match, ignoring only surrounding spaces."""
-    target = [line.strip() for line in wanted]
-    if not any(target):
-        return []
-    stripped = [line.strip() for line in source]
+    """Row numbers of each whole-line match, ignoring blank lines and outer spaces."""
+    target = [line.strip() for line in wanted if line.strip()]
+    rows = [row for row, line in enumerate(source) if line.strip()]
+    stripped = [source[row].strip() for row in rows]
     size = len(target)
+    if not size:
+        return []
     return [
-        start
-        for start in range(len(stripped) - size + 1)
+        rows[start : start + size]
+        for start in range(len(rows) - size + 1)
         if stripped[start : start + size] == target
     ]
 
@@ -87,11 +90,43 @@ def _reindent(text, shift):
     return "".join(result)
 
 
+def _gaps(lines):
+    """Lines with content, each with the blank lines before it."""
+    result, blank = [], []
+    for line in lines:
+        if line.strip():
+            result.append((line, blank))
+            blank = []
+        else:
+            blank.append(line)
+    return result
+
+
+def _merge(found, wanted, body):
+    """Keep the file's blank lines wherever the edit did not change them."""
+    found, wanted, body = _gaps(found), _gaps(wanted), _gaps(body)
+    match = difflib.SequenceMatcher(
+        None, [e[0].strip() for e in wanted], [e[0].strip() for e in body], False
+    )
+    origin = {}
+    for _, i, end, j, last in match.get_opcodes():
+        if end - i == last - j:
+            origin.update(zip(range(j, last), range(i, end), strict=True))
+    result = []
+    for j, (line, blank) in enumerate(body):
+        i = origin.get(j)
+        follows = i is not None and origin.get(j - 1, -1) == i - 1
+        if follows and len(blank) == len(wanted[i][1]):
+            blank = found[i][1]
+        result += [*blank, line]
+    return result
+
+
 def _whole_lines(text, old, new):
     """Match complete lines when the exact text is absent or repeated.
 
-    Small models often lose the outer indentation or quote a line that is also
-    the start of a longer one. Only a single match with one consistent change
+    Small models often lose the outer indentation, join blank lines or quote a
+    line that is also the start of a longer one. Only a single match with one consistent change
     of indentation is accepted.
     """
     source, wanted, body = _lines(text), _lines(old), _lines(new)
@@ -105,8 +140,11 @@ def _whole_lines(text, old, new):
     starts = _windows(source, wanted)
     if len(starts) != 1:
         return None
-    start, end = starts[0], starts[0] + len(wanted)
-    shift = _shift(source[start:end], wanted)
+    rows = starts[0]
+    start, end = rows[0], rows[-1] + 1
+    shift = _shift(
+        [source[row] for row in rows], [line for line in wanted if line.strip()]
+    )
     if shift is None:
         return None
     body = _reindent("".join(body), shift)
@@ -114,7 +152,7 @@ def _whole_lines(text, old, new):
         return None
     ending = re.search(r"\r?\n?\Z", source[end - 1])[0]
     if body:
-        body += ending
+        body = "".join(_merge(source[start:end], wanted, _lines(body + ending)))
     return "".join(source[:start]) + body + "".join(source[end:])
 
 
@@ -137,7 +175,40 @@ def _place(number, name):
     return f"Edit {number}, {clean(name)[:200]}:"
 
 
-def _replace(text, old, new, where):
+def _fault(name, text):
+    """Why Python or JSON text cannot be read, or nothing when it can."""
+    try:
+        if name.endswith(".py"):
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                compile(text, name, "exec", dont_inherit=True)
+        elif name.endswith(".json"):
+            json.loads(text)
+    except SyntaxError as exc:
+        line = (exc.text or "").strip()[:160]
+        return f"line {exc.lineno}: {exc.msg}" + (f" near {line}" if line else "")
+    except (ValueError, RecursionError, MemoryError) as exc:
+        return str(exc)[:200] or "it is too complex"
+    return ""
+
+
+def _check(files, updated):
+    """Reject a result that turns readable code into code that cannot run."""
+    for name, text in updated.items():
+        before = files.get(name)
+        if text == before or not name.endswith((".py", ".json")):
+            continue
+        if before is None and name.endswith(".json"):
+            continue  # Some tools accept comments in JSON files.
+        fault = _fault(name, text)
+        if fault and (not before or not _fault(name, before)):
+            raise EditError(
+                f"{clean(name)[:200]} would not be valid after these edits, "
+                f"{clean(fault)}. Check quotes, brackets and indentation."
+            )
+
+
+def _replace(text, old, new, where, name=""):
     if "\r\n" in text:
         old, new = (s.replace("\r\n", "\n").replace("\n", "\r\n") for s in (old, new))
     count = text.count(old)
@@ -145,7 +216,13 @@ def _replace(text, old, new, where):
         # Remove complete lines without leaving an empty one behind.
         return result
     if count == 1:
-        return text.replace(old, new, 1)
+        exact = text.replace(old, new, 1)
+        if name.endswith(".py") and "\n" in new and _fault(name, exact):
+            # The first line keeps its indentation and the others may lack it.
+            result = _whole_lines(text, old, new)
+            if result is not None and not _fault(name, result):
+                return result
+        return exact
     result = _whole_lines(text, old, new)
     if result is not None:
         return result
@@ -219,7 +296,7 @@ def changes(files, edits):
                     "excerpts, or an empty before to create it."
                 )
             current = updated[name]
-            replacement = _replace(current, old, new, where)
+            replacement = _replace(current, old, new, where, name)
             if current.strip() and not replacement.strip():
                 raise EditError(f"{where} this would leave the file empty.")
         if len(replacement.encode()) > _MAX_BYTES:
@@ -231,6 +308,7 @@ def changes(files, edits):
         updated[name] = replacement
     if skipped and skipped == len(edits):
         raise EditError("Before and after are identical, so nothing would change.")
+    _check(files, updated)
     if len(updated) > 1500 or sum(map(len, updated.values())) > 8000000:
         raise ValueError("The proposal exceeds the project size limit.")
     return updated

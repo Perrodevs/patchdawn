@@ -539,7 +539,8 @@ class Composer:
         if working:
             elapsed = time.monotonic() - self.started
             active_calls = observations.active()
-            requests = f" · {active_calls} active" if active_calls else ""
+            phase = "writing" if observations.writing() else "reading"
+            requests = f" · {active_calls} {phase}" if active_calls else ""
             hint = f"  Working · {self.label}{requests} · {int(elapsed)} s · Esc to interrupt"
             if getattr(s, "task_id", None):
                 hint += " · /pause · /cancel"

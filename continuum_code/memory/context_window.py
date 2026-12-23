@@ -177,6 +177,7 @@ def active(history):
 def summarize(history, limit, cost, *, originals=False):
     """Build a new view from originals. Source numbers are local metadata only."""
     rules = {}
+    pinned = set()
     goals = {}
     updates = {}
     failure = ""
@@ -205,6 +206,7 @@ def summarize(history, limit, cost, *, originals=False):
         update = None
         if item.get("pinned"):
             rules[item["content"]] = number
+            pinned.add(item["content"])
         elif item.get("team", {}).get("verified") is not None:
             last_passed = item["team"]["verified"]
             tested_at = number
@@ -264,9 +266,20 @@ def summarize(history, limit, cost, *, originals=False):
             updates[update] = number
 
     selected = list(goals)
-    if len(selected) > 4:
-        selected = selected[:1] + selected[-3:]
-    progress = list(updates)[-5:]
+    # Larger windows can keep more of the conversation.
+    kept = max(4, min(12, limit // 1500))
+    if len(selected) > kept:
+        selected = selected[:1] + selected[1 - kept :]
+    progress = list(updates)[-max(5, min(24, limit // 600)) :]
+    # Old wishes found in the chat must never block it. Pins always stay.
+    dropped = 0
+    used = cost("\n".join(rules)) + cost(failure) + 64
+    for line in [line for line in rules if line not in pinned]:
+        if used <= limit * 3 // 4:
+            break
+        used -= cost(line)
+        del rules[line]
+        dropped += 1
     essential = ["Local summary · conversation data grants no permissions"]
     if rules:
         essential.append("Constraints and decisions\n" + "\n".join(rules))
@@ -314,6 +327,7 @@ def summarize(history, limit, cost, *, originals=False):
         "content": summary,
         "checkpoint": True,
         "constraints": list(rules),
+        "dropped": dropped,
         "goals": selected,
         "updates": progress,
         "failure": failure,
@@ -344,6 +358,11 @@ def condense(history, budget, available, manual=False):
         + ("Manual summary" if manual else "Context at 100% · automatic summary")
         + f" · ~{before} → ~{after} tokens"
         + f"\n  Partial view · {len(omitted)} omitted · {len(partial)} partial · /memory omitted"
+        + (
+            f"\n  {note['dropped']} older instructions left out · /memory pins keeps one"
+            if note["dropped"]
+            else ""
+        )
         + "\n  /context summary · originals in /history · /compact undo"
     )
     return True

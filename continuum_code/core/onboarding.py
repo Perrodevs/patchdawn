@@ -7,8 +7,9 @@ import tempfile
 from pathlib import Path
 
 from continuum_code.execution.runner import node_executable
+from continuum_code.memory.context_window import Budget
 from continuum_code.memory.storage import home
-from continuum_code.models.providers import LOCAL, Model, models, usable_model
+from continuum_code.models.providers import LOCAL, Model, models, request, usable_model
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean
 
@@ -41,6 +42,36 @@ def remember_model(model):
         )
         path.chmod(0o600)
         os.replace(path, folder / path.name)
+
+
+def context_report(model):
+    """Compare the context the server loaded with what the model allows."""
+    limits = Budget.for_model(model)
+    if model.provider != "LM Studio":
+        yield f"Context · {limits.window} tokens requested by Continuum"
+        return
+    try:
+        entry = next(
+            e
+            for e in request("LM Studio", "/api/v1/models")["models"]
+            if e.get("key") == model.name
+            or any(i.get("id") == model.name for i in e.get("loaded_instances", []))
+        )
+        largest = int(entry["max_context_length"])
+    except (ValueError, KeyError, TypeError, AttributeError, StopIteration):
+        yield f"Context · {limits.window} tokens" + (
+            "" if limits.detected else " assumed · server did not report it"
+        )
+        return
+    if not limits.detected:
+        yield f"Context · model not loaded yet · it allows up to {largest} tokens"
+        return
+    yield f"Context · {limits.window} tokens loaded · the model allows {largest}"
+    if limits.window < 16384 <= largest:
+        yield (
+            "Long chats will be summarized early. In LM Studio, reload the model with "
+            "Context Length 16384 if memory allows."
+        )
 
 
 def doctor(session):
@@ -94,5 +125,7 @@ def doctor(session):
     )
     if model.name in available:
         print("  ✓ Model available ·", clean(model.name))
+        for line in context_report(model):
+            print(" ", line)
     else:
         print("  × Current model unavailable. Load a model and run /setup.")

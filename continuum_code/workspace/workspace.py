@@ -68,6 +68,8 @@ SECRET = re.compile(
     # Exempt only numeric usage counters, never arbitrary token/password values.
     r"|(?<![\w.-])(?!(?:(?:self|session)\.)?(?:max|prompt|completion|input|output|total)_tokens"
     r"""["']?[ \t]*[:=][ \t]*\d{1,9}(?=[ \t]*(?:[,;)}\]#]|\r?\n|\Z)))"""
+    # A keyword argument that only repeats its own name holds no value.
+    r"(?!(?P<name>[A-Za-z_]\w*)=(?P=name)[ \t]*[,)\r\n])"
     r"[\w.-]{0,80}(?:api[_-]?key|passwd|password|token|secret|authorization|clave|contraseña)"
     r"""[\w.-]{0,48}["']?"""
     # Only simple reads with no literal default, concatenation or extra argument.

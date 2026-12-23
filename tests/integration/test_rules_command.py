@@ -69,7 +69,8 @@ class ProjectRules(unittest.TestCase):
             "",
             providers.Budget.for_model(self.s.model),
         )
-        self.assertTrue(self.sent[0].startswith(providers.system_message(context)))
+        self.assertTrue(self.sent[0].startswith(providers.RULES))
+        self.assertIn(context, self.sent[0])
         self.s.command("/rules")
         self.assertIn("No active AGENTS.md", self.output())
 

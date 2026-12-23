@@ -83,13 +83,13 @@ class Workflows(unittest.TestCase):
         self.assertFalse(self.path.parent.exists() or self.s.pending())
 
     def test_collision_before_apply(self):
-        self.s.files = cli.changes({}, [create("a.py"), create()])
+        self.s.files = cli.changes({}, [create("a.js"), create()])
         self.path.parent.mkdir()
         self.path.write_text("manual")
         with self.assertRaises(ValueError):
             self.s.apply()
         self.assertEqual(self.path.read_text(), "manual")
-        self.assertFalse((self.root / "a.py").exists())
+        self.assertFalse((self.root / "a.js").exists())
 
     def test_manual_after_creation(self):
         self.s.files = cli.changes({}, [create()])
@@ -213,10 +213,23 @@ class Window(unittest.TestCase):
     def test_overflow_blocked(self):
         with self.assertRaises(ValueError):
             providers.messages_for("z" * 25000, [], "", "")
-        h = [{"role": "user", "content": "No tocar " + "X" * 22500}]
+        h = [{"role": "user", "content": "No tocar " + "X" * 22500, "pinned": True}]
         with self.assertRaises(ValueError):
             providers.messages_for("sigue", h, "", "")
         self.assertEqual(len(h), 1)
+
+    def test_old_wishes_never_block_the_chat(self):
+        wishes = [f"No tocar {n} " + "x" * 900 for n in range(40)]
+        h = [{"role": "user", "content": text} for text in wishes]
+        h.insert(0, {"role": "user", "content": "Keep this", "pinned": True})
+        out = io.StringIO()
+        with redirect_stdout(out):
+            messages = providers.messages_for("sigue", h, "", "")
+        text = "".join(item["content"] for item in messages)
+        self.assertIn("Keep this", text)
+        self.assertIn("No tocar 39", text)
+        self.assertNotIn("No tocar 5 ", text)
+        self.assertIn("older instructions left out", out.getvalue())
 
     def test_manual(self):
         h = [{"role": "assistant", "content": "x" * 2000}]

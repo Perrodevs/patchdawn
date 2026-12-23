@@ -83,6 +83,47 @@ class Edits(unittest.TestCase):
         self.assertIn("does not match", message)
         self.assertIn("return value * 2\n", message + "\n")
 
+    def test_joined_blank_lines_still_match_and_stay_in_the_file(self):
+        source = (
+            "import re\n\n\ndef one():\n    return 1\n\n\ndef two():\n    return 2\n"
+        )
+        before = "import re\n\ndef one():\n    return 1\n\ndef two():\n    return 2"
+        after = before.replace("return 1", "return 3") + "\n\ndef last():\n    return 4"
+        result = self.apply(edit(before, after), files={"app.py": source})["app.py"]
+        self.assertEqual(
+            result,
+            source.replace("return 1", "return 3") + "\ndef last():\n    return 4\n",
+        )
+        # A blank line added on purpose is not lost.
+        result = self.apply(
+            edit("a = 1\nb = 2", "a = 1\n\nb = 2"), files={"app.py": "a = 1\nb = 2\n"}
+        )
+        self.assertEqual(result["app.py"], "a = 1\n\nb = 2\n")
+
+    def test_later_lines_without_indentation(self):
+        result = self.apply(
+            edit("return value * 2", "value += 1\nreturn value * 2"),
+        )["app.py"]
+        self.assertTrue(
+            result.endswith("        value += 1\n        return value * 2\n"), result
+        )
+        result = self.apply(
+            edit("return value * 2", "value += 1\n        return value * 2"),
+        )["app.py"]
+        self.assertTrue(
+            result.endswith("        value += 1\n        return value * 2\n")
+        )
+
+    def test_broken_code_is_explained(self):
+        message = self.fails(edit("return value * 2", "return (value * 2"))
+        self.assertIn("not be valid", message)
+        self.assertIn("line 8", message)
+        self.fails(edit("", "def x(:\n", "new.py"))
+        self.fails(edit("1", "1,,", "a.json"), files={"a.json": '{"a": 1}'})
+        # Files that were already broken, or are not Python, are left to the user.
+        self.apply(edit("x", "y"), files={"app.py": "x = (\n"})
+        self.apply(edit("x", "(((", "app.js"), files={"app.js": "x\n"})
+
     def test_other_mistakes_are_specific(self):
         self.assertIn("does not exist", self.fails(edit("a", "b", "missing.py")))
         self.assertIn("already exists", self.fails(edit("", "b")))

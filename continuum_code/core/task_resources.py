@@ -32,6 +32,8 @@ class Meter:
     duration: float = 0
     workers: int = 2
     latencies: list[float] = field(default_factory=list)
+    reading: float = 0
+    writing: float = 0
 
     def check(self, count):
         if self.used + count > self.calls:
@@ -96,9 +98,14 @@ def plan_workers(options, hardware):
     return 2, "automatic"
 
 
-def record_latency(start):
+def record_latency(start, reading=None):
     if meter := current.get():
-        meter.latencies.append(time.monotonic() - start)
+        total = time.monotonic() - start
+        meter.latencies.append(total)
+        if reading is not None:
+            reading = min(reading, total)
+            meter.reading += reading
+            meter.writing += total - reading
 
 
 @contextmanager
@@ -154,6 +161,10 @@ def describe(session):
         if times:
             print(
                 f"  Model requests · {len(times)} · mean {sum(times) / len(times):.2f} s · max {max(times):.2f} s"
+            )
+        if meter.reading or meter.writing:
+            print(
+                f"  Time split · reading the prompt {meter.reading:.1f} s · writing {meter.writing:.1f} s"
             )
     print("  Adjust limits in /settings Agent. Server limits may be lower.")
 

@@ -29,6 +29,7 @@ _LIMIT = 128
 _lock = threading.Lock()
 _stats = {}
 _active = 0
+_writing = 0
 _MISSING = object()
 
 
@@ -55,6 +56,32 @@ def _entry(key):
 def active() -> int:
     with _lock:
         return _active
+
+
+def writing() -> int:
+    """Requests that already receive words. The rest still read the prompt."""
+    with _lock:
+        return _writing
+
+
+@contextmanager
+def writer():
+    """Count one request as writing from begin() until its reply ends."""
+    begun = False
+
+    def begin():
+        nonlocal begun
+        global _writing
+        with _lock:
+            _writing += not begun
+            begun = True
+
+    try:
+        yield begin
+    finally:
+        global _writing
+        with _lock:
+            _writing -= begun
 
 
 def forget(node):
