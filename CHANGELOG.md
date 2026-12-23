@@ -1,5 +1,10 @@
 # Continuum Code changes
 
+## 4.4.0 · Offline help and narrow terminals (local)
+
+- Read seven short guides without a connection using `/help topics` and `/help start`. They cover goals, workspaces, recovery, privacy, extensions and accessibility.
+- Wrap the command list to the terminal width and keep the settings question on one line at 40 columns.
+
 ## 4.3.0 · Review exports (local)
 
 - Save one chosen plan or the pending changes as a private Markdown file with `/export goal ID` or `/export diff [file]`. Read the exact content before confirming. Nothing is sent.

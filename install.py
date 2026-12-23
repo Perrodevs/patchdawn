@@ -76,6 +76,7 @@ MODULES = (
     "continuum_code/security/exclusions",
     "continuum_code/terminal/__init__",
     "continuum_code/terminal/console_view",
+    "continuum_code/terminal/help_topics",
     "continuum_code/terminal/preferences",
     "continuum_code/terminal/settings",
     "continuum_code/terminal/sky_ui",

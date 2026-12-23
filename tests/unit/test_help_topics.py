@@ -67,6 +67,19 @@ class OfflineHelp(unittest.TestCase):
             for topic in help_topics.TOPICS:
                 self.assertTrue(self.render(topic))
 
+    def test_command_list_fits_the_terminal(self):
+        from continuum_code.core.app import COMMANDS, command_lines
+
+        for width in (40, 60, 80, 120):
+            lines = list(command_lines(COMMANDS.items(), width))
+            self.assertLessEqual(max(map(len, lines)), width)
+            joined = " ".join(" ".join(lines).split()).replace("| ", "|")
+            for name, text in COMMANDS.items():
+                self.assertIn(name, joined)
+                self.assertIn(" ".join(text.split()), joined)
+        # Redirected output keeps one line per command.
+        self.assertEqual(len(list(command_lines(COMMANDS.items(), 0))), len(COMMANDS))
+
     def test_existing_pager_can_cancel(self):
         with patch.object(
             console_view, "details", side_effect=KeyboardInterrupt

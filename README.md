@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**4.3.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**4.4.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -92,7 +92,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Diagnostics | `/activity`, `/resources`, `/route [role] [reset]` |
 | Agents | `/fleet`, `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
 | Extensions | `/skills`, `/skill`, `/plugins`, `/plugin`, `/mcp` |
-| Session | `/help`, `/exit` |
+| Session | `/help`, `/help topics`, `/exit` |
 
 ## Resume a conversation
 

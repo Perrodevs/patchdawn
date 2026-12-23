@@ -40,6 +40,11 @@ the files and set a model call limit.
 Acceptance grants no permissions.
 Confirm just the next ready step.
 /goal next 1
+Or run the remaining steps in memory
+and review one result at the end.
+/goal auto 1 10
+Reset a discarded step to try again.
+/goal retry 1 2
 
 Check applied steps when needed.
 /goal verify 1

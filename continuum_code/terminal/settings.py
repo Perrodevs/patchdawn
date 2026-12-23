@@ -952,7 +952,8 @@ def simple(menu):
         for i, (name, label, _) in enumerate(rows, 1):
             print(f"  {i:2}  {label}  {menu.value(name)}")
         print("  " + menu.note)
-        k = input("  Number, n/p page, g scope, Enter to close > ").strip()
+        # Longer text would split inside a word at 40 columns.
+        k = input("  Number, n/p page, g scope, Enter > ").strip()
         if not k:
             if menu.handle("\033"):
                 return "close"

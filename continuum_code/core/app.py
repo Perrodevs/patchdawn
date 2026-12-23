@@ -8,6 +8,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import textwrap
 import time
 import uuid
 from collections import deque
@@ -75,7 +76,7 @@ from continuum_code.models.providers import (
 )
 from continuum_code.security.exclusions import Exclusions, canonical
 from continuum_code.terminal import console_view as view
-from continuum_code.terminal import settings
+from continuum_code.terminal import help_topics, settings
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import multi_workspace, project_index, review_export
@@ -155,10 +156,31 @@ COMMANDS = {
     "/resume": "Resume a session · /resume number or name",
     "/history": "History · /history number · /history search text",
     "/new": "Start a new chat",
-    "/help": "Show commands · Tab to complete",
+    "/help": "Show commands · /help topics for offline guides · Tab to complete",
     "/exit": "Save and exit",
 }
 HELP = "  ".join(COMMANDS)
+
+
+def command_lines(rows, width):
+    """Align the command list and wrap it below its names in narrow terminals."""
+    for key, text in rows:
+        room = width - 4 if width < 48 else width - 17
+        if width and max(map(len, text.split())) > room:
+            # Break a long list of choices between names, never inside one.
+            text = text.replace("|", "| ")
+        if width and width < 48:
+            yield "  " + key
+            yield from textwrap.wrap(
+                text, width, initial_indent="    ", subsequent_indent="    "
+            )
+        elif width:
+            lines = textwrap.wrap(text, room)
+            yield "  " + key.ljust(15) + lines[0]
+            yield from (" " * 17 + line for line in lines[1:])
+        else:
+            yield "  " + key.ljust(15) + text
+
 
 PICK_PROJECT = """
 activate
@@ -1449,7 +1471,9 @@ class Session:
             arg = "summary"
         if cmd == "/history" and arg.startswith("buscar "):
             arg = "search " + arg[7:]
-        if cmd in ("/help", "/") or (
+        if cmd == "/help" and arg:
+            help_topics.show(arg)
+        elif cmd in ("/help", "/") or (
             cmd not in COMMANDS
             and cmd != "/proyecto"
             and any(k.startswith(cmd) for k in COMMANDS)
@@ -1458,10 +1482,14 @@ class Session:
             ui = Terminal()
             print(ui.rule("◇ Commands", "Tab to complete · / and a prefix to filter"))
             view.details(
-                "  " + key.ljust(15) + text
-                for key, text in COMMANDS.items()
-                if key.startswith(prefix)
+                command_lines(
+                    (row for row in COMMANDS.items() if row[0].startswith(prefix)),
+                    # The alternate screen wraps by itself and pipes keep full lines.
+                    0 if view.active() or not sys.stdout.isatty() else ui.width,
+                )
             )
+            if cmd == "/help":
+                print("  Guides · /help topics")
         elif cmd in ("/theme", "/ambient", "/effects"):
             return settings.shortcut(self, cmd, arg, yes)
         elif cmd == "/settings":
@@ -1863,6 +1891,8 @@ def launch():
                 "link",
                 "cancel",
             )
+        elif prefix == "/help":
+            choices = ("topics", *help_topics.TOPICS)
         elif prefix == "/export":
             choices = ("goal", "diff")
         elif prefix == "/export diff":
