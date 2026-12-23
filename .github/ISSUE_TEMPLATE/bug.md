@@ -6,7 +6,7 @@ about: Comportamiento inesperado con un ejemplo mínimo
 Si implica credenciales o una vulnerabilidad, sigue SECURITY.md y evita incluir detalles aquí.
 
 **Entorno**
-Versión de Continuum, macOS, Python, proveedor y modo de trabajo.
+Versión de PatchDawn, macOS, Python, proveedor y modo de trabajo.
 
 **Cómo reproducirlo**
 Incluye pasos y archivos de ejemplo con datos inventados.

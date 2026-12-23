@@ -201,7 +201,7 @@ def difference(old, new):
         f"{len(after)} · {old['seconds']:.0f} s → {new['seconds']:.0f} s"
     )
     if old["version"] != new["version"]:
-        yield f"  Continuum {old['version']} → {new['version']}"
+        yield f"  PatchDawn {old['version']} → {new['version']}"
     if old["settings"] != new["settings"]:
         yield "  Context or attempts differ. The comparison is not like for like."
     if won:
@@ -221,7 +221,7 @@ def describe(store, row):
     good = [attempts for state, attempts in results.values() if state == "pass"]
     yield (
         f"  #{row['id']} · {clean(redact(row['model']))} · {row['provider']} · "
-        f"Continuum {row['version']}"
+        f"PatchDawn {row['version']}"
     )
     yield (
         f"  {len(good)}/{len(results)} passed · {good.count(1)} on the first try · "

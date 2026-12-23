@@ -71,7 +71,8 @@ def _reap(root, original):
                     zipfile.ZipFile(source) as archive,
                 ):
                     if (
-                        archive.comment != b"Continuum Code local CLI"
+                        archive.comment
+                        not in (b"PatchDawn local CLI", b"Continuum Code local CLI")
                         or "__main__.py" not in archive.namelist()
                         or archive.getinfo("__main__.py").comment
                         != b"session-snapshot-v1"
@@ -106,7 +107,7 @@ def _runtime(original):
     root = Path.home() / "Library/Application Support/Continuum Code/Runtime"
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not _private(root) or root.parent.is_symlink():
-        raise SystemExit("Continuum needs a private Runtime directory (0700).")
+        raise SystemExit("PatchDawn needs a private Runtime directory (0700).")
     _reap(root, original)
     previous = signal.signal(signal.SIGHUP, _hangup)
     try:

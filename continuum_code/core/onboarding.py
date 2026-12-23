@@ -48,7 +48,7 @@ def context_report(model):
     """Compare the context the server loaded with what the model allows."""
     limits = Budget.for_model(model)
     if model.provider != "LM Studio":
-        yield f"Context · {limits.window} tokens requested by Continuum"
+        yield f"Context · {limits.window} tokens requested by PatchDawn"
         return
     try:
         entry = next(
@@ -75,7 +75,7 @@ def context_report(model):
 
 
 def doctor(session):
-    print(f"  Continuum Code {VERSION} · Python {sys.version.split()[0]}")
+    print(f"  PatchDawn {VERSION} · Python {sys.version.split()[0]}")
     print(
         "  Project ·",
         clean(session.root.name),

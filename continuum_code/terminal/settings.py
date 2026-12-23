@@ -381,7 +381,7 @@ PAGES = {
     ),
 }
 TABS = list(PAGES)
-WORLDS = "CONTINUUM WORLDS"
+WORLDS = "PATCHDAWN WORLDS"
 STELLAR = "Stellar Genesis"
 # Rows that open a page, and the world each page previews.
 ENTRIES = {"winter": WINTER, "milky": MILKY, "mw": MILKY, "wr124": STELLAR}
@@ -389,7 +389,7 @@ PREVIEWS = {WINTER: WINTER, MILKY: MILKY, STELLAR: WR124}
 LABELS = {
     WR124: wr124.TITLE,
     MILKY: milky_way.TITLE,
-    "Original": "Original Continuum",
+    "Original": "Original PatchDawn",
     "static": "Static Observatory",
     "orbit": "Cinematic Orbit",
     "drift": "Stellar Drift",
@@ -607,7 +607,7 @@ SUBPAGES = {
         ),
         (
             "world:Original",
-            "Original Continuum",
+            "Original PatchDawn",
             "The original lavender infinity, without a landscape.",
         ),
     ),
@@ -1015,7 +1015,7 @@ def shortcut(session, cmd, arg, confirm):
         plain = arg.casefold()
         if plain == milky_way.TITLE.casefold():
             arg = MILKY
-        elif plain == "original continuum":
+        elif plain in ("original continuum", "original patchdawn"):
             arg = "Original"
         elif plain in ("wr 124", "wr124", STELLAR.casefold(), wr124.TITLE.casefold()):
             arg = WR124

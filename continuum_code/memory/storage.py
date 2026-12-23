@@ -527,7 +527,7 @@ class Store:
             ).fetchone()
             if not original or tuple(original) != (name, old):
                 raise ValueError(
-                    "Only unchanged files created by Continuum can be removed."
+                    "Only unchanged files created by PatchDawn can be removed."
                 )
         validate(self.root, name, old)
         with self.db:

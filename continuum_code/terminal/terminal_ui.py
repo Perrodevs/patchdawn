@@ -1,4 +1,4 @@
-"""Interactive session display for Continuum Code."""
+"""Interactive session display for PatchDawn."""
 
 import os
 import shutil
@@ -7,16 +7,16 @@ import unicodedata
 
 VERSION = "6.0.0"
 LOGO = (
-    " ▄█████  ▄████▄  ██▄  ██ ███████ ██ ██▄  ██ ██   ██ ██   ██ ██▄   ▄██",
-    "██▀     ██▀  ▀██ ███▄ ██   ██▀   ██ ███▄ ██ ██   ██ ██   ██ ███▄ ▄███",
-    "██      ██    ██ ██▀█▄██   ██    ██ ██▀█▄██ ██   ██ ██   ██ ██▀███▀██",
-    "██▄     ██▄  ▄██ ██ ▀███   ██    ██ ██ ▀███ ██▄ ▄██ ██▄ ▄██ ██  ▀  ██",
-    " ▀█████  ▀████▀  ██  ▀██   ██    ██ ██  ▀██  ▀███▀   ▀███▀  ██     ██",
+    "██████▄  ▄███▄  ████████  ▄█████ ██   ██ ██████▄   ▄███▄  ██     ██ ██▄  ██",
+    "██   ██ ██▀ ▀██    ██    ██▀     ██   ██ ██   ▀██ ██▀ ▀██ ██  ▄  ██ ███▄ ██",
+    "██████▀ ███████    ██    ██      ███████ ██    ██ ███████ ██ ███ ██ ██▀█▄██",
+    "██      ██   ██    ██    ██▄     ██   ██ ██   ▄██ ██   ██ ███▀ ▀███ ██ ▀███",
+    "██      ██   ██    ██     ▀█████ ██   ██ ██████▀  ██   ██ ██▀   ▀██ ██  ▀██",
 )
 SMALL_LOGO = (
-    "█▀▀ █▀█ █▄ █ ▀█▀ █ █▄ █ █ █ █ █ █▄ ▄█",
-    "█   █ █ █ ▀█  █  █ █ ▀█ █ █ █ █ █ ▀ █",
-    "▀▀▀ ▀▀▀ ▀  ▀  ▀  ▀ ▀  ▀ ▀▀▀ ▀▀▀ ▀   ▀",
+    "█▀█ ▄▀▄ ▀█▀ █▀▀ █ █ █▀▄ ▄▀▄ █   █ █▄ █",
+    "█▀▀ █▀█  █  █   █▀█ █ █ █▀█ █ █ █ █ ▀█",
+    "▀   ▀ ▀  ▀  ▀▀▀ ▀ ▀ ▀▀  ▀ ▀ ▀▄▀▄▀ ▀  ▀",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 
@@ -65,7 +65,7 @@ class Terminal:
     def banner(self):
         logo = LOGO if self.height >= 20 and self.width >= len(LOGO[0]) else SMALL_LOGO
         if self.width < len(logo[0]) or self.height < 13:
-            logo = ("∞ CONTINUUM",)
+            logo = ("∞ PATCHDAWN",)
         from continuum_code.terminal.console_view import current
 
         if current() and current().options["ascii"]:
@@ -80,7 +80,7 @@ class Terminal:
 
     def picker(self, cwd, favorite=None):
         rows = self.banner() + 1
-        print(self.rule("∞  Continuum Code", VERSION))
+        print(self.rule("∞  PatchDawn", VERSION))
         for key, label in [
             ("Enter", favorite.name if favorite else None),
             (
@@ -116,7 +116,7 @@ class Terminal:
                 "  "
                 + paint("∞", PURPLE)
                 + "  "
-                + paint("Continuum Code", "1")
+                + paint("PatchDawn", "1")
                 + paint("  (" + VERSION + ")", GRAY)
             )
             print("     " + paint(fit(session.root, self.width - 6), GRAY))
@@ -130,7 +130,7 @@ class Terminal:
         self.banner()
         print(
             self.rule(
-                "∞  Continuum Code",
+                "∞  PatchDawn",
                 getattr(session.model, "provider", "LM Studio") + " · " + VERSION,
             )
         )

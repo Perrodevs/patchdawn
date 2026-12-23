@@ -171,15 +171,15 @@ For reusable instructions, see
 
 For line input without color, run
 this in your shell before startup.
-NO_COLOR=1 continuum
+NO_COLOR=1 patchdawn
 
 For line input with terminal colors
 when available, run
-CONTINUUM_SIMPLE=1 continuum
+CONTINUUM_SIMPLE=1 patchdawn
 
 For still art in the full interface,
 start with reduced motion.
-CONTINUUM_REDUCE_MOTION=1 continuum
+CONTINUUM_REDUCE_MOTION=1 patchdawn
 
 In the full interface, press Ctrl+G
 at an empty prompt for settings.

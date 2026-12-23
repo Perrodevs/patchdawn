@@ -144,7 +144,7 @@ class Client:
                 {
                     "protocolVersion": PROTOCOL,
                     "capabilities": {},
-                    "clientInfo": {"name": "continuum-code", "version": VERSION},
+                    "clientInfo": {"name": "patchdawn", "version": VERSION},
                 },
             )
             caps = info.get("capabilities")

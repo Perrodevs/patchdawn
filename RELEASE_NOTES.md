@@ -1,4 +1,4 @@
-# Continuum Code 6.0.0 for macOS (private development build)
+# PatchDawn 6.0.0 for macOS (private development build)
 
 ## Local changes
 
@@ -77,7 +77,7 @@ Close older sessions, back up your project and local session data, verify the ZI
 python3 -I install.py
 python3 -I install.py --check
 export PATH="$HOME/.local/bin:$PATH"
-continuum
+patchdawn
 ~~~
 
 Press F for Finder and Enter for Isolated mode. Use /setup and /doctor to configure your local model. Type /chats to reopen a conversation. Existing messages and personal instructions keep their original language.

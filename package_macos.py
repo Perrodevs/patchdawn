@@ -10,7 +10,7 @@ from pathlib import Path
 from continuum_code.terminal.terminal_ui import VERSION
 from install import MODULES, RUST_SOURCE, SOURCE
 
-NAME = f"Continuum-Code-{VERSION}"
+NAME = f"PatchDawn-{VERSION}"
 CONTENTS = (
     *(f"{item}.py" for item in MODULES),
     "install.py",

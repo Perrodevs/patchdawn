@@ -150,7 +150,7 @@ def select_manifest():
             """
         activate
         try
-            return POSIX path of (choose file with prompt "Choose a Continuum JSON plugin" of type {"public.json"})
+            return POSIX path of (choose file with prompt "Choose a PatchDawn JSON plugin" of type {"public.json"})
         on error number -128
             return ""
         end try

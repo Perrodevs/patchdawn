@@ -33,13 +33,28 @@ class WelcomeTests(unittest.TestCase):
             prompt.assert_called_once_with("  ❯ ")
         return output.getvalue()
 
+    def test_patchdawn_headers(self):
+        from continuum_code.terminal.sky_ui import header
+
+        model = SimpleNamespace(provider="demo")
+        for logo in (LOGO, SMALL_LOGO):
+            self.assertEqual(len(set(map(len, logo))), 1)
+        for width, height in [(160, 40), (120, 24), (80, 24), (40, 16), (30, 10)]:
+            for ascii_only in (False, True):
+                with self.subTest(width=width, ascii=ascii_only):
+                    text, _ = header(width, height, model, 25, "256", ascii_only)
+                    self.assertIn("PatchDawn", text)
+                    self.assertNotIn("ontinuum", text)
+                    if ascii_only:
+                        self.assertTrue(text.isascii())
+
     def test_layouts(self):
         for width, height, title in [
             (126, 66, LOGO[0]),
             (80, 24, LOGO[0]),
             (45, 22, SMALL_LOGO[0]),
-            (32, 20, "∞ CONTINUUM"),
-            (80, 12, "∞ CONTINUUM"),
+            (32, 20, "∞ PATCHDAWN"),
+            (80, 12, "∞ PATCHDAWN"),
         ]:
             with self.subTest(width=width, height=height):
                 text = self.render(width, height)

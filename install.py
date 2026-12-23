@@ -113,7 +113,8 @@ MODULES = (
     "continuum_code/worlds/wr124/stellar_field",
     "continuum_code/worlds/wr124/wr124",
 )
-MARKER = b"Continuum Code local CLI"
+MARKER = b"PatchDawn local CLI"
+PREVIOUS_MARKER = b"Continuum Code local CLI"
 PINNED = b"session-snapshot-v1"
 
 
@@ -273,37 +274,56 @@ def _guard_legacy_session():
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise ValueError(
-                "Close all older Continuum sessions before updating or removing the command."
+                "Close all older PatchDawn and Continuum sessions before updating or removing the command."
             ) from exc
         yield
     finally:
         os.close(fd)
 
 
+def _launcher(path):
+    """Identify our zipapp without executing it. Return whether it needs a lock."""
+    if path.is_symlink() or not path.is_file() or not zipfile.is_zipfile(path):
+        return None
+    with zipfile.ZipFile(path) as archive:
+        if archive.comment not in (MARKER, PREVIOUS_MARKER) or not {
+            "continuum.py",
+            "__main__.py",
+        }.issubset(archive.namelist()):
+            return None
+        return archive.getinfo("__main__.py").comment != PINNED
+
+
 def install(path, remove=False, *, native=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     original = identity(path)
     legacy = False
+    previous = path.with_name("continuum")
+    prior = identity(previous) if path.name == "patchdawn" else None
+    # Preserve the exact relative spelling so removal can distinguish a user's
+    # ordinary "continuum -> patchdawn" link from the installer shortcut.
+    shortcut = "./" + path.name
+    migrate = False
     if path.is_symlink():
         if path.resolve() != SOURCE / "continuum.py":
             raise ValueError("Unrelated installation link already exists.")
     elif original is not None:
-        if not path.is_file() or not zipfile.is_zipfile(path):
+        legacy = _launcher(path)
+        if legacy is None:
             raise ValueError("Another executable already has this name.")
-        with zipfile.ZipFile(path) as archive:
-            if archive.comment != MARKER or not {
-                "continuum.py",
-                "__main__.py",
-            }.issubset(archive.namelist()):
-                raise ValueError("Unrecognized installation.")
-            legacy = archive.getinfo("__main__.py").comment != PINNED
+    elif prior and not remove:
+        # Only an identifiable old installation gets a compatibility link.
+        locked = _launcher(previous)
+        if locked is not None:
+            migrate = True
+            legacy = locked
     if legacy:
         print(
-            "Older launcher detected. Close all Continuum sessions, including those using other data directories.",
+            "Older launcher detected. Close all PatchDawn and Continuum sessions, including those using other data directories.",
             file=sys.stderr,
         )
     guard = _guard_legacy_session if legacy else nullcontext
-    old = _native(path)
+    old = _native(previous if migrate else path)
 
     def retire():
         if old and intact(library(path, old), old):
@@ -313,7 +333,15 @@ def install(path, remove=False, *, native=False):
         with guard():
             if identity(path) != original:
                 raise ValueError("Command changed during removal.")
+            alias = (
+                original
+                and prior
+                and previous.is_symlink()
+                and os.readlink(previous) == shortcut
+            )
             path.unlink(missing_ok=True)
+            if alias and identity(previous) == prior:
+                previous.unlink()
         retire()
         print("Command removed. Sessions and backups preserved.")
         return
@@ -338,7 +366,22 @@ def install(path, remove=False, *, native=False):
             with guard():
                 if identity(path) != original:
                     raise ValueError("Command changed during installation.")
-                os.replace(temp, path)
+                if migrate:
+                    alias = Path(directory) / "legacy"
+                    alias.symlink_to(shortcut)
+                    # Publish without clobbering a new occupant. If switching the
+                    # old command fails, leave the original launcher usable.
+                    os.link(temp, path)
+                    try:
+                        if identity(previous) != prior:
+                            raise ValueError("Previous command changed during upgrade.")
+                        os.replace(alias, previous)
+                    except BaseException:
+                        if os.path.samestat(temp.stat(), path.lstat()):
+                            path.unlink()
+                        raise
+                else:
+                    os.replace(temp, path)
         except BaseException:
             # Never remove a reused library or a concurrent replacement.
             if created is not None:
@@ -358,17 +401,17 @@ if __name__ == "__main__":
         raise SystemExit("Requires macOS and Python 3.12 or later.")
     if sys.argv[1:] not in ([], ["--remove"], ["--check"], ["--native"]):
         raise SystemExit("Use python3 -I install.py [--native | --check | --remove]")
-    target = Path.home() / ".local/bin/continuum"
+    target = Path.home() / ".local/bin/patchdawn"
     try:
         if "--check" in sys.argv:
             check(target)
         else:
             install(target, "--remove" in sys.argv, native="--native" in sys.argv)
     except (OSError, ValueError, zipfile.BadZipFile, subprocess.SubprocessError) as exc:
-        raise SystemExit(f"Could not update Continuum · {exc}") from exc
+        raise SystemExit(f"Could not update PatchDawn · {exc}") from exc
     if not sys.argv[1:]:
         if str(target.parent) not in os.get_exec_path():
             print(
                 'To use the command in this terminal, run \nexport PATH="$HOME/.local/bin:$PATH"'
             )
-        print("Open continuum, choose a folder and run /setup or /doctor.")
+        print("Open patchdawn, choose a folder and run /setup or /doctor.")

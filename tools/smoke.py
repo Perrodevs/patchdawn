@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as d:
         "import unittest,calc\nclass Check(unittest.TestCase):\n def test_add(self): self.assertEqual(calc.add(2,3),5)\n"
     )
     c = pexpect.spawn(
-        "continuum",
+        "patchdawn",
         cwd=d,
         env={**os.environ, "CONTINUUM_HOME": str(Path(d) / ".state")},
         encoding="utf8",

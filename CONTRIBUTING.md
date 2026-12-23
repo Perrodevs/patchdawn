@@ -21,7 +21,7 @@ For all language adapter checks, place Node with native TypeScript support, the 
 
 ## Terminal verification
 
-- `python3 -m tools.benchmark_singularity` measures incremental frame time and output volume in memory. Append a path to a trusted local Continuum executable to time it in a PTY with the optional pexpect test dependency.
+- `python3 -m tools.benchmark_singularity` measures incremental frame time and output volume in memory. Append a path to a trusted local PatchDawn executable to time it in a PTY with the optional pexpect test dependency.
 - `python3 -m tests.acceptance.acceptance_singularity TEMP_DIRECTORY` installs into a temporary folder, exercises search, a resize, refusal, a generated unittest in the macOS sandbox, a bad theme name and exit. Supply the installed binary as a second argument to check that build.
 - `python3 -m tests.acceptance.acceptance_universe TEMP_DIRECTORY` exercises a disposable 180-entry history, wheel events, page keys, restored diff, terminal resizing and return to a real shell after EOF and SIGTERM. Pass a trusted executable as the second argument to test it directly. The test uses pexpect and does not call a provider.
 - Capture real terminal windows only in disposable projects. Keep screenshots and local test logs out of distribution. Document the terminal, color mode, size and actual provider for each test.

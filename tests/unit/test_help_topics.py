@@ -27,7 +27,7 @@ class OfflineHelp(unittest.TestCase):
             "recovery": "/rollback 7",
             "privacy": "/memory off",
             "extensions": "/mcp disconnect",
-            "accessibility": "NO_COLOR=1 continuum",
+            "accessibility": "NO_COLOR=1 patchdawn",
         }
         index = self.render("topics")
         self.assertEqual(self.render(""), index)

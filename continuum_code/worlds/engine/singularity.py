@@ -1,4 +1,4 @@
-"""Continuum Singularity Engine. No TTY I/O, subprocesses or background timers."""
+"""PatchDawn Singularity Engine. No TTY I/O, subprocesses or background timers."""
 
 import math
 import os

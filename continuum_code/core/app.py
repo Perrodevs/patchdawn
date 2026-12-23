@@ -196,7 +196,7 @@ def command_lines(rows, width):
 PICK_PROJECT = """
 activate
 try
-    set chosenFolder to choose folder with prompt "Continuum Code — Choose your project folder"
+    set chosenFolder to choose folder with prompt "PatchDawn — Choose your project folder"
     return POSIX path of chosenFolder
 on error number -128
     return ""
@@ -1801,7 +1801,7 @@ def main():
 
 def launch():
     if len(sys.argv) != 1 or not sys.stdin.isatty() or not sys.stdout.isatty():
-        print("Interactive only. Open a terminal and type continuum.", file=sys.stderr)
+        print("Interactive only. Open a terminal and type patchdawn.", file=sys.stderr)
         return 2
     import readline
 
@@ -1937,7 +1937,7 @@ def launch():
                     json.loads(row[0]) == s.history
                     and json.loads(row[1]) == s.pending()
                 ):
-                    print("  To resume, open continuum and select", clean(s.root))
+                    print("  To resume, open patchdawn and select", clean(s.root))
                     print(f"    /resume {s.store.id}")
                 else:
                     print("  Save incomplete. Check /sessions.")

@@ -2,7 +2,7 @@
 
 Use `/monitor NAME` for a single snapshot from a [registered node](nodes.md). Approve the destination each time. The client sends a GET with no body, prompts or workspace data. It never polls in the background. The local-only routing policy blocks this request.
 
-The node operator must provide a read-only endpoint. Continuum installs no server. An ordinary OpenAI-compatible model API can run without this extension. A missing endpoint or a rejected sample leaves remote readings unavailable. Nothing is inferred from registration hints. Readings are supplied by the operator and cannot be independently verified by the client.
+The node operator must provide a read-only endpoint. PatchDawn installs no server. An ordinary OpenAI-compatible model API can run without this extension. A missing endpoint or a rejected sample leaves remote readings unavailable. Nothing is inferred from registration hints. Readings are supplied by the operator and cannot be independently verified by the client.
 
 ## Protocol v1
 

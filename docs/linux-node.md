@@ -1,6 +1,6 @@
 # Connect a Linux inference node
 
-The first target is a Linux host on a private network. This procedure assumes Linux, working SSH access and a compatible CPU build. A PS4 Slim running Linux has not been tested. There is no dependency on console APIs. No service is installed or started by Continuum.
+The first target is a Linux host on a private network. This procedure assumes Linux, working SSH access and a compatible CPU build. A PS4 Slim running Linux has not been tested. There is no dependency on console APIs. No service is installed or started by PatchDawn.
 
 ## Prepare Linux
 
@@ -63,4 +63,4 @@ The local-only routing policy intentionally blocks registered endpoints, even tu
 
 To test SSE add a separate alias with `stream=on`. Enable `tools=on` only after checking the model and chat template support required function calls. On failure review server logs locally and try a compatible model. Hardware telemetry is optional and requires a separate [Node Agent implementation](node-agent.md). A missing metrics route does not prevent inference.
 
-Exit Continuum and stop both the SSH forward and the foreground server with Ctrl+C when finished. Use `/nodes remove linux` to forget a registration. Revoke the key on the server if it may have been disclosed.
+Exit PatchDawn and stop both the SSH forward and the foreground server with Ctrl+C when finished. Use `/nodes remove linux` to forget a registration. Revoke the key on the server if it may have been disclosed.
