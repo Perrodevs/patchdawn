@@ -6,7 +6,7 @@ import stat
 import subprocess
 from pathlib import Path
 
-from mcp_client import demo_source, parse_json, readable
+from mcp_client import SUPPORTED, demo_source, parse_json
 from providers import LOCAL, propose
 from workspace import SECRET, clean, read, redact
 
@@ -61,15 +61,26 @@ def server_code(path):
 
 def show(client, name=""):
     if not client.proc:
-        print("  MCP disconnected · /mcp demo to start")
+        print(
+            "  MCP disconnected · /mcp demo to start · supported", ", ".join(SUPPORTED)
+        )
         return
-    print("  MCP ·", client.source, "· stdio · read-only")
+    print(
+        "  MCP ·",
+        redact(clean(client.source)),
+        "· stdio · read-only ·",
+        client.protocol,
+    )
     if name and name not in client.tools:
         raise ValueError("Unknown tool. See /mcp.")
     for key, tool in client.tools.items():
         if name and name != key:
             continue
-        permission = "read-only" if readable(tool) else "blocked"
+        try:
+            client.allowed(key)
+            permission = "read-only · approval required"
+        except ValueError:
+            permission = "blocked · incompatible inputs or permissions"
         detail = " ".join(clean(tool.get("description", "")).split())
         print(f"  {key} · {permission} · {redact(detail)[:140]}")
         if name:
@@ -161,9 +172,14 @@ def mcp_command(session, arg, yes):
             for s in strings(args)
         ):
             raise ValueError("MCP blocked a possible secret or control character.")
-        print(f"  {client.source} · {name} · read · {preview}")
+        client.check_arguments(name, args)
+        print(f"  {redact(clean(client.source))} · {name} · read · {preview}")
         if not yes("Send this data to the local server once?"):
             return
+        if action == "file":
+            with session.store.exclusive():
+                if read(session.root, value) != args["text"]:
+                    raise ValueError("File changed. Review and approve it again.")
         from console_view import working
 
         with working("MCP"):

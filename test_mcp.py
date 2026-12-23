@@ -153,7 +153,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             ]
         }
         with patch.object(self.client, "rpc", return_value=result):
-            text = self.client.call("symbols", {})
+            text = self.client.call("symbols", {"text": "x=1"})
         self.assertNotIn("dummy", text)
         self.assertNotIn("\033", text)
         self.assertIn("truncated", text)
@@ -198,7 +198,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             patch("builtins.input", return_value="s"),
             self.assertRaisesRegex(ValueError, "disconnect"),
         ):
-            self.cmd("/mcp call symbols {}")
+            self.cmd('/mcp call symbols {"text":"x=1"}')
         self.assertIsNone(self.client.proc)
         out = io.StringIO()
         with redirect_stdout(out):
@@ -223,7 +223,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             patch.object(self.client, "receive", side_effect=KeyboardInterrupt),
             self.assertRaises(KeyboardInterrupt),
         ):
-            self.client.call("symbols", {})
+            self.client.call("symbols", {"text": "x=1"})
         self.assertIsNotNone(proc.poll())
         self.assertIsNone(self.client.proc)
 
@@ -239,6 +239,55 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             self.assertIsNone(self.client.proc)
         with self.assertRaisesRegex(ValueError, "too large"):
             self.client.connect("exceso", b"input(); print('z'*300000)")
+
+    def test_contract_checked_before_prompt_and_send(self):
+        self.demo()
+        with (
+            patch("builtins.input") as prompt,
+            patch.object(self.client, "send") as send,
+        ):
+            for payload in ("{}", '{"text":false}', '{"text":"ok","text":"other"}'):
+                with self.assertRaises(ValueError):
+                    self.cmd("/mcp call symbols " + payload)
+            self.client.tools["symbols"]["inputSchema"]["$ref"] = "#"
+            with self.assertRaises(ValueError):
+                self.cmd("/mcp file symbols mi módulo.py")
+            prompt.assert_not_called()
+            send.assert_not_called()
+
+    def test_file_must_still_be_approved(self):
+        self.demo()
+        for change in (
+            lambda: self.file.write_text("new=3"),
+            lambda: (self.root / ".continuumignore").write_text(self.file.name),
+        ):
+            with (
+                patch(
+                    "builtins.input",
+                    side_effect=lambda _, change=change: (change(), "y")[1],
+                ),
+                patch.object(self.client, "send") as send,
+                self.assertRaises(ValueError),
+            ):
+                self.cmd("/mcp file symbols mi módulo.py")
+            send.assert_not_called()
+            self.assertIsNone(self.client.last)
+
+    def test_bad_content_disconnects_and_forgets(self):
+        self.demo()
+        self.assertTrue(self.client.protocol)
+        self.client.buffer.extend(b"tail")
+        with (
+            patch.object(
+                self.client, "rpc", return_value={"content": [{"type": "image"}]}
+            ),
+            self.assertRaisesRegex(ValueError, "Disconnected"),
+        ):
+            self.client.call("symbols", {"text": "x=1"})
+        self.assertFalse(
+            self.client.buffer or self.client.protocol or self.client.tools
+        )
+        self.assertIsNone(self.client.proc)
 
     def test_reject_non_json(self):
         for arg in ('{"a":NaN}', "null", '{"a":Infinity}', "[]", "no"):
@@ -267,6 +316,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             self.client.connect(
                 "compatibilidad", demo_source().replace(b"2025-11-25", version)
             )
+            self.assertEqual(self.client.protocol, version.decode())
             text = self.client.call(
                 "symbols", {"text": "class A:\n    async def run(self): pass"}
             )
@@ -319,7 +369,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             patch("mcp_client.TIMEOUT", 0.20),
             self.assertRaisesRegex(ValueError, "timed out"),
         ):
-            self.client.call("symbols", {})
+            self.client.call("symbols", {"text": "x=1"})
         self.assertIsNotNone(proc.poll())
         self.assertEqual(self.session.mode, "direct")
         self.assertEqual(self.session.history[-1]["content"], "pending")

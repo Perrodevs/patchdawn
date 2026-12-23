@@ -39,10 +39,11 @@ class IntegratedSimulation(unittest.TestCase):
         self.s.mcp.source = "simulación en memoria"
         self.s.mcp.tools = {
             name: {
+                "inputSchema": {"type": "object"},
                 "annotations": {
                     "readOnlyHint": read_only,
                     "destructiveHint": destructive,
-                }
+                },
             }
             for name, read_only, destructive in (
                 ("read-only", True, False),

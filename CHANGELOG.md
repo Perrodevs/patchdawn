@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.3.0 · Validate MCP contracts and pin approved plugin inputs
+
+- Report protocol and API compatibility. Validate arguments before consent and dispatch, recheck approved files, block unsupported inputs, clear failed connections and add /plugin check.
+
 ## 3.2.0 · Discover and run approved TypeScript, Rust and Go tests in isolated copies
 
 - Add /languages, native Node TypeScript, standalone rustc and offline Go. Check test inputs before reusing approval and separate compilation from test execution.

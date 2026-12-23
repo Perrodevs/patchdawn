@@ -43,6 +43,7 @@ MODULES = (
     "parallel_edits",
     "team",
     "mcp_client",
+    "mcp_schema",
     "mcp_commands",
     "mcp_demo",
 )

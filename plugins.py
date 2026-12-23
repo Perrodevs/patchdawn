@@ -10,11 +10,21 @@ from pathlib import Path
 from context_window import Budget
 from procedures import NAME
 from providers import LOCAL, ask
-from workspace import SECRET, clean, read, redact, validate
+from workspace import SECRET, clean, parent_fd, read, redact, safe_name, validate
 
 API = 1
 LIMIT = 16384
-ACTIONS = ("demo", "install", "show", "enable", "disable", "run", "remove", "list")
+ACTIONS = (
+    "check",
+    "demo",
+    "install",
+    "show",
+    "enable",
+    "disable",
+    "run",
+    "remove",
+    "list",
+)
 PERMISSIONS = {
     "find": {"read"},
     "replace": {"read", "propose"},
@@ -58,6 +68,8 @@ def valid_text(value, limit):
 
 
 def parse(raw):
+    if not isinstance(raw, str) or not raw:
+        raise ValueError("Invalid manifest encoding.")
     if len(raw.encode("utf-8")) > LIMIT:
         raise ValueError("Manifest exceeds 16 KiB.")
     try:
@@ -179,19 +191,51 @@ def stored_row(store, name):
     return row
 
 
+def contract(row):
+    doc = parse(row["manifest"])
+    if doc["name"] != row["name"]:
+        raise ValueError("Stored plugin name mismatch.")
+    return doc
+
+
 def lookup(store, name):
     row = stored_row(store, name)
-    doc = parse(row["manifest"])
-    if doc["name"] != name:
-        raise ValueError("Stored plugin name mismatch.")
-    return row, doc
+    return row, contract(row)
+
+
+def check_plugins(store, name):
+    """Inspect installed snapshots only. Never read a project file or contact a server."""
+    rows = [stored_row(store, name)] if name else entries(store)
+    print(f"  Host API {API} · project snapshots · no execution or permission grants")
+    if not rows:
+        print("  No plugins installed.")
+    for row in rows:
+        try:
+            doc = contract(row)
+        except ValueError as exc:
+            print(f"  {clean(row['name'])} · incompatible · {exc}")
+            continue
+        state = "enabled" if row["enabled"] else "disabled"
+        print(
+            f"  {doc['name']} {doc['version']} · compatible · API {doc['api']} · {state}"
+        )
+        for key, op in doc["commands"].items():
+            kind = op["type"]
+            print(f"    {key} · {kind} · {', '.join(sorted(PERMISSIONS[kind]))}")
 
 
 def complete(store, prefix):
     if prefix in ("/plugin", "/plugins"):
         return ACTIONS
     parts = prefix.split()
-    if len(parts) == 2 and parts[1] in ("enable", "disable", "show", "remove", "run"):
+    if len(parts) == 2 and parts[1] in (
+        "enable",
+        "disable",
+        "show",
+        "remove",
+        "run",
+        "check",
+    ):
         return [r["name"] for r in entries(store) if NAME.fullmatch(r["name"])]
     if len(parts) == 3 and parts[1] == "run":
         try:
@@ -213,6 +257,8 @@ def install(store, source, doc, confirm):
     describe(doc, source)
     if not confirm("Install a disabled copy for this project only?"):
         return
+    if source != "bundled demo" and manifest(Path(source)) != doc:
+        raise ValueError("Plugin manifest changed. Inspect it before installing again.")
     with store.db:
         result = store.db.execute(
             "INSERT OR IGNORE INTO plugins(project,name,manifest,source) VALUES(?,?,?,?)",
@@ -230,6 +276,20 @@ def install(store, source, doc, confirm):
     print("  ✓ Installed · enable with /plugin enable", doc["name"])
 
 
+def file_identity(root, path):
+    """Bind consent to one regular file using metadata only, without reading its content."""
+    if not safe_name(path):
+        raise ValueError("Unauthorized plugin path.")
+    try:
+        with parent_fd(root, path, False) as parent:
+            info = os.stat(Path(path).name, dir_fd=parent, follow_symlinks=False)
+    except OSError as exc:
+        raise ValueError("Plugin file unavailable. Check /files.") from exc
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Choose a regular project file without links.")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
 def run(session, row, doc, command, path, confirm):
     if not row["enabled"]:
         raise ValueError("Plugin disabled. Use /plugin enable " + doc["name"])
@@ -239,9 +299,28 @@ def run(session, row, doc, command, path, confirm):
     kind = op["type"]
     if kind == "replace" and (session.mode == "plan" or session.pending()):
         raise ValueError("Choose an editing mode and resolve pending proposals first.")
-    if kind == "review" and session.model.provider not in LOCAL:
+    store, root, model = session.store, session.root, session.model
+    if kind == "review" and model.provider not in LOCAL:
         raise ValueError("Review requires a local model. Use /setup.")
-    print(f"  {doc['name']} {doc['version']} · {command} · {clean(row['source'])}")
+    original = file_identity(root, path)
+
+    def recheck():
+        if (
+            session.root != root
+            or session.store is not store
+            or lookup(store, doc["name"])[0] != row
+        ):
+            raise ValueError("Plugin or project changed. Check /plugins.")
+        if kind == "review" and session.model != model:
+            raise ValueError("Local review destination changed. Check /model.")
+        if kind == "replace" and (session.mode == "plan" or session.pending()):
+            raise ValueError("Editing permissions or pending proposals changed.")
+        if file_identity(root, path) != original:
+            raise ValueError("Plugin file changed. Review it before retrying.")
+
+    print(
+        f"  {doc['name']} {doc['version']} · API {doc['api']} · {command} · {clean(row['source'])}"
+    )
     print("  File on disk ·", json.dumps(path, ensure_ascii=False))
     print("  Permissions ·", ", ".join(sorted(PERMISSIONS[kind])))
     print("  Operation ·", json.dumps(op, ensure_ascii=False))
@@ -255,11 +334,10 @@ def run(session, row, doc, command, path, confirm):
     if not confirm(question):
         print("  Operation cancelled.")
         return
-    store = session.store
     with store.exclusive():
-        if lookup(store, doc["name"])[0] != row:
-            raise ValueError("Plugin changed. Check /plugins.")
-        text = read(session.root, path)
+        recheck()
+        text = read(root, path)
+        recheck()
     if SECRET.search(text):
         raise ValueError("This file may contain secrets.")
     if kind == "find":
@@ -290,11 +368,15 @@ def run(session, row, doc, command, path, confirm):
                 ),
             },
         ]
-        limits = Budget.for_model(session.model)
+        limits = Budget.for_model(model)
         if limits.cost(messages) > limits.capacity:
             raise ValueError("File exceeds model context. Nothing sent.")
-        print("  ◇ Querying", clean(session.model), "…", flush=True)
-        answer = ask(session.model, messages, review_only=True)
+        with store.exclusive():
+            recheck()
+            if read(root, path) != text:
+                raise ValueError("Plugin file changed. Nothing sent.")
+        print("  ◇ Querying", clean(model), "…", flush=True)
+        answer = ask(model, messages, review_only=True)
         print("  Local review ·", redact(clean(answer["reply"])))
     else:
         validate(session.root, path, text)
@@ -313,11 +395,14 @@ def plugin_command(session, arg, confirm):
     store = session.store
     action, _, rest = arg.strip().partition(" ")
     rest = rest.strip()
+    if action == "check":
+        check_plugins(store, rest)
+        return
     if action in ("", "list"):
         print("  Local plugins ·", clean(session.root.name), "· API", API)
         for row in entries(store):
             try:
-                doc = parse(row["manifest"])
+                doc = contract(row)
             except ValueError:
                 print(
                     " ",
@@ -336,7 +421,9 @@ def plugin_command(session, arg, confirm):
             )
         print("  /plugin demo · /plugin install [JSON path] · /plugin show name")
         print("  /plugin enable name · /plugin disable name · /plugin remove name")
-        print("  /plugin run name command file")
+        print(
+            "  /plugin run name command file · /plugin check [name] for compatibility and permissions"
+        )
         return
     if action in ("install", "demo"):
         if action == "demo":

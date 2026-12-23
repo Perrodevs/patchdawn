@@ -11,18 +11,26 @@ import tempfile
 import time
 from pathlib import Path
 
+from mcp_schema import check_schema, validate
 from terminal_ui import VERSION
 from workspace import clean, redact
 
 PROTOCOL = "2025-11-25"
+SUPPORTED = (PROTOCOL, "2025-06-18", "2025-03-26")
 MAX_FRAME = 256 * 1024
 TIMEOUT = 8
 NAME = re.compile(r"[a-zA-Z0-9_.-]{1,128}")
 
 
 def parse_json(raw):
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("Duplicate JSON key.")
+        return obj
+
     try:
-        obj = json.loads(raw)
+        obj = json.loads(raw, object_pairs_hook=unique)
         # Reject non-finite numbers and unpaired surrogates before display.
         json.dumps(obj, ensure_ascii=False, allow_nan=False).encode()
     except (ValueError, RecursionError) as exc:
@@ -92,13 +100,15 @@ class Client:
     def __init__(self):
         self.proc = self.directory = None
         self.tools = {}
-        self.source = ""
+        self.source = self.protocol = ""
+        self.buffer = bytearray()
         self.last = None
 
     def close(self):
         self.tools.clear()
         self.last = None
-        self.source = ""
+        self.source = self.protocol = ""
+        self.buffer.clear()
         if self.proc is not None:
             proc, self.proc = self.proc, None
             proc.stdin.close()
@@ -136,12 +146,12 @@ class Client:
             )
             caps = info.get("capabilities")
             if (
-                info.get("protocolVersion")
-                not in (PROTOCOL, "2025-06-18", "2025-03-26")
+                info.get("protocolVersion") not in SUPPORTED
                 or not isinstance(caps, dict)
                 or not isinstance(caps.get("tools"), dict)
             ):
                 raise ValueError("Unsupported MCP version or missing tools.")
+            self.protocol = info["protocolVersion"]
             self.send(
                 {"method": "notifications/initialized"}, time.monotonic() + TIMEOUT
             )
@@ -226,24 +236,34 @@ class Client:
         if not readable(self.tools[name]):
             raise ValueError("Blocked · MCP only supports declared read-only tools.")
 
-    def call(self, name, args):
+        check_schema(self.tools[name].get("inputSchema"))
+
+    def check_arguments(self, name, args):
         self.allowed(name)
+        validate(self.tools[name]["inputSchema"], args)
+
+    def call(self, name, args):
         self.last = None
+        self.check_arguments(name, args)
         try:
             data = self.rpc("tools/call", {"name": name, "arguments": args})
         except BaseException:
             self.close()
             raise
         blocks = data.get("content")
-        if not isinstance(blocks, list):
-            raise TypeError("Invalid MCP result.")
-        text = "\n".join(
-            b["text"]
-            for b in blocks
-            if isinstance(b, dict)
-            and b.get("type") == "text"
-            and isinstance(b.get("text"), str)
-        )
+        if (
+            not isinstance(blocks, list)
+            or type(data.get("isError", False)) is not bool
+            or any(
+                not isinstance(b, dict)
+                or b.get("type") != "text"
+                or not isinstance(b.get("text"), str)
+                for b in blocks
+            )
+        ):
+            self.close()
+            raise ValueError("Invalid or unsupported MCP result. Disconnected.")
+        text = "\n".join(b["text"] for b in blocks)
         text = redact(clean(text))
         if data.get("isError"):
             raise ValueError("MCP tool failed · " + text[:250])

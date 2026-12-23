@@ -208,7 +208,9 @@ Use `/agents run file` for two read-only roles on disk, `/agents pending file` f
 ## Skills and extensions
 
 - Try `/skill review store.py`, `/skill tests`, `/skill explain` or `/skill fix description`. Use `/skill add name`, `/skill show name` and `/skill remove name` for personal instructions. They are shared across your local projects. Older personal skills that share an English built-in name appear under `personal:name`.
+- Use `/plugin check [name]` to inspect installed API 1 snapshots, enablement and permissions without executing anything. Manifest changes during approval or a file or model switch invalidate the operation.
 - Run `/plugin demo`, inspect `/plugin show quality`, then authorize `/plugin enable quality`. Use `/plugin run quality search file` to find TODO, FIXME or HACK. The translate command proposes replacing TODO: with TO DO: and review requests a local review. Use `/plugin disable quality` or `/plugin remove quality`. Choose [notes.json](examples/plugins/notes.json) with `/plugin install` for a checklist example.
+- `/mcp list` reports the negotiated protocol and tool permissions. The client accepts 2025-11-25, 2025-06-18 and 2025-03-26. Calls require explicit read-only annotations, a compatible object input schema and approval. Supported inputs include typed properties, required keys, scalar enums, nested objects and homogeneous arrays. Unsupported constraints block the tool. Results must be text. Malformed replies or catalog changes disconnect the server.
 - MCP is experimental. Use `/mcp demo`, `/mcp show symbols` and `/mcp file symbols store.py` to inspect a file. The save tool is intentionally blocked. Use `/mcp call name {}` for JSON arguments and `/mcp ask question` for a separate local query about the result. Use `/mcp disconnect` to forget it. Only use `/mcp connect` with a trusted standalone Python server.
 
 ## Troubleshooting and maintenance

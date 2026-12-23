@@ -359,3 +359,107 @@ class Plugins(unittest.TestCase):
             self.confirm(REPLACE)
         scan.assert_not_called()
         self.assertEqual(list(self.session.pending()), [self.p.name])
+
+    def test_contract_report_no_reads_or_requests(self):
+        self.confirm("/plugin demo")
+        self.assertIn("check", complete(self.store, "/plugin"))
+        self.assertIn("quality", complete(self.store, "/plugin check"))
+        with (
+            patch("plugins.ask") as ask,
+            patch("plugins.read") as read,
+            patch("builtins.input") as consent,
+        ):
+            self.cmd("/plugin check quality")
+            report = self.out.getvalue()
+            self.assertIn("compatible · API 1 · disabled", report)
+            self.assertIn("translate · replace · propose, read", report)
+            self.assertIn("review · review · local-model, read", report)
+            with self.store.db:
+                self.store.db.execute(
+                    "UPDATE plugins SET manifest=?", (json.dumps({**DEMO, "api": 2}),)
+                )
+            self.cmd("/plugins check")
+            self.assertIn("quality · incompatible", self.out.getvalue())
+            self.assertIn("Supported API 1", self.out.getvalue())
+            ask.assert_not_called()
+            read.assert_not_called()
+            consent.assert_not_called()
+
+    def test_changed_installation_source_during_consent(self):
+        source = self.base / "quality.json"
+        source.write_text(json.dumps(DEMO))
+
+        def change(_):
+            source.write_text(json.dumps({**DEMO, "version": "1.1.0"}))
+            return "y"
+
+        with (
+            patch("builtins.input", side_effect=change),
+            self.assertRaisesRegex(ValueError, "changed"),
+        ):
+            self.cmd("/plugin install " + str(source))
+        self.assertFalse(entries(self.store))
+
+    def test_revalidate_same_version_manifest_during_consent(self):
+        self.demo()
+        changed = json.loads(json.dumps(DEMO))
+        changed["commands"]["review"]["prompt"] = "new focus"
+
+        def change(_):
+            with self.store.db:
+                self.store.db.execute(
+                    "UPDATE plugins SET manifest=?", (json.dumps(changed),)
+                )
+            return "y"
+
+        with (
+            patch("builtins.input", side_effect=change),
+            patch("plugins.ask") as ask,
+            patch("plugins.read") as read,
+            self.assertRaisesRegex(ValueError, "changed"),
+        ):
+            self.cmd(REVIEW)
+        ask.assert_not_called()
+        read.assert_not_called()
+
+    def test_changed_file_or_model_during_consent(self):
+        self.demo()
+
+        def replace(_):
+            new = self.base / "replacement.py"
+            new.write_bytes(self.original)
+            new.replace(self.p)
+            return "y"
+
+        def switch(_):
+            self.session.model = Model("Ollama", "other")
+            return "y"
+
+        for fn in (replace, switch):
+            with (
+                self.subTest(fn=fn),
+                patch("builtins.input", side_effect=fn),
+                patch("plugins.ask") as ask,
+                patch("plugins.read") as read,
+                self.assertRaisesRegex(ValueError, "changed"),
+            ):
+                self.cmd(REVIEW)
+            ask.assert_not_called()
+            read.assert_not_called()
+
+    def test_recheck_exclusions_after_context_lookup(self):
+        from context_window import Budget
+
+        self.demo()
+
+        def change(_):
+            (self.root / ".continuumignore").write_text(self.p.name + "\n")
+            return Budget()
+
+        with (
+            patch("plugins.Budget.for_model", side_effect=change),
+            patch("plugins.ask") as ask,
+            self.assertRaisesRegex(ValueError, "Unauthorized"),
+        ):
+            self.confirm(REVIEW)
+        ask.assert_not_called()
