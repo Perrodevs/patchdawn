@@ -176,15 +176,30 @@ class MilkyWay:
 
     def advance(self, dt, still):
         self.still = still
-        self.camera.step(0 if still else max(0, min(0.25, dt)), self.opt, self.w)
+        state = self.react.state if self.opt["reactive"] and not still else "IDLE"
+        dt = 0 if still else max(0, min(0.25, dt))
+        self.camera.respond(state, dt, self.react.since)
+        self.camera.step(dt, self.opt, self.w)
 
     def sample(self, buf, clock, power, activity, *, progress=0, options=None, jets=0):
         gain = power * (1 + (self.opt["chat_intensity"] - 1) * progress)
+        cam = self.camera
+        glow = cam.glow if not self.still and self.opt["reactive"] else 0
+        # Quantize the diffuse field, leaving the moving foreground independent.
+        gain = round(gain * (1 + glow * 0.009) * 24) / 24
         self._paint(
-            buf, self.camera.offsets(self.opt, self.w), self.camera.time, 0, 0, gain
+            buf,
+            cam.offsets(self.opt, self.w),
+            cam.time,
+            cam.tint if glow else 0,
+            round(glow),
+            gain,
         )
         if self.opt["mw_meteors"] and not self.still:
-            self._meteor(buf, (self.camera.time + 17) % 51, gain)
+            age = (cam.time + 17) % 51
+            if self.opt["reactive"] and cam.since_success < 1.4:
+                age = cam.since_success
+            self._meteor(buf, age, gain)
 
 
 class Camera:
@@ -194,6 +209,39 @@ class Camera:
         self.time = 0.0
         self.turns = [0.0, 0.0, 0.0]
         self.rate = 1.0
+        self.glow = 0.0
+        self.tint = 0
+        self.success_event = None
+        self.since_success = 2.0
+
+    def respond(self, state, dt, since):
+        tint, strength, rate = {
+            "THINKING": (0xFFAA34, 11, 1.45),
+            "EXECUTING": (0x487FFF, 13, 1.9),
+            "WAITING FOR APPROVAL": (0xFFB644, 9, 0.85),
+            "SUCCESS": (0xFFF1D5, 6, 1.1),
+            "ERROR": (0xF35459, 11, 0.9),
+            "CANCELLED": (0, 0, 0.25),
+        }.get(state, (0, 0, 1.0))
+        self.since_success += dt
+        if state == "SUCCESS" and since != self.success_event:
+            self.since_success = 0
+            self.success_event = since
+        blend = 1 - math.exp(-dt * 5)
+        self.rate += (rate - self.rate) * blend
+        if strength and tint != self.tint:
+            self.tint = (
+                tint
+                if self.glow < 0.5
+                else mix(self.tint, tint, max(1, round(16 * blend)))
+            )
+            if all(
+                abs((self.tint >> bit & 255) - (tint >> bit & 255)) < 6
+                for bit in (0, 8, 16)
+            ):
+                self.tint = tint
+        target = strength * (0.91 + 0.09 * math.sin(2 * self.time))
+        self.glow += (target - self.glow) * blend
 
     def step(self, dt, o, width):
         self.time += dt * self.rate
