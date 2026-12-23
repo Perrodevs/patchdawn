@@ -4,6 +4,28 @@ from singularity import backdrop, ink, rgb
 from terminal_ui import LOGO, SMALL_LOGO, VERSION, fit
 
 
+CARDS = {
+    "TON 618": (
+        "TON 618",
+        (
+            "Quasar / supermassive BH",
+            "Mass ~66B solar (est.)",
+            "Redshift z ~2.2",
+            "H-beta ~10,500 km/s",
+        ),
+    ),
+    "Winter Wonderland": (
+        "WINTER WONDERLAND",
+        (
+            "Christmas Edition",
+            "Cabin, lake and pine forest",
+            "Living sky and weather",
+            "/theme to change worlds",
+        ),
+    ),
+}
+
+
 def at(y, x=1):
     return f"\033[{y};{x}H"
 
@@ -27,7 +49,7 @@ def header_height(width, height):
     return layout(width, height)[2]
 
 
-def header(width, height, model, percent, mode, ascii_only):
+def header(width, height, model, percent, mode, ascii_only, theme="TON 618"):
     """Reserve a header band and center the wordmark in the terminal itself."""
     bg = backdrop(mode)
     wide, logo, rows = layout(width, height)
@@ -83,16 +105,12 @@ def header(width, height, model, percent, mode, ascii_only):
         box = min(gap - 1, 35)
         left = width - box - 1
         tl, tr, bl, br, v, hr = "++++|-" if ascii_only else "╭╮╰╯│─"
-        label(2, left, tl + hr + "[ TON 618 ]" + hr * (box - 14) + tr, "de75ff", box)
-        for y, line in enumerate(
-            [
-                "Quasar / supermassive BH",
-                "Mass ~66B solar (est.)",
-                "Redshift z ~2.2",
-                "H-beta ~10,500 km/s",
-            ],
-            3,
-        ):
+        title, facts = CARDS.get(theme, CARDS["TON 618"])
+        title = f"[ {title} ]"
+        label(
+            2, left, tl + hr + title + hr * (box - 3 - len(title)) + tr, "de75ff", box
+        )
+        for y, line in enumerate(facts, 3):
             label(y, left, v, "744599", 1)
             label(y, left + 2, line, "c1b6d8", box - 4)
             label(y, left + box - 1, v, "744599", 1)
@@ -100,7 +118,7 @@ def header(width, height, model, percent, mode, ascii_only):
     else:
         info = f"Continuum {VERSION}  IDLE  {model.provider}  {model}"
         if width > 62:
-            info += "  |  TON 618"
+            info += f"  |  {theme}"
         label(rows, 2, info, "c5b5ec", width - 2)
     return "".join(parts) + "\033[0m", rows
 
