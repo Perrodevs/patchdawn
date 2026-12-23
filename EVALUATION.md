@@ -15,6 +15,26 @@ For each size the program builds and scans a temporary project. The large case a
 
 Setup and scan of the large fixture took 0.124 s. Both servers returned usage. The smaller model reached the configured output ceiling twice and supplied no acceptable edit. The rejection leaves the project intact. The extra files measure project scanning and test-copy costs. This run does not test autonomous file discovery, whole-repository reasoning or long sessions. A single run per case on one Mac cannot establish relative model quality or throughput.
 
+## December 23, 2026 · edits, speed and installed packages in 6.0
+
+The 30 tasks of `/eval` ran on one M5 Pro with 24 GB, an 8,192 token context and three attempts per task. The old column uses the 5.0 edit handling. Each cell adds three runs.
+
+| Model | Old edits | 6.0 edits | Line numbers instead of text |
+|---|---:|---:|---:|
+| qwen2.5-coder-7b-instruct | 59 of 90 | 77 of 90 | 21 of 30, one run |
+| qwen/qwen3.5-9b | 82 of 90 | 82 of 90 | Not measured |
+
+The gain is clear for the weaker model and absent for the stronger one, so the goal of improving two models was not met. Some fixes came from reading failures in these same tasks, so other code may gain less. Edits by line number did worse with the first model and were discarded. One later run of each model with the PatchDawn name gave 26 and 27 of 30.
+
+| Three questions about different files after a long chat, qwen/qwen3.5-9b | 5.0 | 6.0 |
+|---|---:|---:|
+| First message | 2.5 s | 2.5 s |
+| Second and third | 2.4 s | 1.2 s |
+
+When every message is about the same file, both versions answer in about 0.9 s.
+
+`/test setup` and `/test` ran the complete suites of two private projects offline in a copy. DevPulse passed 53 Vitest tests in 1.3 s and FerruBlox passed 49 Cargo tests in 9.5 s. Size, mode and date of every project file stayed the same. Small projects with jest, pytest and serde passed, failed with a deliberate bug and blocked a package that tried to read files, open connections and start programs. No Mac other than this one was used.
+
 ## December 23, 2026 · real projects and interruption trials
 
 Continuum ran on disposable copies with LM Studio and qwen/qwen3.5-9b on one Apple Silicon Mac. A script answered the approval questions. Storage, model requests, restricted tests, writes and rollback were real.
@@ -27,6 +47,6 @@ Continuum ran on disposable copies with LM Studio and qwen/qwen3.5-9b on one App
 
 The call count leaves out one call from the interrupted run. Declining the final review left every copy unchanged. Existing tests passed, but they do not cover the new functions, so a passing step is no proof that a new function is right. `/goal next` applied its step in this run. In an earlier run the model returned no changes for the Rust and example projects, and the step stayed unfinished.
 
-DevPulse, FerruBlox, RetroMusic and Continuum Code cannot run their complete test suites in the restricted copy. They need external packages, C++ or access to the system. Test those projects with their own tools.
+DevPulse, FerruBlox, RetroMusic and Continuum Code cannot run their complete test suites in the restricted copy. They need external packages, C++ or access to the system. Since 6.0, `/test setup` covers DevPulse and FerruBlox.
 
 The interruption trial kills a real session at random moments with SIGKILL while a scripted model edits two files. It found a hidden partial copy left in the project after 31 and 82 kills. After the fix, five runs covered 1,018 kills and 15,532 recorded changes with no lost, repeated or partial write. These runs simulate process death, not a power failure.
