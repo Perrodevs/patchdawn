@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**3.7.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**3.8.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -232,3 +232,5 @@ External providers require explicit selection, a credential and confirmation bef
 Close existing sessions and back up your projects and `~/.local/share/continuum-code/` before updating. Run `python3 -I install.py` from the new folder. Verify it with `python3 -I install.py --check` using the same Python interpreter. To remove the command, run `python3 -I install.py --remove`. Both operations preserve sessions and backups.
 
 [Changes](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+
+See [inference nodes](docs/nodes.md) for /nodes and remote inference.

@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.8.0 · Connect approved inference nodes with bounded SSE and structured responses
+
+- Register OpenAI-compatible nodes, list models, check status and benchmark from /nodes. Separate discovery from per-prompt consent. Validate responses, reject truncated streams and restrict tool calls to structured proposals.
+
 ## 3.7.0 · Coordinate isolated workspaces and accelerate cold indexing with optional Rust
 
 - Use /workspace for scoped chats, independent indexes and permissions, opt-in sharing, dependency plans, Git inspection, recovery and rollback. The optional Rust tokenizer falls back to Python.

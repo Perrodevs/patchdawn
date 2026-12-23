@@ -16,6 +16,7 @@ CONTENTS = (
     "install.py",
     "native_index.rs",
     "docs/workspaces.md",
+    "docs/nodes.md",
     "README.md",
     "ROADMAP.md",
     "UPGRADING.md",

@@ -14,6 +14,7 @@ import project_memory
 import task_resources
 import usage
 from context_window import Budget, active, condense, projected, summarize
+from node_registry import Node
 from workspace import clean, redact
 
 DEFAULT = "qwen/qwen3.5-9b"
@@ -37,6 +38,11 @@ CLOUD = {
 class Model:
     provider: str = "LM Studio"
     name: str = DEFAULT
+    node: Node | None = None
+
+    def __post_init__(self):
+        if self.node and self.provider != "node:" + self.node.name:
+            raise ValueError("Node identity mismatch.")
 
     def __str__(self):
         return self.name
@@ -274,7 +280,7 @@ def ask(
         if model.provider not in LOCAL:
             if approved_destination is None:
                 raise ValueError("Reviews require a local model.")
-            if approved_destination != endpoint(model.provider)[0]:
+            if approved_destination != (model.node or endpoint(model.provider)[0]):
                 raise ValueError("Authorized destination changed.")
         schema = obj(reply=STRING)
         if review_lines:
@@ -334,7 +340,17 @@ def ask(
         reserve = min(reserve, output_limit)
     reserve = task_resources.reserve(1, reserve)
     try:
-        if provider == "Ollama":
+        if model.node:
+            if approved_destination != model.node:
+                raise ValueError("Missing or changed node authorization.")
+            import node_transport
+
+            with console_view.working():
+                result = node_transport.chat(
+                    model.node, model.name, messages, schema, reserve
+                )
+            content = result["choices"][0]["message"]["content"]
+        elif provider == "Ollama":
             result = request(
                 provider,
                 "/api/chat",
@@ -538,11 +554,19 @@ def messages_for(task, history, context, error, budget=None, *, files=None):
 
 
 def approve_cloud(model, messages):
-    dest, key = endpoint(model.provider)
-    if not os.getenv(key):
+    if model.node:
+        import nodes
+
+        nodes.describe(model.node)
+        key = model.node.key
+        address = model.node.url
+    else:
+        dest, key = endpoint(model.provider)
+        address = dest.netloc
+    if key and not os.getenv(key):
         raise ValueError(f"Missing {key}. Nothing sent.")
     print(
-        f"  External destination · {model.provider} · {dest.netloc} · {clean(model.name)}"
+        f"  External destination · {model.provider} · {address} · {clean(model.name)}"
     )
     for item in messages:
         print("  ›", item["role"], clean(item["content"]))
@@ -629,7 +653,7 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
             item["content"] = text
         if limits.cost(messages) > limits.capacity:
             raise ValueError("Not enough context. Shorten the message or use /compact.")
-        destination = None if local else endpoint(model.provider)[0]
+        destination = None if local else (model.node or endpoint(model.provider)[0])
         if not local and not approve_cloud(model, messages):
             raise PermissionError("Request cancelled. Session preserved.")
         if not console_view.active():

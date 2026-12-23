@@ -16,6 +16,7 @@ from pathlib import Path
 import activity
 import console_view as view
 import multi_workspace
+import nodes
 import project_index
 import project_memory
 import settings
@@ -117,6 +118,7 @@ COMMANDS = {
     "/files": "List available files",
     "/read": "Include a file in chat · /read path [line]",
     "/git": "Show Git changes",
+    "/nodes": "Register, inspect or connect inference servers · /nodes help",
     "/model": "Choose a model from the current provider",
     "/provider": "Switch providers",
     "/plan": "Enable read-only mode",
@@ -348,6 +350,7 @@ class Session:
         self.index = project_index.Index()
         self.preferences = Preferences(self.store)
         self.routes = {}
+        self.connected = {}
         self.last_meter = None
         self.recent = deque(maxlen=8)
         self.undo = list(self.store.active())
@@ -925,6 +928,7 @@ class Session:
         return self._run(task, read_only=read_only, repair=repair)
 
     def _run(self, task, *, read_only=False, repair=None):
+        nodes.check_selection(self)
         resumed = bool(repair and self.pending())
         if self.pending() and not read_only and not repair:
             raise ValueError(
@@ -1487,6 +1491,8 @@ class Session:
             plugin_command(self, arg, yes)
         elif cmd in ("/skills", "/skill"):
             skill_command(self, arg, yes)
+        elif cmd == "/nodes":
+            nodes.command(self, arg, yes)
         elif cmd == "/doctor":
             import native_index
 
@@ -1516,13 +1522,15 @@ class Session:
         elif cmd in ("/model", "/provider"):
             provider = self.model.provider
             if cmd == "/provider":
-                names = list(LOCAL) + list(CLOUD)
+                names = list(LOCAL) + list(CLOUD) + nodes.providers_list(self.store.db)
                 for i, name in enumerate(names, 1):
                     print(f"  {i}  {name} ·", "local" if name in LOCAL else "external")
                 choice = view.ask("Provider [Enter to cancel] › ").strip()
                 if not choice.isdigit() or not 1 <= int(choice) <= len(names):
                     return
                 provider = names[int(choice) - 1]
+            if provider.startswith("node:"):
+                return nodes.command(self, "connect " + provider[5:], yes)
             selected = pick_model(provider)
             if selected:
                 self.prompt_tokens = None
@@ -1709,6 +1717,8 @@ def launch():
             choices = ("on", "off")
         elif prefix == "/theme":
             choices = settings.VALUES["theme"]
+        elif prefix == "/nodes":
+            choices = nodes.ACTIONS
         elif prefix == "/workspace":
             choices = multi_workspace.ACTIONS
         elif prefix == "/settings":
@@ -1769,6 +1779,7 @@ def launch():
         return chat(s, complete)
     finally:
         s.mcp.close()
+        nodes.close()
         if view.active():
             view.restore()
         try:

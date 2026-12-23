@@ -119,6 +119,8 @@ class Budget:
 
     @classmethod
     def for_model(cls, model):
+        if node := getattr(model, "node", None):
+            return cls(node.context)
         return cls(
             *loaded_limit(model, int(time.monotonic() // 60)),
             model.provider == "LM Studio" and model.name == "qwen/qwen3.5-9b",
