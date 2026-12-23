@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## Unreleased · Add the WR 124 Stellar Genesis world
+
+- Add WR 124 — Stellar Genesis, a procedural Wolf-Rayet star inside a volumetric nebula drawn with Braille points and terminal colors. Gas, dust, wind and waves of light follow model, tool, approval, success and error events.
+- Choose it from CONTINUUM WORLDS or with `/theme WR 124`. Add 26 rows under Appearance / Stellar Genesis for quality, camera, gas, wind, stars, light and characters. TON 618 stays the default.
+- Save preferences in format 6 only when this theme or one of its options is set. Formats 1 to 5 still load. Versions that predate format 6 leave the file untouched and use defaults.
+
 ## Unreleased · Add Winter Wonderland and a world selector
 
 - Add Winter Wonderland, a procedural terminal landscape with a log cabin, pine forest, lake and mountains. Light follows the local clock, an accelerated cycle or a fixed hour. Weather, snow, smoke, clouds, lamps and reflections are simulated locally.

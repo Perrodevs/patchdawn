@@ -20,7 +20,7 @@ continuum
 The installer uses the selected Python interpreter and works offline. To make the command available in future zsh windows, add the export line once to your `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter.
 
 1. Press **F** to choose a project in Finder. **2** opens the current folder when eligible. **Enter** opens your last project or the picker.
-2. Press **Enter** for Isolated mode. TON 618 appears after setup. The first message moves the disk to the right and dims it behind the conversation. Select `/theme Winter Wonderland` for a snowy valley that follows the time of day, or `/theme Original` for the lavender infinity. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
+2. Press **Enter** for Isolated mode. TON 618 appears after setup. The first message moves the disk to the right and dims it behind the conversation. Select `/theme WR 124` for a star inside a living nebula, `/theme Winter Wonderland` for a snowy valley that follows the time of day, or `/theme Original` for the lavender infinity. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
 3. Start LM Studio at `127.0.0.1:1234` with a JSON-capable chat model such as `qwen/qwen3.5-9b`, or Ollama at `127.0.0.1:11434`. Run `/setup` to remember a local server and model, then `/doctor` to check them. You can explore commands and run the example tests without a model.
 4. Type `/` to filter commands. Use the arrow keys, Tab to complete, Enter to run or Esc to close the menu. During inference Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
 
@@ -32,7 +32,7 @@ Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift
 
 | Command | Effect |
 |---|---|
-| `/theme` | Open CONTINUUM WORLDS with a live preview. Set `/theme TON 618`, `/theme Winter Wonderland` or `/theme Original` directly. |
+| `/theme` | Open CONTINUUM WORLDS with a live preview. Set `/theme TON 618`, `/theme WR 124`, `/theme Winter Wonderland` or `/theme Original` directly. |
 | `/ambient off` | Hide the scene. Use `/ambient on` to restore it. |
 | `/effects off` | Disable reactive lighting. Keep the status text and tool indicators. |
 | `/settings Appearance` | Tune the sky, disk size, brightness, jets and transitions. Focus Mode hides the scene during chat and gives the text more room. |

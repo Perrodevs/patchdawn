@@ -83,6 +83,39 @@ Measured on this Apple Silicon Mac in truecolor with synthetic 20 FPS clocks, ex
 
 Known limits: the cabin needs about 34 columns and a region tall enough for its walls, so very small windows show only the valley. 256 colors lose part of the night blue. With 16 colors, monochrome or ASCII the scene falls back to character density and silhouettes are coarser. Fonts that leave gaps around block characters show faint seams.
 
+### WR 124 — Stellar Genesis
+
+`wr124.StellarGenesis` is an artistic scene inspired by the star WR 124 and its nebula M1-67. `stellar_field.textures` builds three tileable 256x256 noise fields per seed: billowing cloud, ridged filaments and fine grain. Each cell is integrated front to back through one to four curved sheets of gas. Domain warping bends them, dust absorbs light and polar ridges form the filaments. The result is stored as an ink tone, a paper tone, a glyph and an arrival time. Small Oklab tables turn tones into color, so a change of state recolors the frame without computing the gas again.
+
+The refresh visits cells in a shuffled order inside a time budget, so the nebula evolves without a visible edge or flicker. When the camera moves by a whole cell, `_follow` carries the developed gas along with the star and the refresh restores the detail. Moving state lives on `react.stellar` and survives a resize or a changed option.
+
+| State | Response |
+|---|---|
+| IDLE | Magenta, violet and gold with slow flow. |
+| THINKING | Gold and white, brighter core, soft waves. |
+| EXECUTING | Electric blue, more wind, up to three waves at once. Bursts of tool calls are grouped. |
+| WAITING FOR APPROVAL | Amber with slow waves. |
+| STREAMING | The writer holds the display, so the scene pauses. It returns dimmer and calmer after a reply. |
+| SUCCESS / ERROR | Short golden bloom or red disturbance. |
+| CANCELLED | Slows down gradually. |
+
+Waves add light to existing gas. Their arrival time depends on density, which bends the front around filaments. Quality Preset sets the number of sheets, sampled detail and wind grains. Minimal uses plain ASCII. The three Manual rows apply only to the Manual camera. The card marks distance and mass as estimates because published values differ.
+
+| Case, 20 FPS, TrueColor | Median | p95 | First frame | Output |
+|---|---:|---:|---:|---:|
+| 165x44 Minimal | 1.02 ms | 1.06 ms | 18 ms | 41 KB/s |
+| 165x44 Balanced | 1.40 ms | 1.47 ms | 28 ms | 78 KB/s |
+| 165x44 Cinematic | 1.78 ms | 1.98 ms | 34 ms | 117 KB/s |
+| 165x44 Ultra | 2.32 ms | 2.44 ms | 45 ms | 166 KB/s |
+| 165x44 Cinematic, THINKING | 2.11 ms | 4.88 ms | 34 ms | 333 KB/s |
+| 165x44 Cinematic, EXECUTING | 2.57 ms | 5.35 ms | 35 ms | 507 KB/s |
+| 262x64 Cinematic | 3.94 ms | 4.34 ms | 80 ms | 216 KB/s |
+| 80x24 Cinematic | 0.47 ms | 0.52 ms | 10 ms | 24 KB/s |
+
+In a 165x49 pseudo-terminal conversation, six-second samples of the whole process gave 11.7% of one core and 110 KB/s, against 4.5% and 68 KB/s for TON 618. Resident memory was 155 MB against 148 MB. Six typed characters appeared after 5 to 7 ms on the welcome screen.
+
+Known limits: Braille points depend on the terminal font. If they look uneven, choose blocks, text or ascii in Character Mode. 256 colors turn the soft gas gray and 16 colors keep only ink. Waves are subtle in small windows.
+
 ## Real activity
 
 | State | Source and behavior |
