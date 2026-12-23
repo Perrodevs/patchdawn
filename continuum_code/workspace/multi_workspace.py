@@ -15,6 +15,7 @@ from continuum_code.memory.context_window import Budget
 from continuum_code.memory.storage import Store, home
 from continuum_code.models.providers import LOCAL, ask, propose, usable_model
 from continuum_code.security.exclusions import canonical
+from continuum_code.workspace import project_rules
 from continuum_code.workspace.project_index import Index
 from continuum_code.workspace.workspace import clean, read, redact, snapshot, validate
 
@@ -419,6 +420,9 @@ def _chat(session, action, question, yes):
             question if edit else "Analyze and reply without editing. " + question,
             decisions=decisions,
             index=_index(session, root),
+            rules=project_rules.Rules(
+                files, store, yes if session.interactive else None
+            ),
         )
         reply = redact(clean(answer["reply"]))
         history.extend(

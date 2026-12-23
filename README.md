@@ -83,6 +83,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Permissions | `/workspace`, `/permissions`, `/plan` |
 | Verify | `/languages`, `/test`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
+| Project rules | `/rules`, `/rules PATH`, `/rules review` |
 | Model measurements | `/eval run [MODEL]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |
 | Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal auto ID [MINUTES]`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
@@ -121,6 +122,12 @@ Use `/eval run` to test the selected local model, or `/eval run MODEL` for anoth
 
 `/eval` lists the latest result of each model. `/eval show` explains failures and compares the run with the previous one. Local models vary between runs, so Continuum warns when a difference can be chance. A high score on these tasks does not promise good results on a large project. `/setup` shows the results next to each model with a memory estimate based on its name.
 
+### Give each folder its own rules
+
+Write conventions in `AGENTS.md` at the project root or in any subfolder. A local request includes the files on the path from the root to each file it is about. When they disagree, the model is told that the closest one wins. Continuum shows a new file, or the diff of a changed one, and asks before using it. Declining keeps it out of requests until you accept it with `/rules review`.
+
+`/rules` lists the files, their size, the folder they govern and what they override. `/rules api/orders.py` shows what applies to one file. Rules use at most a quarter of the input space, and a cut is always reported. They are guidance that a model can miss. They never grant permissions or replace your review. Chat, goals and `/workspace` chats use them. The separate roles in `/team`, `/parallel`, `/agents`, `/fleet` and `/review` do not.
+
 ### Share a plan or changes for review
 
 Use `/export goal 1` or `/export diff conf.py` to preview a Markdown file and save it in the private Continuum data folder. `/export diff` includes every pending change. The file contains only what the preview shows. Continuum sends nothing. A conservative filter refuses text that looks like a credential, an excluded file or an absolute path, so some harmless content can be refused too. Read the file before you share it.
@@ -142,7 +149,7 @@ Exit with `/exit` or Ctrl+D at an empty prompt. Continuum restores the previous 
 
 Review `/files` before starting. The client selects supported UTF-8 text files up to 100,000 bytes each, 1,500 files and eight million characters per project. Open a subfolder for larger projects. Hidden paths, symlinks, common dependencies and suspected secrets are filtered. Tests and AGENTS.md are protected from edits. A proposal supports up to eight edits.
 
-Place a `.continuumignore` file in the project or a subfolder, for example
+Place a `.continuumignore` or `.agentignore` file in the project or a subfolder, for example
 
 ~~~text
 private-data/
@@ -150,7 +157,7 @@ private-data/
 reports/**/customers.txt
 ~~~
 
-Common `.gitignore` patterns also apply. Matching is conservative and case-insensitive. Negation does not re-include excluded paths. Changing exclusions leaves past chats intact. If access changes, review `/memory project` and consider `/memory off` before starting a fresh chat.
+Both files use the same syntax and combine with common `.gitignore` patterns. None can re-include what another excludes. Matching is conservative and case-insensitive. Negation does not re-include excluded paths. Changing exclusions leaves past chats intact. If access changes, review `/memory project` and consider `/memory off` before starting a fresh chat.
 
 The context meter estimates the next request. `/context` shows the current budget, reserve and latest reported input. Use `/compact` to summarize a long chat locally. Automatic compaction also retains original entries. Review the latest summary with `/context summary`, search the originals locally with `/history search text`, or open a specific entry with `/history 7`. Important details may be omitted from summaries.
 

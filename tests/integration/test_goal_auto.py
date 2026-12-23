@@ -77,6 +77,25 @@ class Automatic(unittest.TestCase):
         self.s.command("/rollback 3")
         self.assertEqual((self.root / "config.py").read_text(), "limit=2")
 
+    def test_rules_are_reviewed_before_the_run_and_never_during_it(self):
+        rules = self.root / "AGENTS.md"
+        rules.write_text("Prefer short names.\n")
+        self.plan()
+        self.s.interactive = True
+        self.yes.side_effect = [True, True, False]
+        self.s.command("/goal auto 1")
+        self.assertIn("rules from AGENTS.md", self.yes.call_args_list[0].args[0])
+        for call in self.model.call_args_list:
+            self.assertIn("Prefer short names", call.args[1][0]["content"])
+        self.model.reset_mock()
+        self.s.interactive = False
+        rules.write_text("Prefer long names.\n")
+        self.last = None
+        self.yes.side_effect = [True, False]
+        self.s.command("/goal auto 1")
+        self.model.assert_called()
+        self.assertNotIn("Prefer", str(self.model.call_args_list))
+
     def test_decline_before_or_after(self):
         self.plan()
         self.yes.side_effect = [False]

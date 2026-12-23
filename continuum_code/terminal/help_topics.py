@@ -132,8 +132,12 @@ predecessors, use /memory forget ID.
 The original chats remain.
 
 List private files in .continuumignore
-before starting work. Review every
-line before saving or sharing a diff.
+or .agentignore before starting work.
+Check which AGENTS.md rules apply.
+/rules
+
+Review every line before saving or
+sharing a diff.
 /export diff
 This saves locally after approval.""",
     "extensions": """Inspect extensions before use

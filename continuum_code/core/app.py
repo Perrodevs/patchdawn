@@ -70,17 +70,21 @@ from continuum_code.models.providers import (
     LOCAL,
     Model,
     endpoint,
-    excerpts,
     models,
+    planned_system,
     propose,
-    system_message,
 )
 from continuum_code.security.exclusions import Exclusions, canonical
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal import help_topics, settings
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
-from continuum_code.workspace import multi_workspace, project_index, review_export
+from continuum_code.workspace import (
+    multi_workspace,
+    project_index,
+    project_rules,
+    review_export,
+)
 from continuum_code.workspace.workspace import (
     PROTECTED,
     clean,
@@ -130,6 +134,7 @@ COMMANDS = {
     "/deps": "Show dependencies · /deps [source file]",
     "/files": "List available files",
     "/read": "Include a file in chat · /read path [line]",
+    "/rules": "Show active AGENTS.md rules · /rules PATH · /rules review",
     "/git": "Show Git changes",
     "/fleet": "Queue scoped roles on selected models · /fleet help",
     "/router": "Select a chat routing policy or preview a task",
@@ -419,6 +424,11 @@ class Session:
                 return
             print("  Choose 1, 2 or 3.")
 
+    def project_rules(self):
+        return project_rules.Rules(
+            self.files, self.store, yes if self.interactive else None
+        )
+
     def save_memory(self, history):
         # Publish the new view only after the session revision check succeeds.
         self.store.save(history, self.pending(), memory_only=True)
@@ -426,10 +436,9 @@ class Session:
 
     def context_status(self, detail=False, manual=False):
         limits = Budget.for_model(self.model)
-        excerpt = ""
-        if self.model.provider in LOCAL:
-            excerpt, _ = excerpts(self.files, "", "", limits)
-        system = system_message(excerpt)
+        local = self.model.provider in LOCAL
+        files = self.files if local else {}
+        system = planned_system(files, limits, project_rules.Rules(files, self.store))
         fixed = projected([], limits, system)
         try:
             # Do not immediately collapse an expanded view on the next prompt.
@@ -935,7 +944,9 @@ class Session:
                 + ", ".join(missing)
                 + ". Match the HTML exactly. Each must use before empty. Do not repeat the HTML."
             )
-            followup = propose(self.model, pages, [], request)
+            followup = propose(
+                self.model, pages, [], request, rules=self.project_rules()
+            )
             self.prompt_tokens = followup.get("prompt_tokens")
             extra = followup["edits"]
             if not extra or any(
@@ -1105,6 +1116,7 @@ class Session:
                     [] if repair else self.history,
                     instruction,
                     error,
+                    rules=self.project_rules(),
                     **({"decisions": decisions} if decisions else {}),
                     **(
                         {"index": self.index}
@@ -1625,6 +1637,8 @@ class Session:
                 infrastructure.show(self, arg, yes)
             else:
                 infrastructure.benchmark(self, arg, yes)
+        elif cmd == "/rules":
+            project_rules.command(self, arg, yes)
         elif cmd == "/eval":
             evaluation.command(self, arg, yes)
         elif cmd == "/doctor":
@@ -1904,6 +1918,8 @@ def launch():
             )
         elif prefix == "/help":
             choices = ("topics", *help_topics.TOPICS)
+        elif prefix == "/rules":
+            choices = ["review", *s.files]
         elif prefix == "/eval":
             choices = ("run", "show", "compare")
         elif prefix == "/export":
