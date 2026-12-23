@@ -79,6 +79,7 @@ MODULES = (
     "continuum_code/models/providers",
     "continuum_code/security/__init__",
     "continuum_code/security/exclusions",
+    "continuum_code/security/sandbox",
     "continuum_code/terminal/__init__",
     "continuum_code/terminal/console_view",
     "continuum_code/terminal/help_topics",

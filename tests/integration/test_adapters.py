@@ -34,7 +34,6 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(set(runner.scripts(files)), set(files) - {"main.js"})
         self.assertTrue(PROTECTED.search("app_test.go"))
         self.assertIn("rustc", runner.describe_suites(files))
-        self.assertIn("read the environment", runner.describe_suites(files))
 
     def test_approval_is_for_the_detected_inputs(self):
         with (

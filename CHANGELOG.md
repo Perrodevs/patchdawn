@@ -5,7 +5,7 @@
 - Approve one test command per project with `/test setup`. It uses the packages you already installed for Node, Python or Rust and runs offline in a temporary copy. Continuum installs nothing.
 - Ask again when the command, the program, a lockfile or the installed packages change. `/test show` reviews the approval and `/test forget` removes it.
 - Fail a proposal when fewer tests pass than before, and stop `/goal auto` when a step changes how tests run.
-- Say before running Rust, Go or package code that native code can read the environment of your other open programs. Python tests can no longer load `ctypes`.
+- Stop tests and local MCP tools from reading the arguments and environment variables of your other open programs. Earlier versions allowed it to native code.
 
 ## 5.4.0 · Rules for each folder (local)
 

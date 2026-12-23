@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from continuum_code.integrations.mcp.mcp_schema import check_schema, validate
+from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean, redact
 
@@ -70,6 +71,7 @@ def start(root):
         + "(allow file-read* "
         + "".join("(subpath " + json.dumps(p) + ")" for p in paths)
         + ")"
+        + PRIVATE_PROCESSES
     )
     bootstrap = (
         "import resource,runpy;"

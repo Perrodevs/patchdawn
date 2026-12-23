@@ -18,6 +18,7 @@ from pathlib import Path
 
 from continuum_code.core import activity
 from continuum_code.execution import compiled_tests, dependencies, runner
+from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, redact, safe_name
 
@@ -159,9 +160,8 @@ def describe(session, plan):
         "  installed. Everything it starts is stopped at the end.",
         "",
         "  This runs the project and its installed packages, including native code,",
-        "  under your account. macOS cannot stop native code from reading the",
-        "  arguments and environment variables of your other open programs. Tests",
-        "  could show such values in their output. Approve only packages you trust.",
+        "  under your account and inside the limits above. Approve only packages",
+        "  you trust.",
     ]
     return [clean(redact(line)) for line in lines]
 
@@ -321,6 +321,7 @@ def profile(plan, scratch):
         + ")(allow file-write* "
         + _rule("subpath", scratch)
         + ' (literal "/dev/null"))'
+        + PRIVATE_PROCESSES
     )
 
 

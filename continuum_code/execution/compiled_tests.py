@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from continuum_code.core import activity
+from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, redact, safe_name
 
@@ -94,6 +95,7 @@ def _profile(root, exe, scratch=None, suite=None):
         + " "
         + " ".join(_path("subpath", p) for p in read)
         + ")"
+        + PRIVATE_PROCESSES
     )
 
 

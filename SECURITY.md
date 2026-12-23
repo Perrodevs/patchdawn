@@ -34,7 +34,7 @@ The visual theme computes characters locally. It reads no files, takes no screen
 
 Approving tests runs project code, including imports in nested test*.py files with or without __init__.py. Review those files and dependencies first. The temporary copy uses macOS restrictions on writes and network access. Runtime libraries and some system paths remain readable. Missing sandbox-exec blocks execution. This setup is unsuitable for hostile projects.
 
-The Python tests cannot load `ctypes`, which closes the usual way to call the system directly. Rust and Go tests are native code. They can read the arguments and environment variables of your other running programs through a system call that sandbox-exec cannot block. They have no network, but could print those values in the test output. Continuum repeats this before running them. Test code can also print a false summary, so a pass is evidence and never proof.
+Code under test cannot list your other programs or read their arguments and environment variables. Test code can print a false summary, so a pass is evidence and never proof.
 
 ### Project test command
 
@@ -42,7 +42,6 @@ The Python tests cannot load `ctypes`, which closes the usual way to call the sy
 
 These limits remain.
 
-- **Native code in the sandbox can read the arguments and environment variables of your other running programs.** It uses a macOS system call that sandbox-exec cannot block. The code has no network to send them, but it can print them in test output, which may reach the local model during a repair and your saved chat. Close programs that hold credentials, or decline packages you do not trust.
 - Approval checks the command, the program, lockfiles, the list of installed packages and their metadata. It does not hash every installed file. Crates are the exception, since each one must match its SHA-256 in Cargo.lock.
 - Runtime folders can include all of Homebrew's installed packages, or a Python or Rust toolchain inside your home folder. The approval lists them.
 - There is no limit on memory or disk use, only on time and output. Test code can print a false summary or exit early. A passing result is evidence, not proof.

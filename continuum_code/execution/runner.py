@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from continuum_code.core import activity
+from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, redact, safe_name
 
@@ -67,10 +68,6 @@ def describe_suites(files):
                     "go": "Go (offline go test)",
                 }[suite]
             )
-    if {"rust", "go"}.intersection(discover(files)):
-        labels[-1] += (
-            ", native code that can read the environment of your other open programs"
-        )
     return " and ".join(labels)
 
 
@@ -272,10 +269,7 @@ def run_suite(files, runner, project=None):
             + '))(allow sysctl-read)(allow file-read-metadata)(allow file-read* (literal "/"))(allow file-read* '
             + "".join("(subpath " + json.dumps(p) + ")" for p in paths)
             + ")"
-            # Native calls can read the environment of other processes through
-            # sysctl, and no profile rule blocks that. Keep Python away from them.
-            + '(deny file-read* file-map-executable (regex #"/_ctypes[^/]*[.]so$")'
-            + ' (regex #"/_cffi_backend[^/]*[.]so$"))'
+            + PRIVATE_PROCESSES
         )
         with (
             subprocess.Popen(
