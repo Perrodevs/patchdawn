@@ -3,6 +3,7 @@
 ## 3.12.0 · Harden distributed inference, recovery and native upgrades
 
 - Reject ambiguous node responses, filter external history, bind workspace approvals to folder identity and recover interrupted staging. Make native reinstalls reproducible on the same toolchain. Add a Linux setup guide and a live CLI acceptance check.
+- Treat a read-only worker echoing its objective as a failed job. Keep downstream jobs blocked until the user retries or cancels.
 
 ## 3.11.0 · Measure inference activity and read optional hardware telemetry
 

@@ -122,6 +122,24 @@ class Fleet(unittest.TestCase):
             [{1, 2}, {2}, {3}],
         )
 
+    def test_echo_cannot_unblock_followup(self):
+        self.cmd("/fleet add reviewer | precio.py | Check the price")
+        self.cmd("/fleet add developer | precio.py | Update price | 1")
+        self.responses[1] = {"reply": "CHECK  the price"}
+        self.cmd("/fleet run")
+        self.assertEqual(self.states(), {1: "failed", 2: "queued"})
+        self.assertFalse(self.session.pending())
+        self.responses[1] = {"reply": "Price is one."}
+        self.responses[2] = edit()
+        self.cmd("/fleet retry")
+        self.assertEqual(self.states(), {1: "done", 2: "done"})
+
+    def test_repeated_question_is_not_an_answer(self):
+        self.cmd("/fleet add reviewer | precio.py | What is the price? Give a number.")
+        self.responses[1] = {"reply": "What is the price?"}
+        self.cmd("/fleet run")
+        self.assertEqual(self.states(), {1: "failed"})
+
     def test_cancelled_job_is_never_dispatched(self):
         self.cmd("/fleet add tester | precio.py | Suggest tests")
         self.cmd("/fleet cancel 1")

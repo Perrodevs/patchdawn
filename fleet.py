@@ -107,7 +107,7 @@ def _prepare(session, job, by_id):
         messages = [
             {
                 "role": "system",
-                "content": 'Return a JSON object with one nonempty English string "reply". Read-only analysis. No edits, tool use or commands.',
+                "content": 'Return a JSON object with one nonempty English string "reply". Answer the objective directly without quoting it. Read-only analysis. No edits, tool use or commands.',
             },
             {
                 "role": "user",
@@ -168,6 +168,11 @@ def _save_result(session, job, source, result, changes):
         ).proposed
     elif result.get("edits") or result.get("read"):
         raise ValueError("Read-only role requested an action.")
+    else:
+        answer = " ".join(text.casefold().split())
+        goal = " ".join(job.goal.casefold().split())
+        if answer == goal or (answer.endswith("?") and goal.startswith(answer)):
+            raise ValueError("Agent repeated the objective without answering.")
     queue.finish(session.store, job.id, text, proposal)
     print(f"  #{job.id} {job.role} ·", text)
 
