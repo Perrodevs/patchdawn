@@ -1,0 +1,190 @@
+"""Offline guides for the command pager and the line interface."""
+
+from continuum_code.terminal import console_view
+
+# Keep complete commands on their own lines for copying and speech output.
+TOPICS = {
+    "start": """Getting started
+
+Choose a project. Pick Isolated to
+review proposed edits before writing.
+/status
+
+Choose a local model and check it.
+/setup
+/doctor
+
+Describe a small change. Review the
+proposal and approve tests in a copy.
+/diff
+/test
+
+Apply only changes you want to keep.
+/apply
+
+For read-only work, use /plan.
+For all commands, use /help.""",
+    "goals": """Run a goal one step at a time
+
+Ask a local model for a draft.
+/goal draft Add input validation
+Or write the plan yourself.
+/goal new Add input validation
+
+Replace 1 with your goal ID. Review
+the files and set a model call limit.
+/goal show 1
+/goal budget 1 6
+/goal accept 1
+
+Acceptance grants no permissions.
+Confirm just the next ready step.
+/goal next 1
+
+Check applied steps when needed.
+/goal verify 1
+If decisions conflict, review them
+before proceeding.
+/memory conflicts
+
+Preview a private copy of the plan.
+/export goal 1""",
+    "workspaces": """Work with two projects
+
+Your starting folder is home. Choose
+a second folder and name it api.
+/workspace add api
+/workspace list
+
+Make home depend on api. This orders
+changes without granting access.
+/workspace depends home api
+/workspace graph
+
+Grant edits only when needed.
+/workspace access api edit
+/workspace access home edit
+
+Test proposals in their own projects.
+Use their chat IDs to make a plan.
+/workspace plan home:12 api:11
+
+Replace 1 with the plan ID. Check
+the files and approve each folder.
+/workspace check 1
+/workspace diff 1
+/workspace apply-verified 1
+
+Checks apply per project. Test how
+the two projects work together too.""",
+    "recovery": """Recover work after interruption
+
+Inspect saved chats and tasks first.
+/chats
+/tasks
+
+Replace each number with the right
+chat, task or plan ID.
+Reopen a chat and inspect its edits.
+/resume 3
+/diff
+
+Resume an unfinished task or cancel
+it to keep the work already saved.
+/continue 7
+/cancel 7
+
+Check backups before undoing writes.
+/backups
+/rollback 7
+
+For a partial multi-project change,
+check the plan before retrying.
+/workspace check 1
+To undo that plan, review and confirm
+the rollback in each affected folder.
+/workspace rollback 1""",
+    "privacy": """Control what leaves the project
+
+Check the model and permissions.
+/status
+Review project choices and sources.
+/memory project
+/memory history
+
+Pause project memory. Chats are
+still saved locally.
+/memory off
+Resume indexing future decisions.
+/memory on
+
+Retire a choice and keep its source.
+/memory retract 2
+To erase a choice and its indexed
+predecessors, use /memory forget ID.
+The original chats remain.
+
+List private files in .continuumignore
+before starting work. Review every
+line before saving or sharing a diff.
+/export diff
+This saves locally after approval.""",
+    "extensions": """Inspect extensions before use
+
+List plugins and check permissions.
+/plugins
+/plugin check
+
+For the built-in example, inspect the
+manifest before enabling it.
+/plugin demo
+/plugin show quality
+/plugin enable quality
+/plugin disable quality
+
+MCP is experimental. Connecting runs
+server code. Inspect it first and
+use only trusted local scripts.
+Check tools on the current server.
+/mcp list
+/mcp disconnect
+
+For reusable instructions, see
+/skills""",
+    "accessibility": """Reading and keyboard controls
+
+For line input without color, run
+this in your shell before startup.
+NO_COLOR=1 continuum
+
+For line input with terminal colors
+when available, run
+CONTINUUM_SIMPLE=1 continuum
+
+For still art in the full interface,
+start with reduced motion.
+CONTINUUM_REDUCE_MOTION=1 continuum
+
+In the full interface, press Ctrl+G
+at an empty prompt for settings.
+Use Tab to change pages and Esc to
+go back. In a long review, press
+Space to continue or Esc to stop.
+
+In line mode, enter a setting number.
+Use n or p for the next or previous
+page. Press Enter to go back.
+/settings""",
+}
+
+
+def show(topic):
+    """Page one topic or list known names without echoing untrusted input."""
+    key = topic.strip().lower()
+    if key in TOPICS:
+        console_view.details(TOPICS[key].splitlines())
+        return
+    title = "Offline help" if key in ("", "topics") else "Unknown help topic"
+    console_view.details(
+        [title, "Choose a guide.", "", *("/help " + name for name in TOPICS)]
+    )
