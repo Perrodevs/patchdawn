@@ -522,13 +522,15 @@ def approve_cloud(model, messages):
     ).strip().lower() in ("y", "yes", "s", "si", "sí")
 
 
-def excerpts(files, task, error, limits):
+def excerpts(files, task, error, limits, index=None):
+    hits = index.focus(files, task) if index else {}
     words = set(re.findall(r"\w+", task.lower()))
 
     def rank(name):
         return (
             name != "AGENTS.md",
             name.lower() not in task.lower(),
+            hits.get(name, (3, 0))[0],
             -len(words.intersection(re.findall(r"\w+", name.lower()))),
             len(files[name]),
         )
@@ -548,8 +550,18 @@ def excerpts(files, task, error, limits):
     for name in sorted(files, key=rank):
         if budget < 60:
             break
+        source = files[name]
+        label = name
+        if name in hits and len(source.encode()) > min(budget, 1900):
+            line = hits[name][1]
+            lines = source.splitlines(keepends=True)
+            start = max(0, line - 1)
+            if start and len(lines[start - 1].encode()) < min(200, budget // 4):
+                start -= 1
+            source = "".join(lines[start:])
+            label += f" (from line {start + 1})"
         chunk = (
-            ("\n--- " + name + "\n" + files[name])
+            ("\n--- " + label + "\n" + source)
             .encode()[: min(budget, 1900)]
             .decode(errors="ignore")
         )
@@ -559,12 +571,12 @@ def excerpts(files, task, error, limits):
     return context, seen
 
 
-def propose(model, files, history, task, error="", *, decisions=()):
+def propose(model, files, history, task, error="", *, decisions=(), index=None):
     if isinstance(model, str):
         model = Model(name=model)
     local = model.provider in LOCAL
     limits = Budget.for_model(model)
-    context, seen = excerpts(files, task, error, limits) if local else ("", [])
+    context, seen = excerpts(files, task, error, limits, index) if local else ("", [])
     if local and not console_view.active():
         print("  Local read ·", clean(", ".join(seen)) or "no excerpts")
     for step in range(2):

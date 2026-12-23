@@ -15,6 +15,7 @@ from pathlib import Path
 
 import activity
 import console_view as view
+import project_index
 import project_memory
 import settings
 import task_resources
@@ -108,6 +109,9 @@ COMMANDS = {
     "/compact": "Summarize locally · /compact undo to expand",
     "/memory": "Project decisions, conflicts, chat sources, search and pins",
     "/permissions": "Change editing permissions · /workspace",
+    "/index": "Refresh the local code index or look up a symbol",
+    "/refs": "Find references by name · /refs SYMBOL",
+    "/deps": "Show dependencies · /deps [source file]",
     "/files": "List available files",
     "/read": "Include a file in chat · /read path [line]",
     "/git": "Show Git changes",
@@ -293,6 +297,7 @@ class Session:
         self.interactive = False
         self.reset()
         self.store = Store(self.root)
+        self.index = project_index.Index()
         self.preferences = Preferences(self.store)
         self.routes = {}
         self.last_meter = None
@@ -946,6 +951,11 @@ class Session:
                     instruction,
                     error,
                     **({"decisions": decisions} if decisions else {}),
+                    **(
+                        {"index": self.index}
+                        if not repair and self.model.provider in LOCAL
+                        else {}
+                    ),
                 )
             except PermissionError:
                 self.model = preferred_model()
@@ -1379,6 +1389,8 @@ class Session:
             mcp_command(self, "list", yes)
         elif cmd == "/mcp":
             mcp_command(self, arg, yes)
+        elif cmd in ("/index", "/refs", "/deps"):
+            self.index.show(self, cmd, arg)
         elif cmd == "/files":
             print(clean("\n".join(self.files)) or "No supported files.")
         elif cmd == "/git":
@@ -1683,7 +1695,13 @@ def launch():
             choices = AGENT_ACTIONS
         elif prefix in ("/agents pending", "/review"):
             choices = s.pending()
-        elif prefix in ("/parallel", "/agents run", "/agents review", "/agents tests"):
+        elif prefix in (
+            "/deps",
+            "/parallel",
+            "/agents run",
+            "/agents review",
+            "/agents tests",
+        ):
             choices = s.files
         elif prefix.split(" ", 1)[0] in ("/plugin", "/plugins"):
             if (

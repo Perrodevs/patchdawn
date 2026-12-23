@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.1.0 · Index project symbols and prioritize local source excerpts
+
+- Added /index, /refs and /deps with file, line and proposal origins. Reparse only changed source in memory. Local chat prioritizes referenced symbols within the existing excerpt budget.
+
 ## 3.0.0 · Consolidate local agent controls and document the reversible upgrade · December 22, 2026
 
 - Check complete role plans against the available budget before asking for permission. Keep explicit integration, read-only analysis, project decisions and the approved terminal design.

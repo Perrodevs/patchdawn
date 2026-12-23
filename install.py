@@ -18,6 +18,8 @@ MODULES = (
     "task_resources",
     "runner",
     "workspace",
+    "project_index",
+    "source_symbols",
     "providers",
     "terminal_ui",
     "singularity",
