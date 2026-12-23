@@ -1,6 +1,8 @@
-# PatchDawn 6.2.0 for macOS (private development build)
+# PatchDawn 6.2.1 for macOS (private development build)
 
 ## Local changes
+
+- Choose a chat approval mode with `/permissions`. Review any additional repair paths before they enter the proposal.
 
 - Use `/check setup` to review and approve installed diagnostics, then inspect findings with `/check`.
 - Use `/offline on` to restrict model requests to local endpoints. Check the current process with `/doctor`.

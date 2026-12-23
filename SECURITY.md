@@ -2,6 +2,10 @@
 
 Use trusted projects. Start in **Isolated** mode and keep independent backups. Staging separates proposals from writes. It provides no virtual machine or protection against hostile code. In Local mode chat can apply verified edits automatically and create files without tests. Existing untested files require approval. Applying several files can stop midway.
 
+## Session approvals
+
+Only enable `/permissions auto` or `/permissions full` in trusted projects. Both modes may run project code without prompting for each built-in test run. Full may also run previously approved project checks and write existing files without tests. Applications remain bounded to eligible project files. A failing suite can include errors that predate the task. An additional file proposed by a repair requires a separate decision before staging it. Review the first proposal too, as PatchDawn cannot infer the intent of every edit. No permission level removes the execution sandbox or grants unrestricted network access.
+
 ## Terminal privacy
 
 The interactive display uses the alternate screen and a bounded in-process transcript. Its scope is presentation. Terminal logging, scrollback preferences, screen sharing and clipboard history remain under your control. The shell can display a project path, resume command and usage after exit. Avoid including private paths, project content or prompts in recordings. Appearance settings cannot grant access to tools, data or providers.

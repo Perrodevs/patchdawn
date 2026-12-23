@@ -1,6 +1,6 @@
 # ∞ PatchDawn
 
-**6.2.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**6.2.1 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 PatchDawn is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -87,6 +87,20 @@ Installed packages are code from other people. Read [the limits](SECURITY.md#pro
 | 1 · Isolated | Stages changes locally for review. Applying requires confirmation. |
 | 2 · Local | Requires explicit permission for direct edits in this session. Ordinary chat can apply after authorized checks pass. With no tests it may create new files. Existing file changes without tests require confirmation. |
 | 3 · Plan | Allows analysis and discussion without applying edits. Approving tests still runs project code in a copy. |
+
+### Approvals for this chat
+
+Open `/permissions` or Settings → Permissions & Security. Use the arrow keys or Tab, Enter to select and Esc to cancel. The line interface accepts numbers. Check the active mode with `/status`.
+
+| Shortcut | Approval policy |
+|---|---|
+| `/permissions ask` | Review tests and confirm writes in Isolated mode. |
+| `/permissions auto` | Run unchanged built-in tests in a restricted copy. Apply passing proposals and allow new files without tests. Ask for untested edits to existing files, custom tests and diagnostics. |
+| `/permissions full` | Also allow untested edits to existing project files and run previously approved project tests and checks in restricted copies. |
+
+Auto and Full require explicit confirmation. A retry that adds files to the proposal shows their diff and requests separate approval even in Full. Declining leaves the original proposal pending. For example, if a cart test fails while adding `hello.py`, you can reject the cart repair and inspect `/diff`. Use `/apply hello.py` only after reviewing the failure.
+
+Full applies only to the current project and chat. Browser checks, protected paths, external transfers, tool approvals, offline mode and failed verification retain their separate controls. Switching workspaces, starting a new chat or resuming one clears the grant. Use `/workspace` for the original Local mode with manual test approval or `/plan` for read-only work.
 
 Use trusted projects and keep an independent backup. Read [Security and privacy](SECURITY.md) before granting permissions. Team, parallel and plugin proposals stay pending until you approve them.
 

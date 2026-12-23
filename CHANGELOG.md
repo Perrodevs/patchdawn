@@ -1,5 +1,10 @@
 # PatchDawn changes
 
+## 6.2.1 · Chat permissions and retry scope (local)
+
+- Choose Ask for approval, Approve for me or Full access within the project using `/permissions`. Elevated access ends with the chat.
+- Preview and approve additional files separately when a check triggers a repair. Declining preserves the earlier proposal and leaves the files on disk unchanged.
+
 ## 6.2.0 · Diagnostics and offline mode (local)
 
 - Review type and lint errors with installed Ruff, TypeScript and Cargo tools. See new findings alongside proposals and request a correction with `/check fix`.
