@@ -118,7 +118,6 @@ def show_last(session):
         print("  Goal ·", report.goal)
     for result in report.replies:
         show_reply(*result)
-    activity.note(report.status)
     report.summary()
 
 
@@ -237,6 +236,7 @@ def analyze(session, model, report, roles, pending):
         print("  ×", redact(clean(exc))[:300])
     finally:
         report.elapsed = time.monotonic() - start
+    activity.note(report.status)
     report.summary()
 
 

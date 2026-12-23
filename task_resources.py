@@ -95,9 +95,9 @@ def describe(session):
     print(
         f"  Per command · {p['model_calls']} model calls · up to {p['output_cap']} output tokens each"
     )
-    print(
-        f"  Inference window · {p['model_seconds'] or 'off'} s · CLI peak budget · {p['client_mb'] or 'off'} MiB"
-    )
+    window = f"{p['model_seconds']} s" if p["model_seconds"] else "off"
+    peak = f"{p['client_mb']} MiB" if p["client_mb"] else "off"
+    print(f"  Inference window · {window} · CLI peak budget · {peak}")
     print(f"  CLI peak · {peak_mb():.1f} MiB · excludes model servers and workers")
     meter = session.last_meter
     if meter:

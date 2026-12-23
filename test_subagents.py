@@ -166,6 +166,7 @@ class Reviewers(unittest.TestCase):
         self.assertEqual(self.file.read_text(), "valor = 2")
         self.assertFalse(self.session.pending())
         self.assertEqual(self.session.agent_report.status, "Completed")
+        self.assertEqual(self.session.recent[-1].events[-1], "Completed")
         self.assertNotIn(
             "primera respuesta", self.session.store.sessions()[0]["history"]
         )
