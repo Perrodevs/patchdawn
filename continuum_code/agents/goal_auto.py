@@ -57,7 +57,7 @@ def _parse(value):
 
 def _step(session, pos, step, before, runners, decisions):
     from continuum_code.agents.team import fingerprint
-    from continuum_code.execution import project_tests
+    from continuum_code.execution import diagnostics, project_tests
     from continuum_code.execution.runner import test
     from continuum_code.execution.web_check import page_for
     from continuum_code.models.providers import propose
@@ -117,9 +117,17 @@ def _step(session, pos, step, before, runners, decisions):
             session, tree
         ) != project_tests.scripts(session, before):
             raise Stopped("The step changes how tests run. Use /goal next.")
+        if diagnostics.config(session, tree) != diagnostics.config(session, before):
+            raise Stopped("The step changes how checks run. Use /goal next.")
         passed, log = project_tests.run(
             session, tree, test, limit=task_resources.timeout(project_tests.LIMIT)
         )
+        if passed and diagnostics.approved(session.store):
+            outcome = diagnostics.assess(session, before, tree)
+            diagnostics.show(outcome)
+            if outcome.errors:
+                error = failure_note(diagnostics.note(outcome.errors, tree))
+                continue
         if passed:
             print(f"  ✓ Step {pos} verified in memory · {fingerprint(tree)[3:11]}")
             return Result(pos, prompt, before, tree, tuple(found))
@@ -203,7 +211,7 @@ def _apply(session, number, result):
 
 def command(session, value, yes):
     from continuum_code.core.app import diff_lines
-    from continuum_code.execution import project_tests
+    from continuum_code.execution import diagnostics, project_tests
     from continuum_code.terminal import console_view as view
 
     number, minutes = _parse(value)
@@ -222,6 +230,9 @@ def command(session, value, yes):
     tests = project_tests.describe_suites(session, session.files)
     if tests:
         print("  Tests ·", tests)
+    if diagnostics.approved(store):
+        diagnostics.current(session, session.files)
+        print("  Checks ·", diagnostics.names(store))
     calls = goal["call_limit"] - goal["calls_used"]
     if session.interactive:
         # The run itself never stops to ask.

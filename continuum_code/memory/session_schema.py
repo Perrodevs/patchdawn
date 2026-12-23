@@ -17,10 +17,15 @@ INDEXES = {
 }
 
 
-def home():
-    p = Path(
+def location():
+    """Say where the data folder is or would be, without creating it."""
+    return Path(
         os.environ.get("CONTINUUM_HOME", Path.home() / ".local/share/continuum-code")
     ).expanduser()
+
+
+def home():
+    p = location()
     p.mkdir(mode=0o700, parents=True, exist_ok=True)
     if (
         not p.is_dir()

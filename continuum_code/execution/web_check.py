@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 from continuum_code.execution.web_assets import Links
+from continuum_code.security import network
 from continuum_code.workspace.workspace import clean, redact
 
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -73,7 +74,8 @@ def _location(files, location):
 
 
 def web_ready():
-    return PYTHON.is_file() and CHROME.is_file()
+    # Chrome opens connections of its own, so it stays closed in offline mode.
+    return PYTHON.is_file() and CHROME.is_file() and not network.active()
 
 
 def related_files(files, page):

@@ -21,6 +21,7 @@ from continuum_code.memory.context_window import (
     projected,
     summarize,
 )
+from continuum_code.security import network
 from continuum_code.terminal import console_view
 from continuum_code.workspace import project_rules
 from continuum_code.workspace.workspace import clean, has_secret, redact
@@ -183,6 +184,7 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
             timeout=task_resources.timeout(120 if data else 3),
         )
     else:
+        network.require(provider)
         dest, _ = endpoint(provider)
         if data is not None and approved_destination is None:
             raise ValueError("External transmission requires approval.")
@@ -759,6 +761,7 @@ def _external_history(history):
 
 
 def approve_cloud(model, messages):
+    network.require(model.provider)
     if model.node:
         from continuum_code.integrations.nodes import nodes
 

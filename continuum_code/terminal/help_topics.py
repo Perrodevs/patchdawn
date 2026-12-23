@@ -25,6 +25,8 @@ proposal and approve tests in a copy.
 If tests need installed packages,
 approve one command for the project.
 /test setup
+See type and lint errors as well.
+/check setup
 
 Apply only changes you want to keep.
 /apply
@@ -144,6 +146,11 @@ Retire a choice and keep its source.
 To erase a choice and its indexed
 predecessors, use /memory forget ID.
 The original chats remain.
+
+Refuse every outside connection and
+test that it works.
+/offline on
+/offline
 
 List private files in .continuumignore
 or .agentignore before starting work.

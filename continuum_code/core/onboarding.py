@@ -10,6 +10,7 @@ from continuum_code.execution.runner import node_executable
 from continuum_code.memory.context_window import Budget
 from continuum_code.memory.storage import home
 from continuum_code.models.providers import LOCAL, Model, models, request, usable_model
+from continuum_code.security import network
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean
 
@@ -100,6 +101,8 @@ def doctor(session):
         if node_executable(session.root)
         else "Optional Node runtime missing",
     )
+    for line in network.report():
+        print(" ", line)
     model = session.model
     if model.provider not in LOCAL:
         print(

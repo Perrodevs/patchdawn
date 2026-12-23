@@ -120,7 +120,9 @@ def command_text(plan):
     return clean(redact(shlex.join([*prefix, *plan.argv])))
 
 
-def describe(session, plan):
+def details(session, plan):
+    """Say exactly what one command is and what it may read."""
+
     def folder(path):
         path = Path(path)
         if path.is_relative_to(session.root):
@@ -128,8 +130,6 @@ def describe(session, plan):
         return str(path)
 
     lines = [
-        "Project test command",
-        f"  Project     {session.root}",
         f"  Command     {command_text(plan)}",
         f"  From        {plan.source}",
         f"  Executable  {plan.executable}",
@@ -151,8 +151,14 @@ def describe(session, plan):
     lines += [f"  Runtime     {folder(path)}" for path in plan.runtime]
     if plan.extras:
         lines.append("  Also copied " + ", ".join(sorted(plan.extras)))
-    lines += ["  Note        " + note for note in plan.notes]
-    lines += [
+    return lines + ["  Note        " + note for note in plan.notes]
+
+
+def describe(session, plan):
+    lines = [
+        "Project test command",
+        f"  Project     {session.root}",
+        *details(session, plan),
         f"  Limits      {LIMIT // 60} minutes and {OUTPUT // 1024**2} MiB of output per run",
         "",
         "  Runs in a temporary copy, the only place it can write. No network, not",
@@ -501,7 +507,7 @@ def environment(plan, scratch):
             env["PYTHONPATH"] = os.pathsep.join(
                 str(project / place) for place in plan.python_path
             )
-    else:
+    elif plan.kind == "cargo":
         tools = compiled_tests.CLT / "usr/bin"
         path[:0] = [str(plan.executable.parent), str(tools)]
         env.update(
@@ -557,7 +563,7 @@ def count(kind, text):
     return sum(found) if found else None
 
 
-def execute(plan, files, limit=LIMIT):
+def execute(plan, files, limit=LIMIT, label="Test suite"):
     """Return the exit status and output of one bounded offline run."""
     if not os.access(compiled_tests.SANDBOX, os.X_OK):
         raise ValueError("No tests ran. This Mac lacks sandbox-exec.")
@@ -565,7 +571,7 @@ def execute(plan, files, limit=LIMIT):
         tempfile.TemporaryDirectory(
             prefix="continuum-tests-", ignore_cleanup_errors=True
         ) as temp,
-        console_view.working("Test suite"),
+        console_view.working(label),
     ):
         base = Path(temp).resolve()
         scratch, decoy = base / "run", base / "outside"

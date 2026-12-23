@@ -73,7 +73,7 @@ class Limits(unittest.TestCase):
         found = [
             path.name
             for path in root.rglob("*.py")
-            if "(deny default)" in path.read_text(encoding="utf-8")
+            if "(version 1)(deny default)" in path.read_text(encoding="utf-8")
         ]
         self.assertEqual(len(found), 4)
         for path in root.rglob("*.py"):
