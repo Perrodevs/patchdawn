@@ -4,7 +4,7 @@ import math
 import random
 from functools import lru_cache
 
-from cell_color import DOT_START, DOT_MASKS, GLYPH, mix, pack
+from cell_color import DOT_MASKS, DOT_START, GLYPH, mix, pack
 from galactic_field import Field
 
 MILKY = "Milky Way"

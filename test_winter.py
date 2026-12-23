@@ -356,7 +356,7 @@ class IntegrationTests(unittest.TestCase):
         self.path = self.prefs.paths["global"]
 
     def test_worlds_and_values_are_valid(self):
-        self.assertEqual(list(THEMES), ["TON 618", WINTER])
+        self.assertEqual(list(THEMES), ["TON 618", WINTER, "Milky Way"])
         self.assertFalse(getattr(THEMES["TON 618"], "direct", False))
         self.assertTrue(WinterWonderland.direct and SKY != LAKE)
         for name, value in DEFAULTS.items():
@@ -376,7 +376,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(version({"theme": "TON 618"}), 2)
         self.assertEqual(version({"fps": 10, "workers": "auto"}), 4)
         self.assertEqual(version({"winter_smoke": False}), 5)
-        self.path.write_text('{"version":6,"values":{}}')
+        self.path.write_text('{"version":7,"values":{}}')
         with self.assertRaises(Unsupported):
             read(self.path)
 
@@ -386,7 +386,10 @@ class IntegrationTests(unittest.TestCase):
         menu = shown.call_args.args[0]
         self.assertEqual(menu.page, "CONTINUUM WORLDS")
         labels = [row[1] for row in menu.rows()]
-        self.assertEqual(labels, ["TON 618", WINTER, "Original Continuum"])
+        self.assertEqual(
+            labels,
+            ["TON 618", WINTER, "Milky Way — Galactic Panorama", "Original Continuum"],
+        )
         menu.handle("\033[B")
         self.assertEqual(menu.shown(menu.rows()[menu.row][0])["theme"], WINTER)
         self.assertEqual(self.prefs.options["theme"], "TON 618")

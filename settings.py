@@ -4,6 +4,7 @@ import codecs
 import select
 
 import console_view as view
+from milky_way import MILKY, TITLE
 from preferences import VALUES
 from providers import CLOUD, LOCAL
 from singularity import THEMES, WINTER, Engine, Reaction, backdrop, depth
@@ -45,13 +46,14 @@ PAGES = {
         (
             "theme",
             "Theme",
-            "TON 618, Winter Wonderland or the original lavender infinity.",
+            "TON 618, Winter Wonderland, Milky Way or the original lavender infinity.",
         ),
         (
             "ambient",
             "Ambient scene",
             "Enable the welcome scene and ambient indicators.",
         ),
+        ("milky", MILKY, "Open camera, starlight, dust and panorama options."),
         (
             "winter",
             "Winter Wonderland",
@@ -367,6 +369,72 @@ TABS = list(PAGES)
 WORLDS = "CONTINUUM WORLDS"
 # Pages opened from a row or a command. Esc returns to the category above.
 SUBPAGES = {
+    MILKY: (
+        (
+            "motion",
+            "Enable Animation",
+            "Shared motion control. Reduced motion takes precedence.",
+        ),
+        (
+            "mw_camera",
+            "Camera Mode",
+            "Drift across the band, travel in depth or hold a manual view.",
+        ),
+        (
+            "mw_speed",
+            "Camera Speed",
+            "Pan speed in Cinematic Drift and Deep Space Journey.",
+        ),
+        (
+            "mw_position",
+            "Camera Position",
+            "Horizontal offset as a percentage of the panorama.",
+        ),
+        ("mw_tilt", "Galactic Inclination", "Tilt the central star band in degrees."),
+        (
+            "mw_scale",
+            "Galactic Scale",
+            "Set the thickness and scale of clouds in the band.",
+        ),
+        ("mw_density", "Star Density", "Number of stars when Stars is enabled."),
+        (
+            "mw_brightness",
+            "Star Brightness",
+            "Adjust stellar light independently of gas.",
+        ),
+        ("mw_twinkle", "Star Twinkle", "Vary foreground star brightness gently."),
+        ("mw_dust", "Dust Density", "Control absorption by the dark filaments."),
+        ("mw_nebula", "Nebula Intensity", "Diffuse emission when nebulae are enabled."),
+        (
+            "mw_core",
+            "Core Luminosity",
+            "Set the concentration of light near the center.",
+        ),
+        ("mw_parallax", "Parallax", "Pan nearby stars faster than the galactic band."),
+        (
+            "mw_meteors",
+            "Shooting Stars",
+            "Allow occasional trails and a trail on success.",
+        ),
+        ("reactive", "Reactive Effects", "Shared lighting response to agent events."),
+        ("intensity", "Ambient Intensity", "Shared welcome brightness."),
+        (
+            "chat_intensity",
+            "Conversation Intensity",
+            "Shared brightness behind the conversation.",
+        ),
+        (
+            "mw_chars",
+            "Character Mode",
+            "Auto uses Braille in 256 colors or better. Global ASCII overrides this.",
+        ),
+        ("mw_seed", "Procedural Seed", "Choose a repeatable sky."),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Shared limit based on frame cost and output size.",
+        ),
+    ),
     WINTER: (
         ("motion", "Enable Animation", "Turn off for a still landscape."),
         (
@@ -431,6 +499,11 @@ SUBPAGES = {
             "A snowy valley with a cabin, a lake and a living sky.",
         ),
         (
+            "world:" + MILKY,
+            TITLE,
+            "Drift through stars and dark dust lanes inside our galaxy.",
+        ),
+        (
             "world:Original",
             "Original Continuum",
             "The original lavender infinity, without a landscape.",
@@ -473,7 +546,7 @@ class Menu:
         if self.search is None:
             return SUBPAGES[self.page] if self.page else PAGES[TABS[self.tab]]
         matches = {}
-        for rows in (*PAGES.values(), SUBPAGES[WINTER]):
+        for rows in (*PAGES.values(), SUBPAGES[WINTER], SUBPAGES[MILKY]):
             for row in rows:
                 if self.search.casefold() in row[1].casefold():
                     matches.setdefault(row[1], row)
@@ -493,6 +566,8 @@ class Menu:
         options = self.prefs.options
         if key.startswith("world:"):
             return options | {"theme": key[6:]}
+        if key == "milky" or key.startswith("mw_") or self.page == MILKY:
+            return options | {"theme": MILKY}
         if key.startswith("winter") or self.page == WINTER:
             return options | {"theme": WINTER}
         return options
@@ -503,6 +578,8 @@ class Menu:
             return "active" if key[6:] == self.prefs.current("theme") else "select"
         if key in VALUES:
             v = self.prefs.current(key)
+            if key == "mw_position":
+                return f"{v:+d}%"
             if key == "winter_hour":
                 return f"{v:02}:00"
             if key == "winter_cycle":
@@ -548,7 +625,12 @@ class Menu:
                 if back == WORLDS:
                     return "close"
                 self.row = next(
-                    (i for i, row in enumerate(self.rows()) if row[0] == "winter"), 0
+                    (
+                        i
+                        for i, row in enumerate(self.rows())
+                        if row[0] == ("milky" if back == MILKY else "winter")
+                    ),
+                    0,
                 )
                 return None
             if self.search is None:
@@ -592,10 +674,10 @@ class Menu:
                     else "Saved"
                 )
                 view.configure(self.prefs.options)
-            elif name == "winter":
+            elif name in ("winter", "milky"):
                 self.search = None
                 self.note = ""
-                self.open(WINTER)
+                self.open(WINTER if name == "winter" else MILKY)
             elif name.startswith("world:"):
                 self.prefs.update({"theme": name[6:]})
                 self.preview = None
@@ -824,6 +906,8 @@ def shortcut(session, cmd, arg, confirm):
             return open_menu(session, "Appearance", confirm, page=WORLDS)
         return open_menu(session, "Appearance", confirm, focus=key)
     if cmd == "/theme":
+        if arg.casefold() == TITLE.casefold():
+            arg = MILKY
         if arg.casefold() == "original continuum":
             arg = "Original"
         value = next((v for v in VALUES[key] if v.casefold() == arg.casefold()), None)
@@ -831,7 +915,7 @@ def shortcut(session, cmd, arg, confirm):
         value = {"on": True, "off": False}.get(arg.casefold())
     if value is None:
         raise ValueError(
-            "Use /theme TON 618, /theme Winter Wonderland or /theme Original."
+            "Use /theme TON 618, /theme Winter Wonderland, /theme Milky Way or /theme Original."
             if cmd == "/theme"
             else f"Use {cmd} on or {cmd} off."
         )

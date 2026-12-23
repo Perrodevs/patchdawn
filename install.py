@@ -47,6 +47,8 @@ MODULES = (
     "singularity",
     "ton618",
     "cell_color",
+    "galactic_field",
+    "milky_way",
     "winter",
     "winter_light",
     "sky_ui",
