@@ -1342,6 +1342,11 @@ class Session:
             task_resources.describe(self)
         elif cmd == "/status":
             activity.recovery(self)
+            if self.store.backup_path:
+                print(
+                    "  Session migration · saved private backup ·",
+                    self.store.backup_path.name,
+                )
             print("  /activity for roles and permissions · /resources for limits")
             print(
                 f"  {self.preferences.options['theme']} / {settings.diagnostics(view.current())}"

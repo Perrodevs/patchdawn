@@ -10,7 +10,8 @@ import time
 from singularity import DEFAULTS, PALETTES, THEMES
 from storage import home
 
-VERSION = 2
+VERSION = 3
+LIMITS = {"model_calls", "model_seconds", "client_mb", "output_cap"}
 BASE = {
     **DEFAULTS,
     "startup": "ask",
@@ -81,7 +82,7 @@ def read(path):
             raise ValueError("Settings nesting is too deep.") from exc
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Invalid preferences document.")
-    if data["version"] not in (1, VERSION):
+    if data["version"] not in (1, 2, VERSION):
         raise Unsupported("Unsupported preferences version. File preserved.")
     if set(data) != {"version", "values"}:
         raise ValueError("Unrecognized preferences fields.")
@@ -93,7 +94,12 @@ def read(path):
 
 def write(path, values):
     payload = json.dumps(
-        {"version": VERSION, "values": check(values)}, indent=2, sort_keys=True
+        {
+            "version": VERSION if LIMITS.intersection(values) else 2,
+            "values": check(values),
+        },
+        indent=2,
+        sort_keys=True,
     )
     with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
         temp = os.path.join(tmp, "settings.json")

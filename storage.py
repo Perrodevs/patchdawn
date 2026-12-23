@@ -2,30 +2,15 @@
 
 import fcntl
 import json
-import os
 import sqlite3
 import time
 import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
 
+import session_schema
+from session_schema import home
 from workspace import SECRET, clean, read, redact, validate, write
-
-
-def home():
-    p = Path(
-        os.environ.get("CONTINUUM_HOME", Path.home() / ".local/share/continuum-code")
-    ).expanduser()
-    p.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if (
-        not p.is_dir()
-        or p.is_symlink()
-        or p.stat().st_uid != os.getuid()
-        or p.stat().st_mode & 0o077
-    ):
-        raise ValueError("Session directory must be private (700).")
-    return p
 
 
 def title_key(text):
@@ -63,27 +48,22 @@ class Store:
         self.root = root
         info = root.stat()
         self.key = json.dumps([str(root), info.st_dev, info.st_ino])
-        self.db = sqlite3.connect(home() / "sessions.sqlite3", timeout=3)
+        folder = home()
+        self.db = session_schema.connect(folder)
         self.db.row_factory = sqlite3.Row
-        version = self.db.execute("PRAGMA user_version").fetchone()[0]
-        if version > 2:
-            raise ValueError("This database requires a newer version.")
-        if version < 1:
-            self.db.executescript("""
-            BEGIN;
-            CREATE TABLE chats(id INTEGER PRIMARY KEY, project TEXT, updated REAL, history TEXT, pending TEXT);
-            CREATE INDEX project_chats ON chats(project,updated);
-            PRAGMA user_version=1;
-            COMMIT;""")
-        if version < 2:
-            self.db.executescript("""
-            BEGIN;
-            ALTER TABLE chats ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
-            CREATE TABLE changes(id INTEGER PRIMARY KEY, project TEXT, chat INTEGER, name TEXT,
-                  old TEXT, new TEXT, state TEXT, target INTEGER);
-            CREATE INDEX project_changes ON changes(project,state);
-            PRAGMA user_version=2;
-            COMMIT;""")
+        self.batch = self.attempt = self.id = None
+        self.rev = 0
+        try:
+            with self.exclusive():
+                self.backup_path = session_schema.upgrade(
+                    self.db, folder, self._ensure_tables
+                )
+                self.recover()
+        except BaseException:
+            self.db.close()
+            raise
+
+    def _ensure_tables(self):
         self.db.execute("""CREATE TABLE IF NOT EXISTS skills(
                 name TEXT PRIMARY KEY, prompt TEXT NOT NULL,
                 editable INTEGER NOT NULL CHECK(editable IN (0,1)))""")
@@ -120,12 +100,6 @@ class Store:
                 revision INTEGER NOT NULL, prompt TEXT NOT NULL, readonly INTEGER NOT NULL,
                 state TEXT NOT NULL, step TEXT NOT NULL)""")
         self.db.execute("CREATE INDEX IF NOT EXISTS project_tasks ON tasks(project,id)")
-        self.batch = None
-        self.attempt = None
-        self.id = None
-        self.rev = 0
-        with self.exclusive():
-            self.recover()
 
     @contextmanager
     def exclusive(self):
