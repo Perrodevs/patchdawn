@@ -1,5 +1,6 @@
 """Automatic goal steps with real tests, storage and approvals, and a fake model."""
 
+import io
 import os
 import tempfile
 import time
@@ -76,6 +77,13 @@ class Automatic(unittest.TestCase):
         # Each step keeps its own journal entry and can be rolled back.
         self.s.command("/rollback 3")
         self.assertEqual((self.root / "config.py").read_text(), "limit=2")
+
+    def test_review_shows_every_step_and_not_only_the_result(self):
+        self.plan(3)
+        with patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.s.command("/goal auto 1 5")
+        for value in ("limit=1", "limit=2", "limit=3"):
+            self.assertIn(value, out.getvalue())
 
     def test_rules_are_reviewed_before_the_run_and_never_during_it(self):
         rules = self.root / "AGENTS.md"
