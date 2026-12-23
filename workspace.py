@@ -48,13 +48,17 @@ PROTECTED = re.compile(
     r"(^|/)(__?tests?__?|tests?|test[^/]*|specs?|fixtures?|agents\.md|package-lock\.json)(/|$)|[._-](?:test|spec)\.|_test\.go$",
     re.IGNORECASE,
 )
+# JWT. The lookahead checks each run of characters once, keeping the scan linear.
+_JWT = (
+    r"(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,})"
+    r"(?:[A-Za-z0-9_-]*-)?eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}"
+)
 SECRET = re.compile(
     r"-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|\Z)"
     r"|(?:sk-|gh[pousr]_|github_pat_|AIza|AKIA|xox[baprs]-)[\w-]{8,}"
     r"|(?:postgres(?:ql)?|mysql|redis|mongodb(?:\+srv)?|amqp)://[^\s/:@]+:[^\s]+"
     r"|(?:glpat-|npm_|pypi-)[\w-]{12,}"
-    r"|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}"
-    r"|(?:bearer\s+|https?://[^/\s:@]+:)[^\s\"']+"
+    r"|" + _JWT + r"|(?:bearer\s+|https?://[^/\s:@]+:)[^\s\"']+"
     r"|(?<![\w.-])[\w.-]{0,80}(?:api[_-]?key|passwd|password|token|secret|authorization|clave|contraseña)[\w.-]{0,48}[\"']?\s*[:=]\s*(?:\"[^\"\n]*\"|'[^'\n]*'|(?:bearer\s+)?[^\s,;]+)",
     re.IGNORECASE,
 )

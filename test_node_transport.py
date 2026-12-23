@@ -2,6 +2,7 @@
 
 import json
 import os
+import select
 import socket
 import threading
 import unittest
@@ -117,6 +118,20 @@ class NodeTransport(unittest.TestCase):
         self.assertEqual(body["tool_choice"], "required")
         self.assertEqual(body["tools"][0]["function"]["name"], "submit_result")
         self.assertEqual(body["tools"][0]["function"]["parameters"], schema)
+
+    def test_post_replaces_a_connection_closed_while_idle(self):
+        node = replace(self.node, stream=False, tools=False)
+        with patch.object(Handler, "timeout", 0.05):
+            node_transport.models(node)
+            [(conn, _)] = node_transport._idle.values()
+            self.assertTrue(select.select([conn.sock], [], [], 3)[0])
+        reply = {"message": {"content": "ready"}, "finish_reason": "stop"}
+        self.server.reply = (200, json.dumps({"choices": [reply]}).encode())
+        result = node_transport.chat(node, "alpha", [], None, 100)
+        self.assertEqual(result["choices"][0]["message"]["content"], "ready")
+        first, second = self.server.requests
+        self.assertNotEqual(first[0], second[0])
+        self.assertEqual([first[1], second[1]], ["GET", "POST"])
 
     def test_disconnected_post_is_never_replayed(self):
         node_transport.models(self.node)

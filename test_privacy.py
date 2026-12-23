@@ -1,6 +1,7 @@
 import io
 import os
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -35,6 +36,7 @@ class Privacy(unittest.TestCase):
                 "postgresql://demo:example@host/db",
                 "glpat-12345678901234",
                 "eyJ1234567890.abcdefghijkl.123456789",
+                "session-eyJ1234567890.abcdefghijkl.123456789",
             ]
         ):
             self.assertTrue(has_secret(value))
@@ -48,6 +50,14 @@ class Privacy(unittest.TestCase):
         ):
             (self.root / name).write_text("private")
         self.assertEqual(list(snapshot(self.root)), ["calc.py"])
+
+    def test_repeated_token_prefix_is_scanned_in_linear_time(self):
+        # Quadratic matching takes several seconds on each of these inputs.
+        for suffix in ("", ".", ".short.short"):
+            with self.subTest(suffix=suffix):
+                start = time.perf_counter()
+                self.assertFalse(has_secret("eyJ-" * 25_000 + suffix))
+                self.assertLess(time.perf_counter() - start, 1)
 
     def test_new_history_and_test_output(self):
         self.s.log("user", "Consider " + self.key)

@@ -14,6 +14,17 @@ FAIL = PASS.replace("self.assertTrue(True)", "self.fail('pedido incorrecto')")
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_printed_output_cannot_hide_a_passing_summary(self):
+        noisy = PASS.replace("self.assert", "print('x' * 3000); self.assert")
+        passed, log = test({"test_noisy.py": noisy})
+        self.assertTrue(passed, log)
+        self.assertIn("Ran 1 test", log)
+
+    def test_missing_import_keeps_its_own_error(self):
+        passed, log = test({"test_root.py": "import modulo_ausente\n" + PASS})
+        self.assertFalse(passed)
+        self.assertIn("No module named 'modulo_ausente'", log)
+
     def test_nested_failure_cannot_hide_behind_smoke_test(self):
         files = {"test_root.py": PASS, "tests/pedidos/test_order.py": FAIL}
         self.assertIn("2 files", describe_suites(files))

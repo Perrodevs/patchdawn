@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.12.1 · Recover stale connections and report test results reliably
+
+- Replace closed idle sockets before sending a request. Avoid repeated rescans of JWT prefixes. Keep unittest summaries visible after long output and preserve missing import diagnostics in restricted test copies.
+
 ## 3.12.0 · Harden distributed inference, recovery and native upgrades
 
 - Reject ambiguous node responses, filter external history, bind workspace approvals to folder identity and recover interrupted staging. Make native reinstalls reproducible on the same toolchain. Add a Linux setup guide and a live CLI acceptance check.

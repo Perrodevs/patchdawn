@@ -5,6 +5,7 @@ import http.client
 import ipaddress
 import json
 import os
+import select
 import socket
 import threading
 import time
@@ -149,7 +150,11 @@ class _Request:
                 )
             with _lock:
                 conn, idle = _idle.pop(self.key, (None, 0))
-            if conn and time.monotonic() - idle > 30:
+            # An idle socket has nothing to read unless the server closed it.
+            # Check before sending, since a failed POST must never be replayed.
+            if conn and (
+                time.monotonic() - idle > 30 or select.select([conn.sock], [], [], 0)[0]
+            ):
                 conn.close()
                 conn = None
             for attempt in range(2):

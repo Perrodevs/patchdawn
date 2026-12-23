@@ -74,6 +74,7 @@ def describe_suites(files):
 # Use one loader per discovery root, preserving package imports and load_tests.
 # Paths come from the disposable tree, never from interpolated Python code.
 PYTHON_DISCOVERY = """
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -110,6 +111,18 @@ class Loader(unittest.TestLoader):
                 empty.add(path)
         return tests
 
+# Python may list every sys.path folder while formatting a missing import. A
+# folder denied by the sandbox would then replace the real error.
+def readable(entry):
+    try:
+        os.scandir(entry).close()
+    except NotADirectoryError:
+        return True
+    except OSError:
+        return False
+    return True
+
+sys.path[:] = filter(readable, sys.path)
 sys.path.insert(0, str(root))
 suite = unittest.TestSuite()
 for start in sorted(starts):
@@ -208,7 +221,8 @@ def run_suite(files, runner, project=None):
         ]
     else:
         exe = os.path.realpath(sys.executable)
-        args = [exe, "-I", "-B", "-c", PYTHON_DISCOVERY]
+        # Unbuffered, so printed text cannot land after the unittest summary.
+        args = [exe, "-I", "-B", "-u", "-c", PYTHON_DISCOVERY]
     print("  ›", runner, "· restricted temporary copy", flush=True)
     with tempfile.TemporaryDirectory() as d:
         root = Path(d).resolve()
