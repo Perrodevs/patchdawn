@@ -49,6 +49,8 @@ MODULES = (
     "cell_color",
     "winter",
     "winter_light",
+    "stellar_field",
+    "wr124",
     "sky_ui",
     "settings",
     "preferences",

@@ -8,11 +8,13 @@ from functools import lru_cache
 from cell_color import encode
 from ton618 import RAMP, SPARKS, Ton618
 from winter import Memory, WinterWonderland
+from wr124 import THEME as WR124
+from wr124 import StellarGenesis
 
 WINTER = "Winter Wonderland"
 # A world either returns indexed light, like TON 618, or sets direct = True and
 # packs its own glyph, ink and paper per cell. Both use the same Engine.
-THEMES = {"TON 618": Ton618, WINTER: WinterWonderland}
+THEMES = {"TON 618": Ton618, WINTER: WinterWonderland, WR124: StellarGenesis}
 DEFAULTS = {
     "theme": "TON 618",
     "ambient": True,
@@ -51,6 +53,27 @@ DEFAULTS = {
     "winter_lights": True,
     "winter_reflections": True,
     "winter_meteors": True,
+    "wr124_quality": "cinematic",
+    "wr124_camera": "orbit",
+    "wr124_camera_speed": 1.0,
+    "wr124_x": 0.0,
+    "wr124_y": 0.0,
+    "wr124_tilt": 0,
+    "wr124_scale": 1.0,
+    "wr124_density": 1.0,
+    "wr124_filaments": 1.0,
+    "wr124_core": 1.0,
+    "wr124_wind": 1.0,
+    "wr124_wind_speed": 1.0,
+    "wr124_turbulence": 1.0,
+    "wr124_dust": 1.0,
+    "wr124_stars": 1.0,
+    "wr124_diffraction": 1.0,
+    "wr124_pulses": True,
+    "wr124_parallax": True,
+    "wr124_saturation": 1.0,
+    "wr124_seed": 4,
+    "wr124_glyphs": "braille",
 }
 PALETTES = {
     "solar": (
@@ -220,11 +243,14 @@ class Reaction:
         self.jets = 0.0
         # Worlds with continuous motion keep it here across resizes and options.
         self.memory = Memory()
+        # Replies written so far. Drawing pauses during each one.
+        self.replies = 0
 
     def set(self, state):
         if state != self.state:
             self.since = time.monotonic()
             self.state = state
+            self.replies += state == "STREAMING"
 
     def step(self, now, options):
         dt = max(0, min(0.2, now - self.last))
