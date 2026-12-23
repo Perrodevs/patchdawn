@@ -13,6 +13,8 @@ review proposed edits before writing.
 Choose a local model and check it.
 /setup
 /doctor
+Compare models with short tasks.
+/eval run
 
 Describe a small change. Review the
 proposal and approve tests in a copy.

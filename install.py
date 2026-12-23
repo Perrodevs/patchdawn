@@ -69,6 +69,8 @@ MODULES = (
     "continuum_code/memory/session_schema",
     "continuum_code/memory/storage",
     "continuum_code/models/__init__",
+    "continuum_code/models/eval_tasks",
+    "continuum_code/models/evaluation",
     "continuum_code/models/model_rank",
     "continuum_code/models/model_router",
     "continuum_code/models/providers",

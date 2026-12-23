@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## 5.1.0 · Measure local models (local)
+
+- Compare local models on your Mac with `/eval run`. It solves 30 short Python tasks in memory, checks them in the restricted copy and reports passes, time, calls and the kind of each failure.
+- Review a run with `/eval show` and two runs with `/eval compare ID ID`. Continuum says when a difference can be chance.
+- See measured results and an estimated memory size next to each model in `/setup`.
+
 ## 5.0.0 · Real project trials (local)
 
 - Exercise denial, interruption, bounded automatic runs, rollback and exports with a local model on copies of real Python and Rust code. See EVALUATION.md for results and limits.

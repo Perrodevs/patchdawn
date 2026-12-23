@@ -1,6 +1,6 @@
 # Continuum Code roadmap
 
-Milestones through 5.0 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
+Milestones through 5.1 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
 
 ## Distributed Intelligence
 
@@ -28,16 +28,17 @@ Keep Python as the main harness, with an optional Rust tokenizer. Preserve the i
 | 4.4.0 | Offline guides and narrow terminal output |
 | 4.5.0 | Random interruption trials and cleanup of partial writes |
 | 5.0.0 | Trials with a local model on copies of real projects |
+| 5.1.0 | Fixed coding tasks to compare local models |
 
 The Linux node protocol has local coverage. A physical Linux node, PS4 Slim, off-machine network and independent Mac verification remain pending. The earlier multi-project proposal builds on 3.7.0 and is now implemented in 4.0.0. Restricted tests cannot use external packages, so many real projects need their own test run. The recovery trials ran on one Mac, not on multiple machines as the 4.5 target asks. Reassess overlapping work before assigning new numbers.
 
-## Next · 5.1 to 10.0
+## Next · 5.2 to 10.0
 
 These are proposals. None is implemented. The full plan with evidence, acceptance criteria and sources is in Spanish in docs/es/ROADMAP-10.md in the development checkout.
 
 | Milestone | Goal |
 |---|---|
-| 5.1–5.4 · Local models | Measure models with fixed tasks, compare edit formats, reuse prompt prefixes and apply nested AGENTS.md files. |
+| 5.2–5.4 · Local models | Compare edit formats, reuse prompt prefixes and apply nested AGENTS.md files. |
 | 6.0–6.2 · Real projects | Run approved test commands with existing dependencies, offer an optional container and show type and lint errors. |
 | 7.0–7.3 · Review | Rewind chat and files together, accept parts of a diff, commit with approval and support screen readers. |
 | 8.0–8.3 · Open standards | Load pinned SKILL.md folders, connect editors over ACP, resume third-party MCP and run on Linux. |

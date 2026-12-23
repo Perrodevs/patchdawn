@@ -1,0 +1,214 @@
+"""/eval with real checks and storage, and scripted model replies."""
+
+import io
+import json
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from continuum_code.core import app, task_resources
+from continuum_code.models import eval_tasks, evaluation, providers
+
+SHORT = eval_tasks.TASKS[:4]
+
+
+class Evaluation(unittest.TestCase):
+    def setUp(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, CONTINUUM_HOME=str(base / "data")))
+        self.root = base / "project"
+        self.root.mkdir()
+        (self.root / "private_notes.py").write_text("OWNER = 'Nobody'\n")
+        self.out = self.enterContext(redirect_stdout(io.StringIO()))
+        self.s = app.Session(self.root)
+        self.s.model = providers.Model()
+        self.addCleanup(self.s.store.db.close)
+        self.yes = self.enterContext(
+            patch("continuum_code.core.app.yes", return_value=True)
+        )
+        self.enterContext(
+            patch(
+                "continuum_code.models.providers.models",
+                return_value=[self.s.model.name, "other-7b"],
+            )
+        )
+        self.broken = {}
+        self.sent = []
+        self.ask = self.enterContext(
+            patch("continuum_code.models.providers.ask", side_effect=self.reply)
+        )
+        self.enterContext(patch.object(evaluation, "TASKS", SHORT))
+
+    def reply(self, model, messages, **options):
+        text = messages[-1]["content"]
+        self.sent.append(json.dumps(messages))
+        task = next(t for t in SHORT if t.prompt in text)
+        if (fault := self.broken.get(task.name)) is not None:
+            return fault() if callable(fault) else fault
+        keys = ("file", "before", "after")
+        return {
+            "reply": "Done",
+            "edits": [dict(zip(keys, edit, strict=True)) for edit in task.answer],
+        }
+
+    def run_eval(self, line="/eval run"):
+        # The default arguments were bound to the full task set at import time.
+        with patch.object(evaluation.run, "__defaults__", (SHORT,)):
+            self.s.command(line)
+
+    def rows(self):
+        return self.s.store.db.execute("SELECT * FROM evaluations").fetchall()
+
+    def test_scores_and_keeps_the_project_out(self):
+        before = self.s.store.db.execute("SELECT count(*) FROM chats").fetchone()[0]
+        self.run_eval()
+        (row,) = self.rows()
+        self.assertEqual(
+            json.loads(row["results"]), {t.name: ["pass", 1] for t in SHORT}
+        )
+        self.assertEqual(row["calls"], 0)
+        self.assertIn("4/4 passed", self.out.getvalue())
+        self.assertNotIn("private_notes", "".join(self.sent))
+        self.assertNotIn(eval_tasks.CHECK, "".join(self.sent))
+        self.assertEqual([p.name for p in self.root.iterdir()], ["private_notes.py"])
+        after = self.s.store.db.execute("SELECT count(*) FROM chats").fetchone()[0]
+        self.assertEqual(before, after)
+
+    def test_induced_faults_lower_the_score_and_are_named(self):
+        self.run_eval()
+
+        def malformed():
+            raise ValueError("Invalid response from LM Studio. Proposal not executed.")
+
+        names = [t.name for t in SHORT]
+        self.broken = {
+            names[0]: {"reply": "", "edits": []},
+            names[1]: {
+                "reply": "",
+                "edits": [{"file": "app.py", "before": "absent", "after": "x"}],
+            },
+            names[2]: malformed,
+        }
+        self.run_eval()
+        results = json.loads(self.rows()[1]["results"])
+        self.assertEqual(
+            [results[n] for n in names],
+            [["nothing", 2], ["edit", 2], ["reply", 2], ["pass", 1]],
+        )
+        text = self.out.getvalue()
+        self.assertIn("4 → 1 of 4", text)
+        self.assertIn("can be chance", text)
+
+    def test_wrong_code_gets_one_retry_with_the_result(self):
+        name = SHORT[1].name
+        wrong = {
+            "reply": "",
+            "edits": [{"file": "app.py", "before": "tags=[]", "after": "tags=()"}],
+        }
+
+        def once():
+            del self.broken[name]
+            self.broken[name] = {
+                "reply": "",
+                "edits": [
+                    {
+                        "file": "app.py",
+                        "before": "tags=()):\n",
+                        "after": "tags=None):\n    tags = [] if tags is None else tags\n",
+                    }
+                ],
+            }
+            return wrong
+
+        self.broken[name] = once
+        self.run_eval()
+        self.assertEqual(json.loads(self.rows()[0]["results"])[name], ["pass", 2])
+        self.assertIn("did not pass its check", self.sent[2])
+
+    def test_server_failure_or_interrupt_saves_nothing(self):
+        for error in (
+            ValueError("Could not connect to LM Studio."),
+            KeyboardInterrupt(),
+        ):
+
+            def fail(error=error):
+                raise error
+
+            self.broken[SHORT[2].name] = fail
+            with self.assertRaises(type(error)):
+                self.run_eval()
+        self.assertEqual(self.rows(), [])
+        self.assertIn("No result saved", self.out.getvalue())
+        self.assertIsNone(task_resources.current.get())
+
+    def test_requires_consent_and_a_local_model(self):
+        self.yes.return_value = False
+        self.run_eval()
+        self.ask.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "not available"):
+            self.run_eval("/eval run missing")
+        self.s.model = providers.Model("OpenAI", "example")
+        with self.assertRaisesRegex(ValueError, "local model"):
+            self.run_eval()
+        for bad in ("x", "show x", "show 9", "compare 1", "compare 1 2"):
+            with self.assertRaises(ValueError):
+                self.s.command("/eval " + bad)
+
+    def test_history_is_bounded_and_task_sets_never_mix(self):
+        model = providers.Model()
+        good = {t.name: ["pass", 1] for t in SHORT}
+        for _ in range(evaluation.KEEP + 3):
+            number = evaluation.save(self.s.store, model, good, 1, 4, 10)
+        self.assertEqual(len(self.rows()), evaluation.KEEP)
+        with self.s.store.db:
+            self.s.store.db.execute(
+                "UPDATE evaluations SET suite='old' WHERE id=?", (number,)
+            )
+        with self.assertRaisesRegex(ValueError, "cannot be compared"):
+            self.s.command(f"/eval compare {number - 1} {number}")
+        self.s.command(f"/eval show {number}")
+        self.assertIn("Older task set", self.out.getvalue())
+        self.assertEqual(evaluation.latest(self.s.store)[0]["id"], number - 1)
+
+    def test_setup_shows_measurements_and_size(self):
+        names = [providers.Model().name, "other-7b", "huge-70b", "unknown"]
+        good = {t.name: ["pass", 1] for t in SHORT}
+        bad = {**good, SHORT[0].name: ["check", 2]}
+        evaluation.save(self.s.store, providers.Model(), good, 5, 4, None)
+        evaluation.save(
+            self.s.store, providers.Model("LM Studio", names[1]), bad, 3, 4, 9
+        )
+        with patch(
+            "continuum_code.core.telemetry.hardware", return_value=(24576, 8, 1)
+        ):
+            notes = evaluation.notes(self.s.store, "LM Studio", names)
+        self.assertIn("4/4 in 5 s", notes[names[0]])
+        self.assertIn("best measured", notes[names[0]])
+        self.assertIn("3/4", notes[names[1]])
+        self.assertNotIn("best", notes[names[1]])
+        self.assertIn("probably too large", notes[names[2]])
+        self.assertEqual(notes["unknown"], "")
+        with (
+            patch("continuum_code.core.app.models", return_value=names),
+            patch("continuum_code.core.app.view.ask", side_effect=["1", "2"]),
+        ):
+            self.s.command("/setup")
+        self.assertEqual(self.s.model.name, "other-7b")
+        self.assertIn("best measured", self.out.getvalue())
+
+    def test_size_and_chance(self):
+        self.assertIsNone(evaluation.size_mb("model-v2"))
+        self.assertLess(evaluation.size_mb("smollm2:135m"), 2000)
+        self.assertEqual(
+            evaluation.size_mb("qwen/qwen3.5-9b"), evaluation.size_mb("x-9B-instruct")
+        )
+        self.assertEqual(evaluation.chance(1, 1), 1)
+        self.assertLess(evaluation.chance(6, 0), 0.05)
+        self.assertGreater(evaluation.chance(5, 0), 0.05)
+
+
+if __name__ == "__main__":
+    unittest.main()

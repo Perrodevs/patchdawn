@@ -12,6 +12,7 @@ import textwrap
 import time
 import uuid
 from collections import deque
+from functools import partial
 from pathlib import Path
 
 from continuum_code.agents import goals
@@ -63,7 +64,7 @@ from continuum_code.memory.context_window import (
     show_summary,
 )
 from continuum_code.memory.storage import Store, home
-from continuum_code.models import model_router
+from continuum_code.models import evaluation, model_router
 from continuum_code.models.providers import (
     CLOUD,
     LOCAL,
@@ -113,6 +114,7 @@ COMMANDS = {
     "/setup": "Choose and remember a local model",
     "/monitor": "Inspect measured node activity · /monitor NAME for hardware",
     "/benchmark": "Measure a fixed inference · /benchmark [NODE [MODEL]]",
+    "/eval": "Measure local models with fixed tasks · /eval run [MODEL]|show [ID]|compare ID ID",
     "/doctor": "Check the server, model and test environment",
     "/project": "Switch folders in Finder",
     "/route": "Choose local task models · /route team|agents|parallel [reset]",
@@ -302,7 +304,7 @@ def show_diff(name, old, new):
     view.details(diff_lines(name, old, new))
 
 
-def pick_model(provider, *, exclude=None):
+def pick_model(provider, *, exclude=None, notes=None):
     if provider in LOCAL:
         names = [n for n in models(provider) if Model(provider, n) != exclude]
         if not names and exclude:
@@ -311,8 +313,11 @@ def pick_model(provider, *, exclude=None):
         if not names:
             print("  No chat models found. Load one on the server and run /setup.")
             return None
+        details = notes(provider, names) if notes else {}
         for i, name in enumerate(names, 1):
             print(f"  {i}  {clean(name)}")
+            if details.get(name):
+                print("     " + details[name])
         choice = view.ask("Model [Enter to cancel] › ").strip()
         return (
             Model(provider, names[int(choice) - 1])
@@ -1620,6 +1625,8 @@ class Session:
                 infrastructure.show(self, arg, yes)
             else:
                 infrastructure.benchmark(self, arg, yes)
+        elif cmd == "/eval":
+            evaluation.command(self, arg, yes)
         elif cmd == "/doctor":
             from continuum_code.integrations.nodes import infrastructure
 
@@ -1645,7 +1652,11 @@ class Session:
             choice = view.ask("Local server [Enter to cancel] › ").strip()
             if choice not in ("1", "2"):
                 return
-            selected = pick_model("LM Studio" if choice == "1" else "Ollama")
+            print(" ", evaluation.advice(self.store))
+            selected = pick_model(
+                "LM Studio" if choice == "1" else "Ollama",
+                notes=partial(evaluation.notes, self.store),
+            )
             if selected:
                 remember_model(selected)
                 self.model = selected
@@ -1893,6 +1904,8 @@ def launch():
             )
         elif prefix == "/help":
             choices = ("topics", *help_topics.TOPICS)
+        elif prefix == "/eval":
+            choices = ("run", "show", "compare")
         elif prefix == "/export":
             choices = ("goal", "diff")
         elif prefix == "/export diff":
