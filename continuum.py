@@ -1124,6 +1124,7 @@ class Session:
 
         self.prompt_tokens = None
         readline.clear_history()
+        view.stage(view.Stage.MODE_SELECTION)
         view.configure(self.preferences.options)
         Terminal().welcome(self)
         if self.store.id is None and not view.active() and self.store.unfinished():
@@ -1138,6 +1139,7 @@ class Session:
             else:
                 self.mode = startup
         if self.interactive:
+            view.stage(view.Stage.SESSION_INITIALIZATION)
             view.welcome(self, COMMANDS)
             self.hints = not self.history
 
@@ -1567,8 +1569,8 @@ def start_session():
     if favorite and not favorite.is_dir():
         favorite = None
     while True:
-        rows = Terminal().picker(current, favorite)
-        view.picker_mark(rows)
+        view.stage(view.Stage.PROJECT_SELECTION)
+        Terminal().picker(current, favorite)
         choice = input("  Project › ").strip().lower()
         try:
             if choice == "" and favorite:
@@ -1584,6 +1586,7 @@ def start_session():
             else:
                 print("Press F to choose a folder.")
                 continue
+            view.stage(view.Stage.SESSION_INITIALIZATION)
             return Session(root)
         except (OSError, ValueError, sqlite3.Error) as exc:
             print(clean(exc))

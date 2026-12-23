@@ -46,8 +46,10 @@ class Wait(unittest.TestCase):
 
     try:
         seen("Project › ")
+        assert "\x1b[?1049h" in c.before and "\x1b[48;" not in c.before
         c.sendline("2")
         seen("Mode › ")
+        assert "TON 618" not in c.before and "\x1b[48;" not in c.before
         c.sendline("1")
         seen("[ TON 618 ]")
         seen("Type a message")

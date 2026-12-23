@@ -90,7 +90,9 @@ class IntegrationTests(unittest.TestCase):
         for level in ("mono", "16"):
             ui = view.Composer({**DEFAULTS, "color": level, "ambient": False})
             with patch.object(view, "_active", ui), patch.object(view, "emit") as emit:
-                view.picker_mark(3)
+                view.stage(view.Stage.PROJECT_SELECTION)
+                self.assertIsNone(ui._engine)
+                self.assertEqual(ui.stage, view.Stage.PROJECT_SELECTION)
                 emit.assert_not_called()
                 self.assertNotIn(";5;", view.paint("text", view.PURPLE))
                 if level == "mono":

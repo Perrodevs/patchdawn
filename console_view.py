@@ -13,11 +13,28 @@ import time
 import tty
 import unicodedata
 from contextlib import contextmanager
+from enum import Enum, auto
 from functools import lru_cache
 
 import sky_ui
-from singularity import DEFAULTS, THEMES, Engine, backdrop
+from singularity import DEFAULTS, THEMES, Engine, backdrop, depth
 from terminal_ui import VERSION, fit
+
+
+class Stage(Enum):
+    BOOT = auto()
+    PROJECT_SELECTION = auto()
+    MODE_SELECTION = auto()
+    SESSION_INITIALIZATION = auto()
+    WELCOME = auto()
+    ACTIVE_SESSION = auto()
+    SHUTDOWN = auto()
+
+
+def stage(value):
+    if _active:
+        _active.stage = value
+
 
 _active = None
 _output = threading.RLock()
@@ -39,10 +56,12 @@ def configure(options):
     if active() and options != _active.options:
         ui = _active
         ui.options = options
-        ui.engine = Engine(ui.options, ui.engine.react)
+        if ui._engine:
+            ui.engine = Engine(ui.options, ui.engine.react)
         ui.badge = None
         ui.size = None
-        ui.resize()
+        if ui.size is not None or ui.session:
+            ui.resize()
 
 
 def emit(text):
@@ -51,9 +70,9 @@ def emit(text):
 
 
 def paint(value, color):
-    if active() and _active.engine.mode == "mono":
+    if active() and _active.color_mode == "mono":
         return f"\033[7m{value}\033[0m" if color == BLUE else value
-    if active() and _active.engine.mode == "16":
+    if active() and _active.color_mode == "16":
         if color.startswith(PANEL):
             color = "100;97"
         elif color == BLUE:
@@ -99,19 +118,30 @@ def interactive():
     except (OSError, ValueError, RecursionError):
         # Preferences handles recovery once the project lock is available.
         global_options = BASE
+
+    def terminate(signum, frame):
+        raise SystemExit(128 + signum)
+
     _active = Composer(global_options)
+    previous = signal.signal(signal.SIGTERM, terminate)
     try:
         emit("\033[?1049h\033[H\033[2J")
         yield
     finally:
-        restore()
+        try:
+            restore()
+        finally:
+            signal.signal(signal.SIGTERM, previous)
 
 
 def restore():
     global _active
     if _active is not None:
-        emit("\033[?2004l\033[0m\033[r\033[?25h\033[?1049l")
-        _active = None
+        stage(Stage.SHUTDOWN)
+        try:
+            emit("\033[?1006l\033[?1000l\033[?2004l\033[0m\033[r\033[?25h\033[?1049l")
+        finally:
+            _active = None
 
 
 @contextmanager
@@ -193,7 +223,8 @@ class Composer:
         self.session = None
         self.started = None
         self.options = (options or DEFAULTS).copy()
-        self.engine = Engine(self.options)
+        self._engine = None
+        self.stage = Stage.BOOT
         self.full = False
         self.cursor = 3
         self.compact = False
@@ -201,6 +232,20 @@ class Composer:
         self.label = ""
         self.badge = None
         self.decoder = codecs.getincrementaldecoder("utf8")("replace")
+
+    @property
+    def color_mode(self):
+        return self._engine.mode if self._engine else depth(self.options["color"])
+
+    @property
+    def engine(self):
+        if self._engine is None:
+            self._engine = Engine(self.options)
+        return self._engine
+
+    @engine.setter
+    def engine(self, engine):
+        self._engine = engine
 
     def resize(self):
         size = shutil.get_terminal_size()
@@ -219,7 +264,8 @@ class Composer:
                 else 0
             )
             self.badge = None
-            self.engine.clear()
+            if self._engine:
+                self._engine.clear()
             if previous_margin and not self.margin:
                 emit(
                     "\0337" + "".join(at(i) + "\033[2K" for i in range(1, 4)) + "\0338"
@@ -739,38 +785,13 @@ def working(tool=""):
             emit(at(ui.bottom + 1) + "\033[J\0338")
 
 
-def picker_mark(rows):
-    """Keep the project prompt in place while showing the static startup mark."""
-    if not active() or _active.size is not None or not _active.options["ambient"]:
-        return
-    size = shutil.get_terminal_size()
-    if _active.options["theme"] in THEMES:
-        width = min(144, size.columns - 2)
-        height = min(36, size.lines - rows - 5)
-        if width >= 32 and height >= 7:
-            top = rows + 3 + (size.lines - rows - 5 - height) // 2
-            left = (size.columns - width) // 2 + 1
-            emit(
-                "\0337"
-                + Engine(_active.options).draw(top, left, width, height)
-                + "\0338"
-            )
-        return
-    if _active.options["ascii"]:
-        return
-    height = min(12, size.columns // 5, size.lines - rows - 5)
-    if height >= 4:
-        top = (size.lines + rows - height) // 2 + 1
-        left = (size.columns - 4 * height) // 2 + 1
-        emit("\0337" + draw_infinity(top, left, height, 0) + "\0338")
-
-
 def welcome(session, commands, hints=True):
     from terminal_ui import Terminal
 
     if not active():
         return
     fresh = hints and not session.history
+    stage(Stage.WELCOME if fresh else Stage.ACTIVE_SESSION)
     ui = _active
     ui.compact = not fresh
     ui.size = None
