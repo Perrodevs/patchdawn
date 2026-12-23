@@ -1,6 +1,8 @@
-# PatchDawn 6.0.0 for macOS (private development build)
+# PatchDawn 6.1.0 for macOS (private development build)
 
 ## Local changes
+
+- Preview a saved turn with `/rewind`, choose chat, files or both and reverse the last rewind with `/rewind undo`. Original chats and project decisions remain available.
 
 - Open PatchDawn with `pd` when the shortcut is available, or use `patchdawn`.
 - Reuse plans with `/goal template` and adjust a draft with `/goal edit ID`.

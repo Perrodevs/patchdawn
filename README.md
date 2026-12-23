@@ -1,6 +1,6 @@
 # ∞ PatchDawn
 
-**6.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**6.1.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 PatchDawn is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -90,6 +90,24 @@ Installed packages are code from other people. Read [the limits](SECURITY.md#pro
 
 Use trusted projects and keep an independent backup. Read [Security and privacy](SECURITY.md) before granting permissions. Team, parallel and plugin proposals stay pending until you approve them.
 
+## Rewind a conversation or its files
+
+Run `/rewind` in a saved chat. Each number marks the moment **before** a request.
+For example, `/rewind 2 both` previews the chat entries and file changes from
+the second request onward. Review the diff and confirm, or press Enter to cancel.
+
+- `/rewind 2 chat` opens a separate chat with just the earlier entries. The original stays in `/chats`. Existing project decisions remain in memory.
+- `/rewind 2 files` reverses active, recorded writes from this chat. Unrelated manual lines stay. Ambiguous edits, modified new files and newer overlapping writes block the operation.
+- `/rewind 2 both` combines those actions. Finish or cancel pending work first.
+- `/rewind undo` returns to the previous state from the resulting chat. Each project keeps one undo point. Use it before sending another turn, changing the original chat or applying further writes.
+
+Earlier chats may lack request times. A fork does not take ownership of earlier
+writes. Resume the original to reverse those. The project journal keeps the
+last reversible file contents in the same private database as backups.
+Reopening the project after a forced exit rolls back an unfinished rewind,
+preserving unexpected manual changes for review. It does not undo shell
+commands, external effects or edits outside the agent's file journal.
+
 ## Command guide
 
 | Task | Commands |
@@ -98,7 +116,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Inspect | `/index [symbol]`, `/refs name`, `/deps [path]`, `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
 | Permissions | `/workspace`, `/permissions`, `/plan` |
 | Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
-| Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
+| Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
 | Project rules | `/rules`, `/rules PATH`, `/rules review` |
 | Model choice and measurements | `/fit [GB]`, `/eval run [MODEL]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |

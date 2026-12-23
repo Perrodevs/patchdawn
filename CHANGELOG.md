@@ -1,5 +1,11 @@
 # PatchDawn changes
 
+## 6.1.0 · Local rewind
+
+- List saved turns with their recorded times and files. Review a proposed rewind before confirming it.
+- Restore the earlier conversation in a separate chat, reverse its recorded writes, or do both. Keep unrelated manual edits, original conversations and project memory.
+- Recover interrupted operations through a private SQLite journal. Run `python3 -B -m tools.rewind_soak` for 20 forced exits across rewind and undo on disposable files.
+
 ## 6.0.0 · PatchDawn and tests with installed packages (local)
 
 - Rename Continuum Code to PatchDawn in the terminal, help, model instructions and macOS package.
