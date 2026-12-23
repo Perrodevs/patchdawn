@@ -6,9 +6,10 @@ import select
 import console_view as view
 from preferences import VALUES
 from providers import CLOUD, LOCAL
-from singularity import THEMES, WINTER, Engine, Reaction, backdrop, depth
+from singularity import THEMES, WINTER, WR124, Engine, Reaction, backdrop, depth
 from sky_ui import at, tint
 from terminal_ui import fit
+from wr124 import TITLE
 
 # Keys in VALUES are editable. Slash rows reuse the existing permission checks.
 # A dash is a read-only explanation rather than an inactive switch.
@@ -45,7 +46,7 @@ PAGES = {
         (
             "theme",
             "Theme",
-            "TON 618, Winter Wonderland or the original lavender infinity.",
+            "TON 618, WR 124, Winter Wonderland or the original lavender infinity.",
         ),
         (
             "ambient",
@@ -56,6 +57,11 @@ PAGES = {
             "winter",
             "Winter Wonderland",
             "Open time, weather, snow, lights and other options for this world.",
+        ),
+        (
+            "wr124",
+            "Stellar Genesis",
+            "Open quality, camera, gas, wind and other options for WR 124.",
         ),
         (
             "motion",
@@ -365,6 +371,23 @@ PAGES = {
 }
 TABS = list(PAGES)
 WORLDS = "CONTINUUM WORLDS"
+STELLAR = "Stellar Genesis"
+# Rows that open a page, and the world each page previews.
+ENTRIES = {"winter": WINTER, "wr124": STELLAR}
+PREVIEWS = {WINTER: WINTER, STELLAR: WR124}
+LABELS = {
+    WR124: TITLE,
+    "Original": "Original Continuum",
+    "static": "Static Observatory",
+    "orbit": "Cinematic Orbit",
+    "drift": "Stellar Drift",
+    "deep": "Deep Nebula",
+    "manual": "Manual",
+    "minimal": "Minimal",
+    "balanced": "Balanced",
+    "cinematic": "Cinematic",
+    "ultra": "Ultra",
+}
 # Pages opened from a row or a command. Esc returns to the category above.
 SUBPAGES = {
     WINTER: (
@@ -423,12 +446,77 @@ SUBPAGES = {
             "Lower the frame rate for expensive frames and large updates.",
         ),
     ),
+    STELLAR: (
+        (
+            "wr124_quality",
+            "Quality Preset",
+            "Sets gas layers, filament sampling and refresh. Minimal uses plain ASCII.",
+        ),
+        ("motion", "Animation", "Turn off for a still nebula."),
+        (
+            "wr124_camera",
+            "Camera Mode",
+            "Orbit, drift and deep move slowly in depth. Manual uses the next three rows.",
+        ),
+        ("wr124_camera_speed", "Camera Speed", "Multiplier for the moving cameras."),
+        ("wr124_x", "Manual Horizontal", "Star position with the manual camera."),
+        ("wr124_y", "Manual Vertical", "Star position with the manual camera."),
+        ("wr124_tilt", "Manual Tilt", "Viewing angle with the manual camera."),
+        ("wr124_scale", "Nebula Scale", "Size of the nebula in every camera mode."),
+        ("wr124_density", "Nebula Density", "Amount of light the gas gives off."),
+        (
+            "wr124_filaments",
+            "Filament Detail",
+            "Contrast between fine filaments and smooth gas.",
+        ),
+        ("wr124_core", "Core Luminosity", "Brightness of the star and its halo."),
+        ("wr124_wind", "Stellar Wind", "Number of grains leaving the star."),
+        ("wr124_wind_speed", "Wind Speed", "Multiplier for the grains."),
+        (
+            "wr124_turbulence",
+            "Gas Turbulence",
+            "How far currents bend the gas and the wind.",
+        ),
+        ("wr124_dust", "Cosmic Dust", "Dark lanes that absorb light."),
+        ("wr124_stars", "Star Density", "Background stars. Background Stars must be on."),
+        ("wr124_diffraction", "Stellar Diffraction", "Length of the rays."),
+        ("wr124_pulses", "Energy Pulses", "Waves of light that follow real activity."),
+        (
+            "reactive",
+            "Reactive Effects",
+            "Color, light and wind follow model, tool, approval and result events.",
+        ),
+        ("wr124_parallax", "Parallax", "Move layers and stars at different depths."),
+        ("wr124_saturation", "Color Saturation", "0% gives a neutral gray nebula."),
+        ("intensity", "Ambient Intensity", "Adjust the welcome scene brightness."),
+        (
+            "chat_intensity",
+            "Conversation Intensity",
+            "Adjust the scene brightness behind a conversation.",
+        ),
+        ("wr124_seed", "Procedural Seed", "Each number grows a different nebula."),
+        (
+            "wr124_glyphs",
+            "Character Mode",
+            "Braille has the finest detail. Try blocks, text or ascii if points look uneven.",
+        ),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Lower the frame rate for expensive frames and large updates.",
+        ),
+    ),
     WORLDS: (
         ("world:TON 618", "TON 618", "A supermassive black hole and its quasar disk."),
         (
             "world:" + WINTER,
             WINTER,
             "A snowy valley with a cabin, a lake and a living sky.",
+        ),
+        (
+            "world:" + WR124,
+            TITLE,
+            "A Wolf-Rayet star inside a living nebula of gas and dust.",
         ),
         (
             "world:Original",
@@ -473,7 +561,7 @@ class Menu:
         if self.search is None:
             return SUBPAGES[self.page] if self.page else PAGES[TABS[self.tab]]
         matches = {}
-        for rows in (*PAGES.values(), SUBPAGES[WINTER]):
+        for rows in (*PAGES.values(), *map(SUBPAGES.get, PREVIEWS)):
             for row in rows:
                 if self.search.casefold() in row[1].casefold():
                     matches.setdefault(row[1], row)
@@ -493,8 +581,9 @@ class Menu:
         options = self.prefs.options
         if key.startswith("world:"):
             return options | {"theme": key[6:]}
-        if key.startswith("winter") or self.page == WINTER:
-            return options | {"theme": WINTER}
+        page = self.page or ENTRIES.get(key.partition("_")[0])
+        if page in PREVIEWS:
+            return options | {"theme": PREVIEWS[page]}
         return options
 
     def value(self, key):
@@ -505,11 +594,15 @@ class Menu:
             v = self.prefs.current(key)
             if key == "winter_hour":
                 return f"{v:02}:00"
+            if key == "wr124_tilt":
+                return f"{v} deg"
+            if type(v) is str and v in LABELS:
+                return LABELS[v]
             if key == "winter_cycle":
                 return f"{v} min"
             if type(v) is float and (
                 key in ("intensity", "chat_intensity", "scale")
-                or key.startswith("winter_")
+                or key.startswith(("winter_", "wr124_"))
             ):
                 return f"{v:.0%}"
             if key == "speed":
@@ -548,7 +641,12 @@ class Menu:
                 if back == WORLDS:
                     return "close"
                 self.row = next(
-                    (i for i, row in enumerate(self.rows()) if row[0] == "winter"), 0
+                    (
+                        i
+                        for i, row in enumerate(self.rows())
+                        if ENTRIES.get(row[0]) == back
+                    ),
+                    0,
                 )
                 return None
             if self.search is None:
@@ -592,10 +690,10 @@ class Menu:
                     else "Saved"
                 )
                 view.configure(self.prefs.options)
-            elif name == "winter":
+            elif name in ENTRIES:
                 self.search = None
                 self.note = ""
-                self.open(WINTER)
+                self.open(ENTRIES[name])
             elif name.startswith("world:"):
                 self.prefs.update({"theme": name[6:]})
                 self.preview = None
@@ -824,14 +922,17 @@ def shortcut(session, cmd, arg, confirm):
             return open_menu(session, "Appearance", confirm, page=WORLDS)
         return open_menu(session, "Appearance", confirm, focus=key)
     if cmd == "/theme":
-        if arg.casefold() == "original continuum":
+        plain = arg.casefold()
+        if plain == "original continuum":
             arg = "Original"
+        elif plain in ("wr 124", "wr124", STELLAR.casefold(), TITLE.casefold()):
+            arg = WR124
         value = next((v for v in VALUES[key] if v.casefold() == arg.casefold()), None)
     else:
         value = {"on": True, "off": False}.get(arg.casefold())
     if value is None:
         raise ValueError(
-            "Use /theme TON 618, /theme Winter Wonderland or /theme Original."
+            "Use /theme TON 618, /theme WR 124, /theme Winter Wonderland or /theme Original."
             if cmd == "/theme"
             else f"Use {cmd} on or {cmd} off."
         )

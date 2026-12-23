@@ -7,11 +7,11 @@ import stat
 import tempfile
 import time
 
-from singularity import DEFAULTS, PALETTES, THEMES, WINTER
+from singularity import DEFAULTS, PALETTES, THEMES, WINTER, WR124
 from storage import home
 from winter_light import WEATHER
 
-VERSION = 5
+VERSION = 6
 LIMITS = {"model_calls", "model_seconds", "client_mb", "output_cap", "workers"}
 BASE = {
     **DEFAULTS,
@@ -52,6 +52,25 @@ VALUES = {
     "winter_snow_speed": (0.5, 0.75, 1.0, 1.5, 2.0),
     "winter_wind": (0.0, 0.5, 1.0, 1.5, 2.0),
     "winter_clouds": (0.0, 0.5, 1.0, 1.5, 2.0),
+    "wr124_quality": ("minimal", "balanced", "cinematic", "ultra"),
+    "wr124_camera": ("static", "orbit", "drift", "deep", "manual"),
+    "wr124_camera_speed": (0.25, 0.5, 1.0, 2.0, 4.0),
+    "wr124_x": (-1.0, -0.5, 0.0, 0.5, 1.0),
+    "wr124_y": (-1.0, -0.5, 0.0, 0.5, 1.0),
+    "wr124_tilt": (-45, -30, -15, 0, 15, 30, 45),
+    "wr124_scale": (0.6, 0.8, 1.0, 1.2, 1.5),
+    "wr124_density": (0.5, 0.75, 1.0, 1.25, 1.5),
+    "wr124_filaments": (0.0, 0.5, 1.0, 1.4),
+    "wr124_core": (0.4, 0.7, 1.0, 1.3, 1.6),
+    "wr124_wind": (0.0, 0.5, 1.0, 1.5, 2.0),
+    "wr124_wind_speed": (0.25, 0.5, 1.0, 1.5, 2.0),
+    "wr124_turbulence": (0.0, 0.5, 1.0, 1.5, 2.0),
+    "wr124_dust": (0.0, 0.5, 1.0, 1.5),
+    "wr124_stars": (0.0, 0.5, 1.0, 1.5, 2.0),
+    "wr124_diffraction": (0.0, 0.5, 1.0, 1.5),
+    "wr124_saturation": (0.0, 0.5, 0.75, 1.0, 1.25),
+    "wr124_seed": tuple(range(1, 25)),
+    "wr124_glyphs": ("braille", "blocks", "text", "ascii"),
 }
 for name, default in BASE.items():
     if type(default) is bool:
@@ -93,7 +112,7 @@ def read(path):
             raise ValueError("Settings nesting is too deep.") from exc
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Invalid preferences document.")
-    if data["version"] not in (1, 2, 3, 4, VERSION):
+    if data["version"] not in (1, 2, 3, 4, 5, VERSION):
         raise Unsupported("Unsupported preferences version. File preserved.")
     if set(data) != {"version", "values"}:
         raise ValueError("Unrecognized preferences fields.")
@@ -105,8 +124,11 @@ def read(path):
 
 def version(values):
     """Oldest format that can hold these values, so older clients keep working."""
-    if values.get("theme") == WINTER or any(k.startswith("winter_") for k in values):
+    theme = values.get("theme")
+    if theme == WR124 or any(k.startswith("wr124_") for k in values):
         return VERSION
+    if theme == WINTER or any(k.startswith("winter_") for k in values):
+        return 5
     if "workers" in values:
         return 4
     return 3 if LIMITS.intersection(values) else 2

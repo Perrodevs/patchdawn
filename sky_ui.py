@@ -13,6 +13,16 @@ CARDS = {
             "H-beta ~10,500 km/s",
         ),
     ),
+    "wr124-stellar-genesis": (
+        "WR 124",
+        (
+            "Wolf-Rayet Star",
+            "Constellation: Sagitta",
+            "Distance: ~15-21k ly (est.)",
+            "Mass: ~30 solar (est.)",
+            "Nebula: M1-67",
+        ),
+    ),
     "Winter Wonderland": (
         "WINTER WONDERLAND",
         (
@@ -113,11 +123,11 @@ def header(width, height, model, percent, mode, ascii_only, theme="TON 618"):
             label(y, left, v, "744599", 1)
             label(y, left + 2, line, "c1b6d8", box - 4)
             label(y, left + box - 1, v, "744599", 1)
-        label(7, left, bl + hr * (box - 2) + br, "744599", box)
+        label(3 + len(facts), left, bl + hr * (box - 2) + br, "744599", box)
     else:
         info = f"Continuum {VERSION}  IDLE  {model.provider}  {model}"
         if width > 62:
-            info += f"  |  {theme}"
+            info += f"  |  {CARDS[theme][0] if theme in CARDS else theme}"
         label(rows, 2, info, "c5b5ec", width - 2)
     return "".join(parts) + "\033[0m", rows
 

@@ -100,7 +100,7 @@ COMMANDS = {
     "/mcp": "Connect local tools · /mcp demo",
     "/skills": "List built-in and personal skills",
     "/skill": "Use a skill · /skill review [file]",
-    "/theme": "Choose a world: TON 618, Winter Wonderland or Original",
+    "/theme": "Choose a world: TON 618, WR 124, Winter Wonderland or Original",
     "/ambient": "Welcome scene and indicator · on or off",
     "/effects": "Reactive lighting · on or off",
     "/settings": "Open settings · Ctrl+G from an empty prompt",
@@ -1469,7 +1469,7 @@ class Session:
                 )
             print("  /activity for roles and permissions · /resources for limits")
             print(
-                f"  {self.preferences.options['theme']} / {settings.diagnostics(view.current())}"
+                f"  {settings.LABELS.get(self.preferences.options['theme'], self.preferences.options['theme'])} / {settings.diagnostics(view.current())}"
             )
             print("  " + usage.summary(self.store))
             if self.store.id is not None:
