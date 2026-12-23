@@ -1,11 +1,17 @@
 # PatchDawn changes
 
-## Unreleased · 16 new worlds
+## 6.3.0 · 16 new worlds (local)
 
 - Choose Incursion, Saturn, Pulsar, Galaxy Collision, Pillars of Creation, Aurora, Deep Ocean, Firefly Forest, Neon City, Retro Sunset, Japanese Garden, Night Train, Code Rain, Living Network, Floating Islands or Pixel Aquarium with `/theme`.
 - Watch worlds respond to real work. A finished task lights a star in Pillars of Creation, and Living Network shows whether the model reads, writes or runs tests.
 - Set Scene Time and Scene Season under Appearance, or let them follow your clock.
 - Type only the start of a name, such as `/theme neon`.
+
+## 6.2.2 · Terminal animation pacing (local)
+
+- Compare visible colors and glyphs before writing landscape cells. Preserve full precision inside each world.
+- Smooth adaptive frame timing across large color changes. Include terminal write time and keep the existing low-power and SSH limits.
+- Follow frame deadlines during tool runs and approvals. Restore still backgrounds when leaving a modal.
 
 ## 6.2.1 · Chat permissions and retry scope (local)
 

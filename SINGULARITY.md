@@ -43,6 +43,10 @@ Page keys and SGR wheel events move through the local viewport. Older X10 report
 
 The fixed sky, orbital light, opaque text spans and reserved interface rows resolve before emission. Each occupied prefix includes indentation, wide characters and a small gutter. The two light buffers carry a reserved value for foreground cells. Changes to text repaint its span. Shrinking or removing it reveals the current sky. Adjacent changes share cursor moves. An output lock serializes model output and animation. The implementation uses Unicode width and combining marks. Emoji sequences, ambiguous widths and fonts can still differ across terminals.
 
+Direct worlds compare the final glyph and ANSI colors through a bounded cache. Colors that converge on the same terminal palette entry need no repaint. The full-precision buffers remain available to each world. Prompts, approvals and tool monitoring wait for keyboard input up to the next frame deadline. Streaming suspends the sky.
+
+Adaptive pacing smooths render cost and terminal write time over successive updates. An initial paint or invalidation resets the estimate. On local terminals, output size alone can slow a burst to 15 FPS when the configured limit is higher. Expensive rendering and slow writes can reduce the rate further. SSH and low-power mode retain a six FPS cap and a stricter byte budget.
+
 ## Scene and controls
 
 `singularity.Engine` accepts options and a monotonic clock. It rebuilds the field on geometry or presentation changes. The first input starts an eased transition without delaying dispatch. TON 618 moves toward the right and keeps 70% of its radius by default. Projected disk samples are derived from the original orbital field and cached after movement. A separate sky and slowly drifting dust stay in place. The simulation clock survives state changes. Motion reduction, low power and SSH skip the transition.

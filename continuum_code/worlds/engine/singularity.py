@@ -328,6 +328,8 @@ class Engine:
         self.frames = self.bytes = 0
         self.mode = depth(options["color"])
         self.hz = options["fps"]
+        self._cost = self._write_time = 0.0
+        self._repaint = True
         self.last_palette = None
         self.slow = bool(
             os.getenv("SSH_CONNECTION") or os.getenv("SSH_TTY") or options["low_power"]
@@ -341,10 +343,34 @@ class Engine:
         self.due = 0
 
     def invalidate(self):
+        self._repaint = True
         if self.region:
             self.front[:] = [-1] * len(self.front)
         self.lines = {}
         self.due = 0
+
+    def record_write(self, seconds):
+        """Time spent sending the last frame to the TTY, outside draw()."""
+        self._write_time = seconds
+
+    def _schedule(self, now, spent, size, repaint):
+        ceiling = min(6, self.options["fps"]) if self.slow else self.options["fps"]
+        self.hz = ceiling
+        if self.options["adaptive"]:
+            if repaint:
+                # A one-off full screen says little about the next delta.
+                self._cost = 0.0
+            else:
+                # Local bytes alone are a poor signal for terminal speed.
+                # Allow brief palette bursts, but back off for sustained CPU
+                # or blocking writes. Retain the conservative SSH/power limit.
+                traffic = size / 64000 if self.slow else min(1 / 15, size / 340000)
+                cost = max(spent * 4, self._write_time * 2, traffic)
+                self._cost += (cost - self._cost) * 0.25
+                budget = max(self._cost, traffic if self.slow else 0.0)
+                self.hz = max(1, min(ceiling, int(1 / max(0.001, budget))))
+        self._write_time = 0.0
+        self.due = now + 1 / self.hz
 
     def draw(
         self,
@@ -387,6 +413,7 @@ class Engine:
         moving = self.motion and not (busy and opt["pause_busy"])
         if (
             not new
+            and not self._repaint
             and not force
             and self.lines == lines
             and self.clip == clip
@@ -504,14 +531,6 @@ class Engine:
         self.bytes += size
         spent = time.perf_counter() - start
         self.elapsed += spent
-        ceiling = min(6, self.options["fps"]) if self.slow else self.options["fps"]
-        # Full repaints after a resize include the static field and the entire
-        # backdrop. Base the sustained rate on incremental updates.
-        cost = 0 if new else max(spent * 5, size / (64000 if self.slow else 340000))
-        self.hz = (
-            max(1, min(ceiling, int(1 / max(0.001, cost))))
-            if self.options["adaptive"]
-            else ceiling
-        )
-        self.due = now + 1 / self.hz
+        self._schedule(now, spent, size, new or self._repaint)
+        self._repaint = False
         return output

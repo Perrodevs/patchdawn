@@ -9,7 +9,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from continuum_code.worlds.engine.singularity import DEFAULTS, Engine
+from continuum_code.terminal.sky_ui import header_height
+from continuum_code.worlds.engine.singularity import DEFAULTS, WR124, Engine
 
 
 def sample(width, height, color="256", low_power=False, frames=100):
@@ -32,6 +33,36 @@ def sample(width, height, color="256", low_power=False, frames=100):
         "p95_ms": round(statistics.quantiles(costs, n=100)[94], 2),
         "initial_bytes": len(initial.encode()),
         "mean_delta_bytes": round((engine.bytes - len(initial.encode())) / frames),
+    }
+
+
+def reactive(theme=WR124, color="256", columns=254, lines=66):
+    """Replay equal 50 ms steps. Report scheduled gaps separately from CPU time."""
+    height = lines - 5
+    engine = Engine(dict(DEFAULTS, theme=theme, color=color))
+    frame = {"chat": True, "inset": header_height(columns, height), "force": True}
+    start = engine.react.last
+    engine.draw(1, 1, columns, height, now=start, **frame)
+    states = {1: "THINKING", 31: "EXECUTING", 61: "SUCCESS", 81: "IDLE"}
+    gaps, sizes, costs = [], [], []
+    for i in range(1, 121):
+        now = start + i / 20
+        if i in states:
+            engine.react.set(states[i])
+            engine.react.since = now
+        prior = engine.elapsed
+        output = engine.draw(1, 1, columns, height, now=now, **frame)
+        costs.append((engine.elapsed - prior) * 1000)
+        gaps.append((engine.due - now) * 1000)
+        sizes.append(len(output.encode()))
+    return {
+        "chat": theme,
+        "terminal": f"{columns}x{lines}",
+        "color": engine.mode,
+        "compute_p95_ms": round(statistics.quantiles(costs, n=100)[94], 2),
+        "peak_scheduled_gap_ms": round(max(gaps), 2),
+        "mean_delta_bytes": round(statistics.mean(sizes)),
+        "peak_delta_bytes": max(sizes),
     }
 
 
@@ -149,6 +180,8 @@ if __name__ == "__main__":
         (262, 64),
     ]:
         print(sample(*size), flush=True)
+    for color in ("256", "truecolor"):
+        print(reactive(color=color), flush=True)
     if len(sys.argv) > 1:
         executable = Path(sys.argv[1]).resolve(strict=True)
         for layout in [(80, 24), (126, 66), (165, 49), (220, 68, True)]:
