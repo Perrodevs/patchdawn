@@ -273,3 +273,37 @@ class Privacy(unittest.TestCase):
             "token = text.split() + 'example'",
         ):
             self.assertTrue(has_secret(source), source)
+
+    def test_url_scans_do_not_rescan_repeated_prefixes(self):
+        text = "https://a:" * 10_000
+        start = time.perf_counter()
+        self.assertFalse(has_secret(text))
+        self.assertEqual(redact(text), text)
+        self.assertLess(time.perf_counter() - start, 1)
+        for password in ("pa/ss", "p" * 4096, "pa/" + "s" * 4096):
+            url = f"https://user:{password}@host/x"
+            self.assertTrue(has_secret(url))
+            self.assertNotIn(password, redact(url))
+        self.assertFalse(has_secret("http://localhost:8080/a@b"))
+        self.assertTrue(has_secret(text + " password=demo"))
+
+    def test_literal_marker_allows_unrelated_edits_and_indexing(self):
+        from continuum import changes
+
+        original = 'MARK = "[REDACTED]"\ncount = 2\n'
+        self.source.write_text(original)
+        self.s.reset()
+        self.s.command("/index count")
+        self.assertIn("calc.py", self.s.index.entries)
+        edit = {"file": "calc.py", "before": "count = 2", "after": "count = 3"}
+        proposed = changes(self.s.files, [edit])
+        self.assertEqual(proposed["calc.py"], original.replace("2", "3"))
+        for key in ("before", "after"):
+            with self.assertRaisesRegex(ValueError, "marker"):
+                changes(self.s.files, [{**edit, key: "[REDACTED]"}])
+        self.source.write_text("password = 'correcthorse'\ncount = 2\n")
+        self.s.reset()
+        self.s.command("/index count")
+        self.assertNotIn("calc.py", self.s.index.entries)
+        with self.assertRaisesRegex(ValueError, "masked"):
+            changes(self.s.files.copy(), [edit])

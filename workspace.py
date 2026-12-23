@@ -53,14 +53,18 @@ _JWT = (
     r"(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,})"
     r"(?:[A-Za-z0-9_-]*-)?eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}"
 )
+# Consume an entire candidate even when no @ follows. Searching the same
+# suffix from each nested "https://" makes long node responses quadratic.
+_HTTP_URL = re.compile(
+    r"""https?://[^/\s:@]+:(?!\d{1,5}/)(?:(?P<login>[^\s@]+@[^\s"']*)|[^\s@]+)""",
+    re.IGNORECASE,
+)
 SECRET = re.compile(
     r"-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|\Z)"
     r"|(?:sk-|gh[pousr]_|github_pat_|AIza|AKIA|xox[baprs]-)[\w-]{8,}"
     r"|(?:postgres(?:ql)?|mysql|redis|mongodb(?:\+srv)?|amqp)://[^\s/:@]+:[^\s]+"
     r"|(?:glpat-|npm_|pypi-)[\w-]{12,}"
-    r"|"
-    + _JWT
-    + r"|(?:bearer\s+|https?://(?=[^/\s:@]+:(?!\d{1,5}/)[^\s@]+@)[^/\s:@]+:)[^\s\"']+"
+    r"|" + _JWT + r"|bearer\s+[^\s\"']+"
     # Exempt only numeric usage counters, never arbitrary token/password values.
     r"|(?<![\w.-])(?!(?:(?:self|session)\.)?(?:max|prompt|completion|input|output|total)_tokens"
     r"""["']?[ \t]*[:=][ \t]*\d{1,9}(?=[ \t]*(?:[,;)}\]#]|\r?\n|\Z)))"""
@@ -106,13 +110,18 @@ def has_credential(text, *, normalize=None):
 
 
 def has_secret(text):
-    return bool(SECRET.search(text)) or has_credential(text)
+    return (
+        bool(SECRET.search(text))
+        or has_credential(text)
+        or any(m["login"] for m in _HTTP_URL.finditer(text))
+    )
 
 
 def redact(text):
     # Mask overlapping values before replacing any shorter prefix.
     for key in sorted(_credentials(), key=len, reverse=True):
         text = text.replace(key, "[REDACTED]")
+    text = _HTTP_URL.sub(lambda m: "[REDACTED]" if m["login"] else m[0], text)
     return SECRET.sub("[REDACTED]", text)
 
 
@@ -171,6 +180,14 @@ _PLAIN_PASSWORD = re.compile(
 )
 
 
+class _MaskedSource(str):
+    """Carry read-only provenance through snapshot copies and index rebuilds."""
+
+
+def is_masked(text):
+    return isinstance(text, _MaskedSource)
+
+
 def masked_source(name, text):
     if not name.endswith(".py") or has_credential(text):
         return None
@@ -189,7 +206,9 @@ def masked_source(name, text):
         return None
     if len(masked.encode()) > 100000:
         return None
-    return masked, tuple(1 + text.count("\n", 0, m.start()) for m in matches)
+    return _MaskedSource(masked), tuple(
+        1 + text.count("\n", 0, m.start()) for m in matches
+    )
 
 
 def snapshot(root, *, omissions=None):

@@ -77,6 +77,7 @@ from workspace import (
     PROTECTED,
     clean,
     has_secret,
+    is_masked,
     read,
     redact,
     reverse,
@@ -212,11 +213,12 @@ def changes(files, edits):
             or PROTECTED.search(name)
             or not new.strip()
             or old == new
-            or "[REDACTED]" in old
-            or "[REDACTED]" in new
-            or "[REDACTED]" in updated.get(name, "")
         ):
             raise ValueError("Invalid proposal or protected file.")
+        if is_masked(updated.get(name)):
+            raise ValueError("This file is read-only because a credential was masked.")
+        if "[REDACTED]" in old or "[REDACTED]" in new:
+            raise ValueError("A replacement cannot include the [REDACTED] marker.")
         if not old:
             parents = {canonical(str(folder)) for folder in Path(name).parents}
             if (

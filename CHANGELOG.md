@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.13.2 · Bound URL scanning and preserve ordinary marker text
+
+- Scan URL candidates once, including long credentials. Track masked snapshot contents separately from literal [REDACTED] text so unrelated edits and indexing remain available. Continue rejecting the marker in replacement snippets.
+
 ## 3.13.1 · Keep ambiguous code private and prevent accidental memory conflicts
 
 - Use masked Python copies for narrowly recognized password assignments, warn by path and line and block placeholder edits. Recheck normalized aliases against active credentials. Keep value-only matches in preview so common words never trigger a conflict.

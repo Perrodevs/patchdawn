@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 import source_symbols
-from workspace import clean, redact
+from workspace import clean, is_masked, redact
 
 KINDS = ("definition", "reference", "import")
 MAX_FILE = 3000
@@ -51,7 +51,7 @@ class Index:
         changed = 0
         left = MAX_TOTAL
         for name, text in sorted(files.items()):
-            if "[REDACTED]" in text:
+            if is_masked(text):
                 continue
             ext = Path(name).suffix.lower()[1:]
             if ext != "py" and ext not in source_symbols.EXTENSIONS:

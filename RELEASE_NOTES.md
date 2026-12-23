@@ -1,4 +1,4 @@
-# Continuum Code 3.13.1 for macOS
+# Continuum Code 3.13.2 for macOS
 
 ## Project memory
 
