@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 2.3.0 · Run parallel edits in separate private worktrees · December 22, 2026
+
+- Materialize just the authorized file for each worker, even for the same path. Validate each candidate in its copy, remove both trees on return or cancellation and recheck the live files before staging. Integration still requires explicit approval.
+
 ## 2.2.3 · Persistent Universe and terminal isolation · December 22, 2026
 
 - Deferred the sky until project and mode selection finish. Kept the Continuum banner and Finder workflow.

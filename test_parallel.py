@@ -346,3 +346,57 @@ class Parallel(unittest.TestCase):
         self.assertEqual(self.a.read_text(), "suma=1\ntotal=2\n")
         self.assertEqual(self.b.read_text(), "manual")
         self.assertEqual(len(self.session.pending()), 2)
+
+
+class PrivateCopies(unittest.TestCase):
+    def exercise(self, callback):
+        from continuum import changes
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(pe, "run_pair", side_effect=callback),
+        ):
+            root = Path(tmp).resolve()
+            file = root / A
+            file.write_text("value=1\n")
+            try:
+                return pe.isolated_edits(
+                    Model(),
+                    [(A, "one"), (A, "two")],
+                    {A: file.read_text(), B: "private"},
+                    changes,
+                    root,
+                )
+            finally:
+                self.assertEqual(file.read_text(), "value=1\n")
+                self.assertFalse(self.parent.exists())
+
+    def inspect_pair(self, model, pair):
+        left, right = (task.root for name, task in pair)
+        self.parent = left.parent
+        self.assertNotEqual(left, right)
+        for root in (left, right):
+            self.assertEqual(root.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(list(root.iterdir()), [root / A])
+            self.assertEqual((root / A).read_bytes(), b"value=1\n")
+        return [result(A, "1", x) for x in ("2", "3")]
+
+    def test_separate_trees_on_same_file(self):
+        self.assertEqual(
+            [e.proposed for e in self.exercise(self.inspect_pair)],
+            ["value=2\n", "value=3\n"],
+        )
+
+    def test_corrupt_and_interrupted_trees_always_discarded(self):
+        def mutate(model, pair):
+            results = self.inspect_pair(model, pair)
+            (pair[0][1].root / A).write_text("changed")
+            return results
+
+        def cancel(model, pair):
+            self.inspect_pair(model, pair)
+            raise KeyboardInterrupt
+
+        for fn, error in ((mutate, ValueError), (cancel, KeyboardInterrupt)):
+            with self.assertRaises(error):
+                self.exercise(fn)
