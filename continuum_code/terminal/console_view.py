@@ -95,7 +95,10 @@ def emit(text):
 def frame(text):
     # Disable wrapping only for this bounded frame, including its last cell.
     if text:
+        start = time.perf_counter()
         emit("\033[?7l" + text + "\033[?7h")
+        if _active is not None and _active._engine is not None:
+            _active.engine.record_write(time.perf_counter() - start)
 
 
 def paint(value, color):
@@ -457,6 +460,23 @@ class Composer:
             clip=(self.header, max(0, menu - 1)),
         )
 
+    def refresh_delay(self, limit):
+        """Wait for input until the next scene frame or the resize poll."""
+        if (
+            self.tiny
+            or not self.cosmic
+            or not self.engine.motion
+            or self.engine.react.state == "STREAMING"
+            or self.options["pause_busy"]
+            and self.engine.react.state in ("THINKING", "EXECUTING")
+            or not self.full
+            and not (
+                self.compact and self.options["universe"] and not self.options["focus"]
+            )
+        ):
+            return limit
+        return max(0.005, min(limit, self.engine.due - time.monotonic()))
+
     def tick(self):
         if self.engine.react.state == "STREAMING" or self.tiny:
             return
@@ -710,18 +730,7 @@ class Composer:
             while True:
                 self.draw()
                 while True:
-                    animate = (
-                        self.full
-                        or self.compact
-                        and self.cosmic
-                        and self.options["universe"]
-                        and not self.options["focus"]
-                    )
-                    wait = (
-                        max(0.005, min(0.15, self.engine.due - time.monotonic()))
-                        if animate and self.engine.motion and not self.tiny
-                        else 0.1
-                    )
+                    wait = self.refresh_delay(0.1)
                     if select.select([fd], [], [], wait)[0]:
                         break
                     if self.size != shutil.get_terminal_size():
@@ -838,7 +847,7 @@ def ask(question, *, approval=False, pager=False):
                         + "\033[0m"
                         + at(ui.bottom + 4, 3 + cells(visible))
                     )
-                while not select.select([fd], [], [], 0.09)[0]:
+                while not select.select([fd], [], [], ui.refresh_delay(0.09))[0]:
                     if ui.size != shutil.get_terminal_size():
                         break
                     if not ui.tiny:
@@ -924,7 +933,10 @@ def working(tool=""):
                             changed = False
                         else:
                             ui.tick()
-                if select.select([fd], [], [], 0.06)[0] and not done.is_set():
+                if (
+                    select.select([fd], [], [], ui.refresh_delay(0.06))[0]
+                    and not done.is_set()
+                ):
                     changed = True
                     try:
                         k = key(fd, ui.decoder)

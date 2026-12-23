@@ -56,19 +56,24 @@ def mix(a, b, part, whole=16):
     )
 
 
+# Channel values are bytes. Resolve the six-level cube once, keeping the
+# lower index on ties, including at the irregular black-to-red step.
+_STEPS = (0, 95, 135, 175, 215, 255)
+_CUBE = tuple(min(range(6), key=lambda i: abs(v - _STEPS[i])) for v in range(256))
+
+
 @lru_cache(maxsize=8192)
 def nearest(color):
     """Closest xterm color. Grays use their own finer ramp."""
     r, g, b = split(color)
-    steps = (0, 95, 135, 175, 215, 255)
-    cube = [min(range(6), key=lambda i, v=v: abs(v - steps[i])) for v in (r, g, b)]
+    x, y, z = _CUBE[r], _CUBE[g], _CUBE[b]
     gray = max(0, min(23, round(((r + g + b) / 3 - 8) / 10)))
     level = 8 + gray * 10
-    a, c, d = (steps[i] for i in cube)
+    a, c, d = _STEPS[x], _STEPS[y], _STEPS[z]
     far = (a - r) ** 2 + (c - g) ** 2 + (d - b) ** 2
     if (level - r) ** 2 + (level - g) ** 2 + (level - b) ** 2 < far:
         return 232 + gray
-    return 16 + cube[0] * 36 + cube[1] * 6 + cube[2]
+    return 16 + x * 36 + y * 6 + z
 
 
 @lru_cache(maxsize=8192)
@@ -111,13 +116,27 @@ def flat(cell, mode, ascii_only):
     return ink(vivid, mode), char
 
 
+@lru_cache(maxsize=16384)
+def _appearance(cell, mode, ascii_only):
+    """Project a packed cell to exactly the colors and glyph the TTY sees."""
+    if mode not in ("256", "truecolor"):
+        code, char = flat(cell, mode, ascii_only)
+        return None, code, char
+    glyph = cell & 255
+    extra = cell >> 56
+    if extra:
+        char = (WEIGHT if ascii_only else EXTRA)[glyph + (extra - 1) * 256]
+    else:
+        char = (ASCII if ascii_only else GLYPHS)[glyph]
+    paper = paper_code(cell >> 32 & 0xFFFFFF, mode)
+    ink = ink_code(cell >> 8 & 0xFFFFFF, mode) if char != " " else None
+    return paper, ink, char
+
+
 def encode(front, back, width, top, left, mode, ascii_only):
     """Emit only changed cells, sharing cursor moves and color changes."""
     chunks = []
     add = chunks.append
-    chars = ASCII if ascii_only else GLYPHS
-    extras = WEIGHT if ascii_only else EXTRA
-    colored = mode in ("truecolor", "256")
     ink = paper = None
     cursor = -2
     for start in range(0, len(back), width):
@@ -126,30 +145,25 @@ def encode(front, back, width, top, left, mode, ascii_only):
         if row == before:
             continue
         for n, cell in enumerate(row, start):
-            if cell == before[n - start] or cell < 0:
+            old = before[n - start]
+            if cell == old or cell < 0:
                 continue
+            # Palette fades can change thousands of RGB values with no
+            # visible change at the terminal's actual color depth.
+            visible = _appearance(cell, mode, ascii_only)
+            if old >= 0 and visible == _appearance(old, mode, ascii_only):
+                continue
+            shade, code, char = visible
             if cursor != n or n == start:
                 add(f"\033[{top + n // width};{left + n % width}H")
             cursor = n + 1
-            if colored:
-                shade = cell >> 32 & 0xFFFFFF
-                if shade != paper:
-                    paper = shade
-                    add(paper_code(shade, mode))
-                glyph = cell & 255
-                if glyph:
-                    tint = cell >> 8 & 0xFFFFFF
-                    if tint != ink:
-                        ink = tint
-                        add(ink_code(tint, mode))
-                extra = cell >> 56
-                add(extras[glyph + (extra - 1) * 256] if extra else chars[glyph])
-            else:
-                code, char = flat(cell, mode, ascii_only)
-                if code != ink:
-                    ink = code
-                    add(code)
-                add(char)
+            if shade != paper:
+                paper = shade
+                add(shade)
+            if code is not None and code != ink:
+                ink = code
+                add(code)
+            add(char)
     return chunks
 
 
