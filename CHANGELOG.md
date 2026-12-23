@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.14.0 · Guided execution (local)
+
+- Draft a plan with a local model, set its budget and run one approved step at a time. Record linked tasks, check dependencies, constrain proposed edits and preserve the existing verification and rollback flow.
+
 ## 3.13.4 · Session lifetime (local)
 
 - Keep installed code outside the system temporary directory. Protect running sessions with individual locks, handle terminal hangups and reclaim abandoned snapshots on the next launch.
@@ -32,7 +36,7 @@
 
 ## In development · Project plans
 
-- Save, inspect, accept and cancel user-written plans with `/goal`. Validate dependencies, paths and sensitive text before writing. Execution is outside this preview.
+- Save, inspect, accept and cancel user-written plans with `/goal`. Validate dependencies, paths and sensitive text before writing. The original preview saved plans only. See 3.14.0 for execution.
 
 ## 3.13.2 · Bound URL scanning and preserve ordinary marker text
 

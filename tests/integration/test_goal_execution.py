@@ -1,0 +1,164 @@
+"""Real task, store, runner and approval flow with deterministic inference."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from continuum_code.agents import goals
+from continuum_code.core import app, task_resources, tasks
+from continuum_code.models import providers
+
+
+class Execution(unittest.TestCase):
+    def setUp(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, CONTINUUM_HOME=str(base / "data")))
+        self.root = base / "project"
+        self.root.mkdir()
+        (self.root / "test_config.py").write_text(
+            "import unittest\nclass Check(unittest.TestCase):\n def test_limit(self):\n  from config import limit\n  self.assertGreater(limit,0)\n"
+        )
+        self.s = self.session()
+        self.store = self.s.store
+        self.db = self.store.db
+        self.enterContext(patch("continuum_code.core.app.yes", return_value=True))
+        self.model = self.enterContext(
+            patch("continuum_code.models.providers.ask", side_effect=self.reply)
+        )
+        self.target = "config.py"
+
+    def session(self):
+        s = app.Session(self.root)
+        s.model = providers.Model()
+        self.addCleanup(s.store.db.close)
+        return s
+
+    def reply(self, *args, **kwargs):
+        task_resources.reserve(1, 200)
+        old = (self.root / "config.py").exists()
+        return {
+            "reply": "Configuration",
+            "edits": [
+                {
+                    "file": self.target,
+                    "before": "limit=1" if old else "",
+                    "after": "limit=2" if old else "limit=1",
+                }
+            ],
+        }
+
+    def plan(self):
+        n = goals.create(
+            self.store,
+            "Limits",
+            [
+                goals.Step("Add setting", ("config.py",)),
+                goals.Step("Raise setting", ("config.py",), (1,)),
+            ],
+        )
+        goals.accept(self.store, n)
+
+    def test_two_steps_and_restart(self):
+        self.plan()
+        self.s.mode = "direct"
+        self.s.command("/goal next 1")
+        self.assertEqual(self.s.mode, "isolated")
+        self.assertIn("[ready] Raise", goals.show(self.store, 1))
+        self.assertEqual((self.root / "config.py").read_text(), "limit=1")
+        self.session().command("/goal next 1")
+        self.assertEqual((self.root / "config.py").read_text(), "limit=2")
+        self.assertEqual(goals.show(self.store, 1).count("[done]"), 2)
+        self.assertEqual(
+            tuple(self.db.execute("SELECT state,calls_used FROM goals").fetchone()),
+            ("done", 2),
+        )
+        with self.assertRaises(ValueError):
+            self.s.command("/goal next 1")
+        self.assertEqual(self.model.call_count, 2)
+        (self.root / "config.py").write_text("limit=3")
+        self.assertIn("stale", goals.show(self.store, 1))
+
+    def test_stale_proposal_or_cancel_cannot_advance(self):
+        self.plan()
+        with patch("continuum_code.core.app.yes", side_effect=[True, False]):
+            self.s.command("/goal next 1")
+        self.assertTrue(self.s.pending())
+        other = self.session()
+        with self.assertRaises(ValueError):
+            other.command("/goal next 1")
+        goals.cancel(other.store, 1)
+        with self.assertRaisesRegex(ValueError, "no longer active"):
+            self.s.command("/apply")
+        self.assertFalse((self.root / "config.py").exists())
+        self.assertEqual(self.model.call_count, 1)
+
+    def test_step_scope_and_retry_meter(self):
+        self.plan()
+        self.target = "wrong.py"
+        with self.assertRaisesRegex(ValueError, "planned files"):
+            self.s.command("/goal next 1")
+        self.assertFalse(self.s.pending())
+        self.assertFalse((self.root / self.target).exists())
+        self.assertEqual(tasks.find(self.store, 1)["state"], "paused")
+        with self.db:
+            self.db.execute("UPDATE goals SET call_limit=1")
+        with (
+            goals.metered(self.store, 1),
+            self.assertRaisesRegex(ValueError, "exhausted"),
+        ):
+            task_resources.reserve(1, 20)
+        self.assertIsNone(task_resources.plan_charge.get())
+
+    def test_interrupt_continue_without_replay(self):
+        self.plan()
+        self.model.side_effect = KeyboardInterrupt()
+        with self.assertRaises(KeyboardInterrupt):
+            self.s.command("/goal next 1")
+        self.model.side_effect = self.reply
+        self.session().command("/continue 1")
+        self.assertEqual(self.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 1)
+        self.assertIn("[done] Add", goals.show(self.store, 1))
+
+    def test_failed_checks_never_unlock_dependency(self):
+        self.s.preferences.layers["global"]["attempts"] = 1
+        self.plan()
+        with patch("continuum_code.core.app.test", return_value=(False, "fail")):
+            self.s.command("/goal next 1")
+        if self.s.pending():
+            self.s.command("/apply")
+        self.assertIn("[needs check]", goals.show(self.store, 1))
+        with self.assertRaises(ValueError):
+            self.s.command("/goal next 1")
+        self.s.command("/goal verify 1")
+        self.assertIn("[ready] Raise", goals.show(self.store, 1))
+
+    def test_atomic_link_lost_race(self):
+        self.plan()
+        with self.db:
+            self.db.execute("UPDATE goals SET state='cancelled'")
+        with (
+            self.assertRaises(ValueError),
+            tasks.execute(self.s, "a", False, goal_step=(1, 1)),
+        ):
+            self.fail()
+        self.assertFalse(self.db.execute("SELECT 1 FROM tasks").fetchone())
+
+    def test_model_plan_untrusted_and_draft_only(self):
+        self.model.side_effect = None
+        self.model.return_value = {
+            "steps": [{"text": "Do it", "paths": ["../x"], "deps": []}]
+        }
+        with self.assertRaises(ValueError):
+            self.s.command("/goal draft Limit")
+        self.assertIsNone(self.db.execute("SELECT id FROM goals").fetchone())
+        self.model.return_value = {
+            "steps": [{"text": "Do it", "paths": ["x.py"], "deps": []}]
+        }
+        self.s.command("/goal draft Limit")
+        self.s.command("/goal budget 1 3")
+        self.assertIn("draft", goals.show(self.store, 1))
+        self.assertIn("0/3", goals.show(self.store, 1))
+        self.assertIsNone(self.db.execute("SELECT id FROM tasks").fetchone())
+        self.assertFalse((self.root / "x.py").exists())

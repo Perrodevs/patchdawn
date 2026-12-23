@@ -3,6 +3,7 @@
 import fcntl
 from contextlib import contextmanager
 
+from continuum_code.agents import goals
 from continuum_code.memory.storage import home
 from continuum_code.workspace.workspace import clean, redact
 
@@ -54,7 +55,7 @@ def update(store, number, state):
 
 
 @contextmanager
-def execute(session, prompt, readonly, number=None, *, step="generate"):
+def execute(session, prompt, readonly, number=None, *, step="generate", goal_step=None):
     store = session.store
     db = store.db
     creating = number is None
@@ -66,6 +67,8 @@ def execute(session, prompt, readonly, number=None, *, step="generate"):
                 (store.key, store.id, store.rev, redact(prompt), readonly, step),
             ).lastrowid
             store.check_revision()
+            if goal_step:
+                goals.bind(store, number, goal_step)
         with lease(number) as acquired:
             if not acquired:
                 raise ValueError("Task is running in another terminal.")
@@ -79,7 +82,8 @@ def execute(session, prompt, readonly, number=None, *, step="generate"):
             session.task_id = number
             session.task_action = None
             try:
-                yield number
+                with goals.metered(store, number):
+                    yield number
             except BaseException:
                 cancelled = session.task_action == "/cancel"
                 update(store, number, "cancelled" if cancelled else "paused")
@@ -103,6 +107,7 @@ def execute(session, prompt, readonly, number=None, *, step="generate"):
                 session.task_action = None
             finally:
                 session.task_id = None
+        goals.finish(store, number)
     finally:
         if creating and db.in_transaction:
             db.rollback()

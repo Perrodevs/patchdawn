@@ -263,11 +263,31 @@ def ask(
     approved_destination=None,
     review_lines=(),
     design_cases=False,
+    draft_plan=False,
     edit_path=None,
     line_keys=(),
 ):
     schema = SCHEMA
-    if line_keys:
+    if draft_plan:
+        if model.provider not in LOCAL:
+            raise ValueError("Drafts require a local model.")
+        schema = obj(
+            steps={
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": obj(
+                    text=STRING,
+                    paths={"type": "array", "maxItems": 8, "items": STRING},
+                    deps={
+                        "type": "array",
+                        "maxItems": 7,
+                        "items": {"type": "integer", "minimum": 1, "maximum": 8},
+                    },
+                ),
+            }
+        )
+    elif line_keys:
         if model.provider not in LOCAL:
             raise ValueError("Repairs require a local model.")
         schema = obj(**dict.fromkeys(line_keys, STRING))
@@ -458,6 +478,10 @@ def ask(
                     f"Invalid response from {provider}. Proposal not executed."
                 ) from None
             record(result)
+        if draft_plan:
+            if not isinstance(res, dict) or set(res) != {"steps"}:
+                raise ValueError("Invalid plan response.")
+            return res
         if line_keys:
             if not isinstance(res, dict) or not all(
                 isinstance(res.get(k), str) for k in line_keys

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from continuum_code.core import telemetry
 
 ROLES = ("team", "agents", "parallel")
+plan_charge = ContextVar("plan_charge", default=None)
 current = ContextVar("resources", default=None)
 
 
@@ -69,7 +70,10 @@ def preflight(count):
 
 def reserve(count, requested):
     meter = current.get()
-    return meter.reserve(count, requested) if meter else requested
+    allowance = meter.reserve(count, requested) if meter else requested
+    if charge := plan_charge.get():
+        charge(count)
+    return allowance
 
 
 def timeout(default):

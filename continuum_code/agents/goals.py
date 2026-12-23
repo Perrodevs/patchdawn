@@ -2,6 +2,7 @@
 
 import graphlib
 import json
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from continuum_code.security.exclusions import Exclusions, canonical
@@ -15,7 +16,7 @@ from continuum_code.workspace.workspace import (
 )
 
 MAX_STEPS = 8
-USAGE = "/goal [page] · /goal new OBJECTIVE · /goal show|accept|cancel ID"
+USAGE = "/goal [page] · /goal new OBJECTIVE · /goal draft OBJECTIVE · /goal show|accept|next|verify|cancel ID · /goal budget ID CALLS"
 
 
 @dataclass(frozen=True)
@@ -159,7 +160,7 @@ def step_state(
     return "done" if checked and checked == current else "needs check"
 
 
-def show(store, number):
+def inspect_steps(store, number):
     goal = _find(store, number)
     rows = store.db.execute(
         "SELECT * FROM goal_steps WHERE goal=? ORDER BY position", (number,)
@@ -167,43 +168,66 @@ def show(store, number):
     steps = [
         Step(r["text"], json.loads(r["paths"]), json.loads(r["deps"])) for r in rows
     ]
+    from continuum_code.agents.team import fingerprint
+    from continuum_code.core import tasks
+
     states = {}
+    observations = {}
     files = current = None
+    # Replay the journal backwards so a later step may legitimately edit
+    # the same file, but unrelated edits still invalidate the chain.
+    for row in sorted((r for r in rows if r["task"]), key=lambda r: -r["task"]):
+        saved = tasks.find(store, row["task"])
+        task = dict(saved, state=tasks.status(saved))
+        changes = store.db.execute(
+            """SELECT c.name,c.old,c.new,c.state FROM changes c
+            JOIN batches b ON b.change_id=c.id WHERE c.project=? AND b.batch=?
+            ORDER BY c.id DESC""",
+            (store.key, f"task:{row['task']}"),
+        ).fetchall()
+        if changes and files is None:
+            files = snapshot(store.root)
+            current = fingerprint(files)
+        observed = {c["name"]: files.get(c["name"]) for c in changes}
+        observations[row["position"]] = (task, changes, observed)
+        for change in changes:
+            name = change["name"]
+            if change["state"] == "applied" and files.get(name) == change["new"]:
+                files[name] = change["old"]
     for pos in _order(steps):
         row = rows[pos - 1]
-        task, changes = None, ()
-        if row["task"] is not None:
-            from continuum_code.agents.team import fingerprint
-            from continuum_code.core import tasks
-
-            saved = tasks.find(store, row["task"])
-            task = dict(saved, state=tasks.status(saved))
-            changes = store.db.execute(
-                """SELECT c.name,c.new,c.state FROM changes c
-                JOIN batches b ON b.change_id=c.id WHERE c.project=? AND b.batch=?""",
-                (store.key, f"task:{row['task']}"),
-            ).fetchall()
-            if changes and files is None:
-                files = snapshot(store.root)
-                current = fingerprint(files)
+        task, changes, observed = observations.get(pos, (None, (), None))
         states[pos] = step_state(
             [states[d] for d in steps[pos - 1].deps],
             task,
             changes,
-            files=files,
+            files=observed,
             checked=row["checked"],
             current=current,
         )
         if goal["state"] == "cancelled" and task is None:
             states[pos] = "cancelled"
+    return goal, steps, states
+
+
+def show(store, number):
+    goal, steps, states = inspect_steps(store, number)
+    status = goal["state"]
+    if status == "done" and set(states.values()) != {"done"}:
+        status = "previously completed · review changes"
     lines = [
-        f"Goal {number} · {goal['state']} · {goal['goal']}",
-        f"Planning only · no execution or permissions · calls {goal['calls_used']}/{goal['call_limit']}",
+        f"Goal {number} · {status} · {goal['goal']}",
+        f"No standing permissions · calls {goal['calls_used']}/{goal['call_limit']}",
     ]
     for pos, step in enumerate(steps, 1):
         lines.append(f"  {pos}. [{states[pos]}] {step.text}")
         if step.paths:
             lines.append("     Files · " + ", ".join(step.paths))
+        link = store.db.execute(
+            "SELECT task FROM goal_steps WHERE goal=? AND position=?", (number, pos)
+        ).fetchone()[0]
+        if link:
+            lines.append(f"     Task {link} · /tasks")
         if step.deps:
             lines.append("     Depends on · " + ", ".join(map(str, step.deps)))
     return "\n".join(clean(redact(line)) for line in lines)
@@ -213,12 +237,12 @@ def _items(value):
     return tuple(item.strip() for item in value.split(",")) if value.strip() else ()
 
 
-def command(store, arg, ask, yes):
+def command(store, arg, ask, yes, session=None):
     action, _, value = arg.partition(" ")
     value = value.strip()
     if not arg or (arg.isascii() and arg.isdigit() and len(arg) <= 9 and int(arg)):
         page = int(arg or 1)
-        print("  Planning only ·", USAGE)
+        print("  Plans ·", USAGE)
         rows = store.db.execute(
             """SELECT id,state,goal FROM goals WHERE project=?
                 ORDER BY id DESC LIMIT 20 OFFSET ?""",
@@ -228,6 +252,29 @@ def command(store, arg, ask, yes):
             print(f"  {row['id']} · {row['state']} ·", clean(redact(row["goal"])))
         if not rows:
             print("  No goals on this page.")
+        return
+    if action == "budget":
+        goal_id, _, limit = value.partition(" ")
+        if not _id(goal_id) or not _id(limit) or not 1 <= int(limit) <= 48:
+            raise ValueError("Use /goal budget ID CALLS (1–48).")
+        with store.exclusive(), store.db:
+            if _find(store, int(goal_id))["state"] != "draft":
+                raise ValueError("Only drafts can change their budget.")
+            store.db.execute(
+                "UPDATE goals SET call_limit=? WHERE id=?", (int(limit), int(goal_id))
+            )
+        print(show(store, int(goal_id)))
+        return
+    if action in ("next", "verify") and _id(value) and session:
+        number = int(value)
+        if action == "next":
+            advance(session, number, yes)
+        else:
+            verify(session, number)
+        print(show(store, number))
+        return
+    if action == "draft" and session:
+        draft(session, _text(value), yes)
         return
     if action == "new":
         _text(value)
@@ -256,7 +303,7 @@ def command(store, arg, ask, yes):
     ):
         number = int(value)
     else:
-        raise ValueError("Planning only. Use " + USAGE)
+        raise ValueError("Use " + USAGE)
     print(show(store, number))
     if action in ("new", "accept"):
         if yes("Accept this plan without executing steps or granting permissions?"):
@@ -267,3 +314,221 @@ def command(store, arg, ask, yes):
     elif action == "cancel" and yes("Cancel this plan and keep its history?"):
         cancel(store, number)
         print(f"  Goal {number} cancelled.")
+
+
+def _id(value):
+    return value.isascii() and value.isdigit() and len(value) <= 18 and int(value) > 0
+
+
+def draft(session, title, yes):
+    from continuum_code.models import providers
+
+    model = session.model
+    if model.provider not in providers.LOCAL:
+        raise ValueError("Select a local model before drafting a plan.")
+    if not yes(
+        f"Send only the objective to {clean(model)} for one local planning call?"
+    ):
+        return
+    response = providers.ask(
+        model,
+        [
+            {
+                "role": "system",
+                "content": "Return a steps array of 1-8 small editing steps, each with text, paths (array of relative file names), deps (array of prerequisite step numbers, starting at 1). No markdown or file contents.",
+            },
+            {"role": "user", "content": title},
+        ],
+        draft_plan=True,
+        output_limit=1200,
+    )
+    try:
+        raw = response["steps"]
+        if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_STEPS:
+            raise ValueError
+        steps = []
+        for item in raw:
+            if (
+                not isinstance(item, dict)
+                or set(item) != {"text", "paths", "deps"}
+                or not all(isinstance(item[k], list) for k in ("paths", "deps"))
+            ):
+                raise ValueError
+            if len(item["paths"]) > 8:
+                raise ValueError
+            steps.append(Step(item["text"], tuple(item["paths"]), tuple(item["deps"])))
+    except (ValueError, TypeError, KeyError, RecursionError):
+        raise ValueError("Invalid plan response. No steps saved.") from None
+    number = create(session.store, title, steps)
+    print(show(session.store, number))
+    print(f"  Saved as draft · /goal accept {number}")
+
+
+def linked(store, task):
+    if not task:
+        return None
+    return store.db.execute(
+        """SELECT s.*,g.state,g.calls_used,g.call_limit FROM goal_steps s
+        JOIN goals g ON g.id=s.goal WHERE g.project=? AND s.task=?""",
+        (store.key, task),
+    ).fetchone()
+
+
+def guard(store, task, names=()):
+    row = linked(store, task)
+    if not row:
+        return
+    if row["state"] != "active":
+        raise ValueError("Plan is no longer active. Review /goal.")
+    paths = json.loads(row["paths"])
+    if paths and set(names) - set(paths):
+        raise ValueError("Outside the planned files. No changes permitted.")
+
+
+def charge(store, number, count):
+    # The provider reserves every inference, including reads, repairs and vision.
+    with store.db:
+        if not store.db.execute(
+            """UPDATE goals SET calls_used=calls_used+?
+                WHERE id=? AND project=? AND state='active' AND calls_used+?<=call_limit""",
+            (count, number, store.key, count),
+        ).rowcount:
+            raise ValueError("Plan inactive or call budget exhausted. Review /goal.")
+
+
+@contextmanager
+def metered(store, task):
+    from continuum_code.core import task_resources
+
+    row = linked(store, task)
+    if not row:
+        yield
+        return
+    guard(store, task)
+    token = task_resources.plan_charge.set(
+        lambda count: charge(store, row["goal"], count)
+    )
+    try:
+        yield
+    finally:
+        task_resources.plan_charge.reset(token)
+
+
+def bind(store, task, link):
+    # Caller already holds SQLite's writer transaction for the new task.
+    number, pos = link
+    goal, _, states = inspect_steps(store, number)
+    if (
+        goal["state"] != "active"
+        or goal["calls_used"] >= goal["call_limit"]
+        or states.get(pos) != "ready"
+        or set(states.values()) - {"done", "ready", "blocked"}
+    ):
+        raise ValueError("Plan changed or not ready. Review /goal.")
+    if not store.db.execute(
+        "UPDATE goal_steps SET task=? WHERE goal=? AND position=? AND task IS NULL",
+        (task, number, pos),
+    ).rowcount:
+        raise ValueError("Step already started.")
+
+
+def advance(session, number, yes):
+    from continuum_code.core import tasks
+    from continuum_code.memory import project_memory
+    from continuum_code.models.providers import LOCAL
+
+    store = session.store
+    goal, steps, states = inspect_steps(store, number)
+    if goal["state"] != "active" or goal["calls_used"] >= goal["call_limit"]:
+        raise ValueError("Plan inactive or call budget exhausted.")
+    if (
+        session.mode == "plan"
+        or session.pending()
+        or session.model.provider not in LOCAL
+    ):
+        raise ValueError(
+            "Use a local model, leave plan mode and resolve pending edits first."
+        )
+    if (
+        set(states.values()) - {"done", "ready", "blocked"}
+        or "ready" not in states.values()
+    ):
+        raise ValueError("Review /goal show, /tasks or /goal verify before advancing.")
+    pos = next(i for i, state in states.items() if state == "ready")
+    step = steps[pos - 1]
+    if any(Exclusions(store.root).blocked(name) for name in step.paths):
+        raise ValueError("A planned path is now excluded.")
+    if project_memory.lookup(store, step.text)[1]:
+        raise ValueError("Review conflicting project decisions before advancing.")
+    print(show(store, number))
+    if not yes(
+        f"Run only step {pos} in isolated mode with local model {clean(session.model)}?"
+    ):
+        return
+    prompt = step.text
+    if step.paths:
+        prompt += "\nEdit only: " + ", ".join(step.paths)
+    session.mode = "isolated"
+    with tasks.execute(session, prompt, False, goal_step=(number, pos)) as task:
+        print(f"  Goal {number} · step {pos} · task {task}")
+        session.run(prompt)
+
+
+def checked(store, number, digest):
+    from continuum_code.agents.team import fingerprint
+
+    with store.exclusive(), store.db:
+        if (
+            _find(store, number)["state"] != "active"
+            or fingerprint(snapshot(store.root)) != digest
+        ):
+            raise ValueError("Plan or project changed. Verification not recorded.")
+        store.db.execute(
+            """UPDATE goal_steps SET checked=? WHERE goal=? AND task IN
+            (SELECT id FROM tasks WHERE project=? AND state='completed' AND step='applied')""",
+            (digest, number, store.key),
+        )
+
+
+def finish(store, task):
+    row = linked(store, task)
+    if row and row["state"] == "active":
+        number = row["goal"]
+        with store.exclusive(), store.db:
+            if set(inspect_steps(store, number)[2].values()) == {"done"}:
+                store.db.execute(
+                    "UPDATE goals SET state='done' WHERE id=? AND state='active'",
+                    (number,),
+                )
+
+
+def verify(session, number):
+    from continuum_code.agents.team import fingerprint
+    from continuum_code.execution.web_check import page_for
+
+    store = session.store
+    goal, _, states = inspect_steps(store, number)
+    if (
+        goal["state"] != "active"
+        or session.pending()
+        or "needs check" not in states.values()
+        or set(states.values()) - {"ready", "blocked", "needs check", "done"}
+    ):
+        raise ValueError(
+            "Verify applied steps only. Resolve pending or stale edits first."
+        )
+    session.reset()
+    digest = fingerprint(session.files)
+    page = page_for(session.files, session.files)
+    if not session.authorize(page, runs=1):
+        print("  Verification pending. No check recorded.")
+        return
+    try:
+        if session.check()[0]:
+            checked(store, number, digest)
+            task = store.db.execute(
+                "SELECT max(task) FROM goal_steps WHERE goal=?", (number,)
+            ).fetchone()[0]
+            finish(store, task)
+    finally:
+        session.verified = None

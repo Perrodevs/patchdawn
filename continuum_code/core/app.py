@@ -143,7 +143,7 @@ COMMANDS = {
     "/undo": "Undo the last change · optionally specify a file",
     "/backups": "List reversible changes in this project",
     "/pause": "Save pending changes and start a chat · /pause [name]",
-    "/goal": "Save and review plans · /goal new|show|accept|cancel",
+    "/goal": "Plan and run one step · /goal new|draft|show|budget|accept|next|verify|cancel",
     "/tasks": "List tasks and checkpoints · /tasks [page]",
     "/continue": "Resume a task in isolation · /continue [id]",
     "/cancel": "Stop a task and keep saved work · /cancel [id]",
@@ -587,6 +587,8 @@ class Session:
         if self.mode == "plan":
             raise ValueError("Plan mode. Use /workspace to edit.")
         items = self.review(name)
+        proposal = tasks.proposal_id(self.history)
+        goals.guard(self.store, proposal, items)
         for path, (old, _) in items.items():
             validate(self.root, path, old)
         if expected is not None and self.current_tree(items) != expected:
@@ -631,6 +633,14 @@ class Session:
                     "Check /backups and reopen the session before continuing."
                 )
             print("  ✓ Created" if old is None else "  ✓ Applied", clean(path))
+
+        link = goals.linked(self.store, proposal)
+        if link and not self.pending():
+            result = latest_check(self.history)
+            if result and result[0] is True and result[1]:
+                goals.checked(self.store, link["goal"], result[1])
+                if not self.task_id:
+                    goals.finish(self.store, proposal)
 
     def revert(self, name):
         if self.mode == "plan" or self.pending():
@@ -964,6 +974,13 @@ class Session:
 
     def run(self, task, *, read_only=False, repair=None):
         read_only = read_only or self.mode == "plan"
+        task_id = self.task_id or (tasks.proposal_id(self.history) if repair else None)
+        if goals.linked(self.store, task_id):
+            if self.model.provider not in LOCAL or self.mode == "plan":
+                raise ValueError("Goal steps require local editing in isolated mode.")
+            self.mode = "isolated"
+            with goals.metered(self.store, task_id):
+                return self._run(task, read_only=read_only, repair=repair)
         with model_router.routed(self, task, repair):
             if self.task_id is None and not self.pending() and not repair:
                 with tasks.execute(self, task, read_only):
@@ -1069,7 +1086,9 @@ class Session:
             self.log(
                 "user",
                 task if not error and not repair else "Retry after failure",
-                kind="request",
+                kind="goal_request"
+                if goals.linked(self.store, self.task_id)
+                else "request",
             )
             if result.get("context"):
                 self.log(
@@ -1140,6 +1159,11 @@ class Session:
             for path in {edit["file"] for edit in edits}:
                 validate(self.root, path, self.base.get(path))
             previous_task = tasks.proposal_id(self.history) if self.pending() else None
+            goals.guard(
+                self.store,
+                self.task_id or previous_task,
+                [path for path in proposed if proposed[path] != self.files.get(path)],
+            )
             self.files = proposed
             targets = sorted({edit["file"] for edit in edits})
             self.log(
@@ -1650,7 +1674,7 @@ class Session:
             if number:
                 tasks.update(self.store, number, "paused")
         elif cmd == "/goal":
-            goals.command(self.store, arg, view.ask, yes)
+            goals.command(self.store, arg, view.ask, yes, session=self)
         elif cmd in ("/tasks", "/continue", "/cancel", "/rollback"):
             tasks.command(self, cmd[1:], arg, yes, changes)
         elif cmd == "/rename":
@@ -1809,7 +1833,16 @@ def launch():
         elif prefix in ("/route " + role for role in task_resources.ROLES):
             choices = ("reset",)
         elif prefix == "/goal":
-            choices = ("new", "show", "accept", "cancel")
+            choices = (
+                "new",
+                "draft",
+                "show",
+                "budget",
+                "accept",
+                "next",
+                "verify",
+                "cancel",
+            )
         elif prefix == "/sessions":
             choices = ["pending", "search"]
         elif prefix == "/team":

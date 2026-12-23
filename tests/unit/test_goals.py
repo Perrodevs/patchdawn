@@ -79,8 +79,9 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(
             self.db.execute("SELECT calls_used FROM goals").fetchone()[0], 0
         )
-        with self.assertRaisesRegex(ValueError, "Planning only"):
+        with patch("builtins.input", return_value="n"):
             other.command("/goal next 1")
+        self.assertEqual(self.count("tasks"), 0)
 
     def test_cycle_and_self_loop_leave_nothing(self):
         for steps in (
