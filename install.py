@@ -30,6 +30,8 @@ MODULES = (
     "workspace_plan",
     "source_symbols",
     "providers",
+    "model_rank",
+    "model_router",
     "node_registry",
     "node_stream",
     "node_transport",

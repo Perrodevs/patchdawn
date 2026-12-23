@@ -122,6 +122,9 @@ def command(session, arg, yes):
                 session.prompt_tokens = None
             print("  Registration removed.")
         return
+    import model_router
+
+    model_router.require_external(session)
     node = registry.get(db, name)
     describe(node)
     if not yes("Request the model list from this address?"):
@@ -129,10 +132,12 @@ def command(session, arg, yes):
     import node_transport
 
     start = time.monotonic()
-    session.connected.pop(node.name, None)
+    previous = session.connected.pop(node.name, None)
     with view.working("Node discovery"):
         names = node_transport.models(node)
     latency = time.monotonic() - start
+    if previous and previous[0] == node:
+        session.connected[node.name] = (node, tuple(names), latency)
     print(f"  Online · {len(names)} eligible models · {latency * 1000:.0f} ms")
     if action == "models":
         for item in names:

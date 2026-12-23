@@ -15,6 +15,7 @@ from pathlib import Path
 
 import activity
 import console_view as view
+import model_router
 import multi_workspace
 import nodes
 import project_index
@@ -118,6 +119,7 @@ COMMANDS = {
     "/files": "List available files",
     "/read": "Include a file in chat · /read path [line]",
     "/git": "Show Git changes",
+    "/router": "Select a chat routing policy or preview a task",
     "/nodes": "Register, inspect or connect inference servers · /nodes help",
     "/model": "Choose a model from the current provider",
     "/provider": "Switch providers",
@@ -922,10 +924,11 @@ class Session:
 
     def run(self, task, *, read_only=False, repair=None):
         read_only = read_only or self.mode == "plan"
-        if self.task_id is None and not self.pending() and not repair:
-            with tasks.execute(self, task, read_only):
-                return self._run(task, read_only=read_only)
-        return self._run(task, read_only=read_only, repair=repair)
+        with model_router.routed(self, task, repair):
+            if self.task_id is None and not self.pending() and not repair:
+                with tasks.execute(self, task, read_only):
+                    return self._run(task, read_only=read_only)
+            return self._run(task, read_only=read_only, repair=repair)
 
     def _run(self, task, *, read_only=False, repair=None):
         nodes.check_selection(self)
@@ -1206,6 +1209,8 @@ class Session:
         import readline
 
         multi_workspace.reset_focus(self)
+        self.connected.clear()
+        self.route_preference = None
         self.prompt_tokens = None
         readline.clear_history()
         view.stage(view.Stage.MODE_SELECTION)
@@ -1491,6 +1496,8 @@ class Session:
             plugin_command(self, arg, yes)
         elif cmd in ("/skills", "/skill"):
             skill_command(self, arg, yes)
+        elif cmd == "/router":
+            model_router.command(self, arg)
         elif cmd == "/nodes":
             nodes.command(self, arg, yes)
         elif cmd == "/doctor":
@@ -1529,6 +1536,8 @@ class Session:
                 if not choice.isdigit() or not 1 <= int(choice) <= len(names):
                     return
                 provider = names[int(choice) - 1]
+            if provider not in LOCAL:
+                model_router.require_external(self)
             if provider.startswith("node:"):
                 return nodes.command(self, "connect " + provider[5:], yes)
             selected = pick_model(provider)
@@ -1717,6 +1726,8 @@ def launch():
             choices = ("on", "off")
         elif prefix == "/theme":
             choices = settings.VALUES["theme"]
+        elif prefix == "/router":
+            choices = model_router.ACTIONS
         elif prefix == "/nodes":
             choices = nodes.ACTIONS
         elif prefix == "/workspace":

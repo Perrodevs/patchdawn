@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.9.0 · Route requests by project policy and declared model capabilities
+
+- Add /router manual, auto, local-only, economy, preview and chat preferences. Limit candidates to local providers and explicitly connected nodes, preserving approval and context checks.
+
 ## 3.8.0 · Connect approved inference nodes with bounded SSE and structured responses
 
 - Register OpenAI-compatible nodes, list models, check status and benchmark from /nodes. Separate discovery from per-prompt consent. Validate responses, reject truncated streams and restrict tool calls to structured proposals.

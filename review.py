@@ -166,6 +166,9 @@ def review_command(session, arg, pick_model, confirm):
     external = reviewer.provider not in LOCAL
     dest = None
     if external:
+        import model_router
+
+        model_router.require_external(session)
         dest, key = endpoint(reviewer.provider)
         if not os.getenv(key):
             raise ValueError(f"Missing {key}. Nothing sent.")
