@@ -127,6 +127,11 @@ PAGES = {
             "Switch provider",
             "Select a provider for this session. External requests require approval.",
         ),
+        (
+            "/route",
+            "Task models",
+            "Choose a local model per role with /route team, /route agents or /route parallel.",
+        ),
         ("-", "Available local servers", ", ".join(LOCAL)),
         ("-", "External providers", ", ".join(CLOUD)),
         (
@@ -156,6 +161,31 @@ PAGES = {
             "attempts",
             "Chat attempts",
             "Maximum attempts for ordinary proposals and their authorized checks. 1 disables outer retries.",
+        ),
+        (
+            "model_calls",
+            "Model calls",
+            "Maximum inference requests per command, including retries and vision. Parallel edits reserve two.",
+        ),
+        (
+            "output_cap",
+            "Output tokens per call",
+            "Lower the requested output maximum. Smaller limits may truncate edits.",
+        ),
+        (
+            "model_seconds",
+            "Inference window (s)",
+            "0 keeps existing timeouts. Starts on first inference, limits new calls and socket waits.",
+        ),
+        (
+            "client_mb",
+            "CLI peak limit (MiB)",
+            "0 disables this check. Stop new calls if this process peak reaches the limit. Excludes model server RAM.",
+        ),
+        (
+            "/resources",
+            "Resource diagnostics",
+            "Inspect limits, CLI peak memory and the last inference window.",
         ),
         (
             "/tasks",

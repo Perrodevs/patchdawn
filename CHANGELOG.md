@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 2.5.0 · Route local task models and bound inference across retries and workers · December 22, 2026
+
+- Added temporary per-project task choices and persistent model-call, output, time and client memory controls in Settings. /resources reports actual peak client memory and elapsed time. External posts require an explicitly approved matching destination.
+
 ## 2.4.0 · Compare local edits with controlled failures and regression checks · December 22, 2026
 
 - Added a developer benchmark for two project sizes and documented real provider outcomes separately from controls in EVALUATION.md.

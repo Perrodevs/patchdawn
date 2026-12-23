@@ -215,9 +215,11 @@ def resume(session, row, confirm, changes):
         session.model = preferred_model()
         print(f"  Task {number} · {row['step']} · {session.mode}")
         if row["step"] == "team":
+            from task_resources import routed
             from team import resume_team
 
-            resume_team(session, number, confirm, changes)
+            with routed(session, "team"):
+                resume_team(session, number, confirm, changes)
             return
         if row["step"] == "generate":
             if store.rev != row["revision"] or session.pending():

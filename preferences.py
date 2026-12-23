@@ -11,7 +11,17 @@ from singularity import DEFAULTS, PALETTES, THEMES
 from storage import home
 
 VERSION = 2
-BASE = {**DEFAULTS, "startup": "ask", "restore": False, "shortcut": True, "attempts": 3}
+BASE = {
+    **DEFAULTS,
+    "startup": "ask",
+    "restore": False,
+    "shortcut": True,
+    "attempts": 3,
+    "model_calls": 20,
+    "output_cap": 8192,
+    "model_seconds": 0,
+    "client_mb": 0,
+}
 VALUES = {
     "theme": (*THEMES, "Original"),
     "palette": tuple(PALETTES),
@@ -26,6 +36,10 @@ VALUES = {
     "fps": (5, 10, 15, 20, 24, 30),
     "startup": ("ask", "isolated", "plan"),
     "attempts": (1, 2, 3),
+    "model_calls": (1, 2, 4, 8, 12, 20, 32),
+    "output_cap": (512, 1024, 2048, 4096, 8192),
+    "model_seconds": (0, 30, 60, 120, 300, 600),
+    "client_mb": (0, 64, 128, 256, 512),
 }
 for name, default in BASE.items():
     if type(default) is bool:

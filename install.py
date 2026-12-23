@@ -13,6 +13,7 @@ MODULES = (
     "storage",
     "tasks",
     "usage",
+    "task_resources",
     "runner",
     "workspace",
     "providers",

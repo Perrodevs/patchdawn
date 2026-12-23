@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import console_view
+import task_resources
 import usage
 from context_window import Budget
 from exclusions import canonical
@@ -63,6 +64,8 @@ def messages(name, goal, source):
 class Assignment(NamedTuple):
     root: Path
     goal: str
+    output: int
+    meter: task_resources.Meter | None
 
 
 def isolated_edits(model, jobs, base, changes, project):
@@ -72,11 +75,20 @@ def isolated_edits(model, jobs, base, changes, project):
         if root.is_relative_to(project):
             raise ValueError("Choose a temporary directory outside the project.")
         assignments = []
+        output = task_resources.reserve(2, 1200)
+        meter = task_resources.current.get()
         for label, (name, goal) in zip("AB", jobs, strict=True):
             directory = root / label
             directory.mkdir(mode=0o700)
             write(directory, name, None, base[name])
-            assignments.append((name, Assignment(directory, goal)))
+            assignments.append(
+                (
+                    name,
+                    Assignment(
+                        directory, goal, output, meter.worker_slot() if meter else None
+                    ),
+                )
+            )
         results = run_pair(model, assignments)
         edits = []
         for (name, task), result in zip(assignments, results, strict=True):
@@ -93,10 +105,13 @@ def worker(pipe, model, name, task):
     with pipe, usage.capture() as counts:
         try:
             os.chdir(task.root)
+            # The parent already reserved both calls. Carry its time window across spawn.
+            if task.meter:
+                task_resources.current.set(task.meter)
             result = ask(
                 model,
                 messages(name, task.goal, read(task.root, name)),
-                output_limit=1200,
+                output_limit=task.output,
                 edit_path=name,
             )
         except (OSError, ValueError) as exc:

@@ -1,0 +1,118 @@
+import io
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+import parallel_edits
+import providers
+import task_resources as resources
+from continuum import Session, changes
+from providers import Model
+
+
+class Limits(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, CONTINUUM_HOME=str(root / "private")))
+        self.out = self.enterContext(redirect_stdout(io.StringIO()))
+        project = root / "demo"
+        project.mkdir()
+        self.app = Session(project)
+        self.addCleanup(self.app.store.db.close)
+
+    def test_route_is_local_scoped_and_restored_after_failure(self):
+        previous = self.app.model = Model("OpenAI", "example")
+        with (
+            patch("console_view.ask", side_effect=["2", "1"]),
+            patch("continuum.models", return_value=["demo"]),
+        ):
+            self.app.command("/route team")
+
+        def query(session, *args):
+            self.assertEqual(session.model, Model("Ollama", "demo"))
+            raise KeyboardInterrupt
+
+        with (
+            patch("continuum.team_command", side_effect=query),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.app.command("/team")
+        self.assertIs(self.app.model, previous)
+        self.assertIsNone(resources.current.get())
+        self.app.command("/route team reset")
+        self.assertFalse(self.app.routes)
+        with (
+            patch("console_view.ask", return_value="2"),
+            patch("continuum.pick_model", return_value=previous),
+            self.assertRaises(ValueError),
+        ):
+            self.app.command("/route agents")
+        self.assertFalse(self.app.routes)
+
+    def test_per_command_caps_local_and_vision(self):
+        self.app.preferences.update({"model_calls": 1, "output_cap": 512})
+        with (
+            resources.measure(self.app),
+            patch(
+                "providers.request",
+                return_value={
+                    "choices": [
+                        {"message": {"content": '{"reply":"ok","edits":[],"read":""}'}}
+                    ]
+                },
+            ) as send,
+        ):
+            providers.ask(Model(), [])
+            self.assertEqual(send.call_args.args[2]["max_tokens"], 512)
+            with self.assertRaisesRegex(ValueError, "call limit"):
+                providers.ask(Model(), [])
+            with (
+                patch("providers.vision_available", return_value=True),
+                self.assertRaisesRegex(ValueError, "call limit"),
+            ):
+                providers.vision_review(Model(), "")
+            self.assertEqual(send.call_count, 1)
+        self.app.command("/resources")
+        self.assertIn("1/1", self.out.getvalue())
+        with resources.measure(self.app):
+            self.assertEqual(resources.reserve(1, 200), 200)
+
+    def test_both_slots_required_before_start(self):
+        self.app.preferences.update({"model_calls": 1})
+        with (
+            resources.measure(self.app),
+            patch("parallel_edits.run_pair") as run,
+            self.assertRaisesRegex(ValueError, "call limit"),
+        ):
+            parallel_edits.isolated_edits(Model(), [], {}, changes, self.app.root)
+        run.assert_not_called()
+
+    def test_window_and_peak_apply_before_network(self):
+        self.app.preferences.update({"model_seconds": 30, "client_mb": 64})
+        with resources.measure(self.app) as m, patch("providers.request") as send:
+            with (
+                patch("task_resources.peak_mb", return_value=65),
+                self.assertRaisesRegex(ValueError, "memory budget"),
+            ):
+                providers.ask(Model(), [])
+            with patch("task_resources.peak_mb", return_value=10):
+                m.started -= 32
+                with self.assertRaisesRegex(ValueError, "time budget"):
+                    providers.ask(Model(), [])
+            send.assert_not_called()
+
+    def test_external_post_must_match_explicit_destination(self):
+        dest = providers.endpoint("OpenAI")[0]
+        with patch("http.client.HTTPSConnection") as conn:
+            for approved in (None, dest._replace(netloc="other.example")):
+                with self.assertRaises(ValueError):
+                    providers.request(
+                        "OpenAI",
+                        dest.path,
+                        {"model": "example"},
+                        approved_destination=approved,
+                    )
+            conn.assert_not_called()

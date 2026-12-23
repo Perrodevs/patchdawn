@@ -15,6 +15,7 @@ from pathlib import Path
 import console_view as view
 import project_memory
 import settings
+import task_resources
 import tasks
 import usage
 from context_window import (
@@ -97,6 +98,8 @@ COMMANDS = {
     "/setup": "Choose and remember a local model",
     "/doctor": "Check the server, model and test environment",
     "/project": "Switch folders in Finder",
+    "/route": "Choose local task models · /route team|agents|parallel [reset]",
+    "/resources": "View model budgets, elapsed time and CLI memory",
     "/status": "Show the project, model and pending changes",
     "/context": "Show usage and reserve · /context summary",
     "/compact": "Summarize locally · /compact undo to expand",
@@ -288,6 +291,8 @@ class Session:
         self.reset()
         self.store = Store(self.root)
         self.preferences = Preferences(self.store)
+        self.routes = {}
+        self.last_meter = None
         self.undo = list(self.store.active())
 
     def choose_mode(self):
@@ -1247,7 +1252,7 @@ class Session:
             subprocess.run(["/usr/bin/open", "-R", str(self.root / name)], check=True)
 
     def command(self, line):
-        with usage.capture() as calls:
+        with usage.capture() as calls, task_resources.measure(self):
             try:
                 return self._command(line)
             finally:
@@ -1318,6 +1323,10 @@ class Session:
             self.context_status(True, cmd == "/compact")
         elif cmd in ("/project", "/proyecto"):
             self.change_project()
+        elif cmd == "/route":
+            task_resources.configure(self, arg, pick_model)
+        elif cmd == "/resources":
+            task_resources.describe(self)
         elif cmd == "/status":
             print(
                 f"  {self.preferences.options['theme']} / {settings.diagnostics(view.current())}"
@@ -1409,13 +1418,16 @@ class Session:
             self.log("user", text, kind="excerpt")
             self.save()
         elif cmd == "/team":
-            team_command(self, arg, yes, changes)
+            with task_resources.routed(self, "team"):
+                team_command(self, arg, yes, changes)
         elif cmd == "/parallel":
-            parallel_command(self, arg, yes, changes, show_diff)
+            with task_resources.routed(self, "parallel"):
+                parallel_command(self, arg, yes, changes, show_diff)
         elif cmd == "/review":
             review_command(self, arg, pick_model, yes)
         elif cmd == "/agents":
-            agents_command(self, arg, yes)
+            with task_resources.routed(self, "agents"):
+                agents_command(self, arg, yes)
         elif cmd in ("/plugins", "/plugin"):
             plugin_command(self, arg, yes)
         elif cmd in ("/skills", "/skill"):
@@ -1633,6 +1645,10 @@ def launch():
             choices = settings.VALUES["theme"]
         elif prefix == "/settings":
             choices = settings.TABS
+        elif prefix == "/route":
+            choices = task_resources.ROLES
+        elif prefix in ("/route " + role for role in task_resources.ROLES):
+            choices = ("reset",)
         elif prefix == "/sessions":
             choices = ["pending", "search"]
         elif prefix == "/team":
