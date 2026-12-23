@@ -51,16 +51,34 @@ After a proposal is staged, use `/workspace new` to start a different scoped con
 
 This operation accepts two to four explicitly named files across at least two projects, up to 4,000 bytes each. Quote paths containing spaces. Only the selected files and question are shared with the local model after approval. The answer stays out of the chat history. The model server may keep its own logs. Use only a trusted server.
 
-## Review and recover
+## Check a plan before applying
 
-Use the actual chat IDs printed by stage or listed by `/workspace chats NAME`. Replace the example plan number with the one printed by the first command.
+Use the chat IDs printed by stage or listed by `/workspace chats NAME`. Substitute the number printed by the first command for 1 in these examples.
 
 ```text
 /workspace plan site:12 api:11
+/workspace check 1
 /workspace diff 1
-/workspace apply 1
 ```
 
-The plan records the order, project identities, chat revisions and source fingerprints. Review the combined changes and verification status before approving each project. A denial prevents all writes for that attempt. The tool makes no Git commit or push.
+The plan records project identities, chat revisions, source fingerprints and reachable dependency edges. Changing a dependency invalidates the plan even if the order looks the same. Intermediate projects affect ordering. Only explicitly selected projects contribute changes. Handle proposals linked to a goal in their own project through `/goal`.
 
-Cross-project application uses a journal per file. An interruption can leave a partially applied plan. Use `/workspace plan` to list saved plans, then `/workspace recover 1` to inspect and approve remaining work or `/workspace rollback 1` to reverse applied edits in reverse order. Keep the same aliases registered until recovery is complete. Newer or conflicting edits can block execution. Inspect `/backups` within the affected project before resolving a conflict.
+Use `/workspace check 1` to inspect order, read or edit access, affected files, saved test evidence and progress in the file journal. It works in Plan mode. It runs no tests, calls no models, changes no files and leaves incomplete journal entries for normal recovery. A blocked project can still appear alongside results for the others. Use `/workspace diff 1` for the actual changes.
+
+## Choose how to apply
+
+For a verified application, open each project, resume its proposed chat and approve the appropriate checks with `/test` or `/web` before creating the shared plan. Running checks changes the source chat revision, so create a fresh plan if you tested after planning.
+
+```text
+/workspace apply-verified 1
+```
+
+Every project must have a recorded passing result matching its exact proposed text snapshot. This checks saved results for the individual projects. It does not run cross-project integration tests. Plans saved before dependency snapshots were introduced need to be recreated to use this option.
+
+Regular `/workspace apply 1` still supports manually reviewed changes without a passing result. Both commands require edit permission for every project outside Plan mode. Review each diff and verification status before approving each project. One denial prevents all writes for that attempt. Continuum rechecks the project and proposal state after the approvals. It makes no Git commit or push.
+
+## Recover interrupted work
+
+Application uses a journal per file, so an interruption can leave a partially applied plan. List plans with `/workspace plan` and inspect progress with `/workspace check 1`. Repeat `/workspace apply-verified 1` to retain the passing-test requirement on remaining work, or use `/workspace recover 1` for regular review. Neither replays acknowledged writes. Use `/workspace rollback 1` to reverse applied edits in reverse order. Rollback remains available after dependency changes and checks each project for conflicts before writing.
+
+Keep the same aliases registered until recovery is complete. Newer or conflicting edits can block execution. Inspect `/backups` within the affected project before resolving a conflict.
