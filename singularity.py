@@ -21,6 +21,12 @@ DEFAULTS = {
     "ascii": False,
     "color": "auto",
     "conversation": True,
+    "universe": True,
+    "jets": True,
+    "focus": False,
+    "chat_intensity": 0.3,
+    "scale": 0.7,
+    "transition": 0.6,
     "fps": 20,
     "adaptive": True,
     "quality": "high",
@@ -158,7 +164,7 @@ def backdrop(mode):
 
 @lru_cache(maxsize=48)
 def paints(palette, mode, ascii_only):
-    points = list(map(rgb, PALETTES[palette]))
+    points = list(map(rgb, PALETTES[palette])) if isinstance(palette, str) else palette
     chars = RAMP + (SPARKS if ascii_only else "·:+=*✧✦+")
     codes = []
     for i in range(len(RAMP)):
@@ -191,6 +197,9 @@ class Reaction:
         self.since = self.last = time.monotonic()
         self.phase = 0
         self.speed = 1.0
+        self.power = None
+        self.colors = None
+        self.jets = 0.0
 
     def set(self, state):
         if state != self.state:
@@ -200,7 +209,7 @@ class Reaction:
     def step(self, now, options):
         dt = max(0, min(0.2, now - self.last))
         self.last = now
-        age = now - self.since
+        age = max(0, now - self.since)
         if self.state in ("SUCCESS", "ERROR", "CANCELLED") and age > 0.95:
             self.state = "IDLE"
         state = self.state if options["reactive"] else "IDLE"
@@ -228,7 +237,27 @@ class Reaction:
             power *= 0.88 + 0.12 * math.sin(17 * age)
         elif state == "SUCCESS":
             power *= 1 + 0.5 * math.exp(-age * 4)
-        return self.phase, power, palette, state in ("THINKING", "EXECUTING")
+        blend = 1 - math.exp(-dt * 8)
+        self.power = (
+            power if self.power is None else self.power + (power - self.power) * blend
+        )
+        self.jets += (int(state == "EXECUTING" and options["jets"]) - self.jets) * blend
+        return self.phase, self.power, palette, state in ("THINKING", "EXECUTING")
+
+    def tones(self, palette, gain, dt, animate):
+        target = tuple(
+            tuple(min(255, v * math.sqrt(gain)) for v in rgb(c))
+            for c in PALETTES[palette]
+        )
+        if not animate or self.colors is None:
+            self.colors = target
+        else:
+            blend = 1 - math.exp(-max(0, dt) * 9)
+            self.colors = tuple(
+                tuple(x + (y - x) * blend for x, y in zip(a, b))
+                for a, b in zip(self.colors, target)
+            )
+        return tuple(tuple(round(v) for v in point) for point in self.colors)
 
 
 class Engine:
@@ -251,39 +280,133 @@ class Engine:
 
     def clear(self):
         self.region = None
+        self.scene = None
+        self.front = self.back = []
         self.due = 0
 
-    def draw(self, top, left, width, height, *, now=None, force=False):
+    def invalidate(self):
+        if self.region:
+            self.front[:] = [-1] * len(self.front)
+        self.lines = {}
+        self.due = 0
+
+    def draw(
+        self,
+        top,
+        left,
+        width,
+        height,
+        *,
+        now=None,
+        force=False,
+        chat=False,
+        transition_start=None,
+        inset=0,
+        aspect=2.04,
+        lines=None,
+        clip=(0, 0),
+    ):
+        """Each opaque row prefix is (occupied cells, text, foreground RGB).
+        Header, menus and the input dock can reserve entire rows with clip.
+        """
         if width < 1 or height < 1 or self.react.state == "STREAMING":
             return ""
         start = time.perf_counter()
         now = time.monotonic() if now is None else now
         region = (top, left, width, height)
-        new = region != self.region
-        if not new and not force and (now < self.due or not self.motion):
+        opt = self.options
+        visible = (
+            opt["theme"] in THEMES
+            and opt["ambient"]
+            and (not chat or (opt["universe"] and not opt["focus"]))
+        )
+        new = region != self.region or self.geometry != (inset, aspect, visible)
+        lines = lines or {}
+        busy = self.react.state in ("THINKING", "EXECUTING")
+        moving = self.motion and not (busy and opt["pause_busy"])
+        if (
+            not new
+            and not force
+            and self.lines == lines
+            and self.clip == clip
+            and (now < self.due or not moving or not visible)
+        ):
             return ""
         if new:
-            self.scene = THEMES[self.options["theme"]](width, height, self.options)
+            self.scene = (
+                THEMES[opt["theme"]](width, height, opt, inset, aspect)
+                if visible
+                else None
+            )
             self.front = [-1] * (width * height)
             self.back = [0] * (width * height)
             self.region = region
-        clock, power, palette, active = self.react.step(now, self.options)
+            self.geometry = inset, aspect, visible
+            self.lines = {}
+        dt = now - self.react.last
+        clock, power, palette, active = self.react.step(now, opt)
+        progress = float(chat)
+        if (
+            chat
+            and transition_start is not None
+            and opt["transition"]
+            and self.motion
+            and not self.slow
+        ):
+            t = min(1, max(0, (now - transition_start) / opt["transition"]))
+            progress = t * t * (3 - 2 * t)
         if not self.motion:
-            clock, power, palette, active = (
-                0,
-                self.options["intensity"],
-                self.options["palette"],
-                False,
-            )
-        self.scene.sample(self.back, clock, power, active)
-        chars, codes = paints(palette, self.mode, self.options["ascii"])
-        repaint = self.last_palette != palette
-        self.last_palette = palette
+            clock, power, palette, active = 0, opt["intensity"], opt["palette"], False
+        if chat and palette == "solar":
+            palette = "violet"
+        gain = 1 + (opt["chat_intensity"] - 1) * progress
+        if chat and active:
+            gain = min(1, gain * 1.8)
+        if visible:
+            if self.mode == "mono":
+                power *= math.sqrt(gain)
+            if moving or new or not self.motion:
+                self.scene.sample(
+                    self.back,
+                    clock,
+                    power,
+                    active,
+                    progress=progress,
+                    options=opt,
+                    jets=self.react.jets if self.motion else 0,
+                )
+            else:
+                self.back[:] = self.samples
+            if opt["pause_busy"]:
+                if new:
+                    self.samples = [0] * len(self.back)
+                self.samples[:] = self.back
+        else:
+            self.back[:] = [0] * len(self.back)
+        tones = self.react.tones(palette, gain, dt, moving)
+        chars, codes = paints(tones, self.mode, opt["ascii"])
+        changes = [
+            not self.last_palette or prev != cur
+            for prev, cur in zip(self.last_palette or codes, codes)
+        ]
+        self.last_palette = codes
+
+        # Resolve the occupied cells before diffing. A wide glyph reserves
+        # both columns. Revealed cells are repainted even on a frozen sky.
+        for row, (span, _, _) in lines.items():
+            index = row * width
+            self.back[index : index + span] = [-2] * span
+        first, tail = clip
+        self.clip = clip
+        if first:
+            self.back[: first * width] = [-2] * (first * width)
+        if tail:
+            self.back[-tail * width :] = [-2] * (tail * width)
         chunks = []
         last = -2
         color = ""
         for n, idx in enumerate(self.back):
-            if idx == self.front[n] and not (repaint and idx):
+            if idx < 0 or (idx == self.front[n] and (not idx or not changes[idx])):
                 continue
             if last + 1 != n or n % width == 0:
                 chunks.append(f"\033[{top + n // width};{left + n % width}H")
@@ -292,6 +415,13 @@ class Engine:
                 chunks.append(color)
             chunks.append(chars[idx])
             last = n
+        for row, run in lines.items():
+            if self.lines.get(row) != run and first <= row < height - tail:
+                _, text, tint = run
+                chunks.extend(
+                    (f"\033[{top + row};{left}H", ink(rgb(tint), self.mode), text)
+                )
+        self.lines = lines
         self.front, self.back = self.back, self.front
         output = backdrop(self.mode) + "".join(chunks) + "\033[0m" if chunks else ""
         size = len(output.encode())
