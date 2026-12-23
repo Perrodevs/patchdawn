@@ -15,10 +15,11 @@ from continuum_code.worlds.engine.singularity import (
     WINTER,
     WR124,
 )
+from continuum_code.worlds.gallery import catalog
 from continuum_code.worlds.milky_way import milky_way
 from continuum_code.worlds.winter.winter_light import WEATHER
 
-VERSION = 7
+VERSION = 8
 LIMITS = {"model_calls", "model_seconds", "client_mb", "output_cap", "workers"}
 BASE = {
     **DEFAULTS,
@@ -34,6 +35,7 @@ BASE = {
 }
 VALUES = {
     **milky_way.VALUES,
+    **catalog.VALUES,
     "theme": (*THEMES, "Original"),
     "palette": tuple(PALETTES),
     "speed": (0.25, 0.5, 1.0, 1.5, 2.0),
@@ -120,7 +122,7 @@ def read(path):
             raise ValueError("Settings nesting is too deep.") from exc
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Invalid preferences document.")
-    if data["version"] not in (1, 2, 3, 4, 5, 6, VERSION):
+    if data["version"] not in (1, 2, 3, 4, 5, 6, 7, VERSION):
         raise Unsupported("Unsupported preferences version. File preserved.")
     if set(data) != {"version", "values"}:
         raise ValueError("Unrecognized preferences fields.")
@@ -133,8 +135,10 @@ def read(path):
 def version(values):
     """Oldest format that can hold these values, so older clients keep working."""
     theme = values.get("theme")
-    if theme == WR124 or any(k.startswith("wr124_") for k in values):
+    if catalog.used(values):
         return VERSION
+    if theme == WR124 or any(k.startswith("wr124_") for k in values):
+        return 7
     if theme == milky_way.MILKY or any(k.startswith("mw_") for k in values):
         return 6
     if theme == WINTER or any(k.startswith("winter_") for k in values):

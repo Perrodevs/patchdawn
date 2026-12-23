@@ -1,6 +1,8 @@
-# PatchDawn 6.2.2 for macOS (private development build)
+# PatchDawn 6.3.0 for macOS (private development build)
 
 ## Local changes
+
+- Choose 16 new worlds with `/theme`, from two colliding Earths to a pixel aquarium.
 
 - Keep animated backgrounds responsive through palette changes, tool runs and approvals in large terminals.
 

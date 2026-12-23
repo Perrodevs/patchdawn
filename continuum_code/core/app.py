@@ -115,7 +115,7 @@ COMMANDS = {
     "/mcp": "Connect local tools · /mcp demo",
     "/skills": "List built-in and personal skills",
     "/skill": "Use a skill · /skill review [file]",
-    "/theme": "Choose a world: TON 618, Winter Wonderland, Milky Way, WR 124 or Original",
+    "/theme": "Choose one of 21 worlds, with a live preview",
     "/ambient": "Welcome scene and indicator · on or off",
     "/effects": "Reactive lighting · on or off",
     "/settings": "Open settings · Ctrl+G from an empty prompt",

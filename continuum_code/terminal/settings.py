@@ -17,6 +17,7 @@ from continuum_code.worlds.engine.singularity import (
     backdrop,
     depth,
 )
+from continuum_code.worlds.gallery import catalog
 from continuum_code.worlds.milky_way import milky_way
 from continuum_code.worlds.milky_way.milky_way import MILKY
 from continuum_code.worlds.wr124 import wr124
@@ -56,7 +57,7 @@ PAGES = {
         (
             "theme",
             "Theme",
-            "TON 618, Winter Wonderland, Milky Way, WR 124 or the original infinity.",
+            "Use /theme to browse every world with a live preview.",
         ),
         (
             "ambient",
@@ -73,6 +74,16 @@ PAGES = {
             "wr124",
             "Stellar Genesis",
             "Open quality, camera, gas, wind and other options for WR 124.",
+        ),
+        (
+            "scene_time",
+            "Scene Time",
+            "Light in the ocean, garden and islands. Real follows your clock.",
+        ),
+        (
+            "scene_season",
+            "Scene Season",
+            "Season in the Japanese Garden. Real uses northern seasons.",
         ),
         (
             "motion",
@@ -605,6 +616,7 @@ SUBPAGES = {
             wr124.TITLE,
             "A Wolf-Rayet star inside a living nebula of gas and dust.",
         ),
+        *catalog.ROWS,
         (
             "world:Original",
             "Original PatchDawn",
@@ -668,6 +680,11 @@ class Menu:
         options = self.prefs.options
         if key.startswith("world:"):
             return options | {"theme": key[6:]}
+        if key in catalog.DEFAULTS and options["theme"] not in (
+            "Deep Ocean",
+            "Floating Islands",
+        ):
+            return options | {"theme": "Japanese Garden"}
         page = self.page or ENTRIES.get(key.partition("_")[0])
         if page in PREVIEWS:
             return options | {"theme": PREVIEWS[page]}
@@ -1130,12 +1147,18 @@ def shortcut(session, cmd, arg, confirm):
             arg = "Original"
         elif plain in ("wr 124", "wr124", STELLAR.casefold(), wr124.TITLE.casefold()):
             arg = WR124
-        value = next((v for v in VALUES[key] if v.casefold() == arg.casefold()), None)
+        plain = arg.casefold()
+        value = next((v for v in VALUES[key] if v.casefold() == plain), None)
+        if value is None:
+            # The start of a name is enough when only one world has it.
+            close = [v for v in VALUES[key] if v.casefold().startswith(plain)]
+            value = close[0] if len(close) == 1 else None
     else:
         value = {"on": True, "off": False}.get(arg.casefold())
     if value is None:
         raise ValueError(
-            "Use /theme TON 618, /theme Winter Wonderland, /theme Milky Way, /theme WR 124 or /theme Original."
+            "Use /theme with one of these. "
+            + ", ".join(LABELS.get(v, v) if v == WR124 else v for v in VALUES[key])
             if cmd == "/theme"
             else f"Use {cmd} on or {cmd} off."
         )

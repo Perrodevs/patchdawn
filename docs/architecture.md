@@ -18,7 +18,7 @@ Run `python3 -B verify.py` after each structural change. Verify the installed ex
 - `continuum.py` keeps the source launch path and exports Session and main. The installed zipapp calls main through this entry point. `python3 -m continuum_code` calls the same function.
 - `continuum_code/core/app.py` owns Session and command dispatch. The move preserves existing lazy imports back to the session from workspace commands.
 - `agents`, `models`, `memory`, `execution`, `workspace` and `security` group existing services. MCP and remote node transports live under `integrations`.
-- `terminal` owns presentation and preferences. `worlds/engine` keeps the shared clock and cell encoding. Original remains a fallback in the engine. TON 618, Winter Wonderland, Milky Way and WR 124 retain their existing identifiers.
+- `terminal` owns presentation and preferences. `worlds/engine` keeps the shared clock and cell encoding. Original remains a fallback in the engine. TON 618, Winter Wonderland, Milky Way and WR 124 retain their existing identifiers. `worlds/gallery` holds 16 more worlds on one shared canvas.
 - `native/rust/native_index.rs` builds the optional tokenizer. The installer recognizes both the old and new embedded digest locations. Keep the previous launcher and its matching library together for rollback.
 - `tests/unit` and `tests/integration` use standard unittest discovery. Run an individual case by its qualified name. Run optional checks with `python3 -m tests.acceptance.acceptance_universe TEMP_DIRECTORY` or `python3 -m tools.benchmark_singularity`. These modules are available in the development checkout only.
 

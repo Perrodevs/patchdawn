@@ -6,6 +6,13 @@
 - Keep line breaks, tabs and indentation when you paste text into a message. The draft shows each break as `↵`. Pasted commands still take a single line.
 - Say how many characters were left out when a draft reaches its 32,000 character limit.
 
+## 6.3.0 · 16 new worlds (local)
+
+- Choose Incursion, Saturn, Pulsar, Galaxy Collision, Pillars of Creation, Aurora, Deep Ocean, Firefly Forest, Neon City, Retro Sunset, Japanese Garden, Night Train, Code Rain, Living Network, Floating Islands or Pixel Aquarium with `/theme`.
+- Watch worlds respond to real work. A finished task lights a star in Pillars of Creation, and Living Network shows whether the model reads, writes or runs tests.
+- Set Scene Time and Scene Season under Appearance, or let them follow your clock.
+- Type only the start of a name, such as `/theme neon`.
+
 ## 6.2.2 · Terminal animation pacing (local)
 
 - Compare visible colors and glyphs before writing landscape cells. Preserve full precision inside each world.
