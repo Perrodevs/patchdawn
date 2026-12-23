@@ -1,4 +1,4 @@
-# Continuum Code · Roadmap de 5.1 a 10.0
+# PatchDawn · Roadmap de 5.1 a 10.0
 
 Propuesta del 23 de diciembre de 2026. **De la 5.1 a la 6.0 ya están hechas** en local. Lo demás sigue siendo un plan. Los números de versión marcan un orden, no fechas.
 
@@ -19,7 +19,7 @@ El contenedor opcional pasa a la **7.0**. Colas, varias máquinas y el modo de a
 
 ## La idea
 
-Continuum puede ser **el agente de terminal que funciona bien con modelos pequeños en tu propia Mac, no toca nada sin permiso y siempre se puede deshacer**. No conviene competir con Claude Code o Codex en tamaño. Sí se puede ganar en privacidad, control y claridad.
+PatchDawn puede ser **el agente de terminal que funciona bien con modelos pequeños en tu propia Mac, no toca nada sin permiso y siempre se puede deshacer**. No conviene competir con Claude Code o Codex en tamaño. Sí se puede ganar en privacidad, control y claridad.
 
 La investigación apunta a cuatro necesidades.
 
@@ -41,10 +41,10 @@ La investigación apunta a cuatro necesidades.
 | **6.2** | Diagnósticos y modo sin red | Los errores de tipos se ven antes de aplicar | Mediano |
 | **7.0** | Contenedor opcional | Aislamiento más fuerte para código dudoso | Grande |
 | **7.1** | Revisión por partes | Aceptas solo los trozos que te gustan | Mediano |
-| **7.2** | Git con permiso | Commits y ramas sin salir de Continuum | Mediano |
+| **7.2** | Git con permiso | Commits y ramas sin salir de PatchDawn | Mediano |
 | **7.3** | Para todos | Lector de pantalla, tema claro y avisos | Mediano |
 | **8.0** | Skills abiertas | Usas skills hechas para otras herramientas | Mediano |
-| **8.1** | En tu editor | Continuum dentro de Zed, JetBrains o Neovim | Grande |
+| **8.1** | En tu editor | PatchDawn dentro de Zed, JetBrains o Neovim | Grande |
 | **8.2** | Conexiones y automatismos | MCP de terceros y acciones propias | Grande |
 | **8.3** | Linux | La misma consola en Linux | Grande |
 | **9.0** | Aprender | Entiendes el código que aceptas | Mediano |
@@ -73,7 +73,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 - Si una edición falla, recibe solo el fragmento correcto y vuelve a intentarlo.
 - Se prueba contra el formato actual y se queda el que gane en `/eval`.
 
-**Por qué.** En una comparación con 16 modelos, este formato superó al de parches en 14. Frente al reemplazo de texto exacto, que es el que usa Continuum, la ventaja fue menor y algunos modelos empeoraron [9]. Por eso hay que medir antes de cambiar.
+**Por qué.** En una comparación con 16 modelos, este formato superó al de parches en 14. Frente al reemplazo de texto exacto, que es el que usa PatchDawn, la ventaja fue menor y algunos modelos empeoraron [9]. Por eso hay que medir antes de cambiar.
 
 **Está lista cuando** suben los aciertos en al menos dos modelos locales y ninguno baja de forma clara.
 
@@ -92,10 +92,10 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 - Se aplica el archivo más cercano a cada carpeta, como indica el estándar [11].
 - `/rules` muestra qué instrucciones están activas y de dónde salen.
-- Si un archivo de reglas cambia, Continuum enseña la diferencia antes de usarla.
+- Si un archivo de reglas cambia, PatchDawn enseña la diferencia antes de usarla.
 - También se respeta `.agentignore`, además de `.continuumignore`.
 
-**Por qué.** Hoy Continuum solo da prioridad a `AGENTS.md` al leer archivos. Excluir archivos privados tiene 474 votos en Codex y `.agentignore` fue la idea más apoyada del hilo [12].
+**Por qué.** Hoy PatchDawn solo da prioridad a `AGENTS.md` al leer archivos. Excluir archivos privados tiene 474 votos en Codex y `.agentignore` fue la idea más apoyada del hilo [12].
 
 **Está lista cuando** una regla de subcarpeta gana a la general y ninguna regla puede conceder permisos.
 
@@ -117,7 +117,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 - Eliges volver el chat, los archivos o ambos. Primero ves qué se va a deshacer.
 - Lo que editaste tú a mano se conserva. También puedes deshacer el rebobinado.
 
-**Por qué.** Continuum ya tiene `/undo` y `/rollback`, pero por separado del chat. Aquí puede destacar frente a otras herramientas [2][3].
+**Por qué.** PatchDawn ya tiene `/undo` y `/rollback`, pero por separado del chat. Aquí puede destacar frente a otras herramientas [2][3].
 
 **Está lista cuando** supera las mismas pruebas de cierre forzado que la 4.5, con más de 1 000 cortes.
 
@@ -137,7 +137,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 ### 7.0 · Contenedor opcional
 
 - Usa la herramienta `container` de Apple si está instalada. Cada contenedor corre en una máquina virtual ligera [13].
-- Es opcional. Continuum nunca la instala por su cuenta.
+- Es opcional. PatchDawn nunca la instala por su cuenta.
 
 **Por qué.** `sandbox-exec`, la base actual, está marcado como obsoleto por Apple, aunque sigue funcionando [14]. Hace falta un plan B.
 
@@ -189,8 +189,8 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 ### 8.1 · En tu editor
 
-- Continuum habla ACP, el protocolo para usar un agente dentro de editores como Zed, JetBrains y Neovim [24].
-- Los permisos y el diff siguen siendo los de Continuum.
+- PatchDawn habla ACP, el protocolo para usar un agente dentro de editores como Zed, JetBrains y Neovim [24].
+- Los permisos y el diff siguen siendo los de PatchDawn.
 
 **Por qué.** ACP reunió 437 votos en Claude Code y es la petición más votada en Crush, con 82 [25][26].
 
@@ -208,7 +208,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 ### 8.3 · Linux
 
 - La misma consola y los mismos permisos, con el aislamiento propio de Linux.
-- Si el sistema no puede aislar las pruebas, Continuum lo dice y no las ejecuta.
+- Si el sistema no puede aislar las pruebas, PatchDawn lo dice y no las ejecuta.
 
 **Por qué.** La aplicación de Codex para Linux reunió 955 votos y la de Claude, 497 [29][30].
 
@@ -251,7 +251,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Por qué.** Stroq, un auditor local de lo que hizo un agente, y Mindwalk, que repite sesiones, tuvieron 96 y 162 puntos en Hacker News [33].
 
-**Está lista cuando** cada línea escrita por Continuum tiene un origen y el registro no guarda credenciales.
+**Está lista cuando** cada línea escrita por PatchDawn tiene un origen y el registro no guarda credenciales.
 
 ## 10.0 · Estable
 
@@ -265,7 +265,7 @@ No añade funciones grandes. Es la promesa de que otras personas pueden usarlo.
 
 ## Orden recomendado
 
-1. **6.1**, rebobinar chat y archivos juntos. Es lo más pedido y Continuum ya tiene la mitad del trabajo.
+1. **6.1**, rebobinar chat y archivos juntos. Es lo más pedido y PatchDawn ya tiene la mitad del trabajo.
 2. **6.2**, diagnósticos y modo sin red.
 3. **Enseñarlo a cinco programadores de habla inglesa**, con nombre definitivo, y ajustar el resto con lo que digan.
 4. **7.1**, revisión por partes.
@@ -280,12 +280,12 @@ No añade funciones grandes. Es la promesa de que otras personas pueden usarlo.
 
 ## Decisiones de Pollito
 
-1. **El nombre.** Ya existe [Continuum en continuumcode.ai](https://continuumcode.ai/), una aplicación del mismo tipo. Codex dejó ocho finalistas comprobados. Su primera opción es PatchDawn, seguida de DiffComet y Nebundo. Falta elegir y probar el nombre con personas angloparlantes.
+1. **El nombre.** Pollito eligió PatchDawn para evitar confusiones con [Continuum](https://continuumcode.ai/). Sigue pendiente la prueba de dictado con programadores angloparlantes.
 2. **Cuándo publicar.** El repositorio sigue privado. Falta probar la instalación en otra Mac.
 
 ## Límites de esta investigación
 
-- Los votos se consultaron el 23 de diciembre de 2026 y representan a usuarios de otras herramientas, no de Continuum.
+- Los votos se consultaron el 23 de diciembre de 2026 y representan a usuarios de otras herramientas, no de PatchDawn.
 - Hacker News atrae a personas técnicas. Las búsquedas no devolvieron hilos de Reddit y apenas datos sobre desarrolladores hispanohablantes.
 - LinearB, Adversa y varias guías venden productos relacionados. Leí la página de LinearB, no su informe completo. La fuente 10 es el caso de un usuario, no un estudio.
 

@@ -46,7 +46,7 @@ def verify(root, skip_mcp=False):
         z.extractall(root)
     installer = [sys.executable, "-I", "install.py"]
     folder = root / NAME
-    binary = user / ".local/bin/continuum"
+    binary = user / ".local/bin/patchdawn"
     sessions = user / ".local/share/continuum-code"
     sessions.mkdir(parents=True, mode=0o700)
     marker = sessions / "preservar.txt"
@@ -73,7 +73,12 @@ def verify(root, skip_mcp=False):
             capture_output=True,
             check=False,
         )
-        if result.returncode != 2 or b"Interactive only" not in result.stderr:
+        if (
+            result.returncode != 2
+            or b"Interactive only" not in result.stderr
+            or b"type patchdawn." not in result.stderr
+            or binary.with_name("continuum").exists()
+        ):
             raise ValueError("Installed command failed to start.")
     for _ in range(2):
         subprocess.run([*installer, "--remove"], cwd=folder, env=env, check=True)

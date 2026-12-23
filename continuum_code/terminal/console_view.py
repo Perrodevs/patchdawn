@@ -404,7 +404,7 @@ class Composer:
             if header == 3:
                 row(
                     0,
-                    f"  CONTINUUM CODE  v{VERSION} / {self.session.mode}" + scroll,
+                    f"  PATCHDAWN  v{VERSION} / {self.session.mode}" + scroll,
                     MUTED,
                 )
             row(

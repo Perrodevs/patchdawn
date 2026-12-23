@@ -415,10 +415,10 @@ class IntegrationTests(unittest.TestCase):
         ) as shown:
             self.app.command("/theme")
         menu = shown.call_args.args[0]
-        self.assertEqual(menu.page, "CONTINUUM WORLDS")
+        self.assertEqual(menu.page, "PATCHDAWN WORLDS")
         labels = [row[1] for row in menu.rows()]
         titles = [WINTER, "Milky Way — Galactic Panorama", TITLE]
-        self.assertEqual(labels, ["TON 618", *titles, "Original Continuum"])
+        self.assertEqual(labels, ["TON 618", *titles, "Original PatchDawn"])
         menu.handle("\033[B")
         self.assertEqual(menu.shown(menu.rows()[menu.row][0])["theme"], WINTER)
         self.assertEqual(self.prefs.options["theme"], "TON 618")

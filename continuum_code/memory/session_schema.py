@@ -1,4 +1,4 @@
-"""SQLite schema boundaries and offline, non-destructive downgrade for Continuum."""
+"""SQLite schema boundaries and offline, non-destructive downgrade for PatchDawn."""
 
 import fcntl
 import os
@@ -57,7 +57,7 @@ def connect(folder, *, maintenance=False):
             )
         except BlockingIOError as exc:
             raise ValueError(
-                "Session store busy. Close other Continuum processes."
+                "Session store busy. Close other PatchDawn processes."
             ) from exc
         if not maintenance and not os.path.lexists(path):
             try:
@@ -201,7 +201,7 @@ def main():
     if len(sys.argv) != 1 or not sys.stdin.isatty() or not sys.stdout.isatty():
         raise ValueError("Run session_schema.py in an interactive terminal.")
     folder = home()
-    print("Close all Continuum sessions before switching back to 2.2.3.")
+    print("Close all PatchDawn sessions before switching back to 2.2.3.")
     print("Store", ascii(str(folder)))
     print("This saves a backup, keeps all rows and removes only the three new indexes.")
     saved = downgrade(

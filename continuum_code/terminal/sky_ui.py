@@ -56,7 +56,7 @@ def layout(width, height):
     wide = width >= 114 and height >= 22
     logo = LOGO if width >= 144 and height >= 27 else SMALL_LOGO
     if height < 19 or width < 50:
-        logo = ("C O N T I N U U M",)
+        logo = ("P A T C H D A W N",)
     rows = 8 if wide else (len(logo) + 4 if height >= 19 else 3)
     if height < 12:
         rows = 1
@@ -93,15 +93,15 @@ def header(width, height, model, percent, mode, ascii_only, theme="TON 618"):
                 ("e17aff", "ce82ff", "c7a0ff", "dfc6ff", "fff3ff")[j],
                 width,
             )
-        code = (
-            "--------   C O D E   --------"
+        divider = (
+            "----------   ~   ----------"
             if ascii_only
-            else "────────   C O D E   ────────"
+            else "──────────   ∞   ──────────"
         )
         label(
             rows if wide else (rows - 1 if rows > 3 else 2),
-            (width - len(code)) // 2 + 1,
-            code,
+            (width - len(divider)) // 2 + 1,
+            divider,
             "e9caff",
             width,
         )
@@ -109,8 +109,8 @@ def header(width, height, model, percent, mode, ascii_only, theme="TON 618"):
         gap = (width - len(logo[0])) // 2 - 2
         mark = "~" if ascii_only else "∞"
         info = [
-            f"{mark} continuum code v{VERSION}",
-            "harness   Continuum Code",
+            f"{mark} PatchDawn v{VERSION}",
+            "harness   PatchDawn",
             "model     " + str(model),
             "provider  " + model.provider,
             "status    IDLE",
@@ -134,7 +134,7 @@ def header(width, height, model, percent, mode, ascii_only, theme="TON 618"):
             label(y, left + box - 1, v, "744599", 1)
         label(3 + len(facts), left, bl + hr * (box - 2) + br, "744599", box)
     else:
-        info = f"Continuum {VERSION}  IDLE  {model.provider}  {model}"
+        info = f"PatchDawn {VERSION}  IDLE  {model.provider}  {model}"
         if width > 62:
             info += f"  |  {CARDS[theme][0] if theme in CARDS else theme}"
         label(rows, 2, info, "c5b5ec", width - 2)

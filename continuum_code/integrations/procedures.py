@@ -36,7 +36,7 @@ BUILTINS = {
         "Explain the main flow step by step using available files. Cite real functions and give an input and output example. Mention details the excerpt cannot confirm."
     ),
     "fix": Skill(
-        "Fix the reported error with a minimal change. Preserve existing tests and explain the cause. Return the proposed edit for Continuum to verify.",
+        "Fix the reported error with a minimal change. Preserve existing tests and explain the cause. Return the proposed edit for PatchDawn to verify.",
         True,
     ),
 }

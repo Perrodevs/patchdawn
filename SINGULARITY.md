@@ -1,4 +1,4 @@
-# Continuum Singularity Engine
+# PatchDawn Singularity Engine
 
 ## Architecture audit and implementation order
 
@@ -26,7 +26,7 @@ The art is inspired by a quasar, with an approximate lens and stylized orbital m
 The baseline at 2f8d3c0 passed 395 tests on the development Mac. The picker previously shared a scene with the welcome. The renderer left the last column unused, capped the viewport at 240 by 86 cells and switched to a 24 by 3 indicator for conversation. Text and pager output scrolled independently of the sky. The earlier recording showed both unused side bands and a scroll path into shell output.
 
 1. **Boot** checks the streams, environment and initial size. The full TUI enters the alternate screen once with DEC mode 1049. Line input remains available below 24 columns or nine rows, with a dumb terminal or when requested. Redirected use prints a plain interactive-only diagnostic.
-2. **Project selection** shows the Continuum banner, Finder, current folder and saved folder when applicable. The engine is lazy. A project must open successfully before mode selection. File identity, preferences and session resources are initialized as soon as their dependencies are available.
+2. **Project selection** shows the PatchDawn banner, Finder, current folder and saved folder when applicable. The engine is lazy. A project must open successfully before mode selection. File identity, preferences and session resources are initialized as soon as their dependencies are available.
 3. **Mode selection** shows Isolated, Local and Plan. A saved Isolated or Plan startup choice can skip this prompt. Local still requires explicit authorization. Neither selector samples the sky.
 4. **Session initialization** finishes the session setup. A new chat enters **Welcome**. A restored chat can go directly to **Active Session**, with prior requests and replies from its saved history. A fresh session resets the visible transcript and can show the full sky again.
 5. **Shutdown** stops the worker watcher, closes the integration, restores terminal flags and the primary buffer, then prints the resume information and usage where available. Ctrl+C interrupts work, Esc cancels a running call, Ctrl+D on an empty draft and `/exit` end the session. SIGTERM unwinds the same cleanup path. The handler and the application's mouse and paste modes are released in finally blocks.
@@ -55,7 +55,7 @@ Open `/settings Appearance` to enable Persistent Universe, Persistent Singularit
 
 `singularity.THEMES` maps a name to a scene factory. A world chooses one of two outputs. TON 618 fills the buffer with ramp indices and shares nine palette points. A world with `direct = True` packs a glyph, an ink and a paper color into each integer with `cell_color.pack`. `Engine` supplies the same buffers, clipping, text rows, clock, adaptive rate and lifecycle to both. `cell_color.encode` replaces only the final diff for direct worlds.
 
-A direct world also implements `bind(react, mode)` and `advance(dt, still)`. Keep moving state on `react.memory`, which outlives the scene, so a resize or a changed option never restarts the motion. To add a world, register it in `THEMES`, list its module in `install.MODULES`, add a row to `settings.SUBPAGES` under `CONTINUUM WORLDS`, a card in `sky_ui.CARDS` and typed values in `preferences.VALUES`.
+A direct world also implements `bind(react, mode)` and `advance(dt, still)`. Keep moving state on `react.memory`, which outlives the scene, so a resize or a changed option never restarts the motion. To add a world, register it in `THEMES`, list its module in `install.MODULES`, add a row to `settings.SUBPAGES` under `PATCHDAWN WORLDS`, a card in `sky_ui.CARDS` and typed values in `preferences.VALUES`.
 
 ### Winter Wonderland
 

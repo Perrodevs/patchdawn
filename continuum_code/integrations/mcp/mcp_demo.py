@@ -28,7 +28,7 @@ def result(method, params):
     if method == "initialize":
         return {
             "protocolVersion": "2025-11-25",
-            "serverInfo": {"name": "continuum-demo", "version": "1.0"},
+            "serverInfo": {"name": "patchdawn-demo", "version": "1.0"},
             "capabilities": {"tools": {}},
         }
     if method == "ping":

@@ -1,4 +1,4 @@
-# Upgrading Continuum Code
+# Upgrading PatchDawn
 
 ## Decision history from 3.15.0
 
@@ -8,15 +8,23 @@ Retired and superseded values live in separate local tables. Existing chat JSON 
 
 The target is an interactive macOS terminal with Python 3.12–3.15. The local checks use Apple Silicon. They cover a fresh home, a disposable workspace, a real PTY and the bundled MCP demo. They do not establish compatibility with a second Mac, Intel, Windows, Linux, every terminal emulator or third-party MCP servers. Chrome and Playwright are optional. See README.md for setup, reduced motion and plain input.
 
+## Switching from Continuum Code
+
+A clean install creates `~/.local/bin/patchdawn` and adds `pd` as a shortcut if the destination is free and no executable named `pd` is on the installer’s PATH. On the first upgrade from a recognized Continuum Code zipapp, the installer creates that command and replaces the old launcher with a relative link to it. An unrelated program named `continuum` is left alone. To keep the optional Rust index, use `python3 -I install.py --native`. Run `python3 -I install.py --check` to verify the new command.
+
+No database move is needed. Keep `~/.local/share/continuum-code`, `CONTINUUM_HOME`, the other `CONTINUUM_*` variables and your project exclusions in place. Both `.continuumignore` and `.agentignore` still work. The source package stays `continuum_code` for import compatibility.
+
+To revert to a pre-rename build, close all sessions and run the PatchDawn installer with `--remove` before reinstalling the previous package. This removes the installer shortcuts along with the launcher. Review the database downgrade instructions below before starting older versions.
+
 ## Before updating
 
-Close all open Continuum sessions. Keep an independent copy of your project, previous executable and private data directory. The default directory is `~/.local/share/continuum-code`. If you use `CONTINUUM_HOME`, keep that setting consistent. The directory must be private to its owner. Allow space for a database copy. Run `python3 -I install.py` from the extracted, verified package. Installing replaces the launcher and leaves session storage alone.
+Close all open PatchDawn sessions. Keep an independent copy of your project, previous executable and private data directory. The default directory is `~/.local/share/continuum-code`. If you use `CONTINUUM_HOME`, keep that setting consistent. The directory must be private to its owner. Allow space for a database copy. Run `python3 -I install.py` from the extracted, verified package. Installing replaces the launcher and leaves session storage alone.
 
 Run `python3 -I install.py --check` with the same package and interpreter to compare the installed launcher byte for byte without executing it. A different interpreter path or compression runtime can produce different bytes. Reinstall after moving Python. The installer validates each module before replacing a known launcher. A failed build keeps the previous launcher in place. To remove only the command run `python3 -I install.py --remove`. To revert the program, reinstall your verified previous package.
 
 ## Updates with open terminals
 
-Before the first upgrade to a launcher with session snapshots, close all older Continuum sessions. The new installer refuses to replace or remove a legacy launcher when the selected data directory has a busy schema lock. It cannot see clients using other data directories or screens that have not opened the store yet.
+Before the first upgrade to a launcher with session snapshots, close all older PatchDawn sessions. The new installer refuses to replace or remove a legacy launcher when the selected data directory has a busy schema lock. It cannot see clients using other data directories or screens that have not opened the store yet.
 
 Each new session runs from a private temporary copy of the installed program and its verified optional Rust helper. Replacing the launcher changes the next launch. Running sessions keep their own code until exit. This does not isolate the shared database. Close all clients for schema changes or downgrades. Normal shutdown removes the temporary copy. From 3.13.4 snapshots live in `~/Library/Application Support/Continuum Code/Runtime` with private permissions. Closing a terminal releases its snapshot. After a forced kill, the next launch reclaims abandoned copies while respecting live session locks. Older builds may leave a private `continuum-run-*` folder in /tmp.
 

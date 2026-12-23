@@ -1,4 +1,4 @@
-# Continuum Code roadmap
+# PatchDawn roadmap
 
 Milestones through 6.0 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
 

@@ -1,7 +1,10 @@
-# Continuum Code changes
+# PatchDawn changes
 
-## 6.0.0 · Tests with installed packages (local)
+## 6.0.0 · PatchDawn and tests with installed packages (local)
 
+- Rename Continuum Code to PatchDawn in the terminal, help, model instructions and macOS package.
+- Launch with `patchdawn` or the short command `pd` when available. Upgrading a recognized Continuum Code installation keeps `continuum` as a shortcut to the same executable.
+- Reuse existing conversations, memories, preferences, project exclusions and backups in place.
 - Approve one test command per project with `/test setup`. It uses the packages you already installed for Node, Python or Rust and runs offline in a temporary copy. Continuum installs nothing.
 - Ask again when the command, the program, a lockfile or the installed packages change. `/test show` reviews the approval and `/test forget` removes it.
 - Fail a proposal when fewer tests pass than before, and stop `/goal auto` when a step changes how tests run.

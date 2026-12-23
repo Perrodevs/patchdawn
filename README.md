@@ -1,12 +1,16 @@
-# ∞ Continuum Code
+# ∞ PatchDawn
 
 **6.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
-Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
+PatchDawn is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
 Upgrading an existing installation? Read [backup and rollback](UPGRADING.md) before opening a project. Version 3 adds reversible session indexes and keeps the Persistent Universe interface.
 
 ## Install and start
+
+Run `patchdawn` or use **`pd`** for short. The installer skips the shortcut if the name is taken. If you have a shell alias or function named `pd`, use `patchdawn`.
+
+PatchDawn was previously called Continuum Code. Upgrading a recognized `continuum` installation keeps that command as a shortcut. All names use the same chats, project memories, settings and backups. Keep your existing data directory and `CONTINUUM_*` variables.
 
 Check the SHA-256 digest of the downloaded ZIP against the supplied checksum. Extract the archive, open its folder in Terminal and run the following commands.
 
@@ -14,7 +18,7 @@ Check the SHA-256 digest of the downloaded ZIP against the supplied checksum. Ex
 python3 --version
 python3 -I install.py
 export PATH="$HOME/.local/bin:$PATH"
-continuum
+patchdawn
 ~~~
 
 The installer uses the selected Python interpreter and works offline. To make the command available in future zsh windows, add the export line once to your `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter.
@@ -32,7 +36,7 @@ Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift
 
 | Command | Effect |
 |---|---|
-| `/theme` | Open CONTINUUM WORLDS with a live preview. Set `/theme TON 618`, `/theme WR 124`, `/theme Milky Way`, `/theme Winter Wonderland` or `/theme Original` directly. |
+| `/theme` | Open PATCHDAWN WORLDS with a live preview. Set `/theme TON 618`, `/theme WR 124`, `/theme Milky Way`, `/theme Winter Wonderland` or `/theme Original` directly. |
 | `/ambient off` | Hide the scene. Use `/ambient on` to restore it. |
 | `/effects off` | Disable reactive lighting. Keep the status text and tool indicators. |
 | `/settings Appearance` | Tune the sky, disk size, brightness, jets and transitions. Focus Mode hides the scene during chat and gives the text more room. |
@@ -43,7 +47,7 @@ The default chat uses 70% scale and the 30% brightness preset. Turn off **Persis
 
 Open **Appearance → Milky Way** in `/settings` to preview camera modes, change the dust lanes or choose a repeatable sky. See [Galactic Panorama](SINGULARITY.md#milky-way--galactic-panorama) for controls, performance and limitations.
 
-Press `g` to switch between global and project preferences. Each change saves immediately. Project values override global values. The initial scope is global until a project has overrides. Direct theme and effect commands use the current scope. Reset in Advanced clears only the selected scope. Export writes the effective preferences to `settings-export.json` in the private Continuum directory. Import reads that same file and asks before replacing a scope. Model selection, workspace access and memory commands retain their own confirmation rules.
+Press `g` to switch between global and project preferences. Each change saves immediately. Project values override global values. The initial scope is global until a project has overrides. Direct theme and effect commands use the current scope. Reset in Advanced clears only the selected scope. Export writes the effective preferences to `settings-export.json` in the private PatchDawn directory. Import reads that same file and asks before replacing a scope. Model selection, workspace access and memory commands retain their own confirmation rules.
 
 The [Singularity guide](SINGULARITY.md) covers the rendering pipeline, controls, terminal capabilities and measurement method.
 
@@ -66,12 +70,12 @@ Use `/diff store.py` to check the change and `/test` to verify all three tests. 
 
 ### Test a project that uses installed packages
 
-The built-in runners need no packages. If your tests do, run `/test setup` once. Continuum proposes the test script in package.json, pytest from the project's `.venv` or `cargo test`. You can also type a command, such as `/test setup pytest -q tests`. Review the exact command, program and folders before approving. Afterwards `/test`, repairs, team checks and `/goal auto` use it.
+The built-in runners need no packages. If your tests do, run `/test setup` once. PatchDawn proposes the test script in package.json, pytest from the project's `.venv` or `cargo test`. You can also type a command, such as `/test setup pytest -q tests`. Review the exact command, program and folders before approving. Afterwards `/test`, repairs, team checks and `/goal auto` use it.
 
-- Install the packages yourself first. Continuum never installs anything and skips scripts such as `pretest`.
+- Install the packages yourself first. PatchDawn never installs anything and skips scripts such as `pretest`.
 - Tests run in a temporary copy without a network, including localhost, for up to 10 minutes. `node_modules` and `.venv` are linked read-only. Cargo gets a private copy of the crates in Cargo.lock and compiles again on each run.
 - Changing the command, the program, the test script, a lockfile or the installed packages asks for approval again. Use `/test show` to review it and `/test forget` to return to the built-in runners.
-- The result needs exit status 0 and at least one passing test. If Continuum cannot read the number of tests, it says so and uses only the exit status. A proposal fails if fewer tests pass than before with the same test files.
+- The result needs exit status 0 and at least one passing test. If PatchDawn cannot read the number of tests, it says so and uses only the exit status. A proposal fails if fewer tests pass than before with the same test files.
 - The copy contains the files in `/files` plus common test configuration. Suites that need images, snapshots, hidden files, a database or a local server can fail. Yarn Plug'n'Play, linked packages outside the project, packages nested inside workspaces and Git crates without `cargo vendor` are not supported.
 
 Installed packages are code from other people. Read [the limits](SECURITY.md#project-test-command) before approving.
@@ -130,7 +134,7 @@ Only applied changes with a passing check on matching files can unlock dependent
 
 ### Choose a model for your Mac
 
-Run `/fit` to read your chip, memory, GPU cores and free disk, and compare them with a short list of local coding models. It separates models that fit, are tight or are too large. A result from `/eval` on this Mac counts more than any estimate. Continuum prints the download command for LM Studio or Ollama and never downloads a model. If the best choice is already installed, it can select it after you confirm. `/fit 16` previews a Mac with 16 GB.
+Run `/fit` to read your chip, memory, GPU cores and free disk, and compare them with a short list of local coding models. It separates models that fit, are tight or are too large. A result from `/eval` on this Mac counts more than any estimate. PatchDawn prints the download command for LM Studio or Ollama and never downloads a model. If the best choice is already installed, it can select it after you confirm. `/fit 16` previews a Mac with 16 GB.
 
 Memory and speed are estimates from published file sizes and memory bandwidth. The list has a review date and does not update itself.
 
@@ -138,30 +142,30 @@ Memory and speed are estimates from published file sizes and memory bandwidth. T
 
 Use `/eval run` to test the selected local model, or `/eval run MODEL` for another model on the same server. It runs 30 short Python tasks with fictional files and never reads your project or chats. A failed edit or check is retried with the same limit as your chats. Each run has a 20 minute limit and nothing is saved if you stop it or the server fails.
 
-`/eval` lists the latest result of each model. `/eval show` explains failures and compares the run with the previous one. Local models vary between runs, so Continuum warns when a difference can be chance. A high score on these tasks does not promise good results on a large project. `/setup` shows the results next to each model with a memory estimate based on its name.
+`/eval` lists the latest result of each model. `/eval show` explains failures and compares the run with the previous one. Local models vary between runs, so PatchDawn warns when a difference can be chance. A high score on these tasks does not promise good results on a large project. `/setup` shows the results next to each model with a memory estimate based on its name.
 
 ### Give each folder its own rules
 
-Write conventions in `AGENTS.md` at the project root or in any subfolder. A local request includes the files on the path from the root to each file it is about. When they disagree, the model is told that the closest one wins. Continuum shows a new file, or the diff of a changed one, and asks before using it. Declining keeps it out of requests until you accept it with `/rules review`.
+Write conventions in `AGENTS.md` at the project root or in any subfolder. A local request includes the files on the path from the root to each file it is about. When they disagree, the model is told that the closest one wins. PatchDawn shows a new file, or the diff of a changed one, and asks before using it. Declining keeps it out of requests until you accept it with `/rules review`.
 
 `/rules` lists the files, their size, the folder they govern and what they override. `/rules api/orders.py` shows what applies to one file. Rules use at most a quarter of the input space, and a cut is always reported. They are guidance that a model can miss. They never grant permissions or replace your review. Chat, goals and `/workspace` chats use them. The separate roles in `/team`, `/parallel`, `/agents`, `/fleet` and `/review` do not.
 
 ### Share a plan or changes for review
 
-Use `/export goal 1` or `/export diff conf.py` to preview a Markdown file and save it in the private Continuum data folder. `/export diff` includes every pending change. The file contains only what the preview shows. Continuum sends nothing. A conservative filter refuses text that looks like a credential, an excluded file or an absolute path, so some harmless content can be refused too. Read the file before you share it.
+Use `/export goal 1` or `/export diff conf.py` to preview a Markdown file and save it in the private PatchDawn data folder. `/export diff` includes every pending change. The file contains only what the preview shows. PatchDawn sends nothing. A conservative filter refuses text that looks like a credential, an excluded file or an absolute path, so some harmless content can be refused too. Read the file before you share it.
 
 ### Continue interrupted work
 
-Use `/tasks` to list the most recent 20 tasks in this project. Use `/tasks 2` for the next page. Task IDs and chat IDs are separate. A task can be interrupted before its first chat entry. Open the same project after a restart and use `/continue 4` for task 4. Without an ID, Continuum chooses the newest unfinished task.
+Use `/tasks` to list the most recent 20 tasks in this project. Use `/tasks 2` for the next page. Task IDs and chat IDs are separate. A task can be interrupted before its first chat entry. Open the same project after a restart and use `/continue 4` for task 4. Without an ID, PatchDawn chooses the newest unfinished task.
 
 - During a working prompt that shows task controls, type `/pause` or `/cancel` and press Enter. Esc interrupts the current call. In the simple terminal use Ctrl+C. A paused task can be continued. Cancellation stops further automatic continuation and keeps saved proposals and writes. Use `/discard` to drop proposals.
 - Continuation uses the configured local model and Isolated mode. Read-only tasks stay in Plan. An unfinished request can be sent again. Review and approve new test runs. An unchanged verified proposal can proceed to review without another test. Use `/test` or `/web` to retry a failed check.
 - A team resumes outstanding roles with renewed authorization and the same local model and project snapshot. A partial pair remains private until both drafts pass validation. Parallel and plugin edits enter the task list once staged. Independent reviews, MCP calls and read-only subagent runs have separate histories and cannot be restarted with this command.
 - Use `/rollback 4` to review and confirm reversal of active writes from task 4. Without an ID this selects the newest task with active writes. Later changes can block rollback. Check `/backups` and `/diff` before retrying. Multi-file operations commit one file at a time.
 
-Use `/pause Checkout` between turns to save proposals and open a fresh chat. Return with `/resume Checkout`. Continuum restores the local history and pending changes in Isolated mode. Review conflicts in `/status` and inspect `/diff`. If a write was interrupted, recovery compares the old, proposed and current contents before recording its outcome. Check `/batch` for partial writes. Never assume an interrupted operation completed.
+Use `/pause Checkout` between turns to save proposals and open a fresh chat. Return with `/resume Checkout`. PatchDawn restores the local history and pending changes in Isolated mode. Review conflicts in `/status` and inspect `/diff`. If a write was interrupted, recovery compares the old, proposed and current contents before recording its outcome. Check `/batch` for partial writes. Never assume an interrupted operation completed.
 
-Exit with `/exit` or Ctrl+D at an empty prompt. Continuum restores the previous terminal screen and shows the project and resume command for a saved session. The token total includes reported input and output. Cached tokens are included in input. Partial or missing usage is labeled. This is separate from the estimated context percentage.
+Exit with `/exit` or Ctrl+D at an empty prompt. PatchDawn restores the previous terminal screen and shows the project and resume command for a saved session. The token total includes reported input and output. Cached tokens are included in input. Partial or missing usage is labeled. This is separate from the estimated context percentage.
 
 ## Project context
 
@@ -181,7 +185,7 @@ The context meter estimates the next request. `/context` shows the current budge
 
 ### Carry decisions across chats in one project
 
-Project memory is on by default for ordinary local chat. Start one conversation with `Use SQLite for the database`. In a new chat in the same folder, ask `Which database should this migration use?`. Continuum looks up relevant decisions before calling the model and shows their IDs and sources. For a custom topic, use `Decision: release mascot = Otter` or the local command below.
+Project memory is on by default for ordinary local chat. Start one conversation with `Use SQLite for the database`. In a new chat in the same folder, ask `Which database should this migration use?`. PatchDawn looks up relevant decisions before calling the model and shows their IDs and sources. For a custom topic, use `Decision: release mascot = Otter` or the local command below.
 
 | Command | What it does |
 |---|---|
@@ -203,7 +207,7 @@ Value-only matches appear in `/memory recall` and cannot block or enter a task. 
 
 For optional similarity search, load `text-embedding-nomic-embed-text-v1.5` in LM Studio on 127.0.0.1:1234. Review the question and up to 24 recent eligible topic names before approving a single request. Values and chat entries stay out of the embedding request. The top three suggestions use cosine similarity and may be unrelated. They never block a task, change a decision or enter chat automatically. No vectors are saved. Use `/memory recall` for offline lookup.
 
-When a new statement disagrees with a saved choice, Continuum records both and waits for your selection. A question or coding task that depends on a disputed topic pauses before inference. Review the values, resolve the conflict and use the displayed `/continue` command for a paused task. Unrelated topics stay available. Resolving or forgetting a decision preserves the original messages, so reopening a chat can still show its earlier choices. A new statement can reintroduce a choice.
+When a new statement disagrees with a saved choice, PatchDawn records both and waits for your selection. A question or coding task that depends on a disputed topic pauses before inference. Review the values, resolve the conflict and use the displayed `/continue` command for a paused task. Unrelated topics stay available. Resolving or forgetting a decision preserves the original messages, so reopening a chat can still show its earlier choices. A new statement can reintroduce a choice.
 
 Indexing is local and incremental. The first lookup covers saved chats in the same project. It recognizes explicit decisions and a limited set of short statements in English and Spanish, such as `Usaremos SQLite como base de datos`. Only entries marked as user requests qualify. Questions, multiline text, assistant replies, summaries and tool output are excluded. Some older chats lack role metadata. The matcher uses words, aliases and a few related terms. It can miss paraphrases and flag compatible choices as conflicts. Use the same topic for each revision and different topics for independent choices.
 
@@ -211,7 +215,7 @@ Ordinary local chat can receive up to four matching decisions within the remaini
 
 ### Inspect and restore chat memory
 
-Open a conversation with `/chats`. Pins and summaries belong to that chat. A new chat has its own history and can recall project decisions. Continuum builds each new summary locally from the original entries and keeps their numbers stable, including after a restart.
+Open a conversation with `/chats`. Pins and summaries belong to that chat. A new chat has its own history and can recall project decisions. PatchDawn builds each new summary locally from the original entries and keeps their numbers stable, including after a restart.
 
 | Command | What to expect |
 |---|---|
@@ -299,7 +303,7 @@ Use `/agents run file` for two read-only roles on disk, `/agents pending file` f
 
 Run `/doctor` if a model is missing or busy. Check the server, port, loaded model and structured JSON support. Use `/setup` to switch to a working local model. A short context window may require a smaller change or `/compact`. `/doctor` compares the context your server loaded with what the model allows. `/resources` separates the time a model spends reading the prompt from the time it spends writing.
 
-If a proposed edit does not match your file, Continuum repairs only clear slips: lost indentation, joined blank lines or `./` before a path. It never chooses between two possible places. Python and JSON that stop being valid are sent back to the model with the reason, within your attempt limit.
+If a proposed edit does not match your file, PatchDawn repairs only clear slips: lost indentation, joined blank lines or `./` before a path. It never chooses between two possible places. Python and JSON that stop being valid are sent back to the model with the reason, within your attempt limit.
 
 External providers require explicit selection, a credential and confirmation before sending. Supported environment variables are `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and `OPENROUTER_API_KEY`. For a compatible service use a full HTTPS chat endpoint in `CONTINUUM_API_URL` and a key in `CONTINUUM_API_KEY`. Review cost and destination before accepting.
 
@@ -309,4 +313,4 @@ Close existing sessions and back up your projects and `~/.local/share/continuum-
 
 ## Development layout
 
-See [the source layout and compatibility checks](docs/architecture.md). Run the CLI from the checkout with `python3 continuum.py` or `python3 -m continuum_code`. The installed command remains `continuum`.
+See [the source layout and compatibility checks](docs/architecture.md). Run the CLI from the checkout with `python3 continuum.py` or `python3 -m continuum_code`. The installed command is `patchdawn`.

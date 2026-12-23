@@ -154,7 +154,7 @@ def command(session, arg, yes):
         with store.exclusive():
             document = _render(session, kind, value.strip())
         console_view.details(document.splitlines())
-        if not yes("Save this Markdown privately in the Continuum data folder?"):
+        if not yes("Save this Markdown privately in the PatchDawn data folder?"):
             print("  Export cancelled.")
             return
         with store.exclusive():
@@ -167,4 +167,4 @@ def command(session, arg, yes):
             name = _save(folder, kind, document)
     except OSError:
         raise ValueError("Cannot read or save the local review.") from None
-    print(f"  Saved in the Continuum data folder: {name}")
+    print(f"  Saved in the PatchDawn data folder: {name}")

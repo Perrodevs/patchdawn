@@ -1,6 +1,6 @@
 # Inference nodes
 
-Continuum speaks the OpenAI-compatible models and chat completions protocol. Enter the base path, including any prefix. An empty path defaults to `/v1`. Examples for installed servers follow.
+PatchDawn speaks the OpenAI-compatible models and chat completions protocol. Enter the base path, including any prefix. An empty path defaults to `/v1`. Examples for installed servers follow.
 
 ~~~text
 /nodes add studio http://127.0.0.1:1234/v1

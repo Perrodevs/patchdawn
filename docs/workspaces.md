@@ -75,7 +75,7 @@ For a verified application, open each project, resume its proposed chat and appr
 
 Every project must have a recorded passing result matching its exact proposed text snapshot. This checks saved results for the individual projects. It does not run cross-project integration tests. Plans saved before dependency snapshots were introduced need to be recreated to use this option.
 
-Regular `/workspace apply 1` still supports manually reviewed changes without a passing result. Both commands require edit permission for every project outside Plan mode. Review each diff and verification status before approving each project. One denial prevents all writes for that attempt. Continuum rechecks the project and proposal state after the approvals. It makes no Git commit or push.
+Regular `/workspace apply 1` still supports manually reviewed changes without a passing result. Both commands require edit permission for every project outside Plan mode. Review each diff and verification status before approving each project. One denial prevents all writes for that attempt. PatchDawn rechecks the project and proposal state after the approvals. It makes no Git commit or push.
 
 ## Recover interrupted work
 
