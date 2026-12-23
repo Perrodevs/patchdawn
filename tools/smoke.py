@@ -15,7 +15,11 @@ with tempfile.TemporaryDirectory() as d:
     c = pexpect.spawn(
         "patchdawn",
         cwd=d,
-        env={**os.environ, "CONTINUUM_HOME": str(Path(d) / ".state")},
+        env={
+            **os.environ,
+            "CONTINUUM_HOME": str(Path(d) / ".state"),
+            "CONTINUUM_SIMPLE": "1",
+        },
         encoding="utf8",
         timeout=125,
     )
