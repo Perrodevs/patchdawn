@@ -3,6 +3,7 @@
 ## 4.0.0 · Verified multi-project changes (local)
 
 - Review files, dependencies, permissions, saved checks and partial writes with `/workspace check ID`. Require matching test evidence with `/workspace apply-verified ID` and recheck after approvals.
+- End the process when its window closes, including during a running task. Since 3.13.4 it kept running and used a full CPU core.
 - Keep scoped memory local to the selected project. Keep goal proposals in their original workflow. Preserve ordinary apply, recovery and rollback for existing workspace plans.
 
 ## 3.15.0 · Project decision history (local)

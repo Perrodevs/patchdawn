@@ -68,6 +68,16 @@ def _reap(root):
 
 
 def _hangup(signum, frame):
+    # After its window closes, every write to the terminal fails. Those errors
+    # would replace this exit during cleanup and send the chat loop spinning.
+    # isatty stays true for a closed window on macOS. An empty write does not.
+    try:
+        os.write(1, b"")
+    except OSError:
+        null = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(null, 1)
+        os.dup2(null, 2)
+        os.close(null)
     raise SystemExit(128 + signum)
 
 

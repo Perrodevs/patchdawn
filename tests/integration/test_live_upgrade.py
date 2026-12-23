@@ -1,12 +1,15 @@
 """Launch real zipapps on a disposable terminal while replacing their files."""
 
+import fcntl
 import os
 import pty
 import select
 import shutil
 import signal
+import struct
 import subprocess
 import tempfile
+import termios
 import time
 import unittest
 from contextlib import contextmanager
@@ -167,6 +170,66 @@ class LiveUpgrade(unittest.TestCase):
         with self.session(signal.SIGHUP):
             self.assertEqual(len(list(self.runtime.iterdir())), 1)
         self.assertEqual(list(self.runtime.iterdir()), [])
+
+    def close_window(self, busy=False):
+        """Close a full-screen terminal for real, instead of only sending SIGHUP."""
+        if busy:
+            module = self.source / "continuum_code/agents/fleet.py"
+            with module.open("a") as file:
+                file.write(
+                    "\nimport time\n"
+                    "from continuum_code.terminal import console_view\n"
+                    "with console_view.working('Waiting'):\n"
+                    "    print('BLOCKED HERE', flush=True)\n"
+                    "    time.sleep(60)\n"
+                )
+        install.install(self.binary)
+        env = {**self.env, "TERM": "xterm-256color"}
+        del env["CONTINUUM_SIMPLE"], env["NO_COLOR"]
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("4H", 40, 120, 0, 0))
+        try:
+            process = subprocess.Popen(
+                [str(self.binary)],
+                cwd=self.project,
+                env=env,
+                stdin=slave,
+                stdout=slave,
+                stderr=slave,
+                start_new_session=True,
+                # Closing the window only hangs up its controlling terminal.
+                preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0),  # noqa: PLW1509
+            )
+        finally:
+            os.close(slave)
+        self.addCleanup(process.wait, 5)
+        self.addCleanup(process.kill)
+        output = bytearray()
+        steps = [("Project ›", "2\r"), ("Mode ›", "3\r"), ("Type a message", "")]
+        if busy:
+            steps[-1] = ("Type a message", "/fleet\r")
+            steps.append(("BLOCKED HERE", ""))
+        try:
+            for text, answer in steps:
+                deadline = time.monotonic() + 10
+                while text.encode() not in output:
+                    wait = max(0, deadline - time.monotonic())
+                    ready = select.select([master], [], [], wait)[0]
+                    self.assertTrue(ready, output[-2000:].decode(errors="replace"))
+                    output.extend(os.read(master, 65536))
+                output.clear()
+                os.write(master, answer.encode())
+            self.assertEqual(len(list(self.runtime.iterdir())), 1)
+        finally:
+            os.close(master)
+        self.assertEqual(process.wait(timeout=10), 129)
+        self.assertEqual(list(self.runtime.iterdir()), [])
+
+    def test_closed_window_ends_an_idle_session(self):
+        self.close_window()
+
+    def test_closed_window_ends_a_busy_session(self):
+        self.close_window(busy=True)
 
     def test_reap_only_abandoned_session(self):
         install.install(self.binary)
