@@ -5,12 +5,12 @@ import os
 import time
 from functools import lru_cache
 
-import milky_way
-from cell_color import encode
-from ton618 import RAMP, SPARKS, Ton618
-from winter import Memory, WinterWonderland
-from wr124 import THEME as WR124
-from wr124 import StellarGenesis
+from continuum_code.worlds.engine.cell_color import encode
+from continuum_code.worlds.milky_way import milky_way
+from continuum_code.worlds.ton618 import RAMP, SPARKS, Ton618
+from continuum_code.worlds.winter.winter import Memory, WinterWonderland
+from continuum_code.worlds.wr124.wr124 import THEME as WR124
+from continuum_code.worlds.wr124.wr124 import StellarGenesis
 
 WINTER = "Winter Wonderland"
 # A world either returns indexed light, like TON 618, or sets direct = True and

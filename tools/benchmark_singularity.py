@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from singularity import DEFAULTS, Engine
+from continuum_code.worlds.engine.singularity import DEFAULTS, Engine
 
 
 def sample(width, height, color="256", low_power=False, frames=100):

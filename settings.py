@@ -4,12 +4,20 @@ import codecs
 import select
 
 import console_view as view
-import milky_way
-import wr124
-from milky_way import MILKY
+from continuum_code.worlds.engine.singularity import (
+    THEMES,
+    WINTER,
+    WR124,
+    Engine,
+    Reaction,
+    backdrop,
+    depth,
+)
+from continuum_code.worlds.milky_way import milky_way
+from continuum_code.worlds.milky_way.milky_way import MILKY
+from continuum_code.worlds.wr124 import wr124
 from preferences import VALUES
 from providers import CLOUD, LOCAL
-from singularity import THEMES, WINTER, WR124, Engine, Reaction, backdrop, depth
 from sky_ui import at, tint
 from terminal_ui import fit
 
@@ -548,7 +556,11 @@ SUBPAGES = {
             "How far currents bend the gas and the wind.",
         ),
         ("wr124_dust", "Cosmic Dust", "Dark lanes that absorb light."),
-        ("wr124_stars", "Star Density", "Background stars. Background Stars must be on."),
+        (
+            "wr124_stars",
+            "Star Density",
+            "Background stars. Background Stars must be on.",
+        ),
         ("wr124_diffraction", "Stellar Diffraction", "Length of the rays."),
         ("wr124_pulses", "Energy Pulses", "Waves of light that follow real activity."),
         (

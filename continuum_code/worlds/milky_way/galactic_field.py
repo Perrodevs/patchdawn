@@ -3,7 +3,7 @@
 import math
 import random
 
-from ton618 import bell
+from continuum_code.worlds.ton618 import bell
 
 
 class Noise:

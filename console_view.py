@@ -20,7 +20,13 @@ from functools import lru_cache
 import activity
 import observations
 import sky_ui
-from singularity import DEFAULTS, THEMES, Engine, backdrop, depth
+from continuum_code.worlds.engine.singularity import (
+    DEFAULTS,
+    THEMES,
+    Engine,
+    backdrop,
+    depth,
+)
 from terminal_ui import VERSION, fit
 from transcript import MUTED, SessionOutput, Transcript, cells, wrap
 

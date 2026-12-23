@@ -11,8 +11,8 @@ import math
 import random
 import time
 
-from cell_color import GLYPH, mix, pack, rgb24
-from stellar_field import ramp, textures, to_lab, to_rgb
+from continuum_code.worlds.engine.cell_color import GLYPH, mix, pack, rgb24
+from continuum_code.worlds.wr124.stellar_field import ramp, textures, to_lab, to_rgb
 
 THEME = "wr124-stellar-genesis"
 TITLE = "WR 124 — Stellar Genesis"
@@ -298,16 +298,25 @@ class StellarGenesis:
                 i = int(x * 66 + y * 37 + off) & 255
                 j = int(y * 66 - x * 37) & 255
                 gas = cloud[j << 8 | i]
-                hollow = (cloud[(j * 2 + i + 60 & 255) << 8 | i * 2 - j + 9 & 255] - 0.18) * 2.4
+                hollow = (
+                    cloud[(j * 2 + i + 60 & 255) << 8 | i * 2 - j + 9 & 255] - 0.18
+                ) * 2.4
                 if hollow < 0.05:
                     hollow = 0.05
                 elif hollow > 1:
                     hollow = 1.0
-                streak = ridge[(int(lr * 15 - flow * 0.3 + off) & 255) << 8 | th * 3 & 255]
-                arc = ridge[(int(r * 150 + gas * 44 + off) & 255) << 8 | (th + off) & 255]
+                streak = ridge[
+                    (int(lr * 15 - flow * 0.3 + off) & 255) << 8 | th * 3 & 255
+                ]
+                arc = ridge[
+                    (int(r * 150 + gas * 44 + off) & 255) << 8 | (th + off) & 255
+                ]
                 current = cloud[(int(lr * 62 - stream) & 255) << 8 | th * 3 & 255]
                 if dust:
-                    soot = cloud[(int(y * 80 + x * 56 + 40 + churn) & 255) << 8 | int(x * 80 - y * 56 - off) & 255]
+                    soot = cloud[
+                        (int(y * 80 + x * 56 + 40 + churn) & 255) << 8
+                        | int(x * 80 - y * 56 - off) & 255
+                    ]
                     lane = ridge[(int(lr * 40 + 90) & 255) << 8 | (th + 120) & 255]
                     soot = (soot * 0.6 + lane * 0.55 - 0.52) * 3.6 * dust
                     if soot > 0:
@@ -319,7 +328,9 @@ class StellarGenesis:
                 e = d * light
                 glow += e
                 haze += body * light * (0.25 + gas * 0.75)
-                tint += e * (r * 0.98 + (gas - 0.5) * 0.55 + (streak - 0.4) * -0.22 + bias)
+                tint += e * (
+                    r * 0.98 + (gas - 0.5) * 0.55 + (streak - 0.4) * -0.22 + bias
+                )
                 if e > best:
                     best = e
                     pick = x, y, r, turn, lr, d
@@ -404,7 +415,9 @@ class StellarGenesis:
                 )
                 inks.append(tuple(v * gain for v in to_rgb(*lab)))
                 deep = 0.12 + light * 0.52 * t**0.9
-                rgb = to_rgb(deep, (a * 0.62 * t + 0.011) * saturation, b * saturation * 0.62 * t)
+                rgb = to_rgb(
+                    deep, (a * 0.62 * t + 0.011) * saturation, b * saturation * 0.62 * t
+                )
                 papers.append(
                     space
                     if not i
@@ -416,13 +429,17 @@ class StellarGenesis:
         crest = to_rgb(*(lambda c: (0.93, c[1] * 0.9, c[2] * 0.9))(hues[4]))
         for part in (0.12, 0.24, 0.37, 0.51, 0.66):
             hot = [
-                tuple(v + (c * gain - v) * part * (0.25 + 0.75 * (i & 15) / 15)
-                      for v, c in zip(ink, crest))
+                tuple(
+                    v + (c * gain - v) * part * (0.25 + 0.75 * (i & 15) / 15)
+                    for v, c in zip(ink, crest)
+                )
                 for i, ink in enumerate(inks)
             ]
             warm = [
-                tuple(v + (c * gain - v) * part * 0.34 * (i & 15) / 15
-                      for v, c in zip(sheet, crest))
+                tuple(
+                    v + (c * gain - v) * part * 0.34 * (i & 15) / 15
+                    for v, c in zip(sheet, crest)
+                )
                 for i, sheet in enumerate(papers)
             ]
             self.inks.append([rgb24(c) << 8 for c in hot])
@@ -445,7 +462,9 @@ class StellarGenesis:
         m.rest -= dt
         changed = state != m.state
         m.state = state
-        every = {"THINKING": 3.4, "EXECUTING": 1.7, "WAITING FOR APPROVAL": 4.5}.get(state)
+        every = {"THINKING": 3.4, "EXECUTING": 1.7, "WAITING FOR APPROVAL": 4.5}.get(
+            state
+        )
         if options["wr124_pulses"] and not self.still:
             if changed and state in ("EXECUTING", "SUCCESS", "ERROR"):
                 # Grouped calls share a wave instead of stacking flashes.

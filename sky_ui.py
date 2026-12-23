@@ -1,6 +1,6 @@
 """Responsive layout for the native editor. Every result is a bounded ANSI string."""
 
-from singularity import backdrop, ink, rgb
+from continuum_code.worlds.engine.singularity import backdrop, ink, rgb
 from terminal_ui import LOGO, SMALL_LOGO, VERSION, fit
 
 CARDS = {

@@ -8,8 +8,15 @@ it. Clouds, reflections, snow, smoke and lamps are layered on that result.
 import math
 import random
 
-from cell_color import BLOCKS, GLYPH, QUADS, mix, pack, rgb24
-from winter_light import (
+from continuum_code.worlds.engine.cell_color import (
+    BLOCKS,
+    GLYPH,
+    QUADS,
+    mix,
+    pack,
+    rgb24,
+)
+from continuum_code.worlds.winter.winter_light import (
     Climate,
     daylight,
     lerp,

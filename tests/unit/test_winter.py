@@ -9,15 +9,22 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import cell_color
 import settings
 import sky_ui
-import winter_light
 from continuum import Session
+from continuum_code.worlds.engine import cell_color
+from continuum_code.worlds.engine.singularity import (
+    DEFAULTS,
+    THEMES,
+    WINTER,
+    WR124,
+    Engine,
+    Reaction,
+)
+from continuum_code.worlds.winter import winter_light
+from continuum_code.worlds.winter.winter import FLAKES, LAKE, SKY, WinterWonderland
+from continuum_code.worlds.wr124.wr124 import TITLE
 from preferences import VALUES, Preferences, Unsupported, read, version
-from singularity import DEFAULTS, THEMES, WINTER, WR124, Engine, Reaction
-from winter import FLAKES, LAKE, SKY, WinterWonderland
-from wr124 import TITLE
 
 
 def setUpModule():
@@ -141,7 +148,9 @@ class LightTests(unittest.TestCase):
 
     def test_real_time_uses_the_local_clock(self):
         climate = winter_light.Climate()
-        with patch("winter_light.local_hour", return_value=9.5):
+        with patch(
+            "continuum_code.worlds.winter.winter_light.local_hour", return_value=9.5
+        ):
             climate.step(0.01, options(winter_time="real"), still=False)
         self.assertAlmostEqual(climate.hour, 9.5, delta=0.1)
 

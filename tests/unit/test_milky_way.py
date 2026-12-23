@@ -9,13 +9,13 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import cell_color
-import milky_way
 import settings
 import sky_ui
 from continuum import Session
+from continuum_code.worlds.engine import cell_color
+from continuum_code.worlds.engine.singularity import DEFAULTS, Engine
+from continuum_code.worlds.milky_way import milky_way
 from preferences import Preferences, check, version
-from singularity import DEFAULTS, Engine
 
 
 class SkyTests(unittest.TestCase):

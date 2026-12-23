@@ -88,7 +88,7 @@ def paper_code(color, mode):
 @lru_cache(maxsize=16384)
 def flat(cell, mode, ascii_only):
     """Without paper colors, tone comes from the density of the glyph itself."""
-    from singularity import ink
+    from continuum_code.worlds.engine.singularity import ink
 
     glyph = cell & 255
     extra = cell >> 56

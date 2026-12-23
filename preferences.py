@@ -7,10 +7,16 @@ import stat
 import tempfile
 import time
 
-import milky_way
-from singularity import DEFAULTS, PALETTES, THEMES, WINTER, WR124
+from continuum_code.worlds.engine.singularity import (
+    DEFAULTS,
+    PALETTES,
+    THEMES,
+    WINTER,
+    WR124,
+)
+from continuum_code.worlds.milky_way import milky_way
+from continuum_code.worlds.winter.winter_light import WEATHER
 from storage import home
-from winter_light import WEATHER
 
 VERSION = 7
 LIMITS = {"model_calls", "model_seconds", "client_mb", "output_cap", "workers"}

@@ -4,7 +4,6 @@ Every texture is a flat 256 by 256 list that wraps on both axes, so a sample
 costs one index. Domain warps, polar projection and time are offsets into it.
 """
 
-import math
 import random
 from functools import lru_cache
 
@@ -120,7 +119,5 @@ def ramp(stops, count):
         p = i / (count - 1) * (len(points) - 1)
         k = min(len(points) - 2, int(p))
         t = p - k
-        out.append(
-            tuple(x + (y - x) * t for x, y in zip(points[k], points[k + 1]))
-        )
+        out.append(tuple(x + (y - x) * t for x, y in zip(points[k], points[k + 1])))
     return out

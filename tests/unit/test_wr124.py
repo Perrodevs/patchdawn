@@ -9,14 +9,13 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import cell_color
 import settings
 import sky_ui
-import stellar_field
-import wr124
 from continuum import Session
+from continuum_code.worlds.engine import cell_color
+from continuum_code.worlds.engine.singularity import DEFAULTS, WR124, Engine
+from continuum_code.worlds.wr124 import stellar_field, wr124
 from preferences import VALUES, Preferences, read, version
-from singularity import DEFAULTS, WR124, Engine
 
 
 def setUpModule():
@@ -318,7 +317,11 @@ class SceneTests(unittest.TestCase):
             return view.engine.front
 
         # Without the time budget, equal options must draw equal frames.
-        self.enterContext(patch("wr124.time.perf_counter", return_value=0.0))
+        self.enterContext(
+            patch(
+                "continuum_code.worlds.wr124.wr124.time.perf_counter", return_value=0.0
+            )
+        )
         base = picture()
         self.assertEqual(base, picture())
         for name in DEFAULTS:

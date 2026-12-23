@@ -3,7 +3,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from singularity import DEFAULTS, Engine, Reaction, depth
+from continuum_code.worlds.engine.singularity import DEFAULTS, Engine, Reaction, depth
 
 
 class SceneTests(unittest.TestCase):

@@ -4,8 +4,14 @@ import math
 import random
 from functools import lru_cache
 
-from cell_color import DOT_MASKS, DOT_START, GLYPH, mix, pack
-from galactic_field import Field
+from continuum_code.worlds.engine.cell_color import (
+    DOT_MASKS,
+    DOT_START,
+    GLYPH,
+    mix,
+    pack,
+)
+from continuum_code.worlds.milky_way.galactic_field import Field
 
 MILKY = "Milky Way"
 TITLE = "Milky Way — Galactic Panorama"

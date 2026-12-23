@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import console_view as view
-from singularity import DEFAULTS, Engine
+from continuum_code.worlds.engine.singularity import DEFAULTS, Engine
 from transcript import SessionOutput, Transcript, cells, wrap
 
 
