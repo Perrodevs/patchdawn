@@ -165,7 +165,7 @@ def backdrop(mode):
 @lru_cache(maxsize=48)
 def paints(palette, mode, ascii_only):
     points = list(map(rgb, PALETTES[palette])) if isinstance(palette, str) else palette
-    chars = RAMP + (SPARKS if ascii_only else "·:+=*✧✦+")
+    chars = RAMP + (SPARKS if ascii_only else "·.:+*✧✦+")
     codes = []
     for i in range(len(RAMP)):
         k = (len(points) - 1) * i / (len(RAMP) - 1)
@@ -359,6 +359,7 @@ class Engine:
             clock, power, palette, active = 0, opt["intensity"], opt["palette"], False
         if chat and palette == "solar":
             palette = "violet"
+        power *= 1 + (1 / opt["intensity"] - 1) * progress
         gain = 1 + (opt["chat_intensity"] - 1) * progress
         if chat and active:
             gain = min(1, gain * 1.8)

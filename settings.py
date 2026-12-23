@@ -53,24 +53,60 @@ PAGES = {
             "Animate",
             "Turn off for still frames. Environment motion limits take precedence.",
         ),
-        ("stars", "Stars", "Vary the intensity and twinkle of the background stars."),
-        ("nebula", "Nebula", "Add faint clouds behind the disk."),
         (
-            "particles",
-            "Orbital particles",
-            "Density per 4,200 cells. At most 180 particles.",
+            "universe",
+            "Persistent Universe",
+            "Keep the sky in chat. Turning it off also hides TON 618 during chat.",
         ),
-        ("speed", "Orbit speed", "Multiplier for differential rotation."),
         (
-            "intensity",
-            "Brightness",
-            "Change the light field before color quantization.",
+            "conversation",
+            "Persistent Singularity",
+            "Keep the disk against the sky in chat. Requires Persistent Universe.",
         ),
-        ("palette", "Palette", "Select a base palette for the scene."),
+        ("stars", "Background Stars", "Show scattered stars with varying intensity."),
+        ("nebula", "Nebula Effects", "Add faint clouds behind the disk."),
         (
             "reactive",
-            "Reactive lighting",
-            "Respond to real inference, tool, approval and result events.",
+            "Reactive Colors",
+            "Respond to model, approval, tool and result events with motion enabled.",
+        ),
+        (
+            "jets",
+            "Relativistic Jets",
+            "Show jets while a tool runs with reactive lighting and motion enabled.",
+        ),
+        ("intensity", "Welcome Intensity", "Adjust the welcome disk brightness."),
+        (
+            "chat_intensity",
+            "Conversation Intensity",
+            "Adjust disk brightness in chat. Active work can brighten it briefly.",
+        ),
+        (
+            "scale",
+            "Conversation Scale",
+            "Set the disk size relative to the welcome scene.",
+        ),
+        ("particles", "Particle Density", "Particles per 4,200 cells, up to 180."),
+        ("speed", "Animation Speed", "Multiplier for orbital motion."),
+        (
+            "transition",
+            "Transition Duration",
+            "Time to move the disk into chat. Skipped on slow connections and in low power mode.",
+        ),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Lower the frame rate for expensive frames and large updates.",
+        ),
+        (
+            "focus",
+            "Focus Mode",
+            "Hide the sky and use full-width text during chat. Keep the welcome scene.",
+        ),
+        (
+            "palette",
+            "Palette",
+            "Solar uses a violet sky in chat. Other palettes apply to both scenes.",
         ),
         (
             "ascii",
@@ -78,11 +114,6 @@ PAGES = {
             "Use plain ASCII for the scene, stars, wordmark and prompt border.",
         ),
         ("color", "Color depth", "Automatic, truecolor, 256, 16 or monochrome."),
-        (
-            "conversation",
-            "Chat animation",
-            "Keep a small scene in the reserved header during conversation.",
-        ),
     ),
     "Models & Providers": (
         (
@@ -227,7 +258,7 @@ PAGES = {
         (
             "pause_busy",
             "Freeze during work",
-            "Freeze the small scene during tool and model waits.",
+            "Freeze the chat scene during tool and model waits.",
         ),
         (
             "stats",
@@ -291,7 +322,7 @@ def diagnostics(ui):
         return "Line interface / renderer inactive"
     e = ui.engine
     return (
-        f"{ui.width + 1}x{ui.bottom + 5} / {e.mode} / {e.hz} FPS cap / {e.frames} frames / "
+        f"{ui.width}x{ui.bottom + 5} / {e.mode} / {e.hz} FPS cap / {e.frames} frames / "
         f"{1000 * e.elapsed / max(1, e.frames):.2f} ms mean / {e.bytes} bytes"
     )
 
@@ -316,17 +347,25 @@ class Menu:
     def rows(self):
         if self.search is None:
             return PAGES[TABS[self.tab]]
-        return [
-            row
-            for rows in PAGES.values()
-            for row in rows
-            if self.search.casefold() in row[1].casefold()
-        ]
+        matches = {}
+        for rows in PAGES.values():
+            for row in rows:
+                if self.search.casefold() in row[1].casefold():
+                    matches.setdefault(row[1], row)
+        return sorted(
+            matches.values(), key=lambda row: row[0] != self.search.casefold()
+        )
 
     def value(self, key):
         s = self.session
         if key in VALUES:
             v = self.prefs.current(key)
+            if key in ("intensity", "chat_intensity", "scale"):
+                return f"{v:.0%}"
+            if key == "speed":
+                return f"{v:g}x"
+            if key == "transition":
+                return f"{v:g} s"
             return ("on" if v else "off") if type(v) is bool else str(v)
         if key == "memory":
             return "on" if self.memory else "off"
@@ -423,6 +462,15 @@ class Menu:
         visible = h - 6
         offset = max(0, self.row - visible + 1)
         parts = []
+        selected_key = rows[self.row][0] if rows else ""
+        chat = selected_key in (
+            "universe",
+            "conversation",
+            "scale",
+            "chat_intensity",
+            "focus",
+            "transition",
+        )
         if self.dirty:
 
             def line(i, x, txt, color="c5b9d9", width=w):
@@ -440,6 +488,11 @@ class Menu:
                 "Find / " + self.search if self.search is not None else TABS[self.tab]
             )
             line(0, 2, f"SETTINGS   /   {title}   [{self.prefs.scope}]", "e9c2ff")
+            if preview:
+                label = "Conversation preview" if chat else "Welcome preview"
+                if chat and (options["focus"] or not options["universe"]):
+                    label += "  /  sky hidden"
+                line(0, w - panel, label, "bd99fa", panel)
             if side:
                 for i, category in enumerate(TABS):
                     line(
@@ -484,7 +537,19 @@ class Menu:
         if preview:
             if not self.preview:
                 self.preview = Engine(options)
-            parts.append(self.preview.draw(y + 2, w - panel, panel, min(h - 7, 21)))
+                self.transition_start = (
+                    self.preview.react.last if selected_key == "transition" else None
+                )
+            parts.append(
+                self.preview.draw(
+                    y + 2,
+                    w - panel,
+                    panel,
+                    min(h - 7, 21),
+                    chat=chat,
+                    transition_start=self.transition_start,
+                )
+            )
         view.frame("".join(parts))
 
 

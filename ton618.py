@@ -161,6 +161,13 @@ class Ton618:
                 for k in (n - 1, n + 1, n - self.w, n + self.w):
                     if not buf[k]:
                         buf[k] = 27
+        # A slower foreground layer persists even with the disk switched off.
+        for r, a, g in self.dust[::7]:
+            i = int((a / math.tau * self.w + g * clock) % self.w)
+            j = int((r * 0.2 * self.h + 1.4 * sin(a + clock * 0.25)) % self.h)
+            n = j * self.w + i
+            if not buf[n]:
+                buf[n] = 26 + int(3 * g)
         if chat and not options["conversation"]:
             return
         for n in self.mask:

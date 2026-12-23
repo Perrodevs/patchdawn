@@ -1334,11 +1334,9 @@ class Session:
                     print("  Conflict or blocked path ·", clean(name))
                 else:
                     print("  Pending ·", clean(name))
+            print(clean(self.root))
+            print(self.mode, self.model.provider, clean(self.model))
             print(
-                clean(self.root),
-                self.mode,
-                self.model.provider,
-                clean(self.model),
                 len(self.files),
                 "text files ·",
                 len(self.pending()),

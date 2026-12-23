@@ -143,6 +143,43 @@ class SettingsTests(unittest.TestCase):
         self.assertIsNone(m.handle("\033"))
         self.assertEqual(m.handle("\033"), "close")
 
+    def test_universe_preferences_survive_both_scopes(self):
+        menu = settings.Menu(self.app, "Appearance")
+        keys = {
+            "universe",
+            "conversation",
+            "stars",
+            "nebula",
+            "reactive",
+            "jets",
+            "intensity",
+            "chat_intensity",
+            "scale",
+            "particles",
+            "speed",
+            "transition",
+            "adaptive",
+            "focus",
+        }
+        self.assertEqual(menu.value("scale"), "70%")
+        self.assertEqual(menu.value("chat_intensity"), "30%")
+        for index, (key, _, _) in enumerate(menu.rows()):
+            if key in keys:
+                menu.row = index
+                menu.handle(" ")
+        self.assertEqual(menu.changed, keys)
+        self.assertEqual(set(read(self.path)), keys)
+        menu.handle("g")
+        menu.row = next(i for i, row in enumerate(menu.rows()) if row[0] == "scale")
+        menu.handle(" ")
+        opts = Preferences(self.app.store).options
+        self.assertEqual(opts["scale"], 0.9)
+        self.assertFalse(opts["jets"])
+        self.assertTrue(opts["focus"])
+        for invalid in ({"scale": 4.0}, {"focus": 0}, {"transition": -1.0}):
+            with self.assertRaises(ValueError):
+                self.p.update(invalid)
+
     def test_paste_cannot_operate_menu(self):
         m = settings.Menu(self.app, "Appearance")
         for k in ("\033[200~", "\t", " ", "\r", "\033[201~"):
