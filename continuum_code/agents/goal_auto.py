@@ -57,7 +57,8 @@ def _parse(value):
 
 def _step(session, pos, step, before, runners, decisions):
     from continuum_code.agents.team import fingerprint
-    from continuum_code.execution.runner import suites, test
+    from continuum_code.execution import project_tests
+    from continuum_code.execution.runner import test
     from continuum_code.execution.web_check import page_for
     from continuum_code.models.providers import propose
 
@@ -107,13 +108,18 @@ def _step(session, pos, step, before, runners, decisions):
         pending = {n: (before.get(n), tree[n]) for n in touched}
         if page_for(tree, pending):
             raise Stopped("This step needs a browser check. Use /goal next.")
-        found = suites(tree)
+        found = project_tests.suites(session, tree)
         if not found:
             raise Stopped("No supported tests cover this step. Use /goal next.")
         if set(found) - set(runners):
             raise Stopped("The step added another test runner. Use /goal next.")
-        task_resources.timeout(3600)
-        passed, log = test(tree, session.root)
+        if found == [project_tests.LABEL] and project_tests.scripts(
+            session, tree
+        ) != project_tests.scripts(session, before):
+            raise Stopped("The step changes how tests run. Use /goal next.")
+        passed, log = project_tests.run(
+            session, tree, test, limit=task_resources.timeout(project_tests.LIMIT)
+        )
         if passed:
             print(f"  ✓ Step {pos} verified in memory · {fingerprint(tree)[3:11]}")
             return Result(pos, prompt, before, tree, tuple(found))
@@ -123,7 +129,7 @@ def _step(session, pos, step, before, runners, decisions):
 
 def _run(session, number, minutes, queue, steps):
     """Return verified results and the reason for an early end, if any."""
-    from continuum_code.execution.runner import suites
+    from continuum_code.execution import project_tests
 
     store = session.store
     goal = goals._find(store, number)
@@ -146,7 +152,9 @@ def _run(session, number, minutes, queue, steps):
             decisions, disputed = project_memory.lookup(store, step.text)
             if disputed:
                 raise Stopped("A step conflicts with a project decision.")
-            result = _step(session, pos, step, tree, suites(tree), decisions)
+            result = _step(
+                session, pos, step, tree, project_tests.suites(session, tree), decisions
+            )
             results.append(result)
             tree = result.after
     except (Stopped, ValueError, OSError, RuntimeError) as exc:
@@ -195,6 +203,7 @@ def _apply(session, number, result):
 
 def command(session, value, yes):
     from continuum_code.core.app import diff_lines
+    from continuum_code.execution import project_tests
     from continuum_code.terminal import console_view as view
 
     number, minutes = _parse(value)
@@ -209,6 +218,9 @@ def command(session, value, yes):
     print(goals.show(store, number))
     session.reset()
     session.report_masks()
+    if project_tests.approved(store):
+        # Stops here, before any inference, when the approval is out of date.
+        print("  Tests ·", project_tests.describe_suites(session, session.files))
     calls = goal["call_limit"] - goal["calls_used"]
     if session.interactive:
         # The run itself never stops to ask.

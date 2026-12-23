@@ -43,6 +43,8 @@ MODULES = (
     "continuum_code/core/usage",
     "continuum_code/execution/__init__",
     "continuum_code/execution/compiled_tests",
+    "continuum_code/execution/dependencies",
+    "continuum_code/execution/project_tests",
     "continuum_code/execution/runner",
     "continuum_code/execution/web_assets",
     "continuum_code/execution/web_check",

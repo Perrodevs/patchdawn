@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 from continuum_code.agents import goal_templates, goals
+from continuum_code.execution import project_tests
 from continuum_code.memory import project_memory, session_schema
 from continuum_code.memory.session_schema import home
 from continuum_code.models import evaluation
@@ -119,6 +120,7 @@ class Store:
         goal_templates.ensure_tables(self.db)
         evaluation.ensure_tables(self.db)
         project_rules.ensure_tables(self.db)
+        project_tests.ensure_tables(self.db)
 
     @contextmanager
     def exclusive(self):

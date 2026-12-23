@@ -20,6 +20,9 @@ Describe a small change. Review the
 proposal and approve tests in a copy.
 /diff
 /test
+If tests need installed packages,
+approve one command for the project.
+/test setup
 
 Apply only changes you want to keep.
 /apply

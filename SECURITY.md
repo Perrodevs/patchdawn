@@ -34,6 +34,20 @@ The visual theme computes characters locally. It reads no files, takes no screen
 
 Approving tests runs project code, including imports in nested test*.py files with or without __init__.py. Review those files and dependencies first. The temporary copy uses macOS restrictions on writes and network access. Runtime libraries and some system paths remain readable. Missing sandbox-exec blocks execution. This setup is unsuitable for hostile projects.
 
+### Project test command
+
+`/test setup` lets one approved command use packages you already installed. That runs third-party code, including native modules, under your account. The macOS sandbox denies network access, writes outside the temporary copy, and reads outside the copy, the approved dependency folders, the language runtime and system libraries. Other files cannot be listed or probed either. The environment contains no inherited variables. Only the listed programs can start, so setuid tools such as `/bin/ps` cannot. Processes are stopped at the end, even if they leave the original process group.
+
+These limits remain.
+
+- **Native code in the sandbox can read the arguments and environment variables of your other running programs.** It uses a macOS system call that sandbox-exec cannot block. The code has no network to send them, but it can print them in test output, which may reach the local model during a repair and your saved chat. Close programs that hold credentials, or decline packages you do not trust.
+- Approval checks the command, the program, lockfiles, the list of installed packages and their metadata. It does not hash every installed file. Crates are the exception, since each one must match its SHA-256 in Cargo.lock.
+- Runtime folders can include all of Homebrew's installed packages, or a Python or Rust toolchain inside your home folder. The approval lists them.
+- There is no limit on memory or disk use, only on time and output. Test code can print a false summary or exit early. A passing result is evidence, not proof.
+- sandbox-exec is deprecated by Apple and is not a virtual machine. Do not approve a project you believe is hostile.
+
+### Browser
+
 The browser uses a disposable Chrome profile, browser sandbox and intercepted requests. Scripts may read other supported resources in the same copy. Select the smallest appropriate folder, review exclusions and install only trusted Chrome and Playwright builds. Screenshots can be sensitive. Visual inspection is available only with a compatible local model. Treat tool output, page instructions and visual assessments as untrusted data.
 
 Retry permission is scoped to the task, page, model and detected tests. Imported code can change between attempts. Review the resulting diff. A changed dependency invalidates verification and a concurrent target edit blocks integration. Never rely on passing project tests alone.
