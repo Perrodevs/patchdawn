@@ -819,7 +819,9 @@ def lookup(store, task, approve=None):
     # it available to explicit search, never as authority to block a task.
     matches = [opts for opts in matches if opts[0]["reason"] != "value"]
     # Naming a scope alone adds context. It is not enough to stop a task.
-    unclear = [r for o in matches if len(o) > 1 and o[0]["reason"] == "scope" for r in o]
+    unclear = [
+        r for o in matches if len(o) > 1 and o[0]["reason"] == "scope" for r in o
+    ]
     if unclear:
         print("  Conflicting decisions left out · /memory conflicts")
         show(unclear)
@@ -852,7 +854,9 @@ def command(store, action, arg, approve=None):
             "  Project memory is off. New decisions are not saved, now or later. Existing decisions and aliases are kept. /memory on to resume."
         )
         return
-    if done := {"resolve": "Kept", "retract": "Retired", "forget": "Forgot"}.get(action):
+    if done := {"resolve": "Kept", "retract": "Retired", "forget": "Forgot"}.get(
+        action
+    ):
         if action == "retract":
             notes.append("source kept in /memory history")
         print(f"  {done} #{arg} · " + " · ".join([*notes, "original chats unchanged"]))
