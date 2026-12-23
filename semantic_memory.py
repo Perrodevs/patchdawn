@@ -5,7 +5,8 @@ import math
 import console_view
 import node_transport
 import task_resources
-from workspace import has_secret
+from project_memory import norm
+from workspace import has_credential, has_secret
 
 MODEL = "text-embedding-nomic-embed-text-v1.5"
 MAX_TOPICS = 24
@@ -52,6 +53,8 @@ def preview(groups, question, approve, show):
         name
         for name, rows in groups.items()
         if not has_secret(name)
+        and not has_credential(name, normalize=norm)
+        and name.isprintable()
         and not any(has_secret(r["topic"]) or has_secret(r["choice"]) for r in rows)
     ]
     if not topics:

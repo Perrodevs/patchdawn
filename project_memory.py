@@ -5,7 +5,7 @@ import re
 import unicodedata
 from collections import defaultdict
 
-from workspace import SENSITIVE, clean, has_secret, redact
+from workspace import SENSITIVE, clean, has_credential, has_secret, redact
 
 ACTIONS = {
     "project",
@@ -257,6 +257,7 @@ def _alias(store, action, arg):
         or not terms(alias)
         or key(alias) in TOPICS
         or has_secret(label)
+        or has_credential(label, normalize=norm)
     ):
         raise ValueError("Use /memory alias ID = unique phrase without credentials.")
     row = db.execute(
@@ -467,6 +468,9 @@ def lookup(store, task):
             for row in rows
         ):
             return [], True
+    # An isolated value can be an ordinary word (Go, React, light). Keep
+    # it available to explicit search, never as authority to block a task.
+    matches = [opts for opts in matches if opts[0]["reason"] != "value"]
     blocked = [row for opts in matches if len(opts) > 1 for row in opts]
     if blocked:
         conflict(blocked)
@@ -490,7 +494,9 @@ def command(store, action, arg, approve=None):
         page = int(arg)
     rows = records(store, action, arg)
     if rows is None:
-        print("  Project memory is off. /memory on will scan past chats again.")
+        print(
+            "  Project memory is off. Decisions and aliases are retained. /memory on will scan past chats again."
+        )
         return
     if action in ("resolve", "forget"):
         print(
@@ -503,7 +509,12 @@ def command(store, action, arg, approve=None):
         )
         for name, options in groups(rows).items():
             for alias in options[0]["aliases"]:
-                print(clean(redact(f"  {alias} → {name}")))
+                if has_credential(alias, normalize=norm) or has_credential(
+                    name, normalize=norm
+                ):
+                    print("  [REDACTED]")
+                else:
+                    print(clean(redact(f"  {alias} → {name}")))
         return
     if action == "semantic":
         from semantic_memory import preview
@@ -511,6 +522,7 @@ def command(store, action, arg, approve=None):
         preview(groups(rows), arg, approve, show)
         return
     if action == "recall":
+        print("  Value-only matches are for search and do not enter chat.")
         rows = [row for opts in relevant(rows, arg) for row in opts]
     if action == "remember":
         name = key(arg.partition("=")[0].strip())

@@ -58,12 +58,18 @@ SECRET = re.compile(
     r"|(?:sk-|gh[pousr]_|github_pat_|AIza|AKIA|xox[baprs]-)[\w-]{8,}"
     r"|(?:postgres(?:ql)?|mysql|redis|mongodb(?:\+srv)?|amqp)://[^\s/:@]+:[^\s]+"
     r"|(?:glpat-|npm_|pypi-)[\w-]{12,}"
-    r"|" + _JWT + r"|(?:bearer\s+|https?://(?=[^/\s:@]+:[^/\s@]+@)[^/\s:@]+:)[^\s\"']+"
+    r"|"
+    + _JWT
+    + r"|(?:bearer\s+|https?://(?=[^/\s:@]+:(?!\d{1,5}/)[^\s@]+@)[^/\s:@]+:)[^\s\"']+"
     # Exempt only numeric usage counters, never arbitrary token/password values.
     r"|(?<![\w.-])(?!(?:(?:self|session)\.)?(?:max|prompt|completion|input|output|total)_tokens"
     r"""["']?[ \t]*[:=][ \t]*\d{1,9}(?=[ \t]*(?:[,;)}\]#]|\r?\n|\Z)))"""
     r"[\w.-]{0,80}(?:api[_-]?key|passwd|password|token|secret|authorization|clave|contraseña)"
-    r"""[\w.-]{0,48}["']?\s*"""
+    r"""[\w.-]{0,48}["']?"""
+    # Only simple reads with no literal default, concatenation or extra argument.
+    r"""(?![ \t]*(?::[ \t]*(?:str|string|bytes))?[ \t]*=[ \t]*"""
+    r"""(?:os\.getenv\(["'][A-Z_][A-Z_0-9]*["']\)|(?:getpass\.)?getpass\(\)|\w+\.split\(\))"""
+    r"""[ \t]*(?:\r?\n|\Z))\s*"""
     # Consume a type before a default value. A bare annotation has no value.
     r"(?::[ \t]*(?:str|string|bytes)[ \t]*=|:(?![ \t]*(?:str|string|bytes)[ \t]*[,);])"
     r"|==(?=\s*[\"'])|=(?!=))\s*"
@@ -92,7 +98,10 @@ def _credentials():
             yield value
 
 
-def has_credential(text):
+def has_credential(text, *, normalize=None):
+    if normalize:
+        folded = normalize(text)
+        return any(normalize(key) in folded for key in _credentials())
     return any(key in text for key in _credentials())
 
 
@@ -154,6 +163,35 @@ def read(root, name, exclusions=None):
     return data.decode()
 
 
+# Recover a read-only copy only for complete, simple Python assignments.
+# Never expose a known key, a mixed secret file, or another occurrence.
+_PLAIN_PASSWORD = re.compile(
+    r"""^[ \t]*(?:password|passwd|clave)[ \t]*=[ \t]*(["'])([A-Za-z]{6,64})\1[ \t]*\r?$""",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+
+def masked_source(name, text):
+    if not name.endswith(".py") or has_credential(text):
+        return None
+    matches = list(_PLAIN_PASSWORD.finditer(text))
+    if not 1 <= len(matches) <= 8 or has_secret(_PLAIN_PASSWORD.sub("", text)):
+        return None
+    values = {m[2] for m in matches}
+    if any(
+        has_secret(value) or value.casefold() in name.casefold() for value in values
+    ):
+        return None
+    masked = text
+    for m in reversed(matches):
+        masked = masked[: m.start(2)] + "[REDACTED]" + masked[m.end(2) :]
+    if any(value.casefold() in masked.casefold() for value in values):
+        return None
+    if len(masked.encode()) > 100000:
+        return None
+    return masked, tuple(1 + text.count("\n", 0, m.start()) for m in matches)
+
+
 def snapshot(root, *, omissions=None):
     if (
         root in (Path.home(), Path("/"))
@@ -187,9 +225,14 @@ def snapshot(root, *, omissions=None):
             except (OSError, ValueError, RuntimeError):
                 continue
             if has_secret(text):
+                safe = masked_source(key, text)
+                if safe is None:
+                    if omissions is not None:
+                        omissions["sensitive"] = omissions.get("sensitive", 0) + 1
+                    continue
+                text, lines = safe
                 if omissions is not None:
-                    omissions["sensitive"] = omissions.get("sensitive", 0) + 1
-                continue
+                    omissions.setdefault("masked", {})[key] = lines
             total += len(text)
             if total > 8000000 or len(files) >= 1500:
                 raise ValueError("Large project. Open a subfolder.")

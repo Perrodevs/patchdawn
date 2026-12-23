@@ -514,3 +514,30 @@ class ProjectMemoryTests(unittest.TestCase):
             )
         with self.assertRaises(ValueError):
             sem.similarities({"model": "unexpected", "data": []}, 2)
+
+    def test_incidental_values_are_preview_only(self):
+        for topic, choice, other, query in [
+            ("programming language", "Go", "Rust", "Go to the login page"),
+            ("frontend", "React", "Svelte", "Make the button react to clicks"),
+            ("theme", "light", "dark", "Add a light border"),
+            ("primary color", "orange", "blue", "Add an orange border"),
+        ]:
+            self.s.command(f"/memory remember {topic} = {choice}")
+            self.assertEqual(memory.lookup(self.s.store, query), ([], False))
+            self.s.command(f"/memory remember {topic} = {other}")
+            self.assertEqual(memory.lookup(self.s.store, query), ([], False))
+            with self.assertRaisesRegex(ValueError, "Resolve"):
+                memory.lookup(self.s.store, topic)
+        self.s.command("/memory recall React")
+        self.assertIn("Value-only", self.output.getvalue())
+
+    def test_alias_masking_after_credential_change(self):
+        self.s.command("/memory remember retry limit = 7")
+        self.s.command("/memory alias 1 = MixedCaseValue")
+        with (
+            patch.dict(os.environ, OPENAI_API_KEY="MixedCaseValue"),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            self.s.command("/memory aliases")
+        self.assertNotIn("mixedcasevalue", out.getvalue().lower())
+        self.assertIn("[REDACTED]", out.getvalue())

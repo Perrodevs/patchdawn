@@ -51,6 +51,8 @@ class Index:
         changed = 0
         left = MAX_TOTAL
         for name, text in sorted(files.items()):
+            if "[REDACTED]" in text:
+                continue
             ext = Path(name).suffix.lower()[1:]
             if ext != "py" and ext not in source_symbols.EXTENSIONS:
                 continue

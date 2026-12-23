@@ -16,6 +16,7 @@ Keep Python as the main harness, with an optional Rust tokenizer. Preserve the i
 | 3.12.0 | Failure testing, credential handling, upgrade and Linux node guide |
 | 3.12.1–3.12.2 | Idle connection recovery, test diagnostics and credential filtering |
 | 3.13.0 | Bilingual phrase matching, project aliases, explanations and approved local similarity preview |
+| 3.13.1 | Masked test copies and search-only value matches |
 
 The Linux node protocol has local coverage. A physical Linux node, PS4 Slim, off-machine network and independent Mac verification remain pending. The prior 4.x and 5.0 proposals are deferred. Reassess overlapping work before assigning new numbers.
 

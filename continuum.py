@@ -212,6 +212,9 @@ def changes(files, edits):
             or PROTECTED.search(name)
             or not new.strip()
             or old == new
+            or "[REDACTED]" in old
+            or "[REDACTED]" in new
+            or "[REDACTED]" in updated.get(name, "")
         ):
             raise ValueError("Invalid proposal or protected file.")
         if not old:
@@ -437,9 +440,20 @@ class Session:
         omissions = {}
         files = snapshot(self.root, omissions=omissions)
         self.sensitive_count = omissions.get("sensitive", 0)
+        self.masked_files = omissions.get("masked", {})
         return files
 
+    def report_masks(self):
+        for path, lines in self.masked_files.items():
+            print(
+                "  Masked possible credential · read-only test copy ·",
+                clean(path),
+                "· lines",
+                ", ".join(map(str, lines)),
+            )
+
     def report_omissions(self):
+        self.report_masks()
         if self.sensitive_count:
             print(
                 f"  Last scan · {self.sensitive_count} file(s) omitted for possible credentials"
@@ -687,6 +701,8 @@ class Session:
             return False
         if not page and not use_tests:
             return False
+        if use_tests:
+            self.report_masks()
         label = describe_suites(self.files) if use_tests else ""
         if page:
             label += (
@@ -964,6 +980,7 @@ class Session:
         error = ""
         if not repair:
             self.verified = None
+        self.report_masks()
         decisions = []
         if not repair and self.model.provider in LOCAL:
             decisions, disputed = project_memory.lookup(self.store, task)
@@ -1488,6 +1505,8 @@ class Session:
                 name, number = arg, "1"
             if name not in self.files or int(number) < 1:
                 raise ValueError("Use /read path [line] with a name from /files.")
+            if name in self.masked_files:
+                self.report_masks()
             excerpt = "".join(self.files[name].splitlines(True)[int(number) - 1 :])[
                 :1800
             ]

@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.13.1 · Keep ambiguous code private and prevent accidental memory conflicts
+
+- Use masked Python copies for narrowly recognized password assignments, warn by path and line and block placeholder edits. Recheck normalized aliases against active credentials. Keep value-only matches in preview so common words never trigger a conflict.
+
 ## 3.13.0 · Explain project recall and preview local semantic matches
 
 - Match complete bilingual phrases before chat. Add persistent project search aliases and an optional, approved similarity preview through LM Studio. Recheck active credentials before displaying and attaching decisions.

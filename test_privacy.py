@@ -177,3 +177,99 @@ class Privacy(unittest.TestCase):
             }
         )
         self.assertTrue(passed, log)
+
+    def test_masked_password_stays_in_copy_and_cannot_be_written(self):
+        from continuum import changes
+
+        path = self.root / "config.py"
+        value = "correcthorse"
+        original = f"count = 3\npassword = '{value}'\n"
+        path.write_text(original)
+        (self.root / "test_config.py").write_text(
+            "import config, unittest\nclass Check(unittest.TestCase):\n"
+            "    def test_mask(self): self.assertEqual(config.password, '[REDACTED]')\n"
+        )
+        self.s.reset()
+        self.assertEqual(
+            self.s.files["config.py"], original.replace(value, "[REDACTED]")
+        )
+        with (
+            redirect_stdout(io.StringIO()) as out,
+            patch("builtins.input", return_value="y"),
+        ):
+            self.s.command("/files")
+            self.assertTrue(self.s.authorize())
+            passed, log = self.s.check()
+        self.assertTrue(passed, log)
+        self.assertNotIn(value, out.getvalue())
+        self.assertIn("config.py · lines 2", out.getvalue())
+        for old, new in (
+            ("[REDACTED]", value),
+            ("count", "number"),
+            ("count", "[REDACTED]"),
+        ):
+            with self.assertRaises(ValueError):
+                changes(
+                    self.s.files, [{"file": "config.py", "before": old, "after": new}]
+                )
+        with self.assertRaises(ValueError):
+            changes({}, [{"file": "new.py", "before": "", "after": "[REDACTED]"}])
+        self.assertEqual(path.read_text(), original)
+
+    def test_stronger_or_repeated_secrets_still_exclude_whole_file(self):
+        path = self.root / "config.py"
+        for text in (
+            "password='unusual'\na='unusual'",
+            "password='testvalue'\nsecret=private",
+            "password='testvalue'\n" + self.key,
+            "password='mixed123'",
+            "password='testvalue' + 'more'",
+            'password="testvalue"\n' + "sk-" + "a" * 24,
+        ):
+            path.write_text(text)
+            self.assertNotIn("config.py", snapshot(self.root))
+        with patch.dict(os.environ, OPENAI_API_KEY="configuredvalue"):
+            path.write_text("password = 'configuredvalue'")
+            self.assertNotIn("config.py", snapshot(self.root))
+
+    def test_masked_source_never_sends_original_literal(self):
+        from context_window import Budget
+        from node_registry import Node
+        from providers import Model, propose
+
+        value = "correcthorse"
+        (self.root / "config.py").write_text(f"password='{value}'\ncount=10\n")
+        self.s.reset()
+        node = Node("example", "http://127.0.0.1:1234/v1")
+        for model in (
+            Model(),
+            Model("OpenAI", "demo"),
+            Model("node:example", "demo", node),
+        ):
+            with (
+                patch(
+                    "providers.ask", return_value={"reply": "OK", "edits": []}
+                ) as ask,
+                patch("providers.approve_cloud", return_value=True) as approved,
+                patch.object(Budget, "for_model", return_value=Budget()),
+            ):
+                propose(model, self.s.files, [], "Read config.py")
+                self.assertNotIn(value, str(ask.call_args))
+                self.assertNotIn(value, str(approved.call_args))
+                if model.provider == "LM Studio":
+                    self.assertIn("[REDACTED]", str(ask.call_args))
+
+    def test_simple_calls_and_urls_with_ports(self):
+        for source in (
+            "tokens = text.split()",
+            "api_key = os.getenv('X')",
+            "password: str = getpass()",
+            "http://localhost:8080/a@b",
+        ):
+            self.assertFalse(has_secret(source), source)
+        for source in (
+            "https://user:pa/ss@host/x",
+            "password = os.getenv('X', 'default')",
+            "token = text.split() + 'example'",
+        ):
+            self.assertTrue(has_secret(source), source)

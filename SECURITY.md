@@ -84,3 +84,7 @@ Use /router local-only to restrict inference to the built-in local providers. Th
 ## Optional similarity preview
 
 Only /memory semantic requests an embedding. It displays the question and topic names before asking for one request to the loopback LM Studio endpoint. Use a trusted server. A local process can log or forward its input. The client sends no automatic embedding requests and follows no redirects. Decline to cancel or use /memory off to disable project memory. Aliases are saved in the project decision index. Credential filtering is heuristic.
+
+## Masked test copies
+
+Simple Python assignments to password, passwd or clave with a single quoted value of 6 to 64 ASCII letters can remain in a snapshot as [REDACTED]. This requires at most eight such assignments, no recognized credentials, no repeated value outside those assignments and no other detected secrets. The CLI reports paths and line numbers. The test copy also has the placeholder, which can change test behavior. Masked files are excluded from symbol indexing and unavailable for proposed edits. Stronger or ambiguous formats remain excluded. Tools reading original bytes retain their own secret checks.

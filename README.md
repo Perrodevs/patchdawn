@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**3.13.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**3.13.1 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -140,7 +140,7 @@ Project memory is on by default for ordinary local chat. Start one conversation 
 | `/memory forget 3` | Remove one decision from the index. The original chat remains available. |
 | `/memory off` and `/memory on` | Pause indexing and recall for this folder or re-enable them. Re-enabling covers messages written while paused. |
 
-Automatic recall requires complete phrases, with limited Spanish and English normalization. A match shows its reason and origin. A single word such as “back” in “back button” cannot trigger the “back end” alias. Aliases affect search only. Keep private information out of decisions, aliases and questions.
+Value-only matches appear in `/memory recall` and cannot block or enter a task. Disabling memory retains decisions and aliases. Automatic recall requires complete phrases, with limited Spanish and English normalization. A match shows its reason and origin. A single word such as “back” in “back button” cannot trigger the “back end” alias. Aliases affect search only. Keep private information out of decisions, aliases and questions.
 
 For optional similarity search, load `text-embedding-nomic-embed-text-v1.5` in LM Studio on 127.0.0.1:1234. Review the question and up to 24 recent eligible topic names before approving a single request. Values and chat entries stay out of the embedding request. The top three suggestions use cosine similarity and may be unrelated. They never block a task, change a decision or enter chat automatically. No vectors are saved. Use `/memory recall` for offline lookup.
 
