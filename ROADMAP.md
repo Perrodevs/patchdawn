@@ -1,6 +1,6 @@
 # Continuum Code roadmap
 
-Milestones through 3.12 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). Later milestones are proposals. See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
+Milestones through 3.13 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). Later milestones are proposals. See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
 
 ## Distributed Intelligence
 
@@ -14,6 +14,8 @@ Keep Python as the main harness, with an optional Rust tokenizer. Preserve the i
 | 3.10.0 | Distributed role assignments, bounded queues and restart |
 | 3.11.0 | Infrastructure monitor and optional node telemetry |
 | 3.12.0 | Failure testing, credential handling, upgrade and Linux node guide |
+| 3.12.1–3.12.2 | Idle connection recovery, test diagnostics and credential filtering |
+| 3.13.0 | Bilingual phrase matching, project aliases, explanations and approved local similarity preview |
 
 The Linux node protocol has local coverage. A physical Linux node, PS4 Slim, off-machine network and independent Mac verification remain pending. The prior 4.x and 5.0 proposals are deferred. Reassess overlapping work before assigning new numbers.
 

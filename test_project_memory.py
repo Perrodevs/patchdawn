@@ -356,3 +356,161 @@ class ProjectMemoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Resolve"):
             self.s.command("Which release label?")
         self.ask.assert_not_called()
+
+    def test_complete_phrases_only(self):
+        self.seed(
+            "Decision: backend = Django",
+            "Decision: backend = Flask",
+            "Use React",
+            "The theme is dark",
+            "Decision: release label = Aspen",
+            "Use pnpm",
+        )
+        for prompt in (
+            "Fix the back button",
+            "Change the front page title",
+            "Resume el tema de la reunión",
+            "Add a label to the login form",
+            "Create a product manager page",
+        ):
+            self.assertEqual(memory.lookup(self.s.store, prompt), ([], False))
+        self.s.command("Fix the back button")
+        self.ask.assert_called_once()
+        self.assertNotIn("Django", self.last())
+        with self.assertRaisesRegex(ValueError, "Resolve"):
+            self.s.command("Change the backend")
+        self.ask.assert_called_once()
+
+    def test_forms_and_match_explanations(self):
+        self.seed("We use pnpm", "Use SQLite", "Decision: test framework = pytest")
+        self.assertEqual(
+            memory.parse("El proyecto usa pnpm"), ("package manager", "pnpm")
+        )
+        for text in ("The theme is important", "El tema es seguridad"):
+            self.assertIsNone(memory.parse(text))
+        for question, expected in [
+            ("Compara las bases de datos", "SQLite"),
+            ("Compare our databases", "SQLite"),
+            ("Instala las dependencias", "pnpm"),
+            ("Install the dependencies", "pnpm"),
+            ("Write unit tests", "pytest"),
+            ("Escribe una prueba unitaria", "pytest"),
+        ]:
+            rows, _ = memory.lookup(self.s.store, question)
+            self.assertEqual([r["choice"] for r in rows], [expected], question)
+        for q in ("What did we decide?", "¿Qué decidimos?"):
+            self.assertEqual(len(memory.lookup(self.s.store, q)[0]), 3)
+        self.s.command("/memory recall Instala las dependencias")
+        self.assertIn("related phrase", self.output.getvalue())
+        self.s.command("Instala las dependencias")
+        self.assertIn("pnpm", self.last())
+        self.assertNotIn("related phrase", self.last())
+        self.assertNotIn("related phrase", str(self.s.history))
+
+    def test_alias_scope_restart_and_removal(self):
+        self.s.command("/memory remember retry limit = 5")
+        self.s.command("/memory alias 1 = límite de reintentos")
+        s = self.session()
+        q = "¿Cuál es el límite de reintentos?"
+        s.command(q)
+        self.assertIn('"value": "5"', self.last())
+        self.assertIn("project alias", self.output.getvalue())
+        other = self.session("other")
+        other.command("/memory remember retry limit = 8")
+        self.assertEqual(memory.lookup(other.store, q)[0], [])
+        with self.assertRaisesRegex(ValueError, "not found"):
+            other.command("/memory alias 1 = prueba")
+        for label in ("database", "límite de reintentos", "password", "retry limit"):
+            with self.assertRaises(ValueError):
+                s.command("/memory alias 1 = " + label)
+        s.command("/memory remember retry limit = 3")
+        with self.assertRaisesRegex(ValueError, "Resolve"):
+            memory.lookup(s.store, q)
+        s.command("/memory resolve 1")
+        s.command("/memory unalias limite de reintentos")
+        self.assertFalse(memory.lookup(s.store, q)[0])
+        s.command("/memory alias 1 = límite de reintentos")
+        s.command("/memory forget 1")
+        s.command("/memory remember retry limit = 7")
+        self.assertFalse(memory.lookup(s.store, q)[0])
+
+    def test_recheck_credentials_after_indexing(self):
+        value = "Example-Transient-Label"
+        self.s.command("/memory remember codigo = " + value)
+        with (
+            patch.dict(os.environ, OPENAI_API_KEY=value),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            self.s.command("/memory project")
+            self.s.command("/memory recall codigo")
+            self.s.command("What is our codigo?")
+        self.assertNotIn(value, out.getvalue())
+        self.assertNotIn(value, self.last())
+        self.assertIn("[REDACTED]", out.getvalue())
+
+    def test_similarity_needs_consent_and_excludes_values(self):
+        import semantic_memory as sem
+
+        self.s.command("/memory remember retry limit = ExampleCase")
+        original = self.chats()
+        other = self.session("other")
+        other.command("/memory remember never here = OtherValue")
+        cmd = "/memory semantic How often should we try again?"
+        with patch("node_transport.local_embeddings") as request:
+            with patch("continuum.yes", return_value=False):
+                self.s.command(cmd)
+            request.assert_not_called()
+            with patch("continuum.yes", return_value=True):
+                request.return_value = {
+                    "model": sem.MODEL,
+                    "data": [
+                        {"index": 1, "embedding": [2, 0]},
+                        {"index": 0, "embedding": [1, 0]},
+                    ],
+                }
+                self.s.command(cmd)
+                request.assert_called_once_with(
+                    sem.MODEL,
+                    [
+                        "search_query: How often should we try again?",
+                        "search_document: retry limit",
+                    ],
+                )
+                self.assertIn("similarity 1.000", self.output.getvalue())
+                self.assertEqual(self.chats(), original)
+                self.ask.assert_not_called()
+                self.s.command("/memory off")
+                with self.assertRaisesRegex(ValueError, "off"):
+                    self.s.command(cmd)
+                request.assert_called_once()
+
+    def test_bad_vectors_never_reach_the_console(self):
+        import semantic_memory as sem
+
+        for bad in (
+            None,
+            [],
+            [0, 0],
+            [True, 0],
+            ["word", 0],
+            [1],
+            [float("nan"), 1],
+            [float("inf"), 0],
+        ):
+            with self.assertRaises(ValueError):
+                sem.similarities(
+                    {
+                        "model": sem.MODEL,
+                        "data": [
+                            {"index": 0, "embedding": [1, 0]},
+                            {"index": 1, "embedding": bad},
+                        ],
+                    },
+                    2,
+                )
+        with self.assertRaises(ValueError):
+            sem.similarities(
+                {"model": sem.MODEL, "data": [{"index": 0, "embedding": [1]}] * 2}, 2
+            )
+        with self.assertRaises(ValueError):
+            sem.similarities({"model": "unexpected", "data": []}, 2)

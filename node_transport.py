@@ -82,11 +82,12 @@ def _framing(response):
 
 
 class _Request:
-    def __init__(self, node, body, parse, *, metrics=False):
+    def __init__(self, node, body, parse, *, metrics=False, embeddings=False):
         self.node = node
         self.dest = urlsplit(node.url)
         self.key = (node.name, node.url, node.key)
         self.body = body
+        self.post_path = "/embeddings" if embeddings else "/chat/completions"
         self.get_path = "/continuum/metrics" if metrics else "/models"
         self.parse = parse
         self.done = threading.Event()
@@ -167,7 +168,7 @@ class _Request:
                     method, suffix = (
                         ("GET", self.get_path)
                         if self.body is None
-                        else ("POST", "/chat/completions")
+                        else ("POST", self.post_path)
                     )
                     conn.request(
                         method, self.dest.path.rstrip("/") + suffix, self.body, headers
@@ -284,6 +285,23 @@ def metrics(node) -> bytes:
         return data
 
     return _Request(validate(node), None, read, metrics=True).wait()
+
+
+def local_embeddings(model, texts):
+    """One approved loopback request with a total deadline and no redirects."""
+    from node_registry import Node
+
+    def read(response):
+        payload = response.read(LIMIT + 1)
+        if len(payload) > LIMIT or response.length:
+            raise _Failure("Incomplete or oversized embedding response.")
+        return parse_json(payload.decode("utf-8"))
+
+    node = Node(
+        "local-embeddings", "http://127.0.0.1:1234/v1", timeout=20, stream=False
+    )
+    body = json.dumps({"model": model, "input": texts}).encode()
+    return _Request(node, body, read, embeddings=True).wait()
 
 
 def _check_content(content, schema):

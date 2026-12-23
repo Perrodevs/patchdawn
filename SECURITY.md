@@ -80,3 +80,7 @@ Project membership, opt-in sharing, jobs and named endpoints persist in the same
 A successful health check confirms a catalog response, not the operator's identity or inference quality. Model and hardware capabilities can be misreported. Node Agent samples are validated for structure, range and time only. A cancelled request may still run or incur charges at the destination. Agent workers receive a scoped prompt and no callable filesystem tools. The Python worker process itself is trusted code, not an OS security boundary. Reports from linked jobs may include source content. Confirm transfers individually. Avoid sharing private source even across two machines you operate if the server forwards requests elsewhere.
 
 Use /router local-only to restrict inference to the built-in local providers. This does not disable separate, explicitly approved actions such as MCP, project testing or local browser verification.
+
+## Optional similarity preview
+
+Only /memory semantic requests an embedding. It displays the question and topic names before asking for one request to the loopback LM Studio endpoint. Use a trusted server. A local process can log or forward its input. The client sends no automatic embedding requests and follows no redirects. Decline to cancel or use /memory off to disable project memory. Aliases are saved in the project decision index. Credential filtering is heuristic.

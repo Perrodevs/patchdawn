@@ -98,6 +98,28 @@ def trial(folder, binary):
             print(f"Local model · fresh chat {chat} · matched {expected}", flush=True)
 
     with start(root) as child:
+        assert "deployment label" in step("/memory alias 1 = nombre de entrega")
+        finish()
+    with start(root) as child:
+        preview = step("/memory recall ¿Cuál es el nombre de entrega?")
+        assert "project alias" in preview and first in preview, preview
+        if os.environ.get("CONTINUUM_TEST_EMBEDDINGS") == "1":
+            for answer in ("n", "y"):
+                child.sendline("/memory semantic What identifier should we ship?")
+                child.expect_exact("[y/N] ")
+                assert first not in child.before and "deployment label" in child.before
+                child.sendline(answer)
+                child.expect_exact("❯ ")
+                if answer == "n":
+                    assert "Nothing sent" in child.before, child.before
+                else:
+                    assert "similarity " in child.before and first in child.before, (
+                        child.before
+                    )
+            print(
+                "Verified similarity preview in LM Studio and declined path.",
+                flush=True,
+            )
         result = step("What is our exact deployment label? Reply with only the label.")
         assert "chat 1 /history 1" in result, result
         finish()

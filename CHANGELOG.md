@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.13.0 · Explain project recall and preview local semantic matches
+
+- Match complete bilingual phrases before chat. Add persistent project search aliases and an optional, approved similarity preview through LM Studio. Recheck active credentials before displaying and attaching decisions.
+
 ## 3.12.2 · Keep ordinary configuration code in isolated tests
 
 - Distinguish numeric usage limits, type annotations, identifier comparisons and local port URLs from credentials. Continue filtering ambiguous literals. Report content exclusions without showing private paths in /files and /doctor.

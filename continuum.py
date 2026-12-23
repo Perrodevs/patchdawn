@@ -1412,7 +1412,7 @@ class Session:
             if not action:
                 print("  " + project_memory.HELP)
             if action in project_memory.ACTIONS:
-                project_memory.command(self.store, action, value.strip())
+                project_memory.command(self.store, action, value.strip(), approve=yes)
             elif action in ("pin", "unpin"):
                 history, notice = memory_change(self.history, action, value)
                 self.save_memory(history)

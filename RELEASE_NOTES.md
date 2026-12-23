@@ -1,4 +1,8 @@
-# Continuum Code 3.12.2 for macOS
+# Continuum Code 3.13.0 for macOS
+
+## Project memory
+
+Try /memory recall, /memory aliases and /memory semantic. The optional embedding preview runs only with approval. Automatic decisions and conflicts use complete topic matches. Existing chat entries stay unchanged.
 
 ## Distributed Intelligence since 3.6.0
 

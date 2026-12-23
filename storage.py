@@ -93,6 +93,9 @@ class Store:
         self.db.execute("""CREATE TABLE IF NOT EXISTS decision_scans(
                 project TEXT NOT NULL, chat INTEGER NOT NULL, revision INTEGER NOT NULL,
                 entries INTEGER NOT NULL, PRIMARY KEY(project,chat))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS decision_aliases(
+                project TEXT NOT NULL, alias TEXT NOT NULL, name TEXT NOT NULL,
+                PRIMARY KEY(project,alias))""")
         self.db.execute("""CREATE TABLE IF NOT EXISTS decision_opt_out(
                 project TEXT PRIMARY KEY)""")
         self.db.execute("""CREATE TABLE IF NOT EXISTS tasks(

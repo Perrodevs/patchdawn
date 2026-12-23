@@ -5,7 +5,7 @@ import re
 import unicodedata
 from collections import defaultdict
 
-from workspace import SENSITIVE, clean, has_secret
+from workspace import SENSITIVE, clean, has_secret, redact
 
 ACTIONS = {
     "project",
@@ -14,10 +14,14 @@ ACTIONS = {
     "resolve",
     "forget",
     "recall",
+    "alias",
+    "unalias",
+    "aliases",
+    "semantic",
     "off",
     "on",
 }
-HELP = "/memory project · /memory remember topic = value · /memory conflicts"
+HELP = "/memory project · /memory remember topic = value · /memory conflicts · /memory aliases · /memory semantic question"
 PAGE_SIZE = 10
 MAX_RESULTS = 4
 
@@ -101,7 +105,7 @@ SENSITIVE_LABEL = re.compile(
 )
 EXPLICIT = re.compile(r"(?:decision|decisión)\s*:\s*(.+)", re.IGNORECASE)
 USE = re.compile(
-    r"(?:(?:we (?:decided to|will|have decided to) |let['’]s )?use|we chose|usaremos|usa|usemos|"
+    r"(?:(?:we (?:decided to|will|have decided to) |let['’]s )?use|we use|we chose|el proyecto usa|usaremos|usa|usemos|"
     r"decidimos usar|hemos decidido usar|vamos a usar|elegimos|el proyecto usará|quiero que uses) "
     r"(.+?)(?: (?:as|for|para|como) (.+))?",
     re.IGNORECASE,
@@ -178,6 +182,7 @@ def parse(text):
         return None
     if (
         key(topic) not in TOPICS
+        or norm(choice) in {"important", "importante", "seguridad", "security"}
         or len(choice.split()) > 3
         or re.search(
             r"\b(?:not|no|maybe|quiza|or|and|o|y|if|si|instead|never|sin|only|solo|unknown|pending|down|broken|offline|empty|slow|unavailable|lenta|vacia|caida|rota|pendiente|fallando)\b",
@@ -235,6 +240,44 @@ def _scan(store):
         )
 
 
+def _alias(store, action, arg):
+    db, project = store.db, store.key
+    if action == "unalias":
+        if not db.execute(
+            "DELETE FROM decision_aliases WHERE project=? AND alias=?",
+            (project, norm(arg)),
+        ).rowcount:
+            raise ValueError("Alias not found in this project.")
+        return
+    number, _, label = arg.partition("=")
+    alias = norm(label)
+    if (
+        not re.fullmatch(r"[1-9]\d{0,12}", number.strip())
+        or not pair(label, "alias")
+        or not terms(alias)
+        or key(alias) in TOPICS
+        or has_secret(label)
+    ):
+        raise ValueError("Use /memory alias ID = unique phrase without credentials.")
+    row = db.execute(
+        "SELECT name FROM project_decisions WHERE project=? AND id=?",
+        (project, number.strip()),
+    ).fetchone()
+    if not row:
+        raise ValueError("Decision not found in this project.")
+    if (
+        db.execute(
+            "SELECT 1 FROM project_decisions WHERE project=? AND name=?",
+            (project, key(alias)),
+        ).fetchone()
+        or not db.execute(
+            "INSERT OR IGNORE INTO decision_aliases VALUES(?,?,?)",
+            (project, alias, row["name"]),
+        ).rowcount
+    ):
+        raise ValueError("That phrase already names a topic or alias.")
+
+
 def records(store, action="", arg=""):
     """Synchronize and edit the derived index in one short transaction."""
     with store.exclusive(), store.db:
@@ -254,6 +297,8 @@ def records(store, action="", arg=""):
                 raise ValueError("Project memory is off. Use /memory on first.")
             return None
         _scan(store)
+        if action in ("alias", "unalias"):
+            _alias(store, action, arg)
         if action == "remember":
             topic, _, choice = arg.partition("=")
             decision = pair(topic, choice)
@@ -276,6 +321,11 @@ def records(store, action="", arg=""):
                     "DELETE FROM project_decisions WHERE project=? AND id=?",
                     (store.key, arg),
                 )
+                db.execute(
+                    """DELETE FROM decision_aliases WHERE project=? AND name=?
+                       AND NOT EXISTS (SELECT 1 FROM project_decisions WHERE project=? AND name=?)""",
+                    (store.key, row["name"], store.key, row["name"]),
+                )
             else:
                 removed = db.execute(
                     "DELETE FROM project_decisions WHERE project=? AND name=? AND id<>?",
@@ -283,9 +333,19 @@ def records(store, action="", arg=""):
                 )
                 if not removed.rowcount:
                     raise ValueError("No conflict for that decision.")
-        return db.execute(
-            "SELECT * FROM project_decisions WHERE project=? ORDER BY id DESC", project
-        ).fetchall()
+        aliases = defaultdict(list)
+        for alias, name in db.execute(
+            "SELECT alias,name FROM decision_aliases WHERE project=? ORDER BY alias",
+            project,
+        ):
+            aliases[name].append(alias)
+        return [
+            dict(row, aliases=aliases[row["name"]])
+            for row in db.execute(
+                "SELECT * FROM project_decisions WHERE project=? ORDER BY id DESC",
+                project,
+            )
+        ]
 
 
 def groups(rows):
@@ -295,40 +355,76 @@ def groups(rows):
     return result
 
 
+# Retrieval only. Never normalize stored labels, values or conflict identities.
+FORMS = {
+    "databases": "database",
+    "bases": "base",
+    "instala": "instalar",
+    "instalamos": "instalar",
+    "installing": "install",
+    "installed": "install",
+    "prueba": "pruebas",
+    "unitaria": "unitarias",
+    "tests": "test",
+}
+FILLERS = {"the", "our", "el", "la", "los", "las", "de", "del", "un", "una"}
+
+
+def terms(text):
+    return tuple(
+        FORMS.get(w, w)
+        for w in re.findall(r"[\w]+(?:[+#]+)?", norm(text))
+        if w not in FILLERS
+    )
+
+
 def relevant(rows, query):
-    """Match normalized words and bilingual topic aliases, ranking full matches first."""
-    words = set(re.findall(r"\w+", norm(query))) - STOP
-    overview = bool(words & {"decisions", "decisiones", "decidimos", "decided"})
-    matches = []
+    """Require complete phrases. Never stop a task on a shared word alone."""
+    tokens = terms(query)
+    phrase = " " + " ".join(tokens) + " "
+
+    def contains(label):
+        words = terms(label)
+        return bool(words) and (" " + " ".join(words) + " ") in phrase
+
+    overview = bool(
+        set(tokens) & {"decisions", "decisiones", "decidimos", "decided"}
+    ) or contains("what did we decide")
     incoming = parse(query)
-    for name, options in groups(rows).items():
-        score = 0
-        for label in (name, *TOPICS.get(name, ())):
-            terms = set(re.findall(r"\w+", label)) - STOP
-            if terms and terms <= words:
-                score = 4
-            elif terms & words:
-                score = max(score, 2)
-        if any(set(hint.split()) <= words for hint in HINTS.get(name, ())):
-            score = max(score, 3)
-        for option in options:
-            terms = set(re.findall(r"\w+", norm(option["choice"]))) - STOP
-            if terms and terms <= words:
-                score = max(score, 3)
+    matches = []
+    grouped = groups(rows)
+    for name, options in grouped.items():
         if incoming and name == key(incoming[0]):
-            score = 5
-        if score:
-            matches.append((score, options))
+            rank, reason = 5, "decision"
+        elif contains(name):
+            rank, reason = 4, "topic"
+        elif any(
+            contains(a)
+            for a in TOPICS.get(name, ())
+            if a != "tema"
+            or not re.search(r"\btema (?:de|del|sobre|para)\b", norm(query))
+        ):
+            rank, reason = 4, "topic alias"
+        elif any(contains(a) and key(a) not in grouped for a in options[0]["aliases"]):
+            rank, reason = 4, "project alias"
+        elif any(contains(hint) for hint in HINTS.get(name, ())):
+            rank, reason = 3, "related phrase"
+        elif any(
+            contains(opt["choice"])
+            and not set(terms(opt["choice"])) <= STOP
+            and not opt["choice"].isdecimal()
+            for opt in options
+        ):
+            rank, reason = 3, "value"
+        else:
+            continue
+        matches.append((rank, [dict(row, reason=reason) for row in options]))
     if not matches and overview:
-        return list(groups(rows).values())
-    # A generic word such as "label" should not bring a different label into
-    # an exact match, especially when the other topic is disputed.
-    threshold = 3 if any(score >= 3 for score, _ in matches) else 2
-    return [
-        opts
-        for score, opts in sorted(matches, key=lambda match: -match[0])
-        if score >= threshold
-    ]
+        return [
+            [dict(row, reason="overview") for row in options]
+            for options in grouped.values()
+        ]
+    return [opts for _, opts in sorted(matches, key=lambda match: -match[0])]
 
 
 def source(row):
@@ -340,7 +436,12 @@ def show(rows, page=1):
         raise ValueError("No decisions on that page.")
     for row in rows[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]:
         print(
-            clean(f"  #{row['id']} · {row['topic']} = {row['choice']} · {source(row)}")
+            clean(
+                redact(
+                    f"  #{row['id']} · {row['topic']} = {row['choice']} · {source(row)}"
+                    + (f" · {row['reason']}" if "reason" in row else "")
+                )
+            )
         )
     if len(rows) > PAGE_SIZE:
         print(f"  Page {page} of {(len(rows) + PAGE_SIZE - 1) // PAGE_SIZE}")
@@ -375,7 +476,11 @@ def lookup(store, task):
     return [opts[0] for opts in matches], False
 
 
-def command(store, action, arg):
+def command(store, action, arg, approve=None):
+    if action == "semantic" and not arg:
+        raise ValueError("Use /memory semantic question.")
+    if action == "aliases" and arg:
+        raise ValueError("Use /memory aliases.")
     if (action in ("off", "on") and arg) or (action == "recall" and not arg):
         raise ValueError("Use /memory on, /memory off or /memory recall question.")
     page = 1
@@ -391,6 +496,19 @@ def command(store, action, arg):
         print(
             f"  {'Kept' if action == 'resolve' else 'Forgot'} #{arg} · original chats unchanged"
         )
+        return
+    if action in ("alias", "aliases", "unalias"):
+        print(
+            "  Project search aliases · /memory alias ID = phrase · /memory unalias phrase"
+        )
+        for name, options in groups(rows).items():
+            for alias in options[0]["aliases"]:
+                print(clean(redact(f"  {alias} → {name}")))
+        return
+    if action == "semantic":
+        from semantic_memory import preview
+
+        preview(groups(rows), arg, approve, show)
         return
     if action == "recall":
         rows = [row for opts in relevant(rows, arg) for row in opts]
@@ -418,6 +536,9 @@ def attach(messages, decisions, budget, request):
     available = budget.capacity - budget.cost(messages[:-1])
     included = []
     for row in decisions[:MAX_RESULTS]:
+        # A value may have become a configured credential after indexing.
+        if has_secret(row["topic"]) or has_secret(row["choice"]):
+            continue
         data = json.dumps(
             [{"topic": r["topic"], "value": r["choice"]} for r in [*included, row]],
             ensure_ascii=False,
@@ -437,9 +558,13 @@ def attach(messages, decisions, budget, request):
     if included:
         print(
             "  Project memory · "
-            + ", ".join(f"#{r['id']} ({source(r)})" for r in included)
+            + ", ".join(
+                f"#{r['id']} ({source(r)})"
+                + (" · " + r["reason"] if "reason" in r else "")
+                for r in included
+            )
         )
     if len(included) < len(decisions):
         print(
-            f"  Project memory · {len(decisions) - len(included)} omitted by context limits · /memory project"
+            f"  Project memory · {len(decisions) - len(included)} omitted by context limits or privacy filters · /memory project"
         )

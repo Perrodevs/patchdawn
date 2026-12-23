@@ -54,6 +54,7 @@ MODULES = (
     "web_check",
     "context_window",
     "project_memory",
+    "semantic_memory",
     "onboarding",
     "exclusions",
     "procedures",

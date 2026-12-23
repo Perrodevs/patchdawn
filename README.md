@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**3.12.2 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**3.13.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -132,10 +132,17 @@ Project memory is on by default for ordinary local chat. Start one conversation 
 | `/memory project` | List decisions with IDs and their first recorded chat and entry, or a manual marker. For example, open chat 4 with `/resume 4` and inspect entry 7 with `/history 7`. Append a page number for more. |
 | `/memory remember database = SQLite` | Save a short choice directly without calling a model. Use at most 60 characters for the topic and 100 for the value. |
 | `/memory recall How do I write a migration?` | Preview local matches, including possible conflicts, before the context limit is applied. |
+| `/memory alias 3 = límite de reintentos` | Link a local search phrase to the topic of decision 3. Competing values stay grouped. |
+| `/memory aliases` and `/memory unalias límite de reintentos` | Inspect or remove search aliases for this folder. Forgetting the final choice also removes its aliases. |
+| `/memory semantic How often should we try again?` | Preview similar topics with local LM Studio after approval. This works independently of automatic recall. |
 | `/memory conflicts` | List competing values by topic. Add a page number to continue. |
 | `/memory resolve 3` | Keep decision 3 and remove competing values for that topic from the index. |
 | `/memory forget 3` | Remove one decision from the index. The original chat remains available. |
 | `/memory off` and `/memory on` | Pause indexing and recall for this folder or re-enable them. Re-enabling covers messages written while paused. |
+
+Automatic recall requires complete phrases, with limited Spanish and English normalization. A match shows its reason and origin. A single word such as “back” in “back button” cannot trigger the “back end” alias. Aliases affect search only. Keep private information out of decisions, aliases and questions.
+
+For optional similarity search, load `text-embedding-nomic-embed-text-v1.5` in LM Studio on 127.0.0.1:1234. Review the question and up to 24 recent eligible topic names before approving a single request. Values and chat entries stay out of the embedding request. The top three suggestions use cosine similarity and may be unrelated. They never block a task, change a decision or enter chat automatically. No vectors are saved. Use `/memory recall` for offline lookup.
 
 When a new statement disagrees with a saved choice, Continuum records both and waits for your selection. A question or coding task that depends on a disputed topic pauses before inference. Review the values, resolve the conflict and use the displayed `/continue` command for a paused task. Unrelated topics stay available. Resolving or forgetting a decision preserves the original messages, so reopening a chat can still show its earlier choices. A new statement can reintroduce a choice.
 
