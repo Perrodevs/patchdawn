@@ -42,8 +42,8 @@ These are proposals. None is implemented. The full plan with evidence, acceptanc
 
 | Milestone | Goal |
 |---|---|
-| 6.1–6.2 · Real projects | Show type and lint errors after an edit and offer an optional container. |
-| 7.0–7.3 · Review | Rewind chat and files together, accept parts of a diff, commit with approval and support screen readers. |
+| 6.1–6.2 · Safety and feedback | Rewind chat and files together, show type and lint errors and add a verified no-network mode. |
+| 7.0–7.3 · Review | Offer an optional container, accept parts of a diff, commit with approval and support screen readers. |
 | 8.0–8.3 · Open standards | Load pinned SKILL.md folders, connect editors over ACP, resume third-party MCP and run on Linux. |
 | 9.0–9.3 · Long term | Explain changes to learners, queue bounded work, use several machines and trace each change to its origin. |
 | 10.0 · Stable | Keep formats compatible, complete an outside security review and a month of use by at least 20 people. |

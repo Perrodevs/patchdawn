@@ -1,6 +1,21 @@
 # Continuum Code · Roadmap de 5.1 a 10.0
 
-Propuesta del 23 de diciembre de 2026. Nada de esta página está implementado todavía. Los números de versión marcan un orden, no fechas.
+Propuesta del 23 de diciembre de 2026. **De la 5.1 a la 6.0 ya están hechas** en local. Lo demás sigue siendo un plan. Los números de versión marcan un orden, no fechas.
+
+## Para quién es
+
+El público principal son programadores que trabajan en inglés. La consola, la ayuda y el README ya están en ese idioma. Para ajustar el orden se revisaron unos 50 hilos de Hacker News y 20 peticiones de GitHub en inglés. No incluye Reddit ni YouTube, y ahí opina sobre todo gente experta.
+
+| Lo que piden | Qué cambia en el plan |
+|---|---|
+| Deshacer lo que hizo el agente, también en archivos que Git no sigue [2][3] | Rebobinar se adelanta a la **6.1** |
+| Que un modelo local no entre en bucles ni falle al editar | Hecho en la 5.2. `/eval` sigue midiéndolo |
+| Menos preguntas de permiso sin perder protección | El aislamiento de macOS ya cubre las pruebas. Falta un modo sin red para todo el programa, en la **6.2** |
+| Que no haya conexiones por sorpresa y que el modo local funcione sin internet | Se comprueba y se explica en la **6.2** |
+| Saber qué modelo cabe en su equipo | Hecho con `/fit` en la 5.1 |
+| Código visible, licencia clara y desinstalación completa | Requisitos antes de publicar |
+
+El contenedor opcional pasa a la **7.0**. Colas, varias máquinas y el modo de aprendizaje quedan al final, porque encontré poca demanda.
 
 ## La idea
 
@@ -22,9 +37,9 @@ La investigación apunta a cuatro necesidades.
 | **5.3** | Más rápido | Menos espera y avisos claros de contexto | Mediano |
 | **5.4** | AGENTS.md completo | Tus reglas valen en cada carpeta | Pequeño |
 | **6.0** | Pruebas de proyectos reales | `/test` y `/goal auto` sirven con dependencias | Grande |
-| **6.1** | Contenedor opcional | Aislamiento más fuerte para código dudoso | Grande |
-| **6.2** | Diagnósticos | Los errores de tipos se ven antes de aplicar | Mediano |
-| **7.0** | Rebobinar | Vuelves a un momento, con chat y archivos | Grande |
+| **6.1** | Rebobinar | Vuelves a un momento, con chat y archivos | Grande |
+| **6.2** | Diagnósticos y modo sin red | Los errores de tipos se ven antes de aplicar | Mediano |
+| **7.0** | Contenedor opcional | Aislamiento más fuerte para código dudoso | Grande |
 | **7.1** | Revisión por partes | Aceptas solo los trozos que te gustan | Mediano |
 | **7.2** | Git con permiso | Commits y ramas sin salir de Continuum | Mediano |
 | **7.3** | Para todos | Lector de pantalla, tema claro y avisos | Mediano |
@@ -42,7 +57,7 @@ La investigación apunta a cuatro necesidades.
 
 Va primero porque todo lo demás depende de que el modelo acierte.
 
-### 5.1 · Medir
+### 5.1 · Medir · hecha
 
 - `/eval` ejecuta unas 30 tareas pequeñas y fijas con el modelo elegido.
 - Muestra aciertos, tiempo, llamadas y tipo de fallo. Compara con la vez anterior.
@@ -52,7 +67,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** tres ejecuciones con el mismo modelo dan resultados parecidos y un error introducido a propósito baja la nota.
 
-### 5.2 · Ediciones fiables
+### 5.2 · Ediciones fiables · hecha
 
 - Cada línea que ve el modelo lleva una marca corta. El modelo cita la marca en vez de copiar el texto exacto.
 - Si una edición falla, recibe solo el fragmento correcto y vuelve a intentarlo.
@@ -62,7 +77,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** suben los aciertos en al menos dos modelos locales y ninguno baja de forma clara.
 
-### 5.3 · Más rápido
+### 5.3 · Más rápido · hecha
 
 - La parte fija del mensaje queda siempre al principio, para que el servidor pueda reutilizarla.
 - `/doctor` avisa si el servidor usa menos contexto del que admite el modelo.
@@ -73,7 +88,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** el segundo mensaje de un chat largo tarda bastante menos que el primero y ninguna conversación se queda sin espacio para responder.
 
-### 5.4 · AGENTS.md completo
+### 5.4 · AGENTS.md completo · hecha
 
 - Se aplica el archivo más cercano a cada carpeta, como indica el estándar [11].
 - `/rules` muestra qué instrucciones están activas y de dónde salen.
@@ -86,7 +101,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 ## 6.x · Que sirva con proyectos de verdad
 
-### 6.0 · Pruebas de proyectos reales
+### 6.0 · Pruebas de proyectos reales · hecha
 
 - Usa en modo lectura las dependencias que ya tienes, como `node_modules`, un entorno virtual o los paquetes de Cargo.
 - Tú apruebas un comando de pruebas por proyecto. Si cambia, vuelve a preguntar.
@@ -96,28 +111,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** funcionan al menos tres proyectos reales de Node, Python y Rust, y un paquete malicioso de prueba no logra leer ni enviar datos.
 
-### 6.1 · Contenedor opcional
-
-- Usa la herramienta `container` de Apple si está instalada. Cada contenedor corre en una máquina virtual ligera [13].
-- Es opcional. Continuum nunca la instala por su cuenta.
-
-**Por qué.** `sandbox-exec`, la base actual, está marcado como obsoleto por Apple, aunque sigue funcionando [14]. Hace falta un plan B.
-
-**Está lista cuando** las mismas pruebas de seguridad pasan con los dos métodos.
-
-### 6.2 · Diagnósticos
-
-- Lee errores de herramientas que ya tengas, como el comprobador de TypeScript, Ruff o `cargo check`.
-- Los muestra junto al diff y se los pasa al modelo para corregir.
-- Más adelante, renombrar y buscar referencias mediante servidores de lenguaje.
-
-**Por qué.** Es la petición abierta más votada que encontré en Codex, con 519 votos [15].
-
-**Está lista cuando** detecta errores que las pruebas no ven y nunca instala nada.
-
-## 7.x · Que revisar sea fácil
-
-### 7.0 · Rebobinar
+### 6.1 · Rebobinar
 
 - `/rewind` muestra momentos con hora, mensaje y archivos cambiados.
 - Eliges volver el chat, los archivos o ambos. Primero ves qué se va a deshacer.
@@ -126,6 +120,28 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 **Por qué.** Continuum ya tiene `/undo` y `/rollback`, pero por separado del chat. Aquí puede destacar frente a otras herramientas [2][3].
 
 **Está lista cuando** supera las mismas pruebas de cierre forzado que la 4.5, con más de 1 000 cortes.
+
+### 6.2 · Diagnósticos y modo sin red
+
+- Lee errores de herramientas que ya tengas, como el comprobador de TypeScript, Ruff o `cargo check`.
+- Los muestra junto al diff y se los pasa al modelo para corregir.
+- Un modo sin red corta toda conexión que no sea el servidor local y lo demuestra en `/doctor`.
+- Más adelante, renombrar y buscar referencias mediante servidores de lenguaje.
+
+**Por qué.** Es la petición abierta más votada que encontré en Codex, con 519 votos [15].
+
+**Está lista cuando** detecta errores que las pruebas no ven y nunca instala nada.
+
+## 7.x · Que revisar sea fácil
+
+### 7.0 · Contenedor opcional
+
+- Usa la herramienta `container` de Apple si está instalada. Cada contenedor corre en una máquina virtual ligera [13].
+- Es opcional. Continuum nunca la instala por su cuenta.
+
+**Por qué.** `sandbox-exec`, la base actual, está marcado como obsoleto por Apple, aunque sigue funcionando [14]. Hace falta un plan B.
+
+**Está lista cuando** las mismas pruebas de seguridad pasan con los dos métodos.
 
 ### 7.1 · Revisión por partes
 
@@ -249,12 +265,10 @@ No añade funciones grandes. Es la promesa de que otras personas pueden usarlo.
 
 ## Orden recomendado
 
-1. **5.1, 5.2 y 5.3** para que el modelo acierte más.
-2. **6.0**, porque desbloquea `/goal auto` en proyectos reales. Si solo se hiciera una versión grande, debería ser esta.
-3. **7.0 y 7.1**, donde Continuum puede ser mejor que otras herramientas.
-4. Enseñarlo a cinco personas y ajustar el resto con lo que digan.
-
-5.4 y 7.3 son independientes y sirven para repartir trabajo entre Claude y Codex.
+1. **6.1**, rebobinar chat y archivos juntos. Es lo más pedido y Continuum ya tiene la mitad del trabajo.
+2. **6.2**, diagnósticos y modo sin red.
+3. **Enseñarlo a cinco programadores de habla inglesa**, con nombre definitivo, y ajustar el resto con lo que digan.
+4. **7.1**, revisión por partes.
 
 ## Lo que no conviene hacer
 
@@ -266,9 +280,8 @@ No añade funciones grandes. Es la promesa de que otras personas pueden usarlo.
 
 ## Decisiones de Pollito
 
-1. **El nombre.** Ya existe [Continuum en continuumcode.ai](https://continuumcode.ai/), una aplicación para agentes de programación con versión para Mac, terminal y móvil. Conviene elegir otro nombre o consultar a un especialista antes de publicar más. No comprobé registros de marca.
-2. **El idioma.** Mantener la consola en inglés o permitir español en la 7.3.
-3. **El público.** Este orden supone personas con una Mac y modelos locales. Si prefieres principiantes, la 9.0 debería subir después de la 6.0.
+1. **El nombre.** Ya existe [Continuum en continuumcode.ai](https://continuumcode.ai/), una aplicación del mismo tipo. Codex dejó ocho finalistas comprobados. Su primera opción es PatchDawn, seguida de DiffComet y Nebundo. Falta elegir y probar el nombre con personas angloparlantes.
+2. **Cuándo publicar.** El repositorio sigue privado. Falta probar la instalación en otra Mac.
 
 ## Límites de esta investigación
 
