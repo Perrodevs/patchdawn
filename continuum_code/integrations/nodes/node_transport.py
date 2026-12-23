@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 from continuum_code.core import task_resources, usage
 from continuum_code.integrations.mcp.mcp_client import parse_json
 from continuum_code.integrations.nodes.node_registry import private_address, validate
+from continuum_code.security import network
 from continuum_code.workspace.workspace import clean, has_credential, has_secret
 
 LIMIT = 2_000_000
@@ -219,6 +220,8 @@ class _Request:
                 self.done.set()
 
     def wait(self):
+        if self.dest.hostname != "127.0.0.1" or self.dest.port not in network.PORTS:
+            network.require("Node " + self.node.name)
         with _lock:
             if len(_active) >= MAX_CONNECTIONS:
                 raise _Failure("Node request capacity reached. Retry later.")

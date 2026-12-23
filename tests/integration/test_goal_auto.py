@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from continuum_code.agents import goals
 from continuum_code.core import app, task_resources
+from continuum_code.execution import diagnostics
 from continuum_code.models import providers
 
 
@@ -103,6 +104,26 @@ class Automatic(unittest.TestCase):
         self.s.command("/goal auto 1")
         self.model.assert_called()
         self.assertNotIn("Prefer", str(self.model.call_args_list))
+
+    def test_new_check_errors_are_corrected_in_memory(self):
+        self.plan(1)
+        seen = []
+
+        def assess(session, before, files):
+            seen.append(files["config.py"])
+            bad = files["config.py"] == "limit=1"
+            found = [diagnostics.Finding("ruff", "config.py", 1, 1, "E1", "bad")]
+            return diagnostics.Outcome(("Ruff",), tuple(found) if bad else ())
+
+        with (
+            patch.object(diagnostics, "approved", return_value=[{"tool": "ruff"}]),
+            patch.object(diagnostics, "current"),
+            patch.object(diagnostics, "assess", side_effect=assess),
+        ):
+            self.s.command("/goal auto 1")
+        self.assertEqual(seen, ["limit=1", "limit=2"])
+        self.assertIn("config.py:1: E1 bad", str(self.model.call_args_list[1]))
+        self.assertEqual((self.root / "config.py").read_text(), "limit=2")
 
     def test_decline_before_or_after(self):
         self.plan()

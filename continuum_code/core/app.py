@@ -28,7 +28,7 @@ from continuum_code.agents.team import (
 )
 from continuum_code.core import activity, task_resources, tasks, usage
 from continuum_code.core.onboarding import doctor, preferred_model, remember_model
-from continuum_code.execution import project_tests
+from continuum_code.execution import diagnostics, project_tests
 from continuum_code.execution.runner import languages, test
 from continuum_code.execution.web_assets import (
     missing_assets,
@@ -74,6 +74,7 @@ from continuum_code.models.providers import (
     planned_system,
     propose,
 )
+from continuum_code.security import network
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal import help_topics, settings
@@ -149,6 +150,8 @@ COMMANDS = {
     "/workspace": "Editing permissions · /workspace list for connected projects",
     "/languages": "Detect runtimes and test files without running code",
     "/test": "Run tests in a restricted copy · /test setup [COMMAND]|show|forget",
+    "/check": "Find type and lint errors in a copy · /check setup|show|fix|forget",
+    "/offline": "Refuse every outside connection · /offline on|off",
     "/diff": "Review proposals · optionally specify a file",
     "/apply": "Apply proposals · optionally specify a file",
     "/discard": "Discard proposals · optionally specify a file",
@@ -346,6 +349,9 @@ class Session:
         self.last_meter = None
         self.recent = deque(maxlen=8)
         self.undo = list(self.store.active())
+        # Problems found in one exact tree, and results for recent originals.
+        self.diagnosed = None
+        self.checked_bases = {}
 
     def choose_mode(self):
         self.mode = "isolated"
@@ -492,14 +498,41 @@ class Session:
 
     def diff(self, name=""):
         items = self.review(name)
+        found = self.problems()
         view.details(
             line
             for path, (old, new) in items.items()
-            for line in diff_lines(path, old, new)
+            for line in diagnostics.annotate(
+                diff_lines(path, old, new), [f for f in found if f.path == path]
+            )
         )
+        if elsewhere := [f for f in found if f.path not in self.pending()]:
+            print("  New problems in other files")
+            for finding in elsewhere:
+                print("  ▲", clean(redact(finding.text())))
         if not items:
             print("  No pending proposals.")
         return bool(items)
+
+    def problems(self):
+        """New problems, only while they describe the current proposal."""
+        if not self.diagnosed or self.diagnosed[0] != fingerprint(self.files):
+            return ()
+        return self.diagnosed[1].new
+
+    def diagnose(self, *, everything=False):
+        """Run the approved checks, which the caller has already authorized."""
+        outcome = diagnostics.assess(self, self.base, self.files)
+        self.diagnosed = fingerprint(self.files), outcome
+        diagnostics.show(outcome, everything=everything)
+        return outcome
+
+    def check_inputs(self):
+        """Files that decide which tests and checks run."""
+        return {
+            **project_tests.scripts(self, self.files),
+            **diagnostics.config(self, self.files),
+        }
 
     def stage_plugin(self, plugin, command, path, old, new):
         if self.pending() or self.mode == "plan":
@@ -691,17 +724,22 @@ class Session:
     def authorize(self, page=None, runs=3, *, web_task=False):
         self.verified = None
         runs = min(runs, self.preferences.options["attempts"])
-        scripts = project_tests.scripts(self, self.files)
+        scripts = self.check_inputs()
         standalone = bool(web_task and page and self.standalone_site(page))
         use_tests = bool(project_tests.suites(self, self.files)) and not standalone
         if page and not web_ready():
-            print("  Browser unavailable · gameplay unverified. See /doctor.")
+            print("  Browser unavailable · page unverified. See /doctor.")
             return False
         if not page and not use_tests:
             return False
         if use_tests:
             self.report_masks()
         label = project_tests.describe_suites(self, self.files) if use_tests else ""
+        checks = diagnostics.approved(self.store) and not standalone
+        if checks:
+            # Stops here when an approved tool is out of date.
+            diagnostics.current(self, self.files)
+            label += (" and " if label else "") + diagnostics.names(self.store)
         if page:
             label += (
                 (" and " if label else "")
@@ -726,10 +764,14 @@ class Session:
         self.verified = {
             "tests": fingerprint(scripts),
             "standalone": standalone,
+            "checks": bool(checks),
             "repair": repair,
             "page": page,
             "runs": runs,
-            "deadline": time.monotonic() + 300 + project_tests.window(self, runs),
+            "deadline": time.monotonic()
+            + 300
+            + project_tests.window(self, runs)
+            + diagnostics.window(self, runs),
             "model": self.model,
             "pending": self.pending(),
         }
@@ -741,7 +783,7 @@ class Session:
             self.refresh()
             page = auth["page"] if auth else None
             if auth:
-                scripts = project_tests.scripts(self, self.files)
+                scripts = self.check_inputs()
                 if auth["tests"] != fingerprint(scripts) or auth["model"] != self.model:
                     self.verified = None
                     raise ValueError("Tests or model changed. Please authorize again.")
@@ -781,6 +823,10 @@ class Session:
                 print("  Web ·", clean(report)[:520])
                 passed = passed and ok is True
                 log += "\n" + report
+            if auth and auth.get("checks") and (outcome := self.diagnose()).errors:
+                problems = diagnostics.note(outcome.errors, self.files)
+                log = problems if passed else log[-1100:] + "\n" + problems
+                passed = False
             log = redact(clean(log))[-2400:]
             if fingerprint(self.current_tree(self.pending())) != before:
                 print("  Project updated · previous test invalidated.")
@@ -800,6 +846,7 @@ class Session:
                     ", ".join(
                         ([] if standalone else project_tests.suites(self, self.files))
                         + (["browser"] if page else [])
+                        + (["checks"] if auth and auth.get("checks") else [])
                     )
                     or "verification"
                 ),
@@ -1017,6 +1064,7 @@ class Session:
                 return
         approved = bool(repair)
         started = time.monotonic()
+        checks = None
         attempts = (
             self.verified["runs"] if repair else self.preferences.options["attempts"]
         )
@@ -1182,14 +1230,23 @@ class Session:
                 raise ValueError("Authorized tests lost. Check /diff.")
             if not project_tests.suites(self, self.files) and not page:
                 self.validate_syntax()
-                print("  No compatible tests. Change unverified.")
+                question = "No tests. Apply this change to the original?"
                 automatic = self.mode == "direct" and all(
                     old is None for old, _ in self.pending().values()
                 )
-                self.integrate(
-                    automatic=automatic,
-                    question="No tests. Apply this change to the original?",
-                )
+                if diagnostics.approved(self.store):
+                    config = diagnostics.config(self, self.files)
+                    if checks is None or checks[1] != config:
+                        # A proposal that changes the rules needs a new permission.
+                        checks = (diagnostics.ask(self, yes, attempts - i), config)
+                    if checks[0] and (errors := self.diagnose().errors):
+                        if i + 1 < attempts:
+                            error = failure_note(diagnostics.note(errors, self.files))
+                            continue
+                        automatic = False
+                        question = "The checks found new errors. Apply anyway?"
+                print("  No compatible tests. Change unverified.")
+                self.integrate(automatic=automatic, question=question)
                 break
             if not approved:
                 if not self.authorize(page, web_task=True):
@@ -1271,6 +1328,8 @@ class Session:
         view.stage(view.Stage.MODE_SELECTION)
         view.configure(self.preferences.options)
         Terminal().welcome(self)
+        if network.active():
+            print("  Offline mode is on · /doctor to test it · /offline off to end it")
         if self.store.id is None and not view.active() and self.store.unfinished():
             print("  /tasks     Review unfinished tasks · /continue [id]")
         if self.store.id is None and self.store.latest_id() is not None:
@@ -1492,6 +1551,8 @@ class Session:
                     "  Session migration · saved private backup ·",
                     self.store.backup_path.name,
                 )
+            if network.active():
+                print("  Offline mode · on · only the local model server is allowed")
             print("  /activity for roles and permissions · /resources for limits")
             print(
                 f"  {settings.LABELS.get(self.preferences.options['theme'], self.preferences.options['theme'])} / {settings.diagnostics(view.current())}"
@@ -1598,6 +1659,8 @@ class Session:
                 "  Local browser ·",
                 "available"
                 if web_ready()
+                else "off in offline mode"
+                if network.active()
                 else "Playwright or Chrome missing. See README.",
             )
             mcp_command(self, "list", yes)
@@ -1644,6 +1707,11 @@ class Session:
                 self.mode = "plan"
             else:
                 self.choose_mode()
+        elif cmd == "/offline":
+            network.command(self, arg, yes)
+        elif cmd == "/check":
+            self.refresh()
+            diagnostics.command(self, arg, yes)
         elif cmd == "/diff":
             self.diff(arg)
         elif cmd == "/discard":
@@ -1800,6 +1868,8 @@ def main():
 
 
 def launch():
+    # Guard this process before it can open anything.
+    network.active()
     if len(sys.argv) != 1 or not sys.stdin.isatty() or not sys.stdout.isatty():
         print("Interactive only. Open a terminal and type patchdawn.", file=sys.stderr)
         return 2
@@ -1864,6 +1934,10 @@ def launch():
             choices = ["review", *s.files]
         elif prefix == "/test":
             choices = project_tests.ACTIONS
+        elif prefix == "/check":
+            choices = diagnostics.ACTIONS
+        elif prefix == "/offline":
+            choices = ("on", "off")
         elif prefix == "/eval":
             choices = ("run", "show", "compare")
         elif prefix == "/export":

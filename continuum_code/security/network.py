@@ -1,0 +1,264 @@
+"""Offline mode. While it is on, only the local model server can be reached.
+
+A Python audit hook sees every connection, name lookup and new program in this
+process, including those from code added later. It cannot be removed once set,
+and it reads the setting each time, so a change reaches every open window.
+"""
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+from contextlib import suppress
+
+from continuum_code.memory.session_schema import home
+
+# LM Studio and Ollama. Any other port on this Mac could lead elsewhere, for
+# example through an SSH tunnel.
+PORTS = (1234, 11434)
+NAME = "offline"
+USAGE = "Use /offline, /offline on or /offline off."
+OFF = "Offline mode is on. "
+LOOKUPS = {
+    "socket.getaddrinfo",
+    "socket.gethostbyname",
+    "socket.gethostbyaddr",
+    "socket.getnameinfo",
+}
+CONNECTIONS = {"socket.connect", "socket.sendto", "socket.sendmsg", "socket.bind"}
+PROGRAMS = {"subprocess.Popen", "os.posix_spawn"}
+SHELLS = {"os.system", "os.exec", "os.spawn"}
+EVENTS = LOOKUPS | CONNECTIONS | PROGRAMS | SHELLS
+SANDBOX = "/usr/bin/sandbox-exec"
+# macOS tools the app starts itself, with fixed arguments and no connections.
+TOOLS = {
+    "/usr/bin/osascript",
+    "/usr/sbin/ioreg",
+    "/usr/sbin/lsof",
+    "/bin/ps",
+}
+_installed = False
+_lock = threading.Lock()
+_setting = threading.local()
+
+
+class OfflineError(ValueError):
+    """Refused before anything left this Mac."""
+
+
+def _enabled():
+    if os.environ.get("CONTINUUM_OFFLINE", "") not in ("", "0"):
+        return True
+    try:
+        return os.path.lexists(home() / NAME)
+    except (OSError, ValueError):
+        # An unreadable setting cannot show that connections are allowed.
+        return True
+
+
+def active():
+    """Tell whether offline mode is on, and guard this process if so."""
+    if not _enabled():
+        return False
+    _install()
+    return True
+
+
+def _install():
+    global _installed
+    with _lock:
+        if not _installed:
+            sys.addaudithook(_audit)
+            _installed = True
+
+
+def _local(host, port):
+    return host == "127.0.0.1" and port in PORTS
+
+
+def _isolated(args):
+    """Accept sandbox-exec only with a profile that leaves out every connection."""
+    if len(args) < 3 or args[1] != "-p":
+        return False
+    profile = str(args[2])
+    if re.search(r"\(\s*allow\s[^()]*network", profile):
+        return False
+    return "(deny default)" in profile or "(deny network*)" in profile
+
+
+def _program(path, args):
+    path = os.fsdecode(path)
+    args = [os.fsdecode(a) for a in args] if isinstance(args, (list, tuple)) else []
+    if path == SANDBOX:
+        return _isolated(args)
+    # Reveal a file in Finder. Without -R, open could load a web address.
+    return path in TOOLS or (path == "/usr/bin/open" and args[1:2] == ["-R"])
+
+
+def _audit(event, args):
+    # Called for every import and file too, so leave at once when unrelated.
+    if event not in EVENTS or getattr(_setting, "busy", False):
+        return
+    _setting.busy = True
+    try:
+        if not _enabled():
+            return
+        if event in CONNECTIONS:
+            address = args[1]
+            if (
+                event == "socket.connect"
+                and isinstance(address, tuple)
+                and _local(*address[:2])
+            ):
+                return
+            raise OfflineError(OFF + "Connection refused. Nothing was sent.")
+        if event in LOOKUPS:
+            if event == "socket.getaddrinfo" and _local(*args[:2]):
+                return
+            raise OfflineError(OFF + "Name lookup refused. Nothing was sent.")
+        if event in PROGRAMS and _program(args[0], args[1]):
+            return
+        raise OfflineError(OFF + "This program could connect, so it did not start.")
+    finally:
+        _setting.busy = False
+
+
+def require(name):
+    """Refuse a remote service early, including over a connection opened before."""
+    if active():
+        raise OfflineError(
+            f"{OFF}{name} was not contacted. Choose a local model with /setup, or use "
+            "/offline off."
+        )
+
+
+# Command ----------------------------------------------------------------------
+
+
+def _open_connections():
+    """Ask macOS, not this program, which connections this process has open."""
+    result = subprocess.run(
+        ["/usr/sbin/lsof", "-nP", "-p", str(os.getpid()), "-Fftn"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        env={},
+        timeout=5,
+        check=False,
+    )
+    text = result.stdout.decode(errors="replace")
+    # Every process has a working folder. Without it the list is not complete.
+    if "fcwd\n" not in text:
+        raise OSError("lsof failed")
+    names = re.findall(r"(?m)^tIPv[46]\nn(.+)$", text)
+    allowed = tuple(f"->127.0.0.1:{port}" for port in PORTS)
+    return names, [name for name in names if not name.endswith(allowed)]
+
+
+def _refused(attempt):
+    try:
+        attempt()
+    except OfflineError:
+        return True
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    return False
+
+
+def _reach():
+    # 192.0.2.1 is reserved for documentation and belongs to nobody.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.3)
+        probe.connect(("192.0.2.1", 443))
+
+
+def _send():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.sendto(b"", ("192.0.2.1", 53))
+
+
+def checks():
+    """Try each way out and report what happened."""
+    yield "Connection to an outside address", _refused(_reach)
+    yield "Datagram to an outside address", _refused(_send)
+    yield (
+        "Name lookup",
+        _refused(lambda: socket.getaddrinfo("offline-check.invalid", 443)),
+    )
+    yield (
+        "Program outside a sandbox",
+        _refused(lambda: subprocess.run(["/usr/bin/true"], check=False)),
+    )
+    yield (
+        "Sandbox that allows connections",
+        _refused(
+            lambda: subprocess.run(
+                [SANDBOX, "-p", "(version 1)(allow default)", "/usr/bin/true"],
+                check=False,
+            )
+        ),
+    )
+
+
+def report():
+    if not active():
+        yield "Offline mode · off · /offline on refuses every outside connection"
+        return
+    yield "Offline mode · on · tried just now"
+    for label, refused in checks():
+        yield f"  {'✓' if refused else '×'} {label} · " + (
+            "refused" if refused else "NOT refused. Do not rely on offline mode"
+        )
+    try:
+        names, outside = _open_connections()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        yield "  · macOS could not list the open connections"
+    else:
+        yield (
+            f"  × macOS lists {len(outside)} other connection(s) from PatchDawn"
+            if outside
+            else f"  ✓ macOS lists {len(names)} open connection(s), none outside"
+        )
+    yield "  Allowed · 127.0.0.1 ports " + " and ".join(map(str, PORTS))
+    yield "  Tests, checks and MCP tools run in a sandbox without connections."
+    yield "  LM Studio and Ollama are separate programs with their own settings."
+
+
+def _write():
+    path = home() / NAME
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
+    os.close(os.open(path, flags, 0o600))
+
+
+def command(session, text, yes):
+    from continuum_code.core.onboarding import preferred_model
+    from continuum_code.integrations.nodes import nodes
+    from continuum_code.models.providers import LOCAL
+
+    if text == "on":
+        _write()
+        active()
+        # Connections opened earlier would otherwise stay usable.
+        nodes.close()
+        if session.model.provider not in LOCAL:
+            session.model = preferred_model()
+            session.prompt_tokens = None
+            print("  Switched to the local model.")
+        print("  ✓ Offline in every PatchDawn window, also after a restart.")
+        print("  Remote models, nodes and browser checks are unavailable. See /doctor.")
+    elif text == "off":
+        if os.environ.get("CONTINUUM_OFFLINE", "") not in ("", "0"):
+            raise ValueError("CONTINUUM_OFFLINE keeps offline mode on. Unset it first.")
+        if not _enabled():
+            print("  Offline mode is already off.")
+        elif yes("Allow outside connections again? Each one still asks first."):
+            with suppress(FileNotFoundError):
+                (home() / NAME).unlink()
+            print("  Offline mode off.")
+    elif not text:
+        for line in report():
+            print(" ", line)
+    else:
+        raise ValueError(USAGE)

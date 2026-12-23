@@ -45,6 +45,8 @@ EXTRAS = (
     ".mocharc.yaml",
     ".mocharc.js",
     ".mocharc.cjs",
+    "ruff.toml",
+    ".ruff.toml",
 )
 LOCKS = (
     "package-lock.json",
@@ -339,7 +341,8 @@ def _node_folder(root, files):
         listing[name] = info and [str(real), info.st_size, info.st_mtime_ns]
 
     for entry in sorted(os.listdir(folder)):
-        if entry in (".cache", ".vite", ".vite-temp", ".vitest"):
+        # Tools write here. A link to the real folder would be read-only.
+        if entry in (".cache", ".tmp", ".vite", ".vite-temp", ".vitest"):
             continue
         if entry.startswith("@") and not (folder / entry).is_symlink():
             for name in sorted(os.listdir(folder / entry)):
@@ -668,7 +671,7 @@ def index_path(name):
 
 
 def _cargo(root, request):
-    if len(request) < 2 or request[1] != "test":
+    if len(request) < 2 or request[1] not in ("test", "check"):
         raise ValueError("Only cargo test is supported.")
     rustc = compiled_tests.executable("rust", root)
     cargo = Path(rustc).with_name("cargo") if rustc else None
@@ -703,7 +706,7 @@ def _cargo(root, request):
     runtime = _homebrew(cargo) or (toolchain / "bin", toolchain / "lib")
     return Plan(
         "cargo",
-        (str(cargo), "test", "--locked", "--offline", *request[2:]),
+        (str(cargo), request[1], "--locked", "--offline", *request[2:]),
         cargo,
         "Cargo.lock",
         {"dependencies": listing, "vendoring": config},
@@ -743,6 +746,8 @@ def parse(text):
         raise ValueError(SUPPORTED)
     if has_secret(text):
         raise ValueError("Remove credentials from the command.")
+    if argv[:2] == ["cargo", "check"]:
+        raise ValueError("cargo check runs no tests. Use /check setup.")
     if argv[0] in INSTALLERS:
         raise ValueError("Package managers cannot run here. " + SUPPORTED)
     return argv
