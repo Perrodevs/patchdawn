@@ -19,6 +19,7 @@ ACTIONS = {
     "conflicts",
     "resolve",
     "forget",
+    "history",
     "recall",
     "alias",
     "unalias",
@@ -27,7 +28,7 @@ ACTIONS = {
     "off",
     "on",
 }
-HELP = "/memory project · /memory remember topic = value · /memory conflicts · /memory aliases · /memory semantic question"
+HELP = "/memory project · /memory remember topic = value · /memory conflicts · /memory history · /memory aliases · /memory semantic question"
 PAGE_SIZE = 10
 MAX_RESULTS = 4
 
@@ -122,6 +123,33 @@ CHANGE = re.compile(
 IS = re.compile(r"(.+?) (?:is|will be|es|será|sera) (.+)", re.IGNORECASE)
 
 
+def ensure_tables(db):
+    """Add side tables that earlier 3.x clients ignore. Existing rows stay current."""
+    # Earlier clients treat every project_decisions row as current. Replaced
+    # values must therefore live elsewhere, or a downgrade would revive them.
+    db.execute("""CREATE TABLE IF NOT EXISTS decision_history(
+            seq INTEGER PRIMARY KEY AUTOINCREMENT, id INTEGER NOT NULL UNIQUE,
+            project TEXT NOT NULL, name TEXT NOT NULL, value_key TEXT NOT NULL,
+            topic TEXT NOT NULL, choice TEXT NOT NULL, chat INTEGER, entry INTEGER,
+            state TEXT NOT NULL CHECK(state IN ('superseded','retracted')),
+            replaced_by INTEGER)""")
+    # The decision row keeps its origin. This is only its latest confirmation.
+    db.execute("""CREATE TABLE IF NOT EXISTS decision_mentions(
+            id INTEGER PRIMARY KEY, project TEXT NOT NULL,
+            last_chat INTEGER, last_entry INTEGER, last_seq INTEGER NOT NULL)""")
+    # An earlier client can forget the current value but not its trail. Honor
+    # that deletion when nothing current or explicitly retracted is left.
+    db.execute("""DELETE FROM decision_history AS h WHERE state='superseded'
+            AND NOT EXISTS (SELECT 1 FROM project_decisions d
+                            WHERE d.project=h.project AND d.name=h.name)
+            AND NOT EXISTS (SELECT 1 FROM decision_history r
+                            WHERE r.project=h.project AND r.name=h.name
+                            AND r.state='retracted')""")
+    db.execute("""DELETE FROM decision_mentions
+            WHERE id NOT IN (SELECT id FROM project_decisions)
+            AND id NOT IN (SELECT id FROM decision_history)""")
+
+
 def norm(text):
     text = unicodedata.normalize("NFKD", text.casefold())
     return " ".join("".join(c for c in text if not unicodedata.combining(c)).split())
@@ -207,6 +235,101 @@ def _insert(store, decision, chat=None, entry=None):
            VALUES(?,?,?,?,?,?,?) ON CONFLICT(project,name,value_key) DO NOTHING""",
         (store.key, name, choice_key(name, choice), topic, choice, chat, entry),
     )
+    # Repeating a value confirms it. Its original source never changes.
+    store.db.execute(
+        """INSERT OR REPLACE INTO decision_mentions
+           SELECT id,project,?,?,(SELECT coalesce(max(last_seq),0)+1
+                                  FROM decision_mentions WHERE project=?)
+           FROM project_decisions WHERE project=? AND name=? AND value_key=?""",
+        (chat, entry, store.key, store.key, name, choice_key(name, choice)),
+    )
+
+
+def _archive(store, number, state, replaced_by=None):
+    """Move one current row to the trail inside the caller's transaction."""
+    store.db.execute(
+        """INSERT INTO decision_history(id,project,name,value_key,topic,choice,chat,entry,
+                                        state,replaced_by)
+           SELECT id,project,name,value_key,topic,choice,chat,entry,?,?
+           FROM project_decisions WHERE project=? AND id=?""",
+        (state, replaced_by, store.key, number),
+    )
+    store.db.execute(
+        "DELETE FROM project_decisions WHERE project=? AND id=?", (store.key, number)
+    )
+
+
+def _forget(store, row):
+    """Erase a value and everything it replaced. Return the number of trail rows."""
+    db, project = store.db, store.key
+    same = (project, row["name"], row["value_key"])
+    # The value may also have been replaced earlier by a different decision.
+    # Relink what it had replaced, so that unrelated values keep their trail.
+    repeated = [
+        r["id"]
+        for r in db.execute(
+            """SELECT id FROM decision_history WHERE project=? AND name=? AND value_key=?
+               AND state='superseded' AND id<>? ORDER BY id""",
+            (*same, row["id"]),
+        )
+    ]
+    for number in repeated:
+        db.execute(
+            """UPDATE decision_history SET replaced_by=(
+                   SELECT replaced_by FROM decision_history WHERE id=?)
+               WHERE project=? AND replaced_by=?""",
+            (number, project, number),
+        )
+        db.execute("DELETE FROM decision_history WHERE id=?", (number,))
+    trail = [
+        r["id"]
+        for r in db.execute(
+            """WITH RECURSIVE gone(id) AS (
+                   SELECT ? UNION
+                   SELECT id FROM decision_history WHERE project=? AND name=?
+                       AND value_key=? AND state='retracted' UNION
+                   SELECT h.id FROM decision_history h JOIN gone g ON h.replaced_by=g.id
+                       WHERE h.project=?)
+               SELECT h.id FROM decision_history h JOIN gone g ON h.id=g.id""",
+            (row["id"], *same, project),
+        )
+    ]
+    db.executemany(
+        "DELETE FROM decision_history WHERE id=?", [(number,) for number in trail]
+    )
+    db.execute(
+        "DELETE FROM project_decisions WHERE project=? AND id=?", (project, row["id"])
+    )
+    db.executemany(
+        "DELETE FROM decision_mentions WHERE id=?",
+        [(number,) for number in {row["id"], *repeated, *trail}],
+    )
+    db.execute(
+        """DELETE FROM decision_aliases WHERE project=? AND name=?
+           AND NOT EXISTS (SELECT 1 FROM project_decisions WHERE project=? AND name=?)
+           AND NOT EXISTS (SELECT 1 FROM decision_history WHERE project=? AND name=?)""",
+        (project, row["name"]) * 3,
+    )
+    return len({*repeated, *trail} - {row["id"]})
+
+
+def _earlier(store, number):
+    return store.db.execute(
+        "SELECT * FROM decision_history WHERE project=? AND id=?", (store.key, number)
+    ).fetchone()
+
+
+def earlier(store):
+    """Replaced decisions, newest change first. Never attached to a request."""
+    return [
+        dict(row)
+        for row in store.db.execute(
+            """SELECT h.*,m.last_chat,m.last_entry,m.last_seq FROM decision_history h
+               LEFT JOIN decision_mentions m ON m.id=h.id
+               WHERE h.project=? ORDER BY h.seq DESC""",
+            (store.key,),
+        )
+    ]
 
 
 def _scan(store):
@@ -285,8 +408,9 @@ def _alias(store, action, arg):
         raise ValueError("That phrase already names a topic or alias.")
 
 
-def records(store, action="", arg=""):
+def records(store, action="", arg="", notes=None):
     """Synchronize and edit the derived index in one short transaction."""
+    notes = [] if notes is None else notes
     with store.exclusive(), store.db:
         db = store.db
         project = (store.key,)
@@ -318,41 +442,48 @@ def records(store, action="", arg=""):
             if not re.fullmatch(r"[1-9]\d{0,12}", arg):
                 raise ValueError("Choose a decision ID from /memory project.")
             row = db.execute(
-                "SELECT name FROM project_decisions WHERE project=? AND id=?",
+                "SELECT * FROM project_decisions WHERE project=? AND id=?",
                 (store.key, arg),
             ).fetchone()
-            if not row:
+            old = None if row else _earlier(store, arg)
+            if not row and not old:
                 raise ValueError("Decision not found in this project.")
             if action == "forget":
-                db.execute(
-                    "DELETE FROM project_decisions WHERE project=? AND id=?",
-                    (store.key, arg),
-                )
-                db.execute(
-                    """DELETE FROM decision_aliases WHERE project=? AND name=?
-                       AND NOT EXISTS (SELECT 1 FROM project_decisions WHERE project=? AND name=?)""",
-                    (store.key, row["name"], store.key, row["name"]),
+                count = _forget(store, row or old)
+                if count:
+                    notes.append(f"{count} earlier entries erased")
+            elif old:
+                raise ValueError(
+                    "That decision is no longer current. See /memory history."
                 )
             else:
-                removed = db.execute(
-                    "DELETE FROM project_decisions WHERE project=? AND name=? AND id<>?",
-                    (store.key, row["name"], arg),
-                )
-                if not removed.rowcount:
+                losers = [
+                    r["id"]
+                    for r in db.execute(
+                        "SELECT id FROM project_decisions WHERE project=? AND name=? AND id<>?",
+                        (store.key, row["name"], arg),
+                    )
+                ]
+                if not losers:
                     raise ValueError("No conflict for that decision.")
+                for number in losers:
+                    _archive(store, number, "superseded", row["id"])
         aliases = defaultdict(list)
         for alias, name in db.execute(
             "SELECT alias,name FROM decision_aliases WHERE project=? ORDER BY alias",
             project,
         ):
             aliases[name].append(alias)
-        return [
+        rows = [
             dict(row, aliases=aliases[row["name"]])
             for row in db.execute(
-                "SELECT * FROM project_decisions WHERE project=? ORDER BY id DESC",
+                """SELECT d.*,m.last_chat,m.last_entry,m.last_seq FROM project_decisions d
+                   LEFT JOIN decision_mentions m ON m.id=d.id
+                   WHERE d.project=? ORDER BY d.id DESC""",
                 project,
             )
         ]
+        return _mark_latest(rows)
 
 
 def groups(rows):
@@ -360,6 +491,14 @@ def groups(rows):
     for row in rows:
         result[row["name"]].append(row)
     return result
+
+
+def _mark_latest(rows):
+    """Rows indexed by an earlier client have no confirmation and sort first."""
+    for options in groups(rows).values():
+        if len(options) > 1:
+            max(options, key=lambda r: (r["last_seq"] or 0, r["id"]))["latest"] = True
+    return rows
 
 
 # Retrieval only. Never normalize stored labels, values or conflict identities.
@@ -374,6 +513,8 @@ FORMS = {
     "unitaria": "unitarias",
     "tests": "test",
 }
+PAST = {"before", "previous", "previously", "earlier", "formerly"}
+PAST |= {"antes", "anterior", "anteriores", "anteriormente", "previo", "previa"}
 FILLERS = {"the", "our", "el", "la", "los", "las", "de", "del", "un", "una"}
 
 
@@ -434,8 +575,29 @@ def relevant(rows, query):
     return [opts for _, opts in sorted(matches, key=lambda match: -match[0])]
 
 
+def _searchable(trail):
+    return [dict(row, aliases=[]) for row in trail]
+
+
 def source(row):
     return f"chat {row['chat']} /history {row['entry']}" if row["chat"] else "manual"
+
+
+def details(row):
+    """Describe provenance. A date or a repetition never decides a conflict."""
+    text = source(row)
+    last = row.get("last_chat"), row.get("last_entry")
+    if row.get("last_seq") and last != (row["chat"], row["entry"]):
+        text += " · last confirmed " + source(
+            {"chat": row["last_chat"], "entry": row["last_entry"]}
+        )
+    if row.get("latest"):
+        text += " · latest mention"
+    if row.get("state") == "superseded":
+        text += f" · replaced by #{row['replaced_by']}"
+    elif row.get("state"):
+        text += " · " + row["state"]
+    return text
 
 
 def show(rows, page=1):
@@ -445,7 +607,7 @@ def show(rows, page=1):
         print(
             clean(
                 redact(
-                    f"  #{row['id']} · {row['topic']} = {row['choice']} · {source(row)}"
+                    f"  #{row['id']} · {row['topic']} = {row['choice']} · {details(row)}"
                     + (f" · {row['reason']}" if "reason" in row else "")
                 )
             )
@@ -494,11 +656,12 @@ def command(store, action, arg, approve=None):
     if (action in ("off", "on") and arg) or (action == "recall" and not arg):
         raise ValueError("Use /memory on, /memory off or /memory recall question.")
     page = 1
-    if action in ("project", "conflicts") and arg:
+    if action in ("project", "conflicts", "history") and arg:
         if not re.fullmatch(r"[1-9]\d{0,8}", arg):
             raise ValueError("Choose a positive page number.")
         page = int(arg)
-    rows = records(store, action, arg)
+    notes = []
+    rows = records(store, action, arg, notes)
     if rows is None:
         print(
             "  Project memory is off. Decisions and aliases are retained. /memory on will scan past chats again."
@@ -506,8 +669,15 @@ def command(store, action, arg, approve=None):
         return
     if action in ("resolve", "forget"):
         print(
-            f"  {'Kept' if action == 'resolve' else 'Forgot'} #{arg} · original chats unchanged"
+            f"  {'Kept' if action == 'resolve' else 'Forgot'} #{arg} · "
+            + " · ".join([*notes, "original chats unchanged"])
         )
+        return
+    trail = earlier(store)
+    if action == "history":
+        print(f"  Earlier decisions · {len(trail)} · local only · never sent")
+        show(trail, page)
+        print("  /memory forget ID erases a decision and what it replaced")
         return
     if action in ("alias", "aliases", "unalias"):
         print(
@@ -529,6 +699,11 @@ def command(store, action, arg, approve=None):
         return
     if action == "recall":
         print("  Value-only matches are for search and do not enter chat.")
+        if PAST & set(terms(arg)):
+            # Search the trail by topic, or list it when no topic is named.
+            found = [r for opts in relevant(_searchable(trail), arg) for r in opts]
+            print("  Earlier decisions · /memory history")
+            show(found or trail)
         rows = [row for opts in relevant(rows, arg) for row in opts]
     if action == "remember":
         name = key(arg.partition("=")[0].strip())
@@ -542,6 +717,8 @@ def command(store, action, arg, approve=None):
             "  Conflicting decisions · /memory conflicts · /memory resolve ID to keep one"
         )
     show(rows, page)
+    if trail and action == "project":
+        print(f"  {len(trail)} earlier · /memory history")
     print(
         "  /memory remember topic = value · /memory recall question · /memory forget ID · /memory off"
     )
