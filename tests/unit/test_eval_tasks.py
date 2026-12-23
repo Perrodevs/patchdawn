@@ -31,6 +31,31 @@ class EvalTasks(unittest.TestCase):
                 self.assertFalse(early)
                 self.assertTrue(late, log)
 
+    def test_other_correct_answers(self):
+        by_name = {task.name: task for task in TASKS}
+        two = by_name["two-files"]
+        direct = {
+            "config.py": "TAX = 21\nCURRENCY = 'EUR'\n",
+            "app.py": "from config import CURRENCY\n\n\ndef receipt(amount):\n"
+            "    return f'{amount} {CURRENCY}'\n",
+        }
+        cases = [(two, direct)]
+        for name, note in (
+            ("calculator", "# Works without eval() or exec().\n"),
+            ("quoted-fields", "# No need to import csv here.\n"),
+        ):
+            task = by_name[name]
+            edits = [
+                dict(zip(("file", "before", "after"), e, strict=True))
+                for e in task.answer
+            ]
+            solved = changes(task.files, edits)
+            cases.append((task, {**solved, "app.py": note + solved["app.py"]}))
+        for task, files in cases:
+            with self.subTest(task=task.name), redirect_stdout(io.StringIO()):
+                passed, log = runner.test({**files, CHECK: task.test()}, Path.cwd())
+                self.assertTrue(passed, log)
+
     def test_suite_shape(self):
         self.assertEqual(len(TASKS), 30)
         self.assertEqual(len({task.name for task in TASKS}), 30)

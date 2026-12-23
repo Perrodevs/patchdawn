@@ -194,7 +194,7 @@ TASKS = (
         "multi",
         "Add a currency setting equal to 'EUR' in config.py and use it in receipt() in app.py, so receipt(5) returns '5 EUR'.",
         "import config\n\n\ndef receipt(amount):\n    return f'{amount}'",
-        "import app, config\nself.assertEqual(app.receipt(5), '5 EUR')\nvalues = [k for k, v in vars(config).items() if v == 'EUR']\nself.assertTrue(values)\nsetattr(config, values[0], 'USD')\nself.assertEqual(app.receipt(5), '5 USD')",
+        "import importlib, app, config\nself.assertEqual(app.receipt(5), '5 EUR')\nvalues = [k for k, v in vars(config).items() if v == 'EUR']\nself.assertTrue(values)\nsetattr(config, values[0], 'USD')\nimportlib.reload(app)\nself.assertEqual(app.receipt(5), '5 USD')",
         ("config.py", "TAX = 21", "TAX = 21\nCURRENCY = 'EUR'"),
         ("return f'{amount}'", "return f'{amount} {config.CURRENCY}'"),
         extra={"config.py": "TAX = 21\n"},
@@ -393,7 +393,7 @@ TASKS = (
     _task(
         "build-order",
         "hard",
-        "Implement order(needs) in app.py. needs maps each task to the tasks it needs first. Return every task once with its needs before it, choosing alphabetical order when several are ready. Tasks may appear only as a need. Raise ValueError when there is a cycle.",
+        "Implement order(needs) in app.py. needs maps each task to the tasks it needs first. Return every task once. Build the list one task at a time, always adding the alphabetically first task whose needs are already in the list. Tasks may appear only as a need. Raise ValueError when there is a cycle.",
         "def order(needs):\n    raise NotImplementedError",
         "from app import order\nself.assertEqual(order({'app': ['lib', 'css'], 'lib': ['core'], 'zip': []}), ['core', 'css', 'lib', 'app', 'zip'])\nself.assertEqual(order({}), [])\nwith self.assertRaises(ValueError):\n    order({'a': ['b'], 'b': ['a']})",
         (
@@ -406,7 +406,7 @@ TASKS = (
         "hard",
         "Implement calculate(text) in app.py for whole numbers with +, -, *, parentheses and spaces. Multiplication goes first and equal operators run from left to right. Do not use eval or exec.",
         "def calculate(text):\n    raise NotImplementedError",
-        "from app import calculate\nself.assertEqual([calculate(x) for x in ('2 + 3 * 4', '(2+3)*4', '10-3-2', '2*(3-(1+1))*5', '42')], [14, 20, 5, 10, 42])\nsource = open('app.py').read()\nself.assertNotRegex(source, r'(eval|exec)[(]')",
+        "import ast\nfrom app import calculate\nself.assertEqual([calculate(x) for x in ('2 + 3 * 4', '(2+3)*4', '10-3-2', '2*(3-(1+1))*5', '42')], [14, 20, 5, 10, 42])\nnames = {n.id for n in ast.walk(ast.parse(open('app.py').read())) if isinstance(n, ast.Name)}\nself.assertFalse(names & {'eval', 'exec'})",
         (
             "    raise NotImplementedError",
             "    items = list(text.replace(' ', ''))\n\n    def factor():\n        if items[0] == '(':\n            items.pop(0)\n            value = add()\n            items.pop(0)\n            return value\n        digits = ''\n        while items and items[0].isdigit():\n            digits += items.pop(0)\n        return int(digits)\n\n    def multiply():\n        value = factor()\n        while items and items[0] == '*':\n            items.pop(0)\n            value *= factor()\n        return value\n\n    def add():\n        value = multiply()\n        while items and items[0] in '+-':\n            value += multiply() if items.pop(0) == '+' else -multiply()\n        return value\n\n    return add()",
@@ -417,7 +417,7 @@ TASKS = (
         "hard",
         "Implement split(line) in app.py for one CSV line without importing csv. Commas inside double quotes do not separate fields, outer quotes are removed and two double quotes inside a quoted field mean one.",
         "def split(line):\n    raise NotImplementedError",
-        "from app import split\nself.assertEqual(split('a,\"b,c\",d'), ['a', 'b,c', 'd'])\nself.assertEqual(split('\"say \"\"hi\"\"\",,x'), ['say \"hi\"', '', 'x'])\nself.assertEqual(split(''), [''])\nself.assertNotIn('import csv', open('app.py').read())",
+        "import ast\nfrom app import split\nself.assertEqual(split('a,\"b,c\",d'), ['a', 'b,c', 'd'])\nself.assertEqual(split('\"say \"\"hi\"\"\",,x'), ['say \"hi\"', '', 'x'])\nself.assertEqual(split(''), [''])\nfound = [n for n in ast.walk(ast.parse(open('app.py').read())) if isinstance(n, (ast.Import, ast.ImportFrom))]\nself.assertNotIn('csv', [a.name for n in found for a in n.names] + [getattr(n, 'module', '') for n in found])",
         (
             "    raise NotImplementedError",
             "    fields, field, quoted, i = [], '', False, 0\n    while i < len(line):\n        char = line[i]\n        if char == '\"' and quoted and line[i + 1 : i + 2] == '\"':\n            field += char\n            i += 1\n        elif char == '\"':\n            quoted = not quoted\n        elif char == ',' and not quoted:\n            fields.append(field)\n            field = ''\n        else:\n            field += char\n        i += 1\n    return [*fields, field]",
