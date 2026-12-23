@@ -57,6 +57,21 @@ Open `/settings Appearance` to enable Persistent Universe, Persistent Singularit
 
 A direct world also implements `bind(react, mode)` and `advance(dt, still)`. Keep moving state on `react.memory`, which outlives the scene, so a resize or a changed option never restarts the motion. To add a world, register it in `THEMES`, list its module in `install.MODULES`, add a row to `settings.SUBPAGES` under `PATCHDAWN WORLDS`, a card in `sky_ui.CARDS` and typed values in `preferences.VALUES`.
 
+### Gallery worlds
+
+`worlds/gallery` holds 16 worlds that share `canvas.Scene`. A cell shows two square pixels with a half block. `build` paints the still parts once per geometry and `paint` adds the moving parts to a copy. Motion is a function of the engine clock, so a resize never restarts it. The galaxy simulation is the exception. It keeps its stars on `react.gallery`, together with the smoothed activity and the stars lit by each success.
+
+| Group | Worlds |
+|---|---|
+| Space | Incursion, Saturn, Pulsar, Galaxy Collision, Pillars of Creation |
+| Nature | Aurora, Deep Ocean, Firefly Forest |
+| Places | Neon City, Retro Sunset, Japanese Garden, Night Train |
+| Originals | Code Rain, Living Network, Floating Islands, Pixel Aquarium |
+
+Scene Time and Scene Season under Appearance set the light in Deep Ocean, Japanese Garden and Floating Islands, and the season in the garden. Both follow the computer clock by default. Particle Density, Background Stars and Nebula Effects apply where a world has them. With 256 colors, two close colors alternate to keep dark hues. The art is stylized. Coastlines are simplified and the galaxies use approximate gravity.
+
+To add one, write a `Scene`, list it in `catalog._ENTRIES` and add its module to `install.MODULES`. Menu, card, command and saved format follow from the catalog. `tests/unit/test_gallery.py` runs every entry at several sizes, states and color modes, and rejects quick flashes of light.
+
 ### Winter Wonderland
 
 `winter.WinterWonderland` paints the landscape once per geometry. Each cell stores a material, a shade and a distance instead of a color. `winter_light.daylight` interpolates twelve key hours of sky, ambient, direct and lamp light. A new light level recolors the material table without repainting the scene. Clouds scroll through a tileable noise field, the lake mirrors the finished sky and shore, and smoke starts at the chimney opening. Snow has three depths with up to 640 independent flakes. Near scenery hides the far layers. All of it uses characters and ANSI colors.

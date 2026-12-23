@@ -2,8 +2,10 @@
 
 from continuum_code.terminal.terminal_ui import LOGO, SMALL_LOGO, VERSION, fit
 from continuum_code.worlds.engine.singularity import backdrop, ink, rgb
+from continuum_code.worlds.gallery import catalog
 
 CARDS = {
+    **catalog.CARDS,
     "Milky Way": (
         "MILKY WAY",
         (

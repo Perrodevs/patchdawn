@@ -1,5 +1,12 @@
 # PatchDawn changes
 
+## Unreleased · 16 new worlds
+
+- Choose Incursion, Saturn, Pulsar, Galaxy Collision, Pillars of Creation, Aurora, Deep Ocean, Firefly Forest, Neon City, Retro Sunset, Japanese Garden, Night Train, Code Rain, Living Network, Floating Islands or Pixel Aquarium with `/theme`.
+- Watch worlds respond to real work. A finished task lights a star in Pillars of Creation, and Living Network shows whether the model reads, writes or runs tests.
+- Set Scene Time and Scene Season under Appearance, or let them follow your clock.
+- Type only the start of a name, such as `/theme neon`.
+
 ## 6.2.1 · Chat permissions and retry scope (local)
 
 - Choose Ask for approval, Approve for me or Full access within the project using `/permissions`. Elevated access ends with the chat.

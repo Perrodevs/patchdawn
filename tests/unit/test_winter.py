@@ -385,7 +385,7 @@ class IntegrationTests(unittest.TestCase):
         self.path = self.prefs.paths["global"]
 
     def test_worlds_and_values_are_valid(self):
-        self.assertEqual(list(THEMES), ["TON 618", WINTER, "Milky Way", WR124])
+        self.assertEqual(list(THEMES)[:4], ["TON 618", WINTER, "Milky Way", WR124])
         self.assertFalse(getattr(THEMES["TON 618"], "direct", False))
         self.assertTrue(WinterWonderland.direct and SKY != LAKE)
         for name, value in DEFAULTS.items():
@@ -418,7 +418,8 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(menu.page, "PATCHDAWN WORLDS")
         labels = [row[1] for row in menu.rows()]
         titles = [WINTER, "Milky Way — Galactic Panorama", TITLE]
-        self.assertEqual(labels, ["TON 618", *titles, "Original PatchDawn"])
+        self.assertEqual(labels[:4], ["TON 618", *titles])
+        self.assertEqual(labels[-1], "Original PatchDawn")
         menu.handle("\033[B")
         self.assertEqual(menu.shown(menu.rows()[menu.row][0])["theme"], WINTER)
         self.assertEqual(self.prefs.options["theme"], "TON 618")

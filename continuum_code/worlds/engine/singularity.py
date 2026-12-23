@@ -6,6 +6,7 @@ import time
 from functools import lru_cache
 
 from continuum_code.worlds.engine.cell_color import encode
+from continuum_code.worlds.gallery import catalog
 from continuum_code.worlds.milky_way import milky_way
 from continuum_code.worlds.ton618 import RAMP, SPARKS, Ton618
 from continuum_code.worlds.winter.winter import Memory, WinterWonderland
@@ -20,9 +21,11 @@ THEMES = {
     WINTER: WinterWonderland,
     milky_way.MILKY: milky_way.MilkyWay,
     WR124: StellarGenesis,
+    **catalog.WORLDS,
 }
 DEFAULTS = {
     **milky_way.DEFAULTS,
+    **catalog.DEFAULTS,
     "theme": "TON 618",
     "ambient": True,
     "stars": True,
