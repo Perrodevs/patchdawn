@@ -1,6 +1,6 @@
 # ∞ PatchDawn
 
-**6.1.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**6.2.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 PatchDawn is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -90,6 +90,17 @@ Installed packages are code from other people. Read [the limits](SECURITY.md#pro
 
 Use trusted projects and keep an independent backup. Read [Security and privacy](SECURITY.md) before granting permissions. Team, parallel and plugin proposals stay pending until you approve them.
 
+## Diagnostics and local connections
+
+Use `/check setup` to review the available tools and approve them for the current project. PatchDawn uses installed Ruff, TypeScript and Cargo tools on temporary copies. It compares results against the original and annotates new issues in `/diff`. An incomplete check does not count as a pass. Review build scripts and macros before authorizing Cargo.
+
+- `/check` checks the current proposal or project. `/check fix` requests a correction for the first affected file.
+- `/check show` displays approvals. `/check forget` withdraws them.
+- `/offline on` restricts PatchDawn to the local model endpoints at 127.0.0.1 on ports 1234 and 11434. This preference persists across windows using the same data folder. `/offline` and `/doctor` show live checks. Restart older versions before relying on the setting.
+- `/offline off` requires confirmation. Set `CONTINUUM_OFFLINE=1` to keep the mode on for the process.
+
+This control covers the harness and its supported execution paths. It cannot control what an independent model server does with its own network access. Browser checks, remote nodes and hosted models are unavailable in offline mode.
+
 ## Rewind a conversation or its files
 
 Run `/rewind` in a saved chat. Each number marks the moment **before** a request.
@@ -115,6 +126,7 @@ commands, external effects or edits outside the agent's file journal.
 | Setup | `/setup`, `/doctor`, `/provider`, `/model`, `/status` |
 | Inspect | `/index [symbol]`, `/refs name`, `/deps [path]`, `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
 | Permissions | `/workspace`, `/permissions`, `/plan` |
+| Diagnostics | `/check`, `/check setup`, `/check show`, `/check fix`, `/check forget`, `/offline [on/off]` |
 | Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
 | Project rules | `/rules`, `/rules PATH`, `/rules review` |

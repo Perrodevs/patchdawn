@@ -1,6 +1,6 @@
 # PatchDawn roadmap
 
-Milestones through 6.1 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
+Milestones through 6.2 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
 
 ## Distributed Intelligence
 
@@ -34,16 +34,16 @@ Keep Python as the main harness, with an optional Rust tokenizer. Preserve the i
 | 5.4.0 | Reviewed AGENTS.md rules per folder and .agentignore |
 | 6.0.0 | Approved test commands with installed packages, offline in a copy |
 | 6.1.0 | Preview and rewind a conversation, its recorded writes or both, with an undo point |
+| 6.2.0 | Approved diagnostics on copies, comparison against the original and local-only model connections in offline mode |
 
 The Linux node protocol has local coverage. A physical Linux node, PS4 Slim, off-machine network and independent Mac verification remain pending. The earlier multi-project proposal builds on 3.7.0 and is now implemented in 4.0.0. Tests with installed packages need an approved command and still leave out suites that use a network or a database. The recovery trials ran on one Mac, not on multiple machines as the 4.5 target asks. Reassess overlapping work before assigning new numbers.
 
-## Next · 6.2 to 10.0
+## Next · 7.0 to 10.0
 
 These are proposals. None is implemented. The full plan with evidence, acceptance criteria and sources is in Spanish in docs/es/ROADMAP-10.md in the development checkout.
 
 | Milestone | Goal |
 |---|---|
-| 6.2 · Safety and feedback | Show type and lint errors and add a verified no-network mode. |
 | 7.0–7.3 · Review | Offer an optional container, accept parts of a diff, commit with approval and support screen readers. |
 | 8.0–8.3 · Open standards | Load pinned SKILL.md folders, connect editors over ACP, resume third-party MCP and run on Linux. |
 | 9.0–9.3 · Long term | Explain changes to learners, queue bounded work, use several machines and trace each change to its origin. |

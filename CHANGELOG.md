@@ -1,5 +1,12 @@
 # PatchDawn changes
 
+## 6.2.0 · Diagnostics and offline mode (local)
+
+- Review type and lint errors with installed Ruff, TypeScript and Cargo tools. See new findings alongside proposals and request a correction with `/check fix`.
+- Show when a proposed comment suppresses a finding. Ask again when approved tools or their configuration change.
+- Enable `/offline on` across PatchDawn windows. Check the result with `/offline` or `/doctor`. Local model servers remain independent programs.
+- Projects with `node_modules/.tmp` need a fresh `/test setup` to account for tool caches.
+
 ## 6.1.0 · Local rewind
 
 - List saved turns with their recorded times and files. Review a proposed rewind before confirming it.

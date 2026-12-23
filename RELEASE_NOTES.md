@@ -1,6 +1,10 @@
-# PatchDawn 6.1.0 for macOS (private development build)
+# PatchDawn 6.2.0 for macOS (private development build)
 
 ## Local changes
+
+- Use `/check setup` to review and approve installed diagnostics, then inspect findings with `/check`.
+- Use `/offline on` to restrict model requests to local endpoints. Check the current process with `/doctor`.
+- Run `/test setup` again for projects that use `node_modules/.tmp`.
 
 - Preview a saved turn with `/rewind`, choose chat, files or both and reverse the last rewind with `/rewind undo`. Original chats and project decisions remain available.
 
