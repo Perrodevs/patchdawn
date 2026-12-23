@@ -1,5 +1,10 @@
 # Continuum Code changes
 
+## 4.0.1 · Goal recovery (local)
+
+- Retry a discarded, cancelled or rolled back step with `/goal retry ID STEP`. Leftover writes and saved proposals must be resolved first. Earlier attempts stay in `/tasks` and keep counting toward the limit.
+- Change the call limit of an active plan with `/goal budget ID CALLS` after confirmation, never below the calls already used.
+
 ## 4.0.0 · Verified multi-project changes (local)
 
 - Review files, dependencies, permissions, saved checks and partial writes with `/workspace check ID`. Require matching test evidence with `/workspace apply-verified ID` and recheck after approvals.

@@ -167,35 +167,87 @@ class Execution(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Step 1 is stale"):
             self.s.command("/goal verify 1")
 
-    def test_discarded_step_explains_how_to_continue(self):
-        self.plan()
+    def discard_first(self):
         with patch("continuum_code.core.app.yes", side_effect=[True, False]):
             self.s.command("/goal next 1")
         self.s.command("/discard")
-        hint = "Step 1 is cancelled.*/goal cancel 1.*/goal new"
+
+    def test_discarded_step_can_retry(self):
+        self.plan()
+        self.discard_first()
+        hint = "Step 1 is cancelled.*/goal retry 1 1.*/goal cancel 1.*/goal new"
         self.assertRegex(goals.show(self.store, 1), hint)
         for command in ("/goal next 1", "/goal verify 1"):
             with self.assertRaisesRegex(ValueError, hint):
                 self.s.command(command)
         with self.assertRaisesRegex(ValueError, "already ended.*/goal show 1"):
             self.s.command("/continue 1")
-        self.s.command("/goal cancel 1")
-        self.assertNotIn("Blocked ·", goals.show(self.store, 1))
-        self.plan()
-        self.s.command("/goal next 2")
-        self.assertIn("[done] Add", goals.show(self.store, 2))
+        with patch("continuum_code.core.app.yes", return_value=False):
+            self.s.command("/goal retry 1 1")
+        self.assertIn("[cancelled]", goals.show(self.store, 1))
+        self.s.command("/goal retry 1 1")
+        self.assertIn("[ready] Add", goals.show(self.store, 1))
+        self.s.command("/goal next 1")
+        self.s.command("/goal next 1")
+        self.assertEqual(goals.show(self.store, 1).count("[done]"), 2)
+        # Every attempt stays charged and listed.
+        self.assertEqual(
+            self.db.execute("SELECT calls_used FROM goals").fetchone()[0], 3
+        )
+        self.assertEqual(tasks.find(self.store, 1)["state"], "cancelled")
 
-    def test_exhausted_budget_explains_how_to_continue(self):
+    def test_retry_refuses_leftover_work(self):
+        self.plan()
+        with self.assertRaisesRegex(ValueError, "Only a discarded"):
+            self.s.command("/goal retry 1 1")
+        with patch("continuum_code.core.app.yes", side_effect=[True, False]):
+            self.s.command("/goal next 1")
+        self.session().command("/cancel 1")
+        other = self.session()
+        with self.assertRaisesRegex(ValueError, "still saved.*/resume 1"):
+            other.command("/goal retry 1 1")
+        with self.assertRaisesRegex(ValueError, "pending edits"):
+            self.s.command("/goal retry 1 1")
+        self.s.command("/discard")
+        self.s.command("/goal retry 1 1")
+        self.s.command("/goal next 1")
+        with self.db:
+            self.db.execute("UPDATE tasks SET state='cancelled' WHERE id=2")
+        with self.assertRaisesRegex(ValueError, "/rollback 2"):
+            self.s.command("/goal retry 1 1")
+        self.s.command("/rollback 2")
+        self.assertFalse((self.root / "config.py").exists())
+        self.s.command("/goal retry 1 1")
+        self.assertIn("[ready] Add", goals.show(self.store, 1))
+
+    def test_active_budget_changes_only_with_consent(self):
         self.plan()
         with self.db:
             self.db.execute("UPDATE goals SET call_limit=1")
         self.s.command("/goal next 1")
-        hint = "budget exhausted.*1/1.*/goal cancel 1.*/goal new"
+        hint = "budget exhausted.*1/1.*/goal budget 1 .*/goal cancel 1"
         self.assertRegex(goals.show(self.store, 1), hint)
         with self.assertRaisesRegex(ValueError, hint):
             self.s.command("/goal next 1")
-        with self.assertRaisesRegex(ValueError, "accepted.*/goal cancel 1"):
+        with patch("continuum_code.core.app.yes", return_value=False):
             self.s.command("/goal budget 1 5")
+        self.assertIn("1/1", goals.show(self.store, 1))
+        for bad in ("49", "0", "x"):
+            with self.assertRaises(ValueError):
+                self.s.command("/goal budget 1 " + bad)
+        self.s.command("/goal budget 1 2")
+        self.s.command("/goal next 1")
+        self.assertEqual(goals.show(self.store, 1).count("[done]"), 2)
+        with self.assertRaisesRegex(ValueError, "already ended"):
+            self.s.command("/goal budget 1 9")
+
+    def test_budget_cannot_drop_below_calls_used(self):
+        self.plan()
+        self.s.command("/goal next 1")
+        with self.db:
+            self.db.execute("UPDATE goals SET calls_used=4")
+        with self.assertRaisesRegex(ValueError, "already used"):
+            self.s.command("/goal budget 1 3")
 
     def test_goal_chat_is_named_found_and_shown(self):
         from continuum_code.memory import project_memory

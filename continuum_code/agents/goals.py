@@ -17,7 +17,8 @@ from continuum_code.workspace.workspace import (
 )
 
 MAX_STEPS = 8
-USAGE = "/goal [page] · /goal new OBJECTIVE · /goal draft OBJECTIVE · /goal show|accept|next|verify|cancel ID · /goal budget ID CALLS · /goal link ID STEP DECISION"
+MAX_CALLS = 48
+USAGE = "/goal [page] · /goal new OBJECTIVE · /goal draft OBJECTIVE · /goal show|accept|next|verify|cancel ID · /goal retry ID STEP · /goal budget ID CALLS · /goal link ID STEP DECISION"
 
 
 @dataclass(frozen=True)
@@ -204,7 +205,7 @@ def obstacle(goal, states):
     replace = f"/goal cancel {goal['id']}, then /goal new with the remaining steps."
     for pos, state in states.items():
         if state in ("cancelled", "reverted"):
-            return f"Step {pos} is {state} and cannot restart. Use {replace}"
+            return f"Step {pos} is {state}. Use /goal retry {goal['id']} {pos}, or {replace}"
     for pos, state in states.items():
         if state == "stale":
             return (
@@ -215,9 +216,14 @@ def obstacle(goal, states):
         "done",
         "needs check",
     }:
+        used = goal["calls_used"]
+        more = (
+            f"Raise it with /goal budget {goal['id']} CALLS (up to {MAX_CALLS}), or use "
+            if used < MAX_CALLS
+            else "Use "
+        )
         return (
-            f"Plan call budget exhausted ({goal['calls_used']}/{goal['call_limit']}). "
-            f"Use {replace}"
+            f"Plan call budget exhausted ({used}/{goal['call_limit']}). {more}{replace}"
         )
     return ""
 
@@ -328,6 +334,67 @@ def show(store, number):
     return "\n".join(clean(redact(line)) for line in lines)
 
 
+def budget(store, number, limit, yes):
+    goal = _find(store, number)
+    if goal["state"] not in ("draft", "active"):
+        raise ValueError("This goal has already ended.")
+    if goal["state"] == "active" and not yes(
+        f"Change the call limit of active goal {number} from {goal['call_limit']} to {limit}?"
+    ):
+        return
+    with store.exclusive(), store.db:
+        # Calls may have been charged, or the plan ended, during the question.
+        if not store.db.execute(
+            """UPDATE goals SET call_limit=? WHERE id=? AND project=? AND state=?
+               AND calls_used<=?""",
+            (limit, number, store.key, goal["state"], limit),
+        ).rowcount:
+            raise ValueError("Plan changed or already used more calls. Review /goal.")
+
+
+def _retryable(store, number, pos):
+    """Return the ended task of a step that left nothing behind to apply twice."""
+    from continuum_code.core import tasks
+
+    goal, _, states = inspect_steps(store, number)
+    if goal["state"] != "active":
+        raise ValueError(f"Plan is not active. Review /goal show {number}.")
+    if states.get(pos) not in ("cancelled", "reverted"):
+        raise ValueError("Only a discarded, cancelled or rolled back step can retry.")
+    task = store.db.execute(
+        "SELECT task FROM goal_steps WHERE goal=? AND position=?", (number, pos)
+    ).fetchone()[0]
+    if store.db.execute(
+        """SELECT 1 FROM changes c JOIN batches b ON b.change_id=c.id
+           WHERE c.project=? AND b.batch=? AND c.state IN ('applied','writing')""",
+        (store.key, f"task:{task}"),
+    ).fetchone():
+        raise ValueError(f"Its files are still changed. Use /rollback {task} first.")
+    # A saved proposal would lose its plan limits once the step is unlinked.
+    for chat in store.db.execute(
+        "SELECT id,history FROM chats WHERE project=? AND pending!='{}'", (store.key,)
+    ):
+        if tasks.proposal_id(json.loads(chat["history"])) == task:
+            raise ValueError(
+                f"Its proposal is still saved. Use /resume {chat['id']}, then /discard."
+            )
+    return task
+
+
+def retry(store, number, pos):
+    with store.exclusive(), store.db:
+        task = _retryable(store, number, pos)
+        store.db.execute(
+            """UPDATE goal_steps SET task=NULL,checked=NULL
+               WHERE goal=? AND position=? AND task=?""",
+            (number, pos, task),
+        )
+        store.db.execute(
+            "UPDATE goal_context SET evidence=NULL WHERE goal=? AND position=?",
+            (number, pos),
+        )
+
+
 def _items(value):
     return tuple(item.strip() for item in value.split(",")) if value.strip() else ()
 
@@ -378,18 +445,23 @@ def command(store, arg, ask, yes, session=None):
         return
     if action == "budget":
         goal_id, _, limit = value.partition(" ")
-        if not _id(goal_id) or not _id(limit) or not 1 <= int(limit) <= 48:
-            raise ValueError("Use /goal budget ID CALLS (1–48).")
-        with store.exclusive(), store.db:
-            if _find(store, int(goal_id))["state"] != "draft":
-                raise ValueError(
-                    "Only drafts can change their budget. For an accepted plan use "
-                    f"/goal cancel {goal_id}, then /goal new."
-                )
-            store.db.execute(
-                "UPDATE goals SET call_limit=? WHERE id=?", (int(limit), int(goal_id))
-            )
+        if not _id(goal_id) or not _id(limit) or not 1 <= int(limit) <= MAX_CALLS:
+            raise ValueError(f"Use /goal budget ID CALLS (1–{MAX_CALLS}).")
+        budget(store, int(goal_id), int(limit), yes)
         print(show(store, int(goal_id)))
+        return
+    if action == "retry":
+        parts = value.split()
+        if len(parts) != 2 or not all(map(_id, parts)):
+            raise ValueError("Use /goal retry ID STEP.")
+        number, pos = map(int, parts)
+        if session and session.pending():
+            raise ValueError("Resolve pending edits first.")
+        _retryable(store, number, pos)
+        print(show(store, number))
+        if yes(f"Prepare step {pos} to run again? Its earlier task stays in /tasks."):
+            retry(store, number, pos)
+            print(f"  Step {pos} reset · /goal next {number}")
         return
     if action in ("next", "verify") and _id(value) and session:
         number = int(value)
