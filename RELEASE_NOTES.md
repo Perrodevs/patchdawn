@@ -1,10 +1,12 @@
-# Continuum Code 2.2.2 for macOS
+# Continuum Code 2.2.3 for macOS
 
-## Singularity Update
+## Persistent Universe and terminal isolation
 
-Open a project and choose Isolated to see TON 618. The display uses live terminal characters and the active model. Use /settings or Ctrl+G to change appearance and performance. Try /theme Original for the infinity logo or /ambient off to hide the scene. /effects off keeps status text while turning off reactive lighting. /settings Advanced provides private import, export and reset. Existing access checks still apply.
+Choose a project and a mode before entering the animated sky. On the first message, TON 618 moves into the conversation at 70% scale and the 30% intensity preset. The editor, code, review text and approval prompts take priority. The disk glows gold during inference and can show blue jets during a tool call.
 
-The terminal reserves a compact activity area when space permits. Replies arrive as complete structured results. The renderer pauses while writing replies. For a still scene set CONTINUUM_REDUCE_MOTION=1. For plain text set NO_COLOR=1. The macOS package requires Python 3.12 or newer.
+Use Page Up, Page Down, Ctrl+Home, Ctrl+End or a supported wheel to review the current viewport. Use /history for saved entries. The previous shell screen returns on exit. Terminal preferences can still affect wheel handling, retained output and window margins.
+
+Open /settings Appearance to adjust the sky and transition. Focus Mode gives chat the full text area. Low power caps the scene at six updates per second. Set CONTINUUM_REDUCE_MOTION=1 for still art or CONTINUUM_SIMPLE=1 for line input. Use /theme Original for the infinity logo. Providers continue to return structured replies. This update preserves existing chat data, provider choices and permission checks.
 
 ## Project memory from 2.2.1
 

@@ -15,6 +15,7 @@ Use macOS, Python 3.12 or newer, Git and Node supporting `--test-isolation=none`
 
 - `python3 benchmark_singularity.py` measures incremental frame time and output volume in memory. Append a path to a trusted local Continuum executable to time it in a PTY with the optional pexpect test dependency.
 - `python3 acceptance_singularity.py TEMP_DIRECTORY` installs into a temporary folder, exercises search, a resize, refusal, a generated unittest in the macOS sandbox, a bad theme name and exit. Supply the installed binary as a second argument to check that build.
+- `python3 acceptance_universe.py TEMP_DIRECTORY` exercises a disposable 180-entry history, wheel events, page keys, restored diff, terminal resizing and return to a real shell after EOF and SIGTERM. Pass a trusted executable as the second argument to test it directly. The test uses pexpect and does not call a provider.
 - Capture real terminal windows only in disposable projects. Keep screenshots and local test logs out of distribution. Document the terminal, color mode, size and actual provider for each test.
 
 ## Plugin API 1

@@ -1,5 +1,14 @@
 # Continuum Code changes
 
+## 2.2.3 · Persistent Universe and terminal isolation · December 22, 2026
+
+- Deferred the sky until project and mode selection finish. Kept the Continuum banner and Finder workflow.
+- Removed the 240-column cap. Added full-grid composition, aspect measurement and a resize repaint.
+- Kept stars, nebula, dust and the animated disk during chat. Added eased movement, reactive colors and tool jets.
+- Added local conversation scrolling, code and diff wrapping, modal prompts, signal cleanup and wheel support. Preserved the primary shell and the existing SQLite schema.
+- Extended Appearance with independent intensity controls, chat scale, focus, motion timing and live previews.
+- Added PTY checks for shell restoration, a long chat, Unicode, settings, pending changes and runtime costs.
+
 ## 2.2.2 · Singularity Update · December 22, 2026
 
 - Added the native Continuum Singularity Engine, TON 618, a responsive welcome and an optional compact scene during chat. Kept the original infinity theme.

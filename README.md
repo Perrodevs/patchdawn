@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**2.2.2 · Singularity Update · macOS · Python 3.12+ · [MIT](LICENSE)**
+**2.2.3 · Persistent Universe · macOS · Python 3.12+ · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -18,9 +18,11 @@ continuum
 The installer uses the selected Python interpreter and works offline. To make the command available in future zsh windows, add the export line once to your `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter.
 
 1. Press **F** to choose a project in Finder. **2** opens the current folder when eligible. **Enter** opens your last project or the picker.
-2. Press **Enter** for Isolated mode. TON 618 fills the space above the message box. Send a message to switch to a compact header. Select `/theme Original` for the lavender infinity. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
+2. Press **Enter** for Isolated mode. TON 618 appears after setup. The first message moves the disk to the right and dims it behind the conversation. Select `/theme Original` for the lavender infinity. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
 3. Start LM Studio at `127.0.0.1:1234` with a JSON-capable chat model such as `qwen/qwen3.5-9b`, or Ollama at `127.0.0.1:11434`. Run `/setup` to remember a local server and model, then `/doctor` to check them. You can explore commands and run the example tests without a model.
 4. Type `/` to filter commands. Use the arrow keys, Tab to complete, Enter to run or Esc to close the menu. During inference Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
+
+Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history` or `/history search text` for saved entries outside the viewport. The shell returns on exit. Emulator scrollback and outer window padding depend on your terminal.
 
 ## Personalize the terminal
 
@@ -31,9 +33,11 @@ Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift
 | `/theme` | Focus the theme selector. Set `/theme TON 618` or `/theme Original` directly. |
 | `/ambient off` | Hide the scene. Use `/ambient on` to restore it. |
 | `/effects off` | Disable reactive lighting. Keep the status text and tool indicators. |
-| `/settings Appearance` | Change stars, nebula, motion, particles, speed, brightness, palette, ASCII art, colors and chat animation. |
+| `/settings Appearance` | Tune the sky, disk size, brightness, jets and transitions. Focus Mode hides the scene during chat and gives the text more room. |
 | `/settings Performance` | Inspect frame cost, tune the FPS ceiling or enable low power. |
 | `/status` and `/doctor` | Inspect the renderer and session, then check provider and tool availability. |
+
+The default chat uses 70% scale and the 30% brightness preset. Turn off **Persistent Singularity** for just the star field and dust. Turn off **Persistent Universe** to remove the entire background in conversations. The preview on the right shows the selected scene when space allows.
 
 Press `g` to switch between global and project preferences. Each change saves immediately. Project values override global values. The initial scope is global until a project has overrides. Direct theme and effect commands use the current scope. Reset in Advanced clears only the selected scope. Export writes the effective preferences to `settings-export.json` in the private Continuum directory. Import reads that same file and asks before replacing a scope. Model selection, workspace access and memory commands retain their own confirmation rules.
 

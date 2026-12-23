@@ -2,6 +2,10 @@
 
 Use trusted projects. Start in **Isolated** mode and keep independent backups. Staging separates proposals from writes. It provides no virtual machine or protection against hostile code. In Local mode chat can apply verified edits automatically and create files without tests. Existing untested files require approval. Applying several files can stop midway.
 
+## Terminal privacy
+
+The interactive display uses the alternate screen and a bounded in-process transcript. Its scope is presentation. Terminal logging, scrollback preferences, screen sharing and clipboard history remain under your control. The shell can display a project path, resume command and usage after exit. Avoid including private paths, project content or prompts in recordings. Appearance settings cannot grant access to tools, data or providers.
+
 ## What stays on the Mac
 
 Chats, snippets, proposals, usage and undo records live in a local SQLite database under `~/.local/share/continuum-code`. Continuum adds no database encryption. Removing the command keeps this data. Restrict the directory to the owner. New exclusions leave existing conversations intact. After excluding sensitive data, review project decisions, turn project memory off if needed, and start a fresh chat. Avoid resuming chats that contain sensitive excerpts.
