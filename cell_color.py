@@ -18,6 +18,12 @@ GLYPH = {c: i for i, c in enumerate(GLYPHS)}
 RAMP = "  ..,,::;;--=~++**oo%%##@@"
 
 
+# Bits 56 and 57 pick another table for the glyph byte: 1 is a Braille pattern,
+# 2 a shade. Without color or Unicode each one falls back to its own density.
+EXTRA = "".join(map(chr, range(0x2800, 0x2900))) + " ░▒▓█".ljust(256)
+WEIGHT = "".join(" .,:;~*#@"[i.bit_count()] for i in range(256)) + " .:*#".ljust(256)
+
+
 def pack(ink, paper, glyph=0):
     return glyph | ink << 8 | paper << 32
 
@@ -85,8 +91,13 @@ def flat(cell, mode, ascii_only):
     from singularity import ink
 
     glyph = cell & 255
+    extra = cell >> 56
+    fore, paper = split(cell >> 8 & 0xFFFFFF), split(cell >> 32 & 0xFFFFFF)
+    if extra:
+        char = WEIGHT[glyph + (extra - 1) * 256]
+        lift = max(1, 170 / max(1, *fore))
+        return ink(tuple(min(255, int(v * lift)) for v in fore), mode), char
     char = (ASCII if ascii_only else GLYPHS)[glyph]
-    fore, paper = split(cell >> 8 & 0xFFFFFF), split(cell >> 32)
     light = [(3 * r + 6 * g + b) / 2550 for r, g, b in (fore, paper)]
     partial = char in SOLID
     if glyph == 0 or partial or abs(light[0] - light[1]) < 0.12:
@@ -105,6 +116,7 @@ def encode(front, back, width, top, left, mode, ascii_only):
     chunks = []
     add = chunks.append
     chars = ASCII if ascii_only else GLYPHS
+    extras = WEIGHT if ascii_only else EXTRA
     colored = mode in ("truecolor", "256")
     ink = paper = None
     cursor = -2
@@ -120,7 +132,7 @@ def encode(front, back, width, top, left, mode, ascii_only):
                 add(f"\033[{top + n // width};{left + n % width}H")
             cursor = n + 1
             if colored:
-                shade = cell >> 32
+                shade = cell >> 32 & 0xFFFFFF
                 if shade != paper:
                     paper = shade
                     add(paper_code(shade, mode))
@@ -130,7 +142,8 @@ def encode(front, back, width, top, left, mode, ascii_only):
                     if tint != ink:
                         ink = tint
                         add(ink_code(tint, mode))
-                add(chars[glyph])
+                extra = cell >> 56
+                add(extras[glyph + (extra - 1) * 256] if extra else chars[glyph])
             else:
                 code, char = flat(cell, mode, ascii_only)
                 if code != ink:
