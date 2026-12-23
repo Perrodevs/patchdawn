@@ -133,11 +133,25 @@ class LightTests(unittest.TestCase):
         for dynamic in (False, True):
             climate = winter_light.Climate()
             opts = options(winter_dynamic=dynamic, winter_weather="Clear Sky")
-            seen = set()
-            for _ in range(8000):
+            # Clear Sky may legitimately select itself for multiple spells.
+            # Control the draw, but exercise the actual timer and easing.
+            with patch.object(climate.rng, "choice", return_value="Light Snow") as draw:
+                for _ in range(winter_light.SPELL * 4 - 1):
+                    climate.step(0.25, opts, still=False)
+                draw.assert_not_called()
+                self.assertEqual(climate.levels[0], 0)
                 climate.step(0.25, opts, still=False)
-                seen.add(round(climate.levels[0], 1))
-            self.assertEqual(len(seen) > 1, dynamic)
+                if dynamic:
+                    draw.assert_called_once_with(winter_light.NEXT["Clear Sky"])
+                    self.assertIn(climate.sky, draw.call_args.args[0])
+                    self.assertGreater(climate.levels[0], 0)
+                    self.assertLess(
+                        climate.levels[0], winter_light.WEATHER["Light Snow"][0]
+                    )
+                else:
+                    draw.assert_not_called()
+                    self.assertEqual(climate.sky, "Clear Sky")
+                    self.assertEqual(climate.levels[0], 0)
 
     def test_accelerated_day_takes_the_chosen_time(self):
         climate = winter_light.Climate()
