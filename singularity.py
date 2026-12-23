@@ -318,7 +318,12 @@ class Engine:
         visible = (
             opt["theme"] in THEMES
             and opt["ambient"]
-            and (not chat or (opt["universe"] and not opt["focus"]))
+            and (
+                not chat
+                or (
+                    width >= 32 and height >= 9 and opt["universe"] and not opt["focus"]
+                )
+            )
         )
         new = region != self.region or self.geometry != (inset, aspect, visible)
         lines = lines or {}

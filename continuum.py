@@ -1730,7 +1730,8 @@ def chat(s, complete=None):
                 return 0
             if line:
                 if view.active():
-                    if getattr(s, "hints", False):
+                    view.current().from_welcome = getattr(s, "hints", False)
+                    if view.current().from_welcome:
                         view.welcome(s, COMMANDS, False)
                         s.hints = False
                     view.message(line)

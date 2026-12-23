@@ -27,7 +27,7 @@ class ViewportTests(unittest.TestCase):
         self.assertEqual(next(log.visible())[0], "87")
         log.scroll("\033[1;5H")
         self.assertEqual(next(log.visible())[0], "0")
-        log.layout(20, 200)
+        log.layout(12, 200)
         self.assertEqual(log.offset, 0)
         self.assertEqual(len(list(log.visible())), 100)
 
@@ -35,7 +35,7 @@ class ViewportTests(unittest.TestCase):
         log = Transcript()
         history = [{"kind": "request", "role": "user", "content": "hello"}]
         log.bind(history)
-        ui = SimpleNamespace(log=log, compact=True)
+        ui = SimpleNamespace(log=log, compact=True, full=False)
         tty = io.StringIO()
         out = SessionOutput(ui, tty, threading.RLock())
         print("\x1b[35mPurple\x1b[0m   \x1b[2J", file=out)
@@ -50,6 +50,11 @@ class ViewportTests(unittest.TestCase):
         log.bind([])
         self.assertFalse(log.records)
         ui.compact = False
+        ui.full = True
+        print("Session paused", file=out)
+        self.assertEqual(ui.notice, "Session paused")
+        self.assertEqual(tty.getvalue(), "")
+        ui.full = False
         print("shell", file=out)
         self.assertEqual(tty.getvalue(), "shell\n")
 
@@ -69,8 +74,8 @@ class ViewportTests(unittest.TestCase):
         r, w = os.pipe()
         self.addCleanup(os.close, r)
         self.addCleanup(os.close, w)
-        os.write(w, b"\033[<64;3;9M\033[<65;3;9M\033[<0;1;1m")
-        for expected in ("wheel-up", "wheel-down", ""):
+        os.write(w, b"\033[<64;3;9M\033[<65;3;9M\033[<0;1;1m\033[M\x60!!\033[M\x61!!")
+        for expected in ("wheel-up", "wheel-down", "", "wheel-up", "wheel-down"):
             k = view.key(r, codecs.getincrementaldecoder("utf8")())
             self.assertEqual(k, expected)
             editor.edit(k)

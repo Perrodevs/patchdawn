@@ -89,6 +89,7 @@ class Transcript:
     def layout(self, width, height):
         self.height = max(1, height)
         if self.width == width and not self.dirty:
+            self.offset = min(self.offset, self.maximum)
             return
         self.width = width
         self.rows.clear()
@@ -139,5 +140,11 @@ class SessionOutput:
         with self.lock:
             if self.ui.compact:
                 self.ui.log.write(text)
+                return len(text)
+            if self.ui.full:
+                # A pause or interrupt can report a result after the welcome
+                # header is painted. Reserve the hint line instead of scrolling.
+                if text.strip():
+                    self.ui.notice = clean(SGR.sub("", text)).strip()[:500]
                 return len(text)
             return self.terminal.write(text)

@@ -198,6 +198,19 @@ def key(fd, decoder):
             chunk += more
             if len(chunk) > 2 and (chunk[-1:] in b"~ABCDHF" or chunk[-1:].isalpha()):
                 break
+    if chunk == b"\x1b[M":
+        # Older emulators can accept button tracking but ignore SGR encoding.
+        # Consume all three X10 bytes so coordinates never enter a draft.
+        while len(chunk) < 6 and select.select([fd], [], [], 0.025)[0]:
+            more = os.read(fd, 6 - len(chunk))
+            if not more:
+                raise EOFError
+            chunk += more
+        return (
+            {96: "wheel-up", 97: "wheel-down"}.get(chunk[3], "")
+            if len(chunk) == 6
+            else ""
+        )
     if chunk.startswith(b"\x1b[<"):
         if chunk.endswith(b"M"):
             if chunk.startswith(b"\x1b[<64;"):
@@ -268,6 +281,8 @@ class Composer:
         self.options = (options or DEFAULTS).copy()
         self._engine = None
         self.stage = Stage.BOOT
+        self.from_welcome = False
+        self.notice = ""
         self.full = False
         self.cursor = 3
         self.compact = False
@@ -299,6 +314,10 @@ class Composer:
         size = shutil.get_terminal_size()
         if size == self.size:
             return
+        if self.size and active() and self is current():
+            # Some emulators reflow the previous screen before delivering SIGWINCH.
+            # Clear only this alternate viewport, once per actual size change.
+            frame(at(1) + backdrop(self.color_mode) + "\033[2J\033[0m")
         self.size = size
         self.width = max(1, size.columns)
         self.bottom = max(1, size.lines - 5)
@@ -308,6 +327,19 @@ class Composer:
         self.inset = sky_ui.header_height(self.width, self.bottom)
         if self._engine:
             self._engine.clear()
+
+    @property
+    def text_width(self):
+        w = self.width
+        if (
+            w >= 110
+            and self.cosmic
+            and self.options["universe"]
+            and self.options["conversation"]
+            and not self.options["focus"]
+        ):
+            return max(75, int(w * 0.62))
+        return max(2, w - 5)
 
     def conversation(self, menu=0, *, force=False):
         """Own the entire transcript rectangle. Modal input clips the bottom."""
@@ -326,16 +358,7 @@ class Composer:
         height = self.bottom - max(0, menu - 1)
         header = 3 if height >= 8 else 1
         available = max(1, height - header)
-        wrap_width = max(2, w - 5)
-        if (
-            w >= 110
-            and self.cosmic
-            and self.options["universe"]
-            and self.options["conversation"]
-            and not self.options["focus"]
-        ):
-            wrap_width = max(75, int(w * 0.62))
-        self.log.layout(wrap_width, available)
+        self.log.layout(self.text_width, available)
         badge = (
             state,
             self.label,
@@ -480,6 +503,8 @@ class Composer:
         h, w = self.bottom, self.width
         items = [] if working else self.choices()
         count = min(len(items), 8, max(0, h - 3))
+        if self.full:
+            count = min(count, h - self.header + 1)
         self.menu %= max(1, len(items))
         start = max(0, self.menu - count + 1)
         seq = "\033[?25l"
@@ -496,7 +521,7 @@ class Composer:
             for j in range(count, self.last_menu):
                 seq += at(h + 1 - j) + "\033[2K"
         self.last_menu = count
-        hint = ""
+        hint = self.notice if self.full else ""
         if working:
             elapsed = time.monotonic() - self.started
             hint = f"  Working · {self.label} · {int(elapsed)} s · Esc to interrupt"
@@ -738,6 +763,7 @@ def ask(question, *, approval=False, pager=False):
         event("WAITING FOR APPROVAL")
     text = ""
     pasting = False
+    recorded = False
     try:
         with keys() as fd:
             while True:
@@ -751,6 +777,12 @@ def ask(question, *, approval=False, pager=False):
                         for line in question.split("\n")
                         for part in wrap(line, w - 3)
                     ]
+                    if len(lines) > ui.bottom:
+                        # Keep the complete question reviewable even in a narrow TTY.
+                        if not recorded:
+                            ui.log.write(question + "\n")
+                            recorded = True
+                        lines = [fit("PgUp to review full prompt", w - 3), lines[-1]]
                     height = min(max(5, len(lines) + 2), ui.bottom + 2)
                     top = ui.bottom + 6 - height
                     seq = ui.conversation(max(0, height - 4))
@@ -813,7 +845,7 @@ def ask(question, *, approval=False, pager=False):
                     elif k in ("\r", "\n") or pager and k == " ":
                         ui.log.offset = 0
                         if not pager:
-                            ui.log.write(question + text + "\n")
+                            ui.log.write(("› " if recorded else question) + text + "\n")
                         return text
                     elif k in ("\b", "\x7f"):
                         text = text[:-1]
@@ -905,6 +937,8 @@ def welcome(session, commands, hints=True):
     stage(Stage.WELCOME if fresh else Stage.ACTIVE_SESSION)
     ui = _active
     ui.compact = not fresh
+    if not fresh or ui.session is not session or ui.log.source is not session.history:
+        ui.notice = ""
     ui.resize()
     ui.log.bind(session.history)
     ui.session = session
@@ -984,25 +1018,14 @@ def details(lines):
     used = 0
     for line in lines:
         for part in line.expandtabs(4).split("\n"):
-            offset = 0
-            while True:
+            # The same cell width governs both the pager and the viewport.
+            for piece in wrap(part, ui.text_width):
                 if used >= max(1, ui.bottom - 3 - ui.margin):
                     ask("  Space to continue · Esc to cancel", pager=True)
-
                     ui.resize()
                     used = 0
-                end = offset
-                width = 0
-                while end < len(part):
-                    width += cells(part[end])
-                    if width > ui.width:
-                        break
-                    end += 1
-                print(part[offset:end])
+                print(piece)
                 used += 1
-                if end >= len(part):
-                    break
-                offset = end
 
 
 def chat_lines(rows, width, selected, query, pending, offset, more):

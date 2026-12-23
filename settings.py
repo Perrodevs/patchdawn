@@ -626,7 +626,7 @@ def open_menu(session, tab, confirm, *, focus=None):
         view.configure(prefs.options)
         print("  Defaults restored.")
     elif action == "close" and ui:
-        if session.history:
+        if session.history or not ui.from_welcome:
             ui.engine.invalidate()
         else:
             view.welcome(session, ui.commands)
@@ -650,7 +650,7 @@ def shortcut(session, cmd, arg, confirm):
         )
     prefs.update({key: value})
     view.configure(prefs.options)
-    if view.active() and not session.history:
+    if view.active() and view.current().from_welcome and not session.history:
         view.welcome(session, view.current().commands)
         session.hints = True
     else:
