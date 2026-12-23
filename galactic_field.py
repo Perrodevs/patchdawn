@@ -38,7 +38,7 @@ class Field:
         self.w = width
         self.center = (height + inset) / 2
         self.radius = (
-            max(2, min(width * 0.112, (height - inset) * aspect * 0.235))
+            max(2, min(width * 0.112, (height - inset) * aspect * 0.215))
             * options["mw_scale"]
         )
         self.aspect = aspect
@@ -50,7 +50,7 @@ class Field:
 
     def column(self, x):
         """Wrap longitude smoothly. The central dust lane splits into wisps."""
-        u = x / self.w
+        u = (x % self.w) / self.w
         a = math.tau * (u - 0.57)
         bend = self.tilt * self.w * math.sin(a) / math.tau + self.radius * (
             0.11 * math.sin(3 * a) + 0.06 * math.sin(5 * a)
@@ -60,7 +60,7 @@ class Field:
         n = self.noise
         warp = n.fbm(u, 0.36, k)
         lane = 0.09 + 0.23 * n.fbm(u, 4.1, k)
-        breadth = 0.65 + 0.27 * bulge + 0.14 * warp
+        breadth = 0.83 + 0.22 * bulge + 0.14 * warp
         return u, self.center - bend / self.aspect, bulge, lane, breadth
 
     def sample(self, column, row):
@@ -75,14 +75,14 @@ class Field:
         thread = n.fbm(warped, v * 3 + 27, k * 3)
         ridge = v - lane + 0.12 * thread
         dust = (
-            1.86 * bell(ridge / 0.15)
-            + 1.08 * bell((ridge + 0.36 + 0.14 * gas) / 0.085)
-            + max(0, thread + 0.18) * 1.12
+            1.58 * bell(ridge / 0.15)
+            + 1.08 * bell((ridge + 0.43 + 0.14 * gas) / 0.085)
+            + max(0, thread + 0.12) * 0.94
         )
         transmission = math.exp(-self.dust * dust)
         light = (
-            (0.68 + 0.92 * bulge)
+            (0.88 + 0.78 * bulge)
             * bell(v / breadth)
-            * max(0.04, 1 + 0.81 * gas + 0.34 * thread)
+            * max(0.31, 1 + 0.48 * gas + 0.38 * thread)
         )
         return light * transmission, light * (1 - transmission), gas

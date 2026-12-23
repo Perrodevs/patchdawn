@@ -10,7 +10,6 @@ from galactic_field import Field
 MILKY = "Milky Way"
 TITLE = "Milky Way — Galactic Panorama"
 SPACE = 0x030407
-EMPTY = pack(0, SPACE)
 DOTS = {
     n: tuple(DOT_START + i for i, mask in enumerate(DOT_MASKS) if mask.bit_count() == n)
     for n in (1, 2, 3, 6, 7, 8)
@@ -31,7 +30,7 @@ DEFAULTS = {
     "mw_parallax": True,
     "mw_meteors": True,
     "mw_chars": "Auto",
-    "mw_seed": 42,
+    "mw_seed": 1,
 }
 STEPS = (0.0, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 VALUES = {
@@ -64,7 +63,7 @@ class MilkyWay:
         self.opt = options
         self.field = Field(width, height, inset, aspect, options)
         self.layers = [[], [], []]
-        self.baked = [EMPTY] * (width * height)
+        self.baked = [0] * (width * height)
         self.marks = []
         self.key = None
 
@@ -72,6 +71,8 @@ class MilkyWay:
         if not hasattr(react, "galactic_camera"):
             react.galactic_camera = Camera()
         self.camera = react.galactic_camera
+        self.space = SPACE if mode == "truecolor" else 0
+        self.base = [pack(0, self.space)] * (self.w * self.h)
         self.react = react
         self.braille = not self.opt["ascii"] and (
             self.opt["mw_chars"] == "Braille"
@@ -97,11 +98,11 @@ class MilkyWay:
                 )
                 if shadow > d:
                     sky = 0x624B40
-                level = min(13, round(5 * haze))
+                level = min(13, round(4 * haze))
                 phase = draw()
                 if level:
                     self.marks.append((x, y * self.w, phase, sky, level))
-                weight = density * (0.022 + 1.55 * d)
+                weight = density * (0.027 + 2.65 * d)
                 pick, mag, shade = draw(), draw(), draw()
                 if pick >= min(0.98, weight) or not bright:
                     continue
@@ -118,9 +119,11 @@ class MilkyWay:
                 ]
                 if abs(hue) > 0.66 and shade < 0.45 and gas:
                     color = mix(color, sky, min(16, round(10 * gas)))
-                size = min(8, 1 + int(weight * (0.45 + phase) * 1.65))
+                size = min(8, 1 + int(weight * (0.35 + phase) * 1.04))
                 if near:
-                    glyph = GLYPH["+" if mag > 0.997 else "·"]
+                    glyph = GLYPH[
+                        "+" if mag > 0.997 else "." if o["mw_chars"] == "ASCII" else "·"
+                    ]
                 elif self.braille:
                     group = DOTS[6 if 4 <= size <= 5 else size]
                     glyph = group[int(phase * len(group))]
@@ -128,23 +131,28 @@ class MilkyWay:
                     glyph = GLYPH[" .,:;~=*#"[size]]
                 power = min(
                     64,
-                    round(bright * (7 + 15 * mag**2 + 18 * min(1, d) + 24 * mag**14)),
+                    round(bright * (14 + 23 * mag**2 + 24 * min(1, d) + 25 * mag**14)),
                 )
                 self.layers[layer].append((x, y * self.w, phase, color, power, glyph))
 
-    def _paint(self, buf, offsets, clock, tint, strength, gain):
+    def _paint(self, buf, offsets, clock, tint, strength, gain, pulse):
         key = (round(offsets[0] * 16), tint, strength, gain)
         if key != self.key:
             self.key = key
-            self.baked[:] = [EMPTY] * len(buf)
+            self.baked[:] = self.base
             offset = key[0] / 16
             for x, row, p, color, level in self.marks:
                 i = row + (x - math.floor(offset + p)) % self.w
-                self.baked[i] = pack(0, light(color, level, tint, strength, gain))
+                if self.space:
+                    self.baked[i] = pack(0, light(color, level, tint, strength, gain))
+                elif p < 0.18 * level:
+                    self.baked[i] = pack(
+                        light(color, level * 3, tint, strength, gain), 0, GLYPH["."]
+                    )
             self._stars(self.baked, 0, offset, 0, tint, strength, gain)
         buf[:] = self.baked
         for layer in (1, 2):
-            self._stars(buf, layer, offsets[layer], clock, tint, strength, gain)
+            self._stars(buf, layer, offsets[layer], clock, tint, strength, pulse)
 
     def _stars(self, buf, layer, offset, clock, tint, strength, gain):
         flicker = layer and self.opt["mw_twinkle"]
@@ -179,21 +187,26 @@ class MilkyWay:
         state = self.react.state if self.opt["reactive"] and not still else "IDLE"
         dt = 0 if still else max(0, min(0.25, dt))
         self.camera.respond(state, dt, self.react.since)
-        self.camera.step(dt, self.opt, self.w)
+        self.camera.step(dt, self.opt, self.w, still)
 
     def sample(self, buf, clock, power, activity, *, progress=0, options=None, jets=0):
-        gain = power * (1 + (self.opt["chat_intensity"] - 1) * progress)
+        gain = (
+            self.opt["intensity"] * (1 - progress)
+            + self.opt["chat_intensity"] * progress
+        )
         cam = self.camera
         glow = cam.glow if not self.still and self.opt["reactive"] else 0
         # Quantize the diffuse field, leaving the moving foreground independent.
-        gain = round(gain * (1 + glow * 0.009) * 24) / 24
+        pulse = round(gain * power / self.opt["intensity"] * 16) / 16
+        gain = round(gain * 24) / 24
         self._paint(
             buf,
             cam.offsets(self.opt, self.w),
             cam.time,
-            cam.tint if glow else 0,
+            cam.tint if glow >= 0.5 else 0,
             round(glow),
             gain,
+            pulse,
         )
         if self.opt["mw_meteors"] and not self.still:
             age = (cam.time + 17) % 51
@@ -240,13 +253,22 @@ class Camera:
                 for bit in (0, 8, 16)
             ):
                 self.tint = tint
-        target = strength * (0.91 + 0.09 * math.sin(2 * self.time))
+        target = strength
         self.glow += (target - self.glow) * blend
 
-    def step(self, dt, o, width):
+    def step(self, dt, o, width, still):
         self.time += dt * self.rate
         mode = o["mw_camera"]
-        if mode in ("Static", "Manual"):
+        if mode == "Manual":
+            for i, v in enumerate(self.turns):
+                distance = (v + 0.5) % 1 - 0.5
+                self.turns[i] = (
+                    0
+                    if still or abs(distance) * width < 0.03
+                    else distance * math.exp(-dt * 3)
+                )
+            return
+        if mode == "Static":
             return
         journey = mode == "Deep Space Journey"
         delta = dt * o["mw_speed"] * (0.32 if journey else 0.14) / width
@@ -256,6 +278,4 @@ class Camera:
 
     def offsets(self, o, width):
         origin = o["mw_position"] / 100
-        if o["mw_camera"] == "Manual":
-            return (origin * width,) * 3
         return tuple((origin + v) * width for v in self.turns)
