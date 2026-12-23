@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 2.4.0 · Compare local edits with controlled failures and regression checks · December 22, 2026
+
+- Added a developer benchmark for two project sizes and documented real provider outcomes separately from controls in EVALUATION.md.
+
 ## 2.3.0 · Run parallel edits in separate private worktrees · December 22, 2026
 
 - Materialize just the authorized file for each worker, even for the same path. Validate each candidate in its copy, remove both trees on return or cancellation and recheck the live files before staging. Integration still requires explicit approval.
