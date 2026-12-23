@@ -119,6 +119,7 @@ COMMANDS = {
     "/files": "List available files",
     "/read": "Include a file in chat · /read path [line]",
     "/git": "Show Git changes",
+    "/fleet": "Queue scoped roles on selected models · /fleet help",
     "/router": "Select a chat routing policy or preview a task",
     "/nodes": "Register, inspect or connect inference servers · /nodes help",
     "/model": "Choose a model from the current provider",
@@ -1496,6 +1497,10 @@ class Session:
             plugin_command(self, arg, yes)
         elif cmd in ("/skills", "/skill"):
             skill_command(self, arg, yes)
+        elif cmd == "/fleet":
+            import fleet
+
+            fleet.command(self, arg, yes, changes, show_diff)
         elif cmd == "/router":
             model_router.command(self, arg)
         elif cmd == "/nodes":
@@ -1726,6 +1731,14 @@ def launch():
             choices = ("on", "off")
         elif prefix == "/theme":
             choices = settings.VALUES["theme"]
+        elif prefix == "/fleet":
+            import fleet
+
+            choices = fleet.ACTIONS
+        elif prefix == "/fleet add":
+            import fleet_queue
+
+            choices = fleet_queue.ROLES
         elif prefix == "/router":
             choices = model_router.ACTIONS
         elif prefix == "/nodes":

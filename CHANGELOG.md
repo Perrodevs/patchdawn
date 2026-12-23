@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.10.0 · Coordinate seven scoped agent roles with resumable queues
+
+- Assign models per job, preview each request and dispatch isolated worker processes in bounded dependency order. Stage reviewed edits atomically with the chat. Retry interrupted work without repeating completed roles.
+
 ## 3.9.0 · Route requests by project policy and declared model capabilities
 
 - Add /router manual, auto, local-only, economy, preview and chat preferences. Limit candidates to local providers and explicitly connected nodes, preserving approval and context checks.

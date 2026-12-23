@@ -263,7 +263,15 @@ class Store:
         return json.loads(row["history"]), json.loads(row["pending"])
 
     def save(
-        self, history, pending, *, title=None, task=None, step=None, memory_only=False
+        self,
+        history,
+        pending,
+        *,
+        title=None,
+        task=None,
+        step=None,
+        memory_only=False,
+        fleet_ids=(),
     ):
         if not history and not pending and self.id is None:
             return
@@ -331,6 +339,10 @@ class Store:
                     raise ValueError(
                         "A session with that name already exists in this project."
                     ) from exc
+            if fleet_ids:
+                import fleet_queue
+
+                fleet_queue.staged(self, fleet_ids, in_transaction=True)
         if new_task:
             history[-1]["task_id"] = task
         self.id, self.rev = number, rev

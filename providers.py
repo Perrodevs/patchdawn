@@ -260,7 +260,9 @@ def ask(
             reply=STRING,
         )
     elif edit_path is not None:
-        if model.provider not in LOCAL:
+        if model.provider not in LOCAL and not (
+            model.node and model.node == approved_destination
+        ):
             raise ValueError("Parallel editing requires a local model.")
         schema = obj(
             edits={

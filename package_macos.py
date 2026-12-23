@@ -17,6 +17,7 @@ CONTENTS = (
     "native_index.rs",
     "docs/workspaces.md",
     "docs/nodes.md",
+    "docs/fleet.md",
     "README.md",
     "ROADMAP.md",
     "UPGRADING.md",
