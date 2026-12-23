@@ -122,3 +122,7 @@ The PTY comparison used a 165×49 terminal, a 20 FPS ceiling, the same local `/s
 | 2.2.3 focus chat | 0 | 0.00 | 190.3 → 137.6 | 0 | 0.36 / 0.50 |
 
 The persistent scene costs more CPU and bandwidth than the earlier tiny indicator. Zero means below the sampling resolution. The counters exclude inference, Terminal.app GPU work, physical display refresh and battery cost. Use `/status` for the current cap, frame count, bytes and mean render cost. Keep recordings, screenshots and private test data outside published packages.
+
+## Galactic panorama integration audit
+
+The starting point is 959fc5c. The 661 baseline tests passed with Python 3.15 on macOS ARM64. Retain the native alternate screen, clipped conversation compositor, direct cells, engine clock, reaction events and settings preview. Keep procedural fields out of the transcript. The renderer must yield to STREAMING, must never issue terminal writes itself and must not start a timer. Extend the install allowlist and the world registry together.
