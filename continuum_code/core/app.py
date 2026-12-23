@@ -1879,6 +1879,10 @@ def launch():
             choices = s.pending()
         elif prefix == "/goal template":
             choices = ("show", "use", "save", "delete")
+        elif prefix == "/rewind":
+            choices = ("list", "undo")
+        elif re.fullmatch(r"/rewind [1-9][0-9]*", prefix):
+            choices = ("chat", "files", "both")
         elif prefix == "/sessions":
             choices = ["pending", "search"]
         elif prefix == "/team":
