@@ -28,8 +28,8 @@ from continuum_code.agents.team import (
 )
 from continuum_code.core import activity, task_resources, tasks, usage
 from continuum_code.core.onboarding import doctor, preferred_model, remember_model
-from continuum_code.execution.runner import describe_suites, languages, suites, test
-from continuum_code.execution.runner import scripts as test_scripts
+from continuum_code.execution import project_tests
+from continuum_code.execution.runner import languages, test
 from continuum_code.execution.web_assets import (
     missing_assets,
     normalize_links,
@@ -139,7 +139,7 @@ COMMANDS = {
     "/plan": "Enable read-only mode",
     "/workspace": "Editing permissions · /workspace list for connected projects",
     "/languages": "Detect runtimes and test files without running code",
-    "/test": "Run tests in a restricted copy",
+    "/test": "Run tests in a restricted copy · /test setup [COMMAND]|show|forget",
     "/diff": "Review proposals · optionally specify a file",
     "/apply": "Apply proposals · optionally specify a file",
     "/discard": "Discard proposals · optionally specify a file",
@@ -734,15 +734,15 @@ class Session:
                 and path.lower().endswith((".html", ".css", ".js", ".mjs"))
                 for path, (old, _) in pending.items()
             )
-            and suites(self.files) == ["unittest"]
+            and project_tests.suites(self, self.files) == ["unittest"]
         )
 
     def authorize(self, page=None, runs=3, *, web_task=False):
         self.verified = None
         runs = min(runs, self.preferences.options["attempts"])
-        scripts = test_scripts(self.files)
+        scripts = project_tests.scripts(self, self.files)
         standalone = bool(web_task and page and self.standalone_site(page))
-        use_tests = bool(suites(self.files)) and not standalone
+        use_tests = bool(project_tests.suites(self, self.files)) and not standalone
         if page and not web_ready():
             print("  Browser unavailable · gameplay unverified. See /doctor.")
             return False
@@ -750,7 +750,7 @@ class Session:
             return False
         if use_tests:
             self.report_masks()
-        label = describe_suites(self.files) if use_tests else ""
+        label = project_tests.describe_suites(self, self.files) if use_tests else ""
         if page:
             label += (
                 (" and " if label else "")
@@ -778,7 +778,7 @@ class Session:
             "repair": repair,
             "page": page,
             "runs": runs,
-            "deadline": time.monotonic() + 300,
+            "deadline": time.monotonic() + 300 + project_tests.window(self, runs),
             "model": self.model,
             "pending": self.pending(),
         }
@@ -790,7 +790,7 @@ class Session:
             self.refresh()
             page = auth["page"] if auth else None
             if auth:
-                scripts = test_scripts(self.files)
+                scripts = project_tests.scripts(self, self.files)
                 if auth["tests"] != fingerprint(scripts) or auth["model"] != self.model:
                     self.verified = None
                     raise ValueError("Tests or model changed. Please authorize again.")
@@ -806,8 +806,8 @@ class Session:
             if standalone and not self.standalone_site(page):
                 self.verified = None
                 raise ValueError("Page scope changed. Please authorize again.")
-            if not standalone and (suites(self.files) or not page):
-                passed, log = test(self.files, self.root)
+            if not standalone and (project_tests.suites(self, self.files) or not page):
+                passed, log = project_tests.run(self, self.files, test)
             else:
                 passed, log = True, ""
             if page:
@@ -847,7 +847,7 @@ class Session:
                 + " · tests in a copy · "
                 + (
                     ", ".join(
-                        ([] if standalone else suites(self.files))
+                        ([] if standalone else project_tests.suites(self, self.files))
                         + (["browser"] if page else [])
                     )
                     or "verification"
@@ -987,7 +987,7 @@ class Session:
             print("  Verified snapshot restored.")
         else:
             page = page_for(self.files, self.pending())
-            if page or suites(self.files):
+            if page or project_tests.suites(self, self.files):
                 if not self.authorize(page, web_task=True):
                     return
                 passed, _ = self.check()
@@ -1225,9 +1225,9 @@ class Session:
             else:
                 print("  Proposal ·", clean(", ".join(self.pending())), "· /diff")
             page = page_for(self.files, self.pending())
-            if approved and not suites(self.files) and not page:
+            if approved and not project_tests.suites(self, self.files) and not page:
                 raise ValueError("Authorized tests lost. Check /diff.")
-            if not suites(self.files) and not page:
+            if not project_tests.suites(self, self.files) and not page:
                 self.validate_syntax()
                 print("  No compatible tests. Change unverified.")
                 automatic = self.mode == "direct" and all(
@@ -1768,6 +1768,8 @@ class Session:
             languages(self.files, self.root)
         elif cmd in ("/test", "/web"):
             self.refresh()
+            if cmd == "/test" and arg:
+                return project_tests.command(self, arg, yes)
             page = page_for(self.files, self.pending())
             if cmd == "/web":
                 page = (
@@ -1777,8 +1779,8 @@ class Session:
                 )
                 if page not in self.files or not page.lower().endswith(".html"):
                     raise ValueError("Use /web path.html inside the project.")
-            if not page and not suites(self.files):
-                print("  No supported tests. Check /languages.")
+            if not page and not project_tests.suites(self, self.files):
+                print("  No supported tests. Check /languages or use /test setup.")
             elif self.authorize(page, web_task=cmd == "/web"):
                 passed, _ = self.check()
                 if (
@@ -1904,6 +1906,8 @@ def launch():
             )
         elif prefix == "/help":
             choices = ("topics", *help_topics.TOPICS)
+        elif prefix == "/test":
+            choices = project_tests.ACTIONS
         elif prefix == "/eval":
             choices = ("run", "show", "compare")
         elif prefix == "/export":

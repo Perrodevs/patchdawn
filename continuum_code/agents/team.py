@@ -18,7 +18,8 @@ from continuum_code.agents.subagents import (
 )
 from continuum_code.core import activity, task_resources
 from continuum_code.core import tasks as journal
-from continuum_code.execution.runner import describe_suites, scripts, suites, test
+from continuum_code.execution import project_tests
+from continuum_code.execution.runner import test
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import LOCAL, ask, models, usable_model
 from continuum_code.security.exclusions import Exclusions
@@ -402,17 +403,19 @@ class Team:
             self.record(f"Reviewer feedback · {name}\n" + opinion)
 
     def verify(self, confirm):
-        runners = suites(self.base)
+        runners = project_tests.suites(self.session, self.base)
         if not runners:
             self.record("No supported tests · change unverified", step="proposal")
             return
-        if scripts(self.base) != scripts({**self.base, **self.proposed}):
+        if project_tests.scripts(self.session, self.base) != project_tests.scripts(
+            self.session, {**self.base, **self.proposed}
+        ):
             self.record(
                 "Test inputs changed. Review /diff and authorize /test separately.",
                 step="proposal",
             )
             return
-        names = describe_suites(self.base)
+        names = project_tests.describe_suites(self.session, self.base)
         print("  Only project tests will run. Review code before accepting.")
         question = f"Run {names} in two restricted copies, before and after?"
         if self.baseline_done:
@@ -428,7 +431,7 @@ class Team:
                 continue
             self.guard(project=True)
             print(f"  {label} · {names}", flush=True)
-            passed, _ = test(files, self.session.root)
+            passed, _ = project_tests.run(self.session, files, test)
             self.guard(project=True)
             self.baseline_done = True
             outcome = "passed" if passed else "failed or incomplete"

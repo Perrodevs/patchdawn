@@ -64,6 +64,18 @@ Open [examples/store](examples/store) as the project. It contains an intentional
 
 Use `/diff store.py` to check the change and `/test` to verify all three tests. If the result is correct, use `/apply` and confirm. Use `/undo store.py` to reverse it. Model output varies. You can always decline a prompt with Enter at `[y/N]`.
 
+### Test a project that uses installed packages
+
+The built-in runners need no packages. If your tests do, run `/test setup` once. Continuum proposes the test script in package.json, pytest from the project's `.venv` or `cargo test`. You can also type a command, such as `/test setup pytest -q tests`. Review the exact command, program and folders before approving. Afterwards `/test`, repairs, team checks and `/goal auto` use it.
+
+- Install the packages yourself first. Continuum never installs anything and skips scripts such as `pretest`.
+- Tests run in a temporary copy without a network, including localhost, for up to 10 minutes. `node_modules` and `.venv` are linked read-only. Cargo gets a private copy of the crates in Cargo.lock and compiles again on each run.
+- Changing the command, the program, the test script, a lockfile or the installed packages asks for approval again. Use `/test show` to review it and `/test forget` to return to the built-in runners.
+- The result needs exit status 0 and at least one passing test. If Continuum cannot read the number of tests, it says so and uses only the exit status. A proposal fails if fewer tests pass than before with the same test files.
+- The copy contains the files in `/files` plus common test configuration. Suites that need images, snapshots, hidden files, a database or a local server can fail. Yarn Plug'n'Play, linked packages outside the project, packages nested inside workspaces and Git crates without `cargo vendor` are not supported.
+
+Installed packages are code from other people. Read [the limits](SECURITY.md#project-test-command) before approving.
+
 ## Choose how changes reach the project
 
 | Mode | Behavior |
@@ -81,7 +93,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Setup | `/setup`, `/doctor`, `/provider`, `/model`, `/status` |
 | Inspect | `/index [symbol]`, `/refs name`, `/deps [path]`, `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
 | Permissions | `/workspace`, `/permissions`, `/plan` |
-| Verify | `/languages`, `/test`, `/web [path.html]`, `/review file \| goal` |
+| Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
 | Model measurements | `/eval run [MODEL]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |
