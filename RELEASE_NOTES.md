@@ -1,5 +1,9 @@
 # Continuum Code 3.13.2 for macOS
 
+## Local changes
+
+This patch speeds up credential checks on repeated URL prefixes and allows edits around literal [REDACTED] text. Files masked by Continuum remain read-only. This private build also previews /goal for saving project plans without execution.
+
 ## Project memory
 
 Try /memory recall, /memory aliases and /memory semantic. The optional embedding preview runs only with approval. Automatic decisions and conflicts use complete topic matches. Existing chat entries stay unchanged.

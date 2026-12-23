@@ -16,6 +16,7 @@ MODULES = (
     "continuum",
     "storage",
     "session_schema",
+    "goals",
     "tasks",
     "usage",
     "activity",

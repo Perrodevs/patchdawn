@@ -15,6 +15,7 @@ from pathlib import Path
 
 import activity
 import console_view as view
+import goals
 import model_router
 import multi_workspace
 import nodes
@@ -137,6 +138,7 @@ COMMANDS = {
     "/undo": "Undo the last change · optionally specify a file",
     "/backups": "List reversible changes in this project",
     "/pause": "Save pending changes and start a chat · /pause [name]",
+    "/goal": "Save and review plans · /goal new|show|accept|cancel",
     "/tasks": "List tasks and checkpoints · /tasks [page]",
     "/continue": "Resume a task in isolation · /continue [id]",
     "/cancel": "Stop a task and keep saved work · /cancel [id]",
@@ -1642,6 +1644,8 @@ class Session:
             self.start_fresh(pause=True, title=arg)
             if number:
                 tasks.update(self.store, number, "paused")
+        elif cmd == "/goal":
+            goals.command(self.store, arg, view.ask, yes)
         elif cmd in ("/tasks", "/continue", "/cancel", "/rollback"):
             tasks.command(self, cmd[1:], arg, yes, changes)
         elif cmd == "/rename":
@@ -1799,6 +1803,8 @@ def launch():
             choices = task_resources.ROLES
         elif prefix in ("/route " + role for role in task_resources.ROLES):
             choices = ("reset",)
+        elif prefix == "/goal":
+            choices = ("new", "show", "accept", "cancel")
         elif prefix == "/sessions":
             choices = ["pending", "search"]
         elif prefix == "/team":

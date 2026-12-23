@@ -81,6 +81,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Permissions | `/workspace`, `/permissions`, `/plan` |
 | Verify | `/languages`, `/test`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
+| Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename name`, `/pause [name]`, `/new` |
 | Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
@@ -93,6 +94,12 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 ## Resume a conversation
 
 Type `/chats` to browse the current project by recent activity. Filter as you type, press Tab for pending changes, use arrows or Page Up and Page Down to navigate, then Enter to resume. Esc keeps the current conversation. In simple mode use `/sessions` and `/resume`. Titles must be unique in the project. Numeric names are reserved for IDs.
+
+### Save a plan for this project
+
+Use `/goal new Raise and report the retry limit`. Enter each step, optional relative file paths and optional step numbers it depends on. Separate multiple entries with commas. For example, enter “Raise the limit” with `conf.py` and no dependencies, then “Show the limit” with `report.py` and dependency `1`. Press Enter at the next empty step to review. A plan takes one to eight steps, up to 500 characters each.
+
+Decline to keep the draft. Use `/goal` to find its ID and `/goal show 1` to read it later. Only one plan can be active per project. Acceptance saves that choice. It grants no permissions. Cancellation keeps the plan in the local session database. This preview only records plans. It does not send them to models, run steps or spend the displayed call allowance. The separate `/plan` command still enables read-only mode.
 
 ### Continue interrupted work
 

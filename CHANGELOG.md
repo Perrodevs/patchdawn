@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## In development · Project plans
+
+- Save, inspect, accept and cancel user-written plans with `/goal`. Validate dependencies, paths and sensitive text before writing. Execution is outside this preview.
+
 ## 3.13.2 · Bound URL scanning and preserve ordinary marker text
 
 - Scan URL candidates once, including long credentials. Track masked snapshot contents separately from literal [REDACTED] text so unrelated edits and indexing remain available. Continue rejecting the marker in replacement snippets.

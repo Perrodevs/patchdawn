@@ -8,6 +8,7 @@ import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+import goals
 import session_schema
 from session_schema import home
 from workspace import clean, has_secret, read, redact, validate, write
@@ -103,6 +104,7 @@ class Store:
                 revision INTEGER NOT NULL, prompt TEXT NOT NULL, readonly INTEGER NOT NULL,
                 state TEXT NOT NULL, step TEXT NOT NULL)""")
         self.db.execute("CREATE INDEX IF NOT EXISTS project_tasks ON tasks(project,id)")
+        goals.ensure_tables(self.db)
 
     @contextmanager
     def exclusive(self):
