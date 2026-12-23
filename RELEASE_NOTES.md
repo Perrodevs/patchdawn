@@ -1,6 +1,8 @@
-# PatchDawn 6.2.1 for macOS (private development build)
+# PatchDawn 6.2.2 for macOS (private development build)
 
 ## Local changes
+
+- Keep animated backgrounds responsive through palette changes, tool runs and approvals in large terminals.
 
 - Choose a chat approval mode with `/permissions`. Review any additional repair paths before they enter the proposal.
 

@@ -1,5 +1,11 @@
 # PatchDawn changes
 
+## 6.2.2 · Terminal animation pacing (local)
+
+- Compare visible colors and glyphs before writing landscape cells. Preserve full precision inside each world.
+- Smooth adaptive frame timing across large color changes. Include terminal write time and keep the existing low-power and SSH limits.
+- Follow frame deadlines during tool runs and approvals. Restore still backgrounds when leaving a modal.
+
 ## 6.2.1 · Chat permissions and retry scope (local)
 
 - Choose Ask for approval, Approve for me or Full access within the project using `/permissions`. Elevated access ends with the chat.
