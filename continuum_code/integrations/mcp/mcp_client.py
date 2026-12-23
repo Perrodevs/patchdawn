@@ -41,11 +41,8 @@ def parse_json(raw):
 
 
 def demo_source():
-    return (
-        importlib.util.find_spec("continuum_code.integrations.mcp.mcp_demo")
-        .loader.get_source("continuum_code.integrations.mcp.mcp_demo")
-        .encode()
-    )
+    name = f"{__package__}.mcp_demo"
+    return importlib.util.find_spec(name).loader.get_source(name).encode()
 
 
 def start(root):

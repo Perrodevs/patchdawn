@@ -342,15 +342,15 @@ class StellarGenesis:
             x, y, r, turn, lr, d = pick
             level = 1 - exp(-glow * gain)
             hue = int(tint / glow * 13.5)
-            hue = 0 if hue < 0 else 15 if hue > 15 else hue
+            hue = 0 if hue < 0 else min(hue, 15)
             # Dense gas slows a wave, which bends its front around filaments.
             front = int((r + d * 0.16) * 40)
-            reach[n] = 63 if front > 63 else front
+            reach[n] = min(front, 63)
             back = 1 - exp(-haze * 0.62 * thick)
             shade = int(back * 14 + screen[n] / 64)
-            paper[n] = hue << 4 | (15 if shade > 15 else shade)
+            paper[n] = hue << 4 | (min(shade, 15))
             tone = int(3 + level * 14 + screen[n] / 80)
-            ink[n] = hue << 4 | (15 if tone > 15 else tone)
+            ink[n] = hue << 4 | (min(tone, 15))
             if braille:
                 # Follow the polar gradient, so points line up along filaments.
                 a = 40.7437 * turns / (r * r)
@@ -385,7 +385,7 @@ class StellarGenesis:
                     mark[n] = SHADES | min(4, step) if step > 0 else 0
                 else:
                     step = int(value * 13.5)
-                    mark[n] = marks[12 if step > 12 else step]
+                    mark[n] = marks[min(step, 12)]
 
     # Light. Tone tables hold every color the gas can take this frame.
 
@@ -426,7 +426,7 @@ class StellarGenesis:
         self.inks = [[rgb24(c) << 8 for c in inks]]
         self.papers = [[rgb24(c) << 32 for c in papers]]
         # Energy waves reuse the same gas with five extra strengths of light.
-        crest = to_rgb(*(lambda c: (0.93, c[1] * 0.9, c[2] * 0.9))(hues[4]))
+        crest = to_rgb(0.93, hues[4][1] * 0.9, hues[4][2] * 0.9)
         for part in (0.12, 0.24, 0.37, 0.51, 0.66):
             hot = [
                 tuple(

@@ -74,9 +74,12 @@ def trial(folder, *, with_model):
         c.expect_exact("❯ ")
         confirm("/mcp connect " + str(slow))
         c.expect_exact("❯ ")
-        confirm("/mcp call symbols {}")
+        c.sendline("/mcp call symbols {}")
+        c.expect_exact("MCP arguments do not match the input schema.")
+        c.expect_exact("❯ ")
+        confirm('/mcp call symbols {"text":"def valid(): pass"}')
         # The server sleeps after the confirmed request.
-        c.expect(pexpect.TIMEOUT, timeout=0.5)
+        assert c.expect_exact(["❯ ", pexpect.TIMEOUT], timeout=0.5) == 1
         c.sendcontrol("c")
         c.expect_exact("Cancelled.", timeout=3)
         c.expect_exact("❯ ")

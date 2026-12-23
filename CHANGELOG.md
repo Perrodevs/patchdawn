@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## 3.13.3 · Architecture cleanup (unreleased)
+
+- Move runtime modules into the continuum_code package and preserve the interactive continuum command. Keep the existing session schema, preferences, worlds and native tokenizer.
+- Separate unit, integration and acceptance checks. Keep optional developer tools outside the installer. Document module-based commands and update CI discovery.
+- Verify package membership, isolated imports, source launches and legacy native library detection.
+
 ## Unreleased · Add the WR 124 Stellar Genesis world
 
 - Add WR 124 — Stellar Genesis, a procedural Wolf-Rayet star inside a volumetric nebula drawn with Braille points and terminal colors. Gas, dust, wind and waves of light follow model, tool, approval, success and error events.

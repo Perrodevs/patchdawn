@@ -1,8 +1,8 @@
-# Continuum Code 3.13.2 for macOS
+# Continuum Code 3.13.3 for macOS
 
 ## Local changes
 
-This patch speeds up credential checks on repeated URL prefixes and allows edits around literal [REDACTED] text. Files masked by Continuum remain read-only. This private build also previews /goal for saving project plans without execution.
+The 3.13.3 development build groups the runtime in `continuum_code/`, keeps the offline installer and moves tests and benchmarks out of the application directory. The command, data location, theme identifiers and settings format are unchanged. Run developer checks from the repository root using the updated module paths in CONTRIBUTING.md.
 
 ## Project memory
 

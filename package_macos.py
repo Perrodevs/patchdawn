@@ -15,6 +15,7 @@ CONTENTS = (
     *(f"{item}.py" for item in MODULES),
     "install.py",
     RUST_SOURCE,
+    "docs/architecture.md",
     "docs/workspaces.md",
     "docs/nodes.md",
     "docs/fleet.md",

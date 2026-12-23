@@ -2,6 +2,10 @@
 
 Use macOS, Python 3.12 or newer, Git and Node supporting `--test-isolation=none`. Run tests in disposable directories. Keep project data, logs, credentials and local backups out of commits. Read [Security](SECURITY.md) first.
 
+## Development layout
+
+Start with [the package map](docs/architecture.md). Run checks from the repository root. Acceptance scripts are in `tests/acceptance/`. Invoke them by module name, e.g. `python3 -m tests.acceptance.acceptance_chats`. Only run checks that have the required permissions and dependencies.
+
 ## Verification
 
 For all language adapter checks, place Node with native TypeScript support, the stable rustc binary (not the rustup proxy) and Go on PATH. Install Apple Command Line Tools for Rust. The verifier isolates HOME. Check the final unittest summary for skips. Run `python3 -I install.py --check` to compare the installed command with a rebuild using that interpreter.
