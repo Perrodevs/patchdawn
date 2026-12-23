@@ -1,4 +1,13 @@
-# Continuum Code 3.6.0 for macOS
+# Continuum Code 3.12.0 for macOS
+
+## Distributed Intelligence since 3.6.0
+
+- Connect projects in /workspace, with separate access, sharing and rollback. Optional Rust tokenization speeds up cold indexing for eligible files.
+- Use /nodes and /router for explicitly selected inference servers and project routing policies. A Linux setup guide is included in docs/linux-node.md.
+- Assign bounded, file-scoped roles with /fleet and review staged edits before applying them.
+- Inspect measured latency and throughput in /monitor and /benchmark. The hardware protocol is optional.
+- Keep backups before upgrading. The Linux console target and an independent Mac still require validation. This is a private build.
+
 
 ## Changes since 3.0.0
 

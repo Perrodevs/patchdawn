@@ -14,9 +14,17 @@ import observations
 import project_memory
 import task_resources
 import usage
-from context_window import Budget, active, condense, projected, summarize
+from context_window import (
+    Budget,
+    active,
+    checkpoint_index,
+    condense,
+    projected,
+    summarize,
+)
+from mcp_client import parse_json
 from node_registry import Node
-from workspace import clean, redact
+from workspace import clean, has_secret, redact
 
 DEFAULT = "qwen/qwen3.5-9b"
 LOCAL = {"LM Studio": 1234, "Ollama": 11434}
@@ -44,6 +52,8 @@ class Model:
     def __post_init__(self):
         if self.node and self.provider != "node:" + self.node.name:
             raise ValueError("Node identity mismatch.")
+        if self.node and not usable_model(self.name):
+            raise ValueError("Unsupported node model.")
 
     def __str__(self):
         return self.name
@@ -146,14 +156,14 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
         if not payload.strip():
             raise ValueError(f"{provider} returned an empty response.")
         try:
-            result = json.loads(payload)
+            result = parse_json(payload.decode("utf-8"))
             if data and path != "/api/show" and isinstance(result, dict):
                 usage.record(result)
             return result
-        except (ValueError, RecursionError) as exc:
+        except (TypeError, ValueError, RecursionError):
             raise ValueError(
                 f"Invalid response from {provider}. Check the server."
-            ) from exc
+            ) from None
     except (OSError, http.client.HTTPException) as exc:
         raise ValueError(
             f"Could not connect to {provider}. Reconnect and run /model. Provider unchanged."
@@ -170,6 +180,8 @@ def usable_model(name):
         and 0 < len(name) <= 256
         and name.isprintable()
         and name.strip() == name
+        and "://" not in name
+        and not has_secret(name)
         and "embed" not in name.lower()
         and not name.lower().endswith((":cloud", "-cloud"))
     )
@@ -441,7 +453,12 @@ def ask(
                         approved_destination=approved_destination,
                     )
                     content = result["choices"][0]["message"]["content"]
-            res = json.loads(content)
+            try:
+                res = parse_json(content)
+            except (TypeError, ValueError):
+                raise ValueError(
+                    f"Invalid response from {provider}. Proposal not executed."
+                ) from None
             record(result)
         if line_keys:
             if not isinstance(res, dict) or not all(
@@ -573,6 +590,27 @@ def messages_for(task, history, context, error, budget=None, *, files=None):
     return messages
 
 
+def _external_history(history):
+    """Keep active chat and pins. Local checkpoints may contain file or tool data."""
+    cutoff = checkpoint_index(history)
+    result = []
+    for index, item in enumerate(history):
+        if item.get("checkpoint") or (index < cutoff and not item.get("pinned")):
+            continue
+        kind = item.get("kind")
+        # Older user messages had no kind. Never forward legacy tool output.
+        if kind not in ("request", "reply") and (
+            kind
+            or item["role"] != "user"
+            or item["content"].startswith(
+                ("Excerpt from ", "Fragmento de ", "Snippets read", "Fragmentos leídos")
+            )
+        ):
+            continue
+        result.append(dict(item, content=redact(clean(item["content"]))))
+    return result
+
+
 def approve_cloud(model, messages):
     if model.node:
         import nodes
@@ -648,6 +686,10 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
     if isinstance(model, str):
         model = Model(name=model)
     local = model.provider in LOCAL
+    if not local:
+        if model.node and not usable_model(model.name):
+            raise ValueError("Unsupported node model.")
+        history = _external_history(history)
     limits = Budget.for_model(model)
     context, seen = excerpts(files, task, error, limits, index) if local else ("", [])
     if local and not console_view.active():
@@ -664,7 +706,7 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
         if local and decisions:
             project_memory.attach(messages, decisions, limits, task + error + suffix)
         for item in messages:
-            text = redact(item["content"])
+            text = redact(item["content"] if local else clean(item["content"]))
             if not local:
                 for _, variable in CLOUD.values():
                     value = os.getenv(variable)
@@ -723,7 +765,7 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
             return result
         if not local:
             raise ValueError(
-                "File not sent. Use /read file to include it in this session."
+                "File not sent. Paste the text you want to share in your next request."
             )
         if step or requested not in files:
             raise ValueError("Invalid or repeated read. Task stopped.")

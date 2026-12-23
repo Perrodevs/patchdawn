@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**3.11.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**3.12.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -45,7 +45,12 @@ Press `g` to switch between global and project preferences. Each change saves im
 
 The [Singularity guide](SINGULARITY.md) covers the rendering pipeline, controls, terminal capabilities and measurement method.
 
-## Connected projects
+## Distributed Intelligence
+
+- [Register an inference node](docs/nodes.md), preview model routing and inspect the infrastructure monitor. [Connect a Linux server](docs/linux-node.md) over SSH.
+- [Queue scoped roles](docs/fleet.md) on selected models, inspect dependencies and recover interrupted work.
+
+### Connected projects
 
 Keep the original project open and use `/workspace list` to see linked projects. The bare `/workspace` still selects editing permissions. See the [workspace guide](docs/workspaces.md) for the boundaries between projects and how to review or recover a plan.
 
@@ -79,8 +84,9 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename name`, `/pause [name]`, `/new` |
 | Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
+| Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
 | Diagnostics | `/activity`, `/resources`, `/route [role] [reset]` |
-| Agents | `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
+| Agents | `/fleet`, `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
 | Extensions | `/skills`, `/skill`, `/plugins`, `/plugin`, `/mcp` |
 | Session | `/help`, `/exit` |
 
@@ -232,7 +238,3 @@ External providers require explicit selection, a credential and confirmation bef
 Close existing sessions and back up your projects and `~/.local/share/continuum-code/` before updating. Run `python3 -I install.py` from the new folder. Verify it with `python3 -I install.py --check` using the same Python interpreter. To remove the command, run `python3 -I install.py --remove`. Both operations preserve sessions and backups.
 
 [Changes](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
-
-See [inference nodes](docs/nodes.md) for /nodes and remote inference.
-
-Use [agent queues](docs/fleet.md) for /fleet role assignments and recovery.

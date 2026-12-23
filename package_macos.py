@@ -19,6 +19,7 @@ CONTENTS = (
     "docs/nodes.md",
     "docs/fleet.md",
     "docs/node-agent.md",
+    "docs/linux-node.md",
     "README.md",
     "ROADMAP.md",
     "UPGRADING.md",

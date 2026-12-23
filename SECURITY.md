@@ -72,3 +72,11 @@ Use /mcp file for filtered project files. The /mcp call command sends your argum
 ## Reporting a problem
 
 Use private security reporting on GitHub if available. Otherwise request a private channel from the maintainer. Include the version, environment and smallest reproduction with invented data. Keep sensitive details out of public issues. Revoke exposed credentials immediately.
+
+## Distributed requests
+
+Project membership, opt-in sharing, jobs and named endpoints persist in the same private database. A registered node is always treated as external, including a loopback tunnel. Recheck its address, operator, model and prompt. Register only trusted endpoints. Bearer credentials are supplied by environment variable, never in URLs. Use HTTPS with a trusted certificate or a loopback SSH tunnel. Plain HTTP has no confidentiality on a LAN.
+
+A successful health check confirms a catalog response, not the operator's identity or inference quality. Model and hardware capabilities can be misreported. Node Agent samples are validated for structure, range and time only. A cancelled request may still run or incur charges at the destination. Agent workers receive a scoped prompt and no callable filesystem tools. The Python worker process itself is trusted code, not an OS security boundary. Reports from linked jobs may include source content. Confirm transfers individually. Avoid sharing private source even across two machines you operate if the server forwards requests elsewhere.
+
+Use /router local-only to restrict inference to the built-in local providers. This does not disable separate, explicitly approved actions such as MCP, project testing or local browser verification.

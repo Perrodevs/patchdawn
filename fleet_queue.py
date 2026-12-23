@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, replace
 import node_registry
 import storage
 from exclusions import canonical
-from providers import CLOUD, LOCAL, Model, usable_model
+from providers import LOCAL, Model, usable_model
 from workspace import PROTECTED, clean, has_secret, safe_name
 
 ROLES = (
@@ -82,8 +82,8 @@ def _model(model):
     ):
         raise ValueError("Invalid fleet model.")
     if model.node is None:
-        if model.provider not in (*LOCAL, *CLOUD):
-            raise ValueError("Unknown fleet provider.")
+        if model.provider not in LOCAL:
+            raise ValueError("Fleet requires a local model or a registered node.")
         return model
     return replace(model, node=node_registry.validate(model.node))
 

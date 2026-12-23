@@ -33,3 +33,9 @@ The upgrade preserves chat numbers, revisions, original messages, decisions, tas
 3. After the tool confirms schema 2, reinstall your trusted 2.2.3 executable. Use `/chats` in the original project. Opening that store in 3.6.0 again repeats the backed-up upgrade.
 
 The tool targets schema 2. Going all the way back to a schema 1 client requires the independent pre-upgrade copy and does not include subsequent work. Settings remain separate from SQLite. Files with budget options but without the worker policy use settings format 3. Version 2.2.3 preserves those files but cannot apply them. Files without the new options still use format 2. Neither operation restores project files. Use `/backups`, `/undo` or `/rollback` for project changes.
+
+## Distributed Intelligence
+
+The 3.7–3.12 series adds separate tables to schema 3 as features are used. Preserve the complete private data folder and the previous launcher before upgrading. Older clients ignore these tables. Finish or cancel running work before switching versions. Uninstalling the launcher does not remove job history or revoke endpoint credentials.
+
+The optional native install also places a digest-named library beside the launcher. Keep the matching pair when backing up. Reinstalling the Python-only package removes the managed active library. A missing or untrusted helper falls back to Python. Use `python3 -I install.py --check` and then `/doctor` to check the selected installation.

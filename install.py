@@ -127,7 +127,9 @@ def _native(path):
         if "native_index.py" in z.namelist():
             with z.open("native_index.py") as f:
                 match = re.search(
-                    rb'^NATIVE_SHA256 = "([a-f0-9]{64})"$', f.read(100_000), re.MULTILINE
+                    rb'^NATIVE_SHA256 = "([a-f0-9]{64})"$',
+                    f.read(100_000),
+                    re.MULTILINE,
                 )
                 if match:
                     return match[1].decode()
@@ -168,7 +170,9 @@ def compile_index(temp, compiler="rustc"):
             "panic=abort",
             str(source),
             "-o",
-            str(output),
+            # macOS embeds the output name in the library's install ID.
+            # Keep the random staging directory out of the pinned bytes.
+            output.name,
         ],
         cwd=temp.parent,
         check=True,
@@ -235,15 +239,31 @@ def install(path, remove=False, *, native=False):
         digest = ""
         if native:
             output, digest = compile_index(temp)
-            build(temp, digest)
             lib = library(path, digest)
-            if not intact(lib, digest):
-                os.link(output, lib)
+            build(temp, digest)
         else:
             build(temp)
-        if identity(path) != original:
-            raise ValueError("Command changed during installation.")
-        os.replace(temp, path)
+        created = None
+        try:
+            if native and not intact(lib, digest):
+                staged = output.stat()
+                os.link(output, lib)
+                created = staged
+                output.unlink()
+                if not intact(lib, digest):
+                    raise ValueError("Unsafe Rust index library or directory.")
+            if identity(path) != original:
+                raise ValueError("Command changed during installation.")
+            os.replace(temp, path)
+        except BaseException:
+            # Never remove a reused library or a concurrent replacement.
+            if created is not None:
+                try:
+                    if os.path.samestat(created, lib.lstat()):
+                        lib.unlink()
+                except FileNotFoundError:
+                    pass
+            raise
         if digest != old:
             retire()
     print("Ready ·", path)

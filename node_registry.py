@@ -8,6 +8,7 @@ import sqlite3
 from dataclasses import asdict, dataclass, replace
 from urllib.parse import urlsplit
 
+from mcp_client import parse_json
 from workspace import has_secret
 
 
@@ -89,6 +90,7 @@ def _base(url, key):
         or "//" in parts.path
         or any(p in (".", "..") for p in path.split("/"))
         or has_secret(path)
+        or has_secret(parts.netloc)
         or has_secret(host)
     ):
         raise ValueError("Invalid node host or API path.")
@@ -204,7 +206,7 @@ def _decode(name, config):
     try:
         if type(config) is not str or len(config) > 2048:
             raise ValueError
-        data = json.loads(config)
+        data = parse_json(config)
         if (
             not isinstance(data, dict)
             or data.keys() != Node.__dataclass_fields__.keys()

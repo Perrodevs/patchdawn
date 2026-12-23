@@ -13,7 +13,9 @@ from urllib.parse import urlsplit
 
 import task_resources
 import usage
+from mcp_client import parse_json
 from node_registry import private_address, validate
+from workspace import clean, has_credential, has_secret
 
 LIMIT = 2_000_000
 MAX_CONNECTIONS = 8
@@ -59,6 +61,23 @@ def _key(node, dest):
     ):
         raise _Failure("Node credential unavailable or invalid.")
     return {"Authorization": "Bearer " + value}
+
+
+def _framing(response):
+    lengths = response.headers.get_all("Content-Length", [])
+    encodings = response.headers.get_all("Transfer-Encoding", [])
+    if encodings and (lengths or len(encodings) != 1 or not response.chunked):
+        raise _Failure("Ambiguous node response framing.")
+    if lengths:
+        value = lengths[0].strip()
+        if (
+            len(lengths) != 1
+            or not value.isascii()
+            or not value.isdecimal()
+            or len(value) > 12
+            or not response.length
+        ):
+            raise _Failure("Invalid node response length.")
 
 
 class _Request:
@@ -160,10 +179,7 @@ class _Request:
                         raise _Failure(
                             f"Node HTTP {response.status}. Check /nodes status."
                         )
-                    if response.getheader("Transfer-Encoding") and response.getheader(
-                        "Content-Length"
-                    ):
-                        raise _Failure("Ambiguous node response framing.")
+                    _framing(response)
                     value = self.parse(response)
                     self.remaining()
                     self.result = value
@@ -230,7 +246,7 @@ def _models(response):
     data = response.read(LIMIT + 1)
     if len(data) > LIMIT or response.length:
         raise _Failure("Incomplete or oversized node catalog.")
-    obj = json.loads(data.decode("utf-8"))
+    obj = parse_json(data.decode("utf-8"))
     items = obj.get("data") if isinstance(obj, dict) else None
     if not isinstance(items, list) or len(items) > 4096:
         raise _Failure("Invalid node catalog.")
@@ -263,6 +279,19 @@ def metrics(node) -> bytes:
         return data
 
     return _Request(validate(node), None, read, metrics=True).wait()
+
+
+def _check_content(content, schema):
+    # Inspect decoded values, including Unicode escapes inside JSON tool arguments.
+    pending = [parse_json(content) if schema else content]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+        elif isinstance(value, str) and has_secret(clean(value)):
+            raise _Failure("Sensitive node response rejected.")
 
 
 def chat(node, model_name, messages, schema, limit):
@@ -298,6 +327,8 @@ def chat(node, model_name, messages, schema, limit):
             "type": "json_schema",
             "json_schema": {"name": "proposal", "schema": schema},
         }
+    if any(has_credential(clean(item["content"])) for item in messages):
+        raise ValueError("Sensitive node request rejected.")
     body = json.dumps(data, allow_nan=False, ensure_ascii=False).encode()
     if len(body) > LIMIT:
         raise ValueError("Node request is too large.")
@@ -306,6 +337,10 @@ def chat(node, model_name, messages, schema, limit):
         result = _Request(
             node, body, lambda r: parse(r, node.stream, bool(node.tools and schema))
         ).wait()
+        try:
+            _check_content(result["choices"][0]["message"]["content"], schema)
+        except (ValueError, TypeError, RecursionError):
+            raise ValueError("Invalid or sensitive node response.") from None
         usage.record(result)
         return result
     finally:

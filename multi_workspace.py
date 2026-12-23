@@ -231,6 +231,7 @@ def _configure(session, action, arg, yes):
             ):
                 del session.workspace_focus
             getattr(session, "workspace_indices", {}).pop(old["identity"], None)
+            getattr(session, "workspace_chats", {}).pop(old["identity"], None)
         else:
             _resolve(old["identity"])
             access = choice if action == "access" else old["access"]
@@ -307,20 +308,24 @@ def _local(session, question):
 
 
 def _shared_files(session, labels):
-    members = _members(session)
     result = {}
-    for label in labels:
-        alias, _, path = label.partition(":")
-        if not members.get(alias, {}).get("sharing"):
-            raise ValueError(
-                "Enable /workspace sharing NAME on for each selected project."
-            )
-        root = project(session, alias)
-        text = read(root, path)
-        check_sensitive(text)
-        if len(text.encode()) > 4000:
-            raise ValueError("Share files of at most 4000 bytes each.")
-        result[label] = (members[alias]["identity"], text)
+    # Resolve the exact registrations that granted sharing, even if another
+    # terminal is detaching or reassigning an alias.
+    with session.store.exclusive():
+        _resolve(workspace_key(session))
+        members = _members(session)
+        for label in labels:
+            alias, _, path = label.partition(":")
+            if not members.get(alias, {}).get("sharing"):
+                raise ValueError(
+                    "Enable /workspace sharing NAME on for each selected project."
+                )
+            identity = members[alias]["identity"]
+            text = read(_resolve(identity), path)
+            check_sensitive(text)
+            if len(text.encode()) > 4000:
+                raise ValueError("Share files of at most 4000 bytes each.")
+            result[label] = (identity, text)
     return result
 
 
@@ -397,7 +402,10 @@ def _chat(session, action, question, yes):
                 "Proposal pending. Use /workspace new for a separate task."
             )
         files = snapshot(root)
-        if store.key != identity:
+        if (
+            store.key != identity
+            or _identity(project(session, alias, write=edit)) != identity
+        ):
             raise ValueError("Workspace folder replaced.")
         answer = propose(
             model,

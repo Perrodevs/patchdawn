@@ -129,7 +129,7 @@ def _prepare(session, job, by_id):
     return source, (job.id, job.model, messages, job.path if editing else None)
 
 
-def _approve(session, job, request, yes):
+def _approve(job, request, yes):
     _, model, messages, _ = request
     print("  Fleet ·", job.id, job.role, job.path, model.provider, clean(model))
     if model.node:
@@ -143,13 +143,17 @@ def _approve(session, job, request, yes):
     if not yes("Send only this prompt to the displayed model?"):
         print("  Stopped before dispatch. Jobs retained.")
         return False
+    return True
+
+
+def _preflight(session, request):
+    _, model, messages, _ = request
     _target(session, model)
     if not model.node and model.name not in providers.models(model.provider):
         raise ValueError("Local model unavailable. Assignment retained.")
     budget = Budget.for_model(model)
     if budget.cost(messages) > budget.capacity:
         raise ValueError("Assignment exceeds model context.")
-    return True
 
 
 def _save_result(session, job, source, result, changes):
@@ -197,9 +201,12 @@ def execute(session, retry, yes, changes):
         batch = {}
         for job in ready:
             source, request = _prepare(session, job, by_id)
-            if not _approve(session, job, request, yes):
+            if not _approve(job, request, yes):
                 return
             batch[job.id] = (source, request)
+        # A denial anywhere in the batch must also skip model discovery.
+        for _, request in batch.values():
+            _preflight(session, request)
         active = set()
         try:
             with store.exclusive():
@@ -207,6 +214,7 @@ def execute(session, retry, yes, changes):
                 for job in ready:
                     if _prepare(session, job, by_id) != batch[job.id]:
                         raise ValueError("Assignment changed. Approval expired.")
+                for job in ready:
                     queue.start(store, job.id)
                     active.add(job.id)
             names = ", ".join(f"{j.role}@{j.model.provider}" for j in ready)

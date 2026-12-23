@@ -80,12 +80,17 @@ def _credentials():
             yield value
 
 
+def has_credential(text):
+    return any(key in text for key in _credentials())
+
+
 def has_secret(text):
-    return bool(SECRET.search(text)) or any(key in text for key in _credentials())
+    return bool(SECRET.search(text)) or has_credential(text)
 
 
 def redact(text):
-    for key in _credentials():
+    # Mask overlapping values before replacing any shorter prefix.
+    for key in sorted(_credentials(), key=len, reverse=True):
         text = text.replace(key, "[REDACTED]")
     return SECRET.sub("[REDACTED]", text)
 

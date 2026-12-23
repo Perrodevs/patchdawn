@@ -149,7 +149,7 @@ def _changes(store, number, part, undo):
 
 
 def _review(session, number, stores, parts, undo, write):
-    from multi_workspace import project
+    from multi_workspace import _identity, project
 
     names = [p["alias"] for p in parts]
     if not undo and _order(session, names) != names:
@@ -161,7 +161,7 @@ def _review(session, number, stores, parts, undo, write):
         alias = part["alias"]
         store = stores[alias]
         if (
-            project(session, alias, write=write) != store.root
+            _identity(project(session, alias, write=write)) != store.key
             or store.key != part["project"]
         ):
             raise ValueError("Workspace folder changed. Review the plan.")
@@ -199,8 +199,36 @@ def _sync(session, stores):
             session.refresh()
 
 
+def _checkpoint(store, number, part, undo):
+    """A crash may leave the file journal ahead of its proposal task."""
+    if not part["task"]:
+        return
+    state, step = ("reverted", "reverted") if undo else ("completed", "applied")
+    with store.db:
+        # A partially applied proposal still has pending edits, even after
+        # undoing its earlier writes. Never close it or revive a cancelled task.
+        store.db.execute(
+            """UPDATE tasks SET state=?,step=?,revision=?
+               WHERE id=? AND project=? AND chat=? AND state!='cancelled'
+               AND ?=(SELECT count(*) FROM changes c JOIN batches b ON b.change_id=c.id
+                      WHERE c.project=tasks.project AND c.chat=tasks.chat
+                      AND b.batch=? AND c.state=?)""",
+            (
+                state,
+                step,
+                part["rev"] + len(part["files"]),
+                part["task"],
+                store.key,
+                part["chat"],
+                len(part["files"]),
+                f"workspace:{number}",
+                "undone" if undo else "applied",
+            ),
+        )
+
+
 def _execute(session, number, parts, stores, preview, undo):
-    from multi_workspace import project
+    from multi_workspace import _identity, project
 
     # Each project's Store shares the global writer lock. Its _commit and
     # recover methods journal and acknowledge each write, including on restart.
@@ -216,7 +244,7 @@ def _execute(session, number, parts, stores, preview, undo):
                 store = stores[alias]
                 store.batch = f"workspace:{number}"
                 for name, old, new, target in preview[alias][1]:
-                    if project(session, alias, write=True) != store.root:
+                    if _identity(project(session, alias, write=True)) != store.key:
                         raise ValueError("Workspace membership changed.")
                     try:
                         store._commit(name, old, new, target)
@@ -228,27 +256,17 @@ def _execute(session, number, parts, stores, preview, undo):
                     print(
                         f"  {alias} · {'reverted' if undo else 'applied'} · {clean(name)}"
                     )
-                if part["task"] and (not undo or preview[alias][1]):
-                    with store.db:
-                        store.db.execute(
-                            """UPDATE tasks SET state=?,step=?,revision=?
-                            WHERE id=? AND project=? AND chat=?""",
-                            (
-                                "reverted" if undo else "completed",
-                                "reverted" if undo else "applied",
-                                store.rev,
-                                part["task"],
-                                store.key,
-                                store.id,
-                            ),
-                        )
         except BaseException:
             print(
                 f"  Interrupted · /workspace recover {number} · /workspace rollback {number}"
             )
             raise
         finally:
-            _sync(session, stores)
+            try:
+                for part in parts:
+                    _checkpoint(stores[part["alias"]], number, part, undo)
+            finally:
+                _sync(session, stores)
 
 
 def command(session, arg, yes):
@@ -305,7 +323,7 @@ def command(session, arg, yes):
                 show_diff(name, old, new)
             if edits:
                 active.append(alias)
-        if not write or not active:
+        if not write or (not active and action == "apply"):
             return
         for alias in active:
             if not yes(

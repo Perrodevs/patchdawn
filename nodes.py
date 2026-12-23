@@ -7,7 +7,7 @@ import node_registry as registry
 import observations
 import providers
 from onboarding import preferred_model
-from workspace import clean
+from workspace import clean, redact
 
 ACTIONS = ("add", "connect", "status", "models", "benchmark", "remove", "help")
 HELP = """  /nodes add NAME URL [key=CONTINUUM_NODE_KEY timeout=90 stream=on tools=off]
@@ -105,6 +105,8 @@ def command(session, arg, yes):
         return
     name, _, model = rest.partition(" ")
     model = model.strip()
+    if model and not providers.usable_model(model):
+        raise ValueError("Unsupported node model.")
     if (
         action not in ACTIONS
         or not name
@@ -112,7 +114,7 @@ def command(session, arg, yes):
     ):
         raise ValueError(HELP)
     if action == "remove":
-        if yes(f"Forget node {clean(name)}?"):
+        if yes(f"Forget node {redact(clean(name))}?"):
             try:
                 observations.forget(registry.get(db, name))
             except ValueError:
@@ -140,7 +142,11 @@ def command(session, arg, yes):
     previous = session.connected.pop(node.name, None)
     try:
         with view.working("Node discovery"):
-            names = node_transport.models(node)
+            names = [
+                name
+                for name in node_transport.models(node)
+                if providers.usable_model(name)
+            ]
     except (OSError, ValueError):
         observations.catalog("node:" + node.name, None, time.monotonic() - start, node)
         raise
