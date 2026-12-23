@@ -3,6 +3,7 @@
 import ast
 import json
 from contextlib import ExitStack
+from copy import copy
 from graphlib import CycleError, TopologicalSorter
 
 from continuum_code.agents.team import fingerprint, latest_check
@@ -10,7 +11,7 @@ from continuum_code.core import tasks
 from continuum_code.memory.storage import Store
 from continuum_code.workspace.workspace import clean, has_secret, snapshot, validate
 
-USAGE = "/workspace plan ALIAS:CHAT ALIAS:CHAT … · /workspace diff|apply|recover|rollback ID"
+USAGE = "/workspace plan ALIAS:CHAT ALIAS:CHAT … · /workspace check|diff|apply|apply-verified|recover|rollback ID"
 
 
 def _number(text):
@@ -41,10 +42,21 @@ def _tree(store, pending):
     return fingerprint(files)
 
 
-def _order(session, names):
-    from continuum_code.workspace.multi_workspace import graph
+def _dependencies(links, alias):
+    """Pin reachable edges, including intermediate aliases outside the plan."""
+    result = {}
+    todo = [alias]
+    while todo:
+        name = todo.pop()
+        if name not in links:
+            raise ValueError("A project is no longer registered.")
+        if name not in result:
+            result[name] = links[name]
+            todo.extend(links[name])
+    return result
 
-    links = graph(session)
+
+def _order(links, names):
     try:
         # Include intermediate dependencies when two selected projects depend
         # on one another transitively, but never add an unselected chat.
@@ -54,8 +66,44 @@ def _order(session, names):
         raise ValueError("Workspace dependency cycle.") from exc
 
 
+def _validate_order(session, parts, strict=False):
+    from continuum_code.workspace.multi_workspace import graph
+
+    links = graph(session)
+    # Several orders can satisfy a graph. Sorting again with the *output*
+    # as the new input can reorder ties and reject an unchanged plan.
+    remaining = {p["alias"] for p in parts}
+    for part in parts:
+        remaining.remove(part["alias"])
+        dependencies = _dependencies(links, part["alias"])
+        if remaining.intersection(dependencies):
+            raise ValueError("Dependency order changed. Create a new plan.")
+        if "requires" not in part:
+            if strict:
+                raise ValueError(
+                    "Legacy plan lacks a dependency snapshot. Create a new plan."
+                )
+        elif part["requires"] != dependencies:
+            raise ValueError("Dependencies changed. Create a new plan.")
+
+
+def _proposal_task(store, history):
+    task = tasks.proposal_id(history)
+    if task is not None:
+        if store.db.execute(
+            "SELECT 1 FROM goal_steps WHERE task=?", (task,)
+        ).fetchone():
+            raise ValueError(
+                "Goal proposals must be handled through /goal in their project."
+            )
+        row = tasks.find(store, task)
+        if row["chat"] != store.id or row["state"] in ("cancelled", "reverted"):
+            raise ValueError("Proposal task unavailable. Review /tasks in its project.")
+    return task
+
+
 def _plan(session, args):
-    from continuum_code.workspace.multi_workspace import project
+    from continuum_code.workspace.multi_workspace import graph, project
 
     if not 2 <= len(args) <= 16:
         raise ValueError(USAGE)
@@ -66,7 +114,8 @@ def _plan(session, args):
             raise ValueError("Select one pending chat per project.")
         chats[alias] = _number(number)
     parts = []
-    for alias in _order(session, chats):
+    links = graph(session)
+    for alias in _order(links, chats):
         store = Store(project(session, alias))
         try:
             history, pending = store.load(chats[alias])
@@ -82,7 +131,8 @@ def _plan(session, args):
                     "rev": store.rev,
                     "files": list(pending),
                     "tree": _tree(store, pending),
-                    "task": tasks.proposal_id(history),
+                    "task": _proposal_task(store, history),
+                    "requires": _dependencies(links, alias),
                 }
             )
         finally:
@@ -93,19 +143,25 @@ def _plan(session, args):
             "INSERT INTO workspace_plans(owner,parts) VALUES(?,?)",
             (session.store.key, json.dumps(parts)),
         ).lastrowid
-    print(f"  Plan {number} · dependency order · /workspace diff {number}")
+    print(
+        f"  Plan {number} · dependency order · /workspace check {number} · /workspace diff {number}"
+    )
     for p in parts:
         print(f"  {p['alias']} · chat {p['chat']} · {clean(', '.join(p['files']))}")
 
 
-def _changes(store, number, part, undo):
-    history, pending = store.load(part["chat"])
-    written = store.db.execute(
+def _written(store, number, part):
+    return store.db.execute(
         """SELECT c.* FROM changes c JOIN batches b ON b.change_id=c.id
            WHERE c.project=? AND c.chat=? AND b.batch=? AND c.state IN ('applied','undone')
            ORDER BY c.id DESC""",
-        (store.key, store.id, f"workspace:{number}"),
+        (store.key, part["chat"], f"workspace:{number}"),
     ).fetchall()
+
+
+def _changes(store, number, part, undo):
+    history, pending = store.load(part["chat"])
+    written = _written(store, number, part)
     if undo:
         edits = []
         for row in written:
@@ -125,7 +181,8 @@ def _changes(store, number, part, undo):
         note = "rollback"
     else:
         if (
-            any(row["state"] == "undone" for row in written)
+            _proposal_task(store, history) != part["task"]
+            or any(row["state"] == "undone" for row in written)
             or store.rev != part["rev"] + len(written)
             or [row["name"] for row in reversed(written)] + list(pending)
             != part["files"]
@@ -138,7 +195,7 @@ def _changes(store, number, part, undo):
         passed, tested = latest_check(history) or (None, None)
         note = (
             "tests passed"
-            if passed and tested == part["tree"]
+            if passed is True and tested == part["tree"]
             else "tests failed or incomplete"
             if passed is False
             else "unverified"
@@ -148,12 +205,11 @@ def _changes(store, number, part, undo):
     return note, edits
 
 
-def _review(session, number, stores, parts, undo, write):
+def _review(session, number, stores, parts, undo, write, strict=False):
     from continuum_code.workspace.multi_workspace import _identity, project
 
-    names = [p["alias"] for p in parts]
-    if not undo and _order(session, names) != names:
-        raise ValueError("Dependency order changed. Create a new plan.")
+    if not undo:
+        _validate_order(session, parts, strict)
     if write and session.mode == "plan":
         raise ValueError("Read-only mode. No workspace writes.")
     result = {}
@@ -175,7 +231,100 @@ def _review(session, number, stores, parts, undo, write):
                 "Use /pause to preserve the active proposal before writing another chat."
             )
         result[alias] = _changes(store, number, part, undo)
+        if strict and result[alias][0] != "tests passed":
+            raise ValueError(
+                f"{alias} needs passing tests for this exact snapshot. Review /workspace check {number}."
+            )
     return result
+
+
+def _check(session, number, parts):
+    """Inspect every project without opening another store or reconciling its journal."""
+    from continuum_code.workspace.multi_workspace import _members, _resolve
+
+    order = " → ".join(p["alias"] for p in parts)
+    print(
+        f"  Plan {number} · {clean(order)} · saved evidence only · no tests or writes"
+    )
+    editable = session.mode != "plan"
+    if not editable:
+        print("  Plan mode · writes disabled")
+    ready = verified = reversible = True
+    applied = pending = 0
+    members = _members(session)
+    try:
+        _validate_order(session, parts)
+    except ValueError as exc:
+        ready = False
+        print("  Blocked ·", clean(str(exc)))
+    if any("requires" not in p for p in parts):
+        verified = False
+        print("  Legacy plan · create a new plan for verified application.")
+    for part in parts:
+        checked_rollback = False
+        alias = part["alias"]
+        access = members.get(alias, {}).get("access", "detached")
+        print(f"  {alias} · {access} · chat {part['chat']}")
+        if access != "edit":
+            editable = False
+        try:
+            # Store construction normally reconciles interrupted writes. A shallow
+            # view shares only this connection for queries and keeps chat IDs local.
+            store = copy(session.store)
+            store.key = members.get(alias, {}).get("identity")
+            if store.key != part["project"]:
+                raise ValueError("Folder changed. Review its registration.")
+            store.root = _resolve(store.key)
+            if (
+                store.key == session.store.key
+                and part["chat"] != session.store.id
+                and session.pending()
+            ):
+                editable = False
+                print("    Use /pause to preserve the current proposal before writing.")
+            if store.db.execute(
+                "SELECT 1 FROM changes WHERE project=? AND state='writing'",
+                (store.key,),
+            ).fetchone():
+                raise ValueError(
+                    "Unfinished file journal. Reopen this project to reconcile it."
+                )
+            written = _written(store, number, part)
+            count = sum(row["state"] == "applied" for row in written)
+            applied += count
+            print(
+                f"    {count}/{len(part['files'])} applied · {clean(', '.join(part['files']))}"
+            )
+            if count:
+                try:
+                    _changes(store, number, part, True)
+                except (ValueError, OSError) as exc:
+                    reversible = False
+                    print("    Rollback blocked ·", clean(str(exc)))
+            checked_rollback = True
+            if len(written) != count:
+                ready = False
+                print(
+                    f"    {len(written) - count} rolled back · plan cannot be replayed"
+                )
+                continue
+            note, edits = _changes(store, number, part, False)
+            print(f"    {note} · {len(edits)} pending")
+            pending += len(edits)
+            verified &= note == "tests passed"
+        except (OSError, ValueError) as exc:
+            reversible &= checked_rollback
+            ready = False
+            print("    Blocked ·", clean(str(exc)))
+    if not editable:
+        print("  Every project needs edit access outside Plan mode.")
+    if editable and ready and pending:
+        if not verified:
+            print("  Verified apply unavailable. Check tests in the original projects.")
+        action = "apply-verified" if verified else "recover" if applied else "apply"
+        print(f"  Review remaining changes · /workspace {action} {number}")
+    if editable and reversible and applied:
+        print(f"  Review reversal · /workspace rollback {number}")
 
 
 def _sync(session, stores):
@@ -227,7 +376,7 @@ def _checkpoint(store, number, part, undo):
         )
 
 
-def _execute(session, number, parts, stores, preview, undo):
+def _execute(session, number, parts, stores, preview, undo, strict=False):
     from continuum_code.workspace.multi_workspace import _identity, project
 
     # Each project's Store shares the global writer lock. Its _commit and
@@ -236,7 +385,7 @@ def _execute(session, number, parts, stores, preview, undo):
         for part in parts:
             if part["task"] and not stack.enter_context(tasks.lease(part["task"])):
                 raise ValueError("A proposal task is still running.")
-        if _review(session, number, stores, parts, undo, True) != preview:
+        if _review(session, number, stores, parts, undo, True, strict) != preview:
             raise ValueError("Proposal changed during approval. No writes started.")
         try:
             for part in parts:
@@ -258,7 +407,7 @@ def _execute(session, number, parts, stores, preview, undo):
                     )
         except BaseException:
             print(
-                f"  Interrupted · /workspace recover {number} · /workspace rollback {number}"
+                f"  Interrupted · /workspace {'apply-verified' if strict else 'recover'} {number} · /workspace rollback {number}"
             )
             raise
         finally:
@@ -275,8 +424,14 @@ def command(session, arg, yes):
 
     action, *args = arg.split()
     db = session.store.db
-    db.execute("""CREATE TABLE IF NOT EXISTS workspace_plans(
-        id INTEGER PRIMARY KEY, owner TEXT NOT NULL, parts TEXT NOT NULL)""")
+    if action == "check":
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_plans'"
+        ).fetchone():
+            raise ValueError("Unknown plan. Use /workspace plan.")
+    else:
+        db.execute("""CREATE TABLE IF NOT EXISTS workspace_plans(
+            id INTEGER PRIMARY KEY, owner TEXT NOT NULL, parts TEXT NOT NULL)""")
     if action == "plan":
         if args:
             return _plan(session, args)
@@ -292,7 +447,11 @@ def command(session, arg, yes):
                 clean(" → ".join(p["alias"] for p in json.loads(row["parts"]))),
             )
         return
-    if action not in ("diff", "recover", "apply", "rollback") or len(args) != 1:
+    if (
+        action
+        not in ("check", "diff", "recover", "apply", "apply-verified", "rollback")
+        or len(args) != 1
+    ):
         raise ValueError(USAGE)
     number = _number(args[0])
     row = db.execute(
@@ -302,7 +461,10 @@ def command(session, arg, yes):
     if not row:
         raise ValueError("Unknown plan. Use /workspace plan.")
     parts = json.loads(row[0])
+    if action == "check":
+        return _check(session, number, parts)
     undo = action == "rollback"
+    strict = action == "apply-verified"
     write = action != "diff"
     if undo:
         parts.reverse()
@@ -313,7 +475,7 @@ def command(session, arg, yes):
             store = Store(project(session, alias, write=write))
             stack.callback(store.db.close)
             stores[alias] = store
-        preview = _review(session, number, stores, parts, undo, write)
+        preview = _review(session, number, stores, parts, undo, write, strict)
         active = []
         for alias, (note, edits) in preview.items():
             print(
@@ -323,7 +485,7 @@ def command(session, arg, yes):
                 show_diff(name, old, new)
             if edits:
                 active.append(alias)
-        if not write or (not active and action == "apply"):
+        if not write or (not active and action in ("apply", "apply-verified")):
             return
         for alias in active:
             if not yes(
@@ -331,4 +493,4 @@ def command(session, arg, yes):
             ):
                 print("  Declined. No writes started.")
                 return
-        _execute(session, number, parts, stores, preview, undo)
+        _execute(session, number, parts, stores, preview, undo, strict)

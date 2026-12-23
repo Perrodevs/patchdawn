@@ -17,7 +17,7 @@ from continuum_code.security.exclusions import canonical
 from continuum_code.workspace.project_index import Index
 from continuum_code.workspace.workspace import clean, read, redact, snapshot, validate
 
-PLAN = ("plan", "diff", "apply", "recover", "rollback")
+PLAN = ("plan", "check", "diff", "apply", "apply-verified", "recover", "rollback")
 ACTIONS = (
     "list",
     "add",
@@ -49,7 +49,8 @@ HELP = """  /workspace add NAME [folder] · attach a read-only folder, Finder by
   /workspace chat QUESTION · /workspace new · /workspace stage TASK
   /workspace chats [NAME] · list local chat IDs
   /workspace sharing NAME on|off · /workspace share A:path B:path | question
-  /workspace plan A:CHAT B:CHAT · /workspace diff|apply|recover|rollback ID
+  /workspace plan A:CHAT B:CHAT · /workspace check|diff ID
+  /workspace apply|apply-verified|recover|rollback ID
   Ordinary commands stay in the original project. No automatic context sharing."""
 
 
