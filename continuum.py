@@ -15,6 +15,7 @@ from pathlib import Path
 
 import activity
 import console_view as view
+import multi_workspace
 import project_index
 import project_memory
 import settings
@@ -119,7 +120,7 @@ COMMANDS = {
     "/model": "Choose a model from the current provider",
     "/provider": "Switch providers",
     "/plan": "Enable read-only mode",
-    "/workspace": "Choose isolated or direct editing",
+    "/workspace": "Editing permissions · /workspace list for connected projects",
     "/languages": "Detect runtimes and test files without running code",
     "/test": "Run tests in a restricted copy",
     "/diff": "Review proposals · optionally specify a file",
@@ -282,6 +283,51 @@ def pick_model(provider, *, exclude=None):
     if name and not re.fullmatch(r"[\w./:-]{1,150}", name):
         raise ValueError("Invalid model.")
     return Model(provider, name) if name else None
+
+
+def git_status(root):
+    git = Path("/opt/homebrew/bin/git")
+    if not git.is_file():
+        git = Path("/usr/bin/git")
+    profile = (
+        "(version 1)(allow default)(deny network*)(deny file-write*)"
+        '(allow file-write* (literal "/dev/null"))'
+        "(deny process-fork)(deny process-exec)(allow process-exec (literal "
+        + json.dumps(str(git.resolve()))
+        + "))"
+    )
+    result = subprocess.run(
+        [
+            "/usr/bin/sandbox-exec",
+            "-p",
+            profile,
+            str(git.resolve()),
+            "--no-optional-locks",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.untrackedCache=false",
+            "status",
+            "--short",
+            "--branch",
+            "--ignore-submodules=all",
+        ],
+        cwd=root,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_TERMINAL_PROMPT": "0",
+        },
+        capture_output=True,
+        timeout=5,
+        check=False,
+    )
+    print(
+        redact(clean(result.stdout.decode(errors="replace")))[:5000]
+        if result.returncode == 0
+        else "Git unavailable in this project."
+    )
 
 
 class Session:
@@ -1155,6 +1201,7 @@ class Session:
     def welcome(self, *, choose=True):
         import readline
 
+        multi_workspace.reset_focus(self)
         self.prompt_tokens = None
         readline.clear_history()
         view.stage(view.Stage.MODE_SELECTION)
@@ -1408,48 +1455,7 @@ class Session:
         elif cmd == "/files":
             print(clean("\n".join(self.files)) or "No supported files.")
         elif cmd == "/git":
-            git = Path("/opt/homebrew/bin/git")
-            if not git.is_file():
-                git = Path("/usr/bin/git")
-            profile = (
-                "(version 1)(allow default)(deny network*)(deny file-write*)"
-                '(allow file-write* (literal "/dev/null"))'
-                "(deny process-fork)(deny process-exec)(allow process-exec (literal "
-                + json.dumps(str(git.resolve()))
-                + "))"
-            )
-            result = subprocess.run(
-                [
-                    "/usr/bin/sandbox-exec",
-                    "-p",
-                    profile,
-                    str(git.resolve()),
-                    "--no-optional-locks",
-                    "-c",
-                    "core.fsmonitor=false",
-                    "-c",
-                    "core.untrackedCache=false",
-                    "status",
-                    "--short",
-                    "--branch",
-                    "--ignore-submodules=all",
-                ],
-                cwd=self.root,
-                env={
-                    "PATH": "/usr/bin:/bin",
-                    "GIT_CONFIG_NOSYSTEM": "1",
-                    "GIT_CONFIG_GLOBAL": "/dev/null",
-                    "GIT_TERMINAL_PROMPT": "0",
-                },
-                capture_output=True,
-                timeout=5,
-                check=False,
-            )
-            print(
-                clean(result.stdout.decode(errors="replace"))[:5000]
-                if result.returncode == 0
-                else "Git unavailable in this project."
-            )
+            git_status(self.root)
         elif cmd == "/read":
             self.refresh()
             name, sep, number = arg.rpartition(" ")
@@ -1482,6 +1488,12 @@ class Session:
         elif cmd in ("/skills", "/skill"):
             skill_command(self, arg, yes)
         elif cmd == "/doctor":
+            import native_index
+
+            print(
+                "  Index tokenizer ·",
+                "Rust with Python fallback" if native_index.backend() else "Python",
+            )
             doctor(self)
             print(
                 "  Local browser ·",
@@ -1516,6 +1528,8 @@ class Session:
                 self.prompt_tokens = None
                 self.model = selected
                 print("  Model ·", provider, clean(selected))
+        elif cmd == "/workspace" and arg:
+            multi_workspace.workspace_command(self, arg, yes)
         elif cmd in ("/workspace", "/permissions", "/plan"):
             if self.pending():
                 raise ValueError("Use /apply or /discard first.")
@@ -1695,6 +1709,8 @@ def launch():
             choices = ("on", "off")
         elif prefix == "/theme":
             choices = settings.VALUES["theme"]
+        elif prefix == "/workspace":
+            choices = multi_workspace.ACTIONS
         elif prefix == "/settings":
             choices = settings.TABS
         elif prefix == "/route":

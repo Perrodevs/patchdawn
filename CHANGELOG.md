@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.7.0 · Coordinate isolated workspaces and accelerate cold indexing with optional Rust
+
+- Use /workspace for scoped chats, independent indexes and permissions, opt-in sharing, dependency plans, Git inspection, recovery and rollback. The optional Rust tokenizer falls back to Python.
+
 ## 3.6.0 · Reproduce and verify the offline installer
 
 - Fix launcher metadata and validate source modules before replacing a known installation. Compare the executable with a fresh build using python3 -I install.py --check.

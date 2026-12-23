@@ -2,6 +2,21 @@
 
 Milestones through 3.6 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). Later milestones are proposals. See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
 
+## Distributed Intelligence
+
+Keep Python as the main harness, with an optional Rust tokenizer. Preserve the interactive terminal and stage changes behind existing approval boundaries.
+
+| Version | Scope |
+|---|---|
+| 3.7.0 | Connected projects, separate indexes, permissions, dependency graph and recovery |
+| 3.8.0 | User-registered inference nodes and streaming |
+| 3.9.0 | Model selection policies |
+| 3.10.0 | Distributed role assignments, bounded queues and restart |
+| 3.11.0 | Infrastructure monitor and optional node telemetry |
+| 3.12.0 | Failure testing, credential handling, upgrade and Linux node guide |
+
+The prior 4.x and 5.0 proposals are deferred. Reassess overlapping work before assigning new numbers.
+
 | Milestone | Acceptance target |
 |---|---|
 | 2.0 · Coordination | Demonstrate planning, implementation, review, test design and limited resources on one or two files. Verify denied operations, interruption, undo and restart. Test installation, update and removal on clean macOS. Separate model, browser and simulated results. |

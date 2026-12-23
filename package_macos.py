@@ -14,6 +14,8 @@ NAME = f"Continuum-Code-{VERSION}"
 CONTENTS = (
     *(f"{item}.py" for item in MODULES),
     "install.py",
+    "native_index.rs",
+    "docs/workspaces.md",
     "README.md",
     "ROADMAP.md",
     "UPGRADING.md",

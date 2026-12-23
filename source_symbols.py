@@ -7,6 +7,8 @@ text and ambiguous regex/division expressions can produce missing/extra hits.
 
 import re
 
+import native_index
+
 WEB = frozenset({"js", "jsx", "mjs", "cjs", "mts", "cts", "ts", "tsx"})
 EXTENSIONS = WEB | {"go", "rs"}
 DECLARATIONS = {
@@ -103,7 +105,10 @@ def extract(name: str, text: str) -> list[tuple[str, str, int]]:
     if ext not in EXTENSIONS or len(text) > 100_000:
         return []
     lang = "web" if ext in WEB else ext
-    tokens = list(_tokens(text.replace("\r\n", "\n").replace("\r", "\n"), lang))
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    tokens = native_index.tokens(text, lang)
+    if tokens is None:
+        tokens = list(_tokens(text, lang))
     declarations = set(DECLARATIONS[lang].split())
     out = []
     go_imports = False

@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**3.6.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**3.7.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -44,6 +44,12 @@ The default chat uses 70% scale and the 30% brightness preset. Turn off **Persis
 Press `g` to switch between global and project preferences. Each change saves immediately. Project values override global values. The initial scope is global until a project has overrides. Direct theme and effect commands use the current scope. Reset in Advanced clears only the selected scope. Export writes the effective preferences to `settings-export.json` in the private Continuum directory. Import reads that same file and asks before replacing a scope. Model selection, workspace access and memory commands retain their own confirmation rules.
 
 The [Singularity guide](SINGULARITY.md) covers the rendering pipeline, controls, terminal capabilities and measurement method.
+
+## Connected projects
+
+Keep the original project open and use `/workspace list` to see linked projects. The bare `/workspace` still selects editing permissions. See the [workspace guide](docs/workspaces.md) for the boundaries between projects and how to review or recover a plan.
+
+The default installer only requires Python. Run `python3 -I install.py --native` to build the optional Rust tokenizer from the packaged source using an installed stable rustc. No dependency downloads are required. The launcher pins the helper by its SHA-256. It falls back to Python if the library is unavailable or input needs the full lexer. Check the active implementation with `/doctor`. Both builds use the same terminal and session format.
 
 ## Try a first change
 

@@ -1,8 +1,11 @@
 """Build or install the interactive macOS zipapp. No network or pip required."""
 
+import hashlib
 import io
 import os
+import re
 import shlex
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -22,6 +25,9 @@ MODULES = (
     "compiled_tests",
     "workspace",
     "project_index",
+    "native_index",
+    "multi_workspace",
+    "workspace_plan",
     "source_symbols",
     "providers",
     "terminal_ui",
@@ -52,7 +58,7 @@ MODULES = (
 MARKER = b"Continuum Code local CLI"
 
 
-def payload():
+def payload(digest=""):
     """One interpreter path and one source tree produce one byte sequence."""
     interpreter = os.path.abspath(sys.executable)
     if any(c in interpreter for c in ("\n", "\r", "\x00")):
@@ -74,6 +80,11 @@ def payload():
                 if not source.is_file() or source.resolve() != source:
                     raise ValueError(f"Missing or linked source module: {file}")
                 data = source.read_bytes()
+                if name == "native_index" and digest:
+                    marker = b'NATIVE_SHA256 = ""'
+                    if data.count(marker) != 1:
+                        raise ValueError("Missing native index marker.")
+                    data = data.replace(marker, f'NATIVE_SHA256 = "{digest}"'.encode())
                 try:
                     compile(data, file, "exec", dont_inherit=True)
                 except (SyntaxError, ValueError, OverflowError) as exc:
@@ -86,8 +97,8 @@ def payload():
     return out.getvalue()
 
 
-def build(path):
-    data = payload()
+def build(path, digest=""):
+    data = payload(digest)
     with path.open("xb") as out:
         out.write(data)
         out.flush()
@@ -97,13 +108,75 @@ def build(path):
     path.chmod(0o755)
 
 
+def _native(path):
+    if path.is_symlink() or not path.is_file() or not zipfile.is_zipfile(path):
+        return ""
+    with zipfile.ZipFile(path) as z:
+        if "native_index.py" in z.namelist():
+            with z.open("native_index.py") as f:
+                match = re.search(
+                    rb'^NATIVE_SHA256 = "([a-f0-9]{64})"$', f.read(100_000), re.MULTILINE
+                )
+                if match:
+                    return match[1].decode()
+    return ""
+
+
+def library(path, digest):
+    return path.with_name(f"continuum-index-{digest}.dylib")
+
+
+def intact(lib, digest):
+    return (
+        not lib.is_symlink()
+        and lib.is_file()
+        and lib.parent.stat().st_uid == os.getuid()
+        and not lib.parent.stat().st_mode & 0o022
+        and lib.stat().st_uid == os.getuid()
+        and not lib.stat().st_mode & 0o022
+        and lib.stat().st_nlink == 1
+        and lib.stat().st_size <= 8_000_000
+        and hashlib.sha256(lib.read_bytes()).hexdigest() == digest
+    )
+
+
+def compile_index(temp, compiler="rustc"):
+    source = SOURCE / "native_index.rs"
+    if source.is_symlink() or not source.is_file():
+        raise ValueError("Missing or linked Rust source.")
+    output = temp.with_suffix(".dylib")
+    subprocess.run(
+        [
+            compiler,
+            "--edition=2021",
+            "--crate-type=cdylib",
+            "-C",
+            "opt-level=3",
+            "-C",
+            "panic=abort",
+            str(source),
+            "-o",
+            str(output),
+        ],
+        cwd=temp.parent,
+        check=True,
+        timeout=90,
+    )
+    output.chmod(0o755)
+    digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    return output, digest
+
+
 def check(path):
     """Check without executing anything from the installed command."""
+    digest = _native(path)
+    if digest and not intact(library(path, digest), digest):
+        raise ValueError("Missing or modified Rust index library.")
     if (
         path.is_symlink()
         or not path.is_file()
         or not os.access(path, os.X_OK)
-        or path.read_bytes() != payload()
+        or path.read_bytes() != payload(digest)
     ):
         raise ValueError("Installed command differs from this package or interpreter.")
     print("Verified ·", path)
@@ -117,7 +190,7 @@ def identity(path):
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
-def install(path, remove=False):
+def install(path, remove=False, *, native=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     original = identity(path)
     if path.is_symlink():
@@ -132,33 +205,50 @@ def install(path, remove=False):
                 "__main__.py",
             }.issubset(archive.namelist()):
                 raise ValueError("Unrecognized installation.")
+    old = _native(path)
+
+    def retire():
+        if old and intact(library(path, old), old):
+            library(path, old).unlink(missing_ok=True)
+
     if remove:
         if identity(path) != original:
             raise ValueError("Command changed during removal.")
         path.unlink(missing_ok=True)
+        retire()
         print("Command removed. Sessions and backups preserved.")
         return
     with tempfile.TemporaryDirectory(dir=path.parent) as directory:
         temp = Path(directory) / "continuum"
-        build(temp)
+        digest = ""
+        if native:
+            output, digest = compile_index(temp)
+            build(temp, digest)
+            lib = library(path, digest)
+            if not intact(lib, digest):
+                os.link(output, lib)
+        else:
+            build(temp)
         if identity(path) != original:
             raise ValueError("Command changed during installation.")
         os.replace(temp, path)
+        if digest != old:
+            retire()
     print("Ready ·", path)
 
 
 if __name__ == "__main__":
     if sys.platform != "darwin" or sys.version_info < (3, 12):
         raise SystemExit("Requires macOS and Python 3.12 or later.")
-    if sys.argv[1:] not in ([], ["--remove"], ["--check"]):
-        raise SystemExit("Use python3 -I install.py [--check | --remove]")
+    if sys.argv[1:] not in ([], ["--remove"], ["--check"], ["--native"]):
+        raise SystemExit("Use python3 -I install.py [--native | --check | --remove]")
     target = Path.home() / ".local/bin/continuum"
     try:
         if "--check" in sys.argv:
             check(target)
         else:
-            install(target, "--remove" in sys.argv)
-    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            install(target, "--remove" in sys.argv, native="--native" in sys.argv)
+    except (OSError, ValueError, zipfile.BadZipFile, subprocess.SubprocessError) as exc:
         raise SystemExit(f"Could not update Continuum · {exc}") from exc
     if not sys.argv[1:]:
         if str(target.parent) not in os.get_exec_path():
