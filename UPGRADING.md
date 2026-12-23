@@ -14,7 +14,7 @@ Run `python3 -I install.py --check` with the same package and interpreter to com
 
 Before the first upgrade to a launcher with session snapshots, close all older Continuum sessions. The new installer refuses to replace or remove a legacy launcher when the selected data directory has a busy schema lock. It cannot see clients using other data directories or screens that have not opened the store yet.
 
-Each new session runs from a private temporary copy of the installed program and its verified optional Rust helper. Replacing the launcher changes the next launch. Running sessions keep their own code until exit. This does not isolate the shared database. Close all clients for schema changes or downgrades. Normal shutdown removes the temporary copy. A forced kill may leave a private `continuum-run-*` folder in /tmp.
+Each new session runs from a private temporary copy of the installed program and its verified optional Rust helper. Replacing the launcher changes the next launch. Running sessions keep their own code until exit. This does not isolate the shared database. Close all clients for schema changes or downgrades. Normal shutdown removes the temporary copy. From 3.13.4 snapshots live in `~/Library/Application Support/Continuum Code/Runtime` with private permissions. Closing a terminal releases its snapshot. After a forced kill, the next launch reclaims abandoned copies while respecting live session locks. Older builds may leave a private `continuum-run-*` folder in /tmp.
 
 When reverting to 3.13.2 with Rust, its installer may leave the newer digest-named helper beside the command. It is not loaded by the older build.
 

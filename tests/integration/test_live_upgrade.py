@@ -4,6 +4,7 @@ import os
 import pty
 import select
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -48,7 +49,7 @@ class LiveUpgrade(unittest.TestCase):
         install.install(self.binary)
 
     @contextmanager
-    def session(self):
+    def session(self, interrupt=None):
         master, slave = pty.openpty()
         try:
             process = subprocess.Popen(
@@ -58,6 +59,7 @@ class LiveUpgrade(unittest.TestCase):
                 stdin=slave,
                 stdout=slave,
                 stderr=slave,
+                start_new_session=True,
             )
         finally:
             os.close(slave)
@@ -86,6 +88,11 @@ class LiveUpgrade(unittest.TestCase):
             expect("Mode › ", "2")
             expect("❯ ", "3")
             yield expect
+            if interrupt:
+                process.send_signal(interrupt)
+                code = process.wait(timeout=10)
+                self.assertEqual(code, -9 if interrupt == signal.SIGKILL else 129)
+                return
             expect("Tokens ·", "/exit")
             self.assertEqual(process.wait(timeout=10), 0)
         finally:
@@ -147,3 +154,34 @@ class LiveUpgrade(unittest.TestCase):
             self.update()
             self.assertFalse(lib.exists())
             old("backend active True", "/fleet")
+
+    @property
+    def runtime(self):
+        return (
+            self.binary.parents[2]
+            / "Library/Application Support/Continuum Code/Runtime"
+        )
+
+    def test_window_close_releases_snapshot(self):
+        install.install(self.binary)
+        with self.session(signal.SIGHUP):
+            self.assertEqual(len(list(self.runtime.iterdir())), 1)
+        self.assertEqual(list(self.runtime.iterdir()), [])
+
+    def test_reap_only_abandoned_session(self):
+        install.install(self.binary)
+        with self.session() as active:
+            (original,) = self.runtime.iterdir()
+            with self.session(signal.SIGKILL):
+                pass
+            self.assertEqual(len(list(self.runtime.iterdir())), 2)
+            keep = self.runtime / "run-12345678"
+            keep.mkdir(mode=0o700)
+            (keep / "notes").write_text("keep")
+            link = self.runtime / "run-abcdefgh"
+            link.symlink_to(keep)
+            with self.session():
+                self.assertEqual(len(list(self.runtime.iterdir())), 4)
+            self.assertEqual(set(self.runtime.iterdir()), {original, keep, link})
+            active("/fleet add ROLE", "/fleet")
+            self.assertEqual((keep / "notes").read_text(), "keep")

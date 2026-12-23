@@ -1,13 +1,83 @@
 """Start from source, or pin the installed archive before importing the app."""
 
+import fcntl
+import os
+import re
 import shutil
+import signal
+import stat
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 
+def _private(path):
+    info = path.lstat()
+    return (
+        stat.S_ISDIR(info.st_mode)
+        and info.st_uid == os.getuid()
+        and not info.st_mode & 0o077
+    )
+
+
+def _reap(root):
+    # Hold a lease on the directory itself. Never recursively remove unknown data.
+    for folder in root.iterdir():
+        if not re.fullmatch(r"run-[a-z0-9_]{8}", folder.name):
+            continue
+        try:
+            if not _private(folder):
+                continue
+            fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                names = os.listdir(fd)
+                if "continuum" not in names or not all(
+                    re.fullmatch(r"continuum(?:-index-[a-f0-9]{64}\.dylib)?", n)
+                    and stat.S_ISREG(
+                        os.stat(n, dir_fd=fd, follow_symlinks=False).st_mode
+                    )
+                    for n in names
+                ):
+                    continue
+                for name in names:
+                    os.unlink(name, dir_fd=fd)
+                folder.rmdir()
+            finally:
+                os.close(fd)
+        except OSError:
+            # Active session, concurrent exit, or an inaccessible directory.
+            continue
+
+
+def _hangup(signum, frame):
+    raise SystemExit(128 + signum)
+
+
+@contextmanager
+def _runtime():
+    root = Path.home() / "Library/Application Support/Continuum Code/Runtime"
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not _private(root) or root.parent.is_symlink():
+        raise SystemExit("Continuum needs a private Runtime directory (0700).")
+    _reap(root)
+    previous = signal.signal(signal.SIGHUP, _hangup)
+    try:
+        with tempfile.TemporaryDirectory(prefix="run-", dir=root) as directory:
+            folder = Path(directory)
+            fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                yield folder / "continuum"
+            finally:
+                os.close(fd)
+    finally:
+        signal.signal(signal.SIGHUP, previous)
+
+
 def run():
-    archive = getattr(__spec__.loader, "archive", None)
+    archive = getattr(getattr(__spec__, "loader", None), "archive", None)
     if not archive:
         from continuum_code.core.app import main
 
@@ -15,13 +85,10 @@ def run():
 
     # zipimport caches offsets but reopens the file for lazy imports. Take a
     # private copy from one open file, so an atomic replacement cannot mix builds.
-    # Use a system temp location independent of the project and its TMPDIR.
     original = Path(archive).resolve(strict=True)
-    with tempfile.TemporaryDirectory(prefix="continuum-run-", dir="/tmp") as folder:
-        snapshot = Path(folder) / "continuum"
+    with _runtime() as snapshot:
         with original.open("rb") as source, snapshot.open("xb") as destination:
             shutil.copyfileobj(source, destination)
-        # Spawned workers inherit sys.path and the web worker uses __file__.
         sys.path[0] = str(snapshot)
         from continuum_code.workspace.native_index import pin_library
 

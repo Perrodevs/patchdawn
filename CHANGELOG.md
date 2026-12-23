@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.13.4 · Session lifetime (local)
+
+- Keep installed code outside the system temporary directory. Protect running sessions with individual locks, handle terminal hangups and reclaim abandoned snapshots on the next launch.
+
 ## 3.13.3 · Architecture cleanup (unreleased)
 
 - Pin the launcher and verified Rust helper for the lifetime of each terminal session. Protect older clients with a busy-store check before updating or removing the launcher.
