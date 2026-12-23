@@ -49,8 +49,13 @@ def verify(root, skip_mcp=False):
     sessions.mkdir(parents=True, mode=0o700)
     marker = sessions / "preservar.txt"
     marker.write_text("session")
+    first = None
     for _ in range(2):
         subprocess.run(installer, cwd=folder, env=env, check=True)
+        subprocess.run([*installer, "--check"], cwd=folder, env=env, check=True)
+        if first is not None and first != binary.read_bytes():
+            raise ValueError("Installed launchers differ.")
+        first = binary.read_bytes()
         with zipfile.ZipFile(binary) as executable:
             for module in MODULES:
                 if (
@@ -68,7 +73,8 @@ def verify(root, skip_mcp=False):
         )
         if result.returncode != 2 or b"Interactive only" not in result.stderr:
             raise ValueError("Installed command failed to start.")
-    subprocess.run([*installer, "--remove"], cwd=folder, env=env, check=True)
+    for _ in range(2):
+        subprocess.run([*installer, "--remove"], cwd=folder, env=env, check=True)
     if binary.exists() or marker.read_text() != "session":
         raise ValueError("Uninstall failed or data was lost.")
     print("OK · tests, reproducible package, install, update and removal")

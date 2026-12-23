@@ -1,6 +1,6 @@
 # Continuum Code roadmap
 
-Milestones through 3.0 have a local implementation. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). Later milestones are proposals. See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
+Milestones through 3.6 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). Later milestones are proposals. See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
 
 | Milestone | Acceptance target |
 |---|---|
@@ -14,8 +14,12 @@ Milestones through 3.0 have a local implementation. See [upgrade checks and plat
 | 2.5 · Resources | Choose a model by task, memory and latency budget. Prove external destinations require consent. |
 | 2.6 · Diagnostics | Show roles, active work, permissions, resources, errors, diffs and undo. |
 | 3.0 · Stable base | Validate clean installs, document compatibility and demonstrate reversible session migration. |
-| 3.1–3.3 · Projects | Build an incremental symbol and reference index, add permission-aware language adapters for Python, TypeScript, Rust and Go, and test versioned extension contracts. |
-| 3.4–3.6 · Distribution | Minimize logs and sensitive context. Measure resource usage on Apple Silicon, retain a lightweight mode, test reproducible upgrades on another Mac and evaluate platform support costs. |
+| 3.1 · Index | Check updated, deleted and proposed sources with /index, /refs and /deps. Python uses the syntax tree. Other supported languages use lexical matches. |
+| 3.2 · Test adapters | Discover tools without execution. Verify consent, failure reporting and standalone Python, Node, TypeScript, Rust and Go cases in restricted copies. |
+| 3.3 · Extensions | Inspect API 1 plugins and negotiated MCP versions. Block incompatible arguments, stale approvals and invalid responses. Third-party interoperability remains unverified. |
+| 3.4 · Privacy | Filter credentials and stale excerpts, limit retained diagnostic and proposal text, keep exact backup and recovery data private. |
+| 3.5 · Local resources | Inspect CLI RAM and CPU, model latency and optional system GPU readings. Queue workers under pressure and support single-agent execution. |
+| 3.6 · Distribution | Compare reproducible installers, clean installs and upgrades locally. Repeat on a separate Mac before distribution. See UPGRADING.md for platform limits. |
 | 4.0–4.2 · Workflows | Bound permissions by project, preview editable workflow templates and test opt-in sandboxed automation with cancellation. |
 | 4.3–4.5 · Collaboration | Support explicit review exports, accessible offline help, extension guidance and long recovery tests on multiple machines. |
 | 5.0 · Maturity | Demonstrate reliable local coordination, extensibility, isolation, denial, interruption and reversal on real repositories before release. |

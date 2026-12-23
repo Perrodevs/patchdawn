@@ -4,6 +4,9 @@ Use macOS, Python 3.12 or newer, Git and Node supporting `--test-isolation=none`
 
 ## Verification
 
+For all language adapter checks, place Node with native TypeScript support, the stable rustc binary (not the rustup proxy) and Go on PATH. Install Apple Command Line Tools for Rust. The verifier isolates HOME. Check the final unittest summary for skips. Run `python3 -I install.py --check` to compare the installed command with a rebuild using that interpreter.
+
+
 - Run `python3 verify.py --skip-mcp` for the suite without MCP. Run `python3 -m unittest test_mcp_simulated` for simulated MCP faults. The default `python3 verify.py` also starts bundled test servers. Verification checks reproducible ZIPs, executable contents, installation, update, removal and user data retention in an isolated home.
 - Install pexpect in a development environment for terminal checks. Run `python3 acceptance_chats.py` for 25 synthetic chats. Run `python3 acceptance_browser.py` with Chrome and the browser environment from the README to exercise routing, failures, interactions and cancellation without vision.
 - Pass a writable temporary parent directory as the first argument to acceptance_terminal.py, acceptance_plugins.py and acceptance_mcp.py. The terminal test uses a local model. Plugins and MCP support optional `--qwen`. Only run MCP with permission to launch its test servers.

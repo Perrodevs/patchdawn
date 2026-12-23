@@ -1,4 +1,15 @@
-# Continuum Code 3.0.0 for macOS
+# Continuum Code 3.6.0 for macOS
+
+## Changes since 3.0.0
+
+- Explore the current project and staged edits with /index, /refs and /deps. Python uses syntax analysis. JavaScript, TypeScript, Go and Rust use approximate matches.
+- Check /languages before /test. The new adapters cover native TypeScript in Node, standalone Rust files and offline Go packages. They never install toolchains or dependencies.
+- Check plugin API and permissions with /plugin check. Inspect negotiated MCP versions with /mcp list. Only supported read-only tools with validated arguments and explicit approval can run.
+- New conversation records retain less source and diagnostic text. Sensitive content filters remain best effort. Prior chats, project decisions and exact rollback data are preserved.
+- Inspect local CPU, RAM, request latency and system GPU readings with /resources. Choose Auto or Single under Agent concurrency in /settings Agent. Single processes the two isolated assignments in sequence.
+- Rebuild and verify the launcher using python3 -I install.py --check. Keep a backup and use the same Python interpreter. An independent Mac validation is still pending.
+
+The TON 618 design and interactive terminal input are unchanged.
 
 ## Coordination and recovery
 
@@ -31,6 +42,7 @@ Close older sessions, back up your project and local session data, verify the ZI
 
 ~~~sh
 python3 -I install.py
+python3 -I install.py --check
 export PATH="$HOME/.local/bin:$PATH"
 continuum
 ~~~

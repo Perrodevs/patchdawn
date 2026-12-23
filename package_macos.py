@@ -1,8 +1,11 @@
 """Build a deterministic, explicitly allowlisted source installer for macOS."""
 
 import hashlib
+import os
 import stat
+import tempfile
 import zipfile
+from pathlib import Path
 
 from install import MODULES, SOURCE
 from terminal_ui import VERSION
@@ -31,6 +34,21 @@ CONTENTS = (
 def package(dest):
     dest.mkdir(parents=True, exist_ok=True)
     path = dest / (NAME + "-macOS.zip")
+    checksum = dest / "SHA256SUMS.txt"
+    if path.is_symlink() or checksum.is_symlink():
+        raise ValueError("Unsafe package destination.")
+    with tempfile.TemporaryDirectory(dir=dest) as temp:
+        staged = Path(temp) / path.name
+        _archive(staged)
+        digest = hashlib.sha256(staged.read_bytes()).hexdigest()
+        staged_sum = staged.with_name(checksum.name)
+        staged_sum.write_text(f"{digest}  {path.name}\n")
+        os.replace(staged, path)
+        os.replace(staged_sum, checksum)
+    return path
+
+
+def _archive(path):
     with zipfile.ZipFile(path, "w") as archive:
         for name in sorted(CONTENTS):
             source = SOURCE / name
@@ -44,9 +62,6 @@ def package(dest):
                 compress_type=zipfile.ZIP_DEFLATED,
                 compresslevel=9,
             )
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    (dest / "SHA256SUMS.txt").write_text(f"{digest}  {path.name}\n")
-    return path
 
 
 if __name__ == "__main__":

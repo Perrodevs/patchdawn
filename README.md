@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**3.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**3.6.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -223,6 +223,6 @@ Run `/doctor` if a model is missing or busy. Check the server, port, loaded mode
 
 External providers require explicit selection, a credential and confirmation before sending. Supported environment variables are `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and `OPENROUTER_API_KEY`. For a compatible service use a full HTTPS chat endpoint in `CONTINUUM_API_URL` and a key in `CONTINUUM_API_KEY`. Review cost and destination before accepting.
 
-Close existing sessions and back up your projects and `~/.local/share/continuum-code/` before updating. Run `python3 -I install.py` from the new folder. To remove the command, run `python3 -I install.py --remove`. Both operations preserve sessions and backups.
+Close existing sessions and back up your projects and `~/.local/share/continuum-code/` before updating. Run `python3 -I install.py` from the new folder. Verify it with `python3 -I install.py --check` using the same Python interpreter. To remove the command, run `python3 -I install.py --remove`. Both operations preserve sessions and backups.
 
 [Changes](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)

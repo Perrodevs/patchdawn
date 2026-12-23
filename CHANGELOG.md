@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## 3.6.0 · Reproduce and verify the offline installer
+
+- Fix launcher metadata and validate source modules before replacing a known installation. Compare the executable with a fresh build using python3 -I install.py --check.
+- Stage the ZIP and checksum, detect concurrent launcher replacement and verify that failed upgrades and repeated removal preserve sessions. Keep the approved terminal design and schema 3.
+- Document rollback, macOS scope and outstanding checks on another machine.
+
 ## 3.5.0 · Adapt concurrent edits to available resources and measure local load
 
 - Add automatic and single-worker execution with shared budgets. Report CPU time, request latency, RAM and optional system GPU utilization on demand.

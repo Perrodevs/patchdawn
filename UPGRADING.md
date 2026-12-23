@@ -1,4 +1,4 @@
-# Moving to Continuum Code 3.0.0
+# Moving to Continuum Code 3.6.0
 
 ## Compatibility
 
@@ -8,6 +8,18 @@ The target is an interactive macOS terminal with Python 3.12–3.15. The local c
 
 Close all open Continuum sessions. Keep an independent copy of your project, previous executable and private data directory. The default directory is `~/.local/share/continuum-code`. If you use `CONTINUUM_HOME`, keep that setting consistent. The directory must be private to its owner. Allow space for a database copy. Run `python3 -I install.py` from the extracted, verified package. Installing replaces the launcher and leaves session storage alone.
 
+Run `python3 -I install.py --check` with the same package and interpreter to compare the installed launcher byte for byte without executing it. A different interpreter path or compression runtime can produce different bytes. Reinstall after moving Python. The installer validates each module before replacing a known launcher. A failed build keeps the previous launcher in place. To remove only the command run `python3 -I install.py --remove`. To revert the program, reinstall your verified previous package.
+
+## Changes since 3.0
+
+Versions 3.1 through 3.6 keep SQLite schema 3. Settings with a saved worker policy use format 4. Earlier clients preserve unknown versions but cannot apply those preferences. Keep your earlier settings backup if you plan to downgrade. Restoring a launcher or settings file does not revert any project edits.
+
+## Platform checks
+
+Before distribution repeat the clean install, startup, upgrade, denied operation, interruption, recovery and uninstall tests on an independent Mac. A temporary home on one Mac only tests account isolation. Record the model, OS, Python and terminal versions and any missing tools.
+
+Linux needs a supported replacement for the macOS sandbox, Finder and hardware diagnostics. Windows also needs alternatives to POSIX terminals, process signaling, advisory locks and descriptor-relative file operations. Both ports require their own packaging and isolation tests. Neither platform has a supported installer.
+
 ## On first use
 
 Opening a project uses the shared session database. The first transition from schema 1 or 2 takes a consistent backup in the same private directory under `sessions-v1-*.sqlite3` or `sessions-v2-*.sqlite3`. The migration checks database integrity, creates and verifies a private SQLite snapshot, then updates the schema in one write transaction. The session that performed the upgrade shows the backup name in `/status`. Backups contain private history in clear text. They stay local until you remove them.
@@ -16,8 +28,8 @@ The upgrade preserves chat numbers, revisions, original messages, decisions, tas
 
 ## Switch back to 2.2.3
 
-1. Close all clients, including older ones. From the 3.0.0 package run `python3 -I session_schema.py` in an interactive terminal. Verify the private directory it shows.
-2. Enter `DOWNGRADE` to proceed. Any other response cancels. The tool requires exclusive access relative to 3.0 clients, saves a fresh schema 3 snapshot and removes the three new indexes. It keeps messages written after the upgrade.
-3. After the tool confirms schema 2, reinstall your trusted 2.2.3 executable. Use `/chats` in the original project. Opening that store in 3.0.0 again repeats the backed-up upgrade.
+1. Close all clients, including older ones. From the 3.6.0 package run `python3 -I session_schema.py` in an interactive terminal. Verify the private directory it shows.
+2. Enter `DOWNGRADE` to proceed. Any other response cancels. The tool requires exclusive access relative to 3.x clients, saves a fresh schema 3 snapshot and removes the three new indexes. It keeps messages written after the upgrade.
+3. After the tool confirms schema 2, reinstall your trusted 2.2.3 executable. Use `/chats` in the original project. Opening that store in 3.6.0 again repeats the backed-up upgrade.
 
-The tool targets schema 2. Going all the way back to a schema 1 client requires the independent pre-upgrade copy and does not include subsequent work. Settings remain separate from SQLite. Files containing the new budget options use settings format 3. Version 2.2.3 preserves those files but cannot apply them. Files without the new options still use format 2. Neither operation restores project files. Use `/backups`, `/undo` or `/rollback` for project changes.
+The tool targets schema 2. Going all the way back to a schema 1 client requires the independent pre-upgrade copy and does not include subsequent work. Settings remain separate from SQLite. Files with budget options but without the worker policy use settings format 3. Version 2.2.3 preserves those files but cannot apply them. Files without the new options still use format 2. Neither operation restores project files. Use `/backups`, `/undo` or `/rollback` for project changes.
