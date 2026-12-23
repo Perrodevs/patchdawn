@@ -10,6 +10,14 @@ Close all open Continuum sessions. Keep an independent copy of your project, pre
 
 Run `python3 -I install.py --check` with the same package and interpreter to compare the installed launcher byte for byte without executing it. A different interpreter path or compression runtime can produce different bytes. Reinstall after moving Python. The installer validates each module before replacing a known launcher. A failed build keeps the previous launcher in place. To remove only the command run `python3 -I install.py --remove`. To revert the program, reinstall your verified previous package.
 
+## Updates with open terminals
+
+Before the first upgrade to a launcher with session snapshots, close all older Continuum sessions. The new installer refuses to replace or remove a legacy launcher when the selected data directory has a busy schema lock. It cannot see clients using other data directories or screens that have not opened the store yet.
+
+Each new session runs from a private temporary copy of the installed program and its verified optional Rust helper. Replacing the launcher changes the next launch. Running sessions keep their own code until exit. This does not isolate the shared database. Close all clients for schema changes or downgrades. Normal shutdown removes the temporary copy. A forced kill may leave a private `continuum-run-*` folder in /tmp.
+
+When reverting to 3.13.2 with Rust, its installer may leave the newer digest-named helper beside the command. It is not loaded by the older build.
+
 ## Changes since 3.0
 
 Versions 3.1 through 3.6 keep SQLite schema 3. Settings with a saved worker policy use format 4. Earlier clients preserve unknown versions but cannot apply those preferences. Keep your earlier settings backup if you plan to downgrade. Restoring a launcher or settings file does not revert any project edits.
@@ -28,7 +36,7 @@ The upgrade preserves chat numbers, revisions, original messages, decisions, tas
 
 ## Switch back to 2.2.3
 
-1. Close all clients, including older ones. From the 3.6.0 package run `python3 -I session_schema.py` in an interactive terminal. Verify the private directory it shows.
+1. Close all clients, including older ones. From the 3.6.0 package run `python3 -I session_schema.py` in an interactive terminal. The corresponding path in the 3.13.3 package is `python3 -I continuum_code/memory/session_schema.py`. Verify the private directory it shows.
 2. Enter `DOWNGRADE` to proceed. Any other response cancels. The tool requires exclusive access relative to 3.x clients, saves a fresh schema 3 snapshot and removes the three new indexes. It keeps messages written after the upgrade.
 3. After the tool confirms schema 2, reinstall your trusted 2.2.3 executable. Use `/chats` in the original project. Opening that store in 3.6.0 again repeats the backed-up upgrade.
 

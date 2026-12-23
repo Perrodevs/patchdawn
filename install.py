@@ -1,5 +1,6 @@
 """Build or install the interactive macOS zipapp. No network or pip required."""
 
+import fcntl
 import hashlib
 import io
 import os
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
@@ -100,6 +102,7 @@ MODULES = (
     "continuum_code/worlds/wr124/wr124",
 )
 MARKER = b"Continuum Code local CLI"
+PINNED = b"session-snapshot-v1"
 
 
 def payload(digest=""):
@@ -117,23 +120,24 @@ def payload(digest=""):
         archive.comment = MARKER
         for name in (*MODULES, "__main__"):
             file = name + ".py"
-            if name == "__main__":
-                data = b"from continuum import main\nraise SystemExit(main())\n"
-            else:
-                source = SOURCE / file
-                if not source.is_file() or source.resolve() != source:
-                    raise ValueError(f"Missing or linked source module: {file}")
-                data = source.read_bytes()
-                if name == NATIVE_MODULE and digest:
-                    marker = b'NATIVE_SHA256 = ""'
-                    if data.count(marker) != 1:
-                        raise ValueError("Missing native index marker.")
-                    data = data.replace(marker, f'NATIVE_SHA256 = "{digest}"'.encode())
-                try:
-                    compile(data, file, "exec", dont_inherit=True)
-                except (SyntaxError, ValueError, OverflowError) as exc:
-                    raise ValueError(f"Invalid source module: {file}") from exc
+            source = SOURCE / (
+                "continuum_code/__main__.py" if name == "__main__" else file
+            )
+            if not source.is_file() or source.resolve() != source:
+                raise ValueError(f"Missing or linked source module: {file}")
+            data = source.read_bytes()
+            if name == NATIVE_MODULE and digest:
+                marker = b'NATIVE_SHA256 = ""'
+                if data.count(marker) != 1:
+                    raise ValueError("Missing native index marker.")
+                data = data.replace(marker, f'NATIVE_SHA256 = "{digest}"'.encode())
+            try:
+                compile(data, file, "exec", dont_inherit=True)
+            except (SyntaxError, ValueError, OverflowError) as exc:
+                raise ValueError(f"Invalid source module: {file}") from exc
             info = zipfile.ZipInfo(file, date_time=(2026, 1, 1, 0, 0, 0))
+            if name == "__main__":
+                info.comment = PINNED
             info.external_attr = 0o100644 << 16
             archive.writestr(
                 info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9
@@ -241,9 +245,33 @@ def identity(path):
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
+@contextmanager
+def _guard_legacy_session():
+    """Older launchers reopen the installed path for every lazy import."""
+    root = Path(
+        os.environ.get("CONTINUUM_HOME", Path.home() / ".local/share/continuum-code")
+    ).expanduser()
+    try:
+        fd = os.open(root / "schema.lock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        yield
+        return
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError(
+                "Close all older Continuum sessions before updating or removing the command."
+            ) from exc
+        yield
+    finally:
+        os.close(fd)
+
+
 def install(path, remove=False, *, native=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     original = identity(path)
+    legacy = False
     if path.is_symlink():
         if path.resolve() != SOURCE / "continuum.py":
             raise ValueError("Unrelated installation link already exists.")
@@ -256,6 +284,13 @@ def install(path, remove=False, *, native=False):
                 "__main__.py",
             }.issubset(archive.namelist()):
                 raise ValueError("Unrecognized installation.")
+            legacy = archive.getinfo("__main__.py").comment != PINNED
+    if legacy:
+        print(
+            "Older launcher detected. Close all Continuum sessions, including those using other data directories.",
+            file=sys.stderr,
+        )
+    guard = _guard_legacy_session if legacy else nullcontext
     old = _native(path)
 
     def retire():
@@ -263,9 +298,10 @@ def install(path, remove=False, *, native=False):
             library(path, old).unlink(missing_ok=True)
 
     if remove:
-        if identity(path) != original:
-            raise ValueError("Command changed during removal.")
-        path.unlink(missing_ok=True)
+        with guard():
+            if identity(path) != original:
+                raise ValueError("Command changed during removal.")
+            path.unlink(missing_ok=True)
         retire()
         print("Command removed. Sessions and backups preserved.")
         return
@@ -287,9 +323,10 @@ def install(path, remove=False, *, native=False):
                 output.unlink()
                 if not intact(lib, digest):
                     raise ValueError("Unsafe Rust index library or directory.")
-            if identity(path) != original:
-                raise ValueError("Command changed during installation.")
-            os.replace(temp, path)
+            with guard():
+                if identity(path) != original:
+                    raise ValueError("Command changed during installation.")
+                os.replace(temp, path)
         except BaseException:
             # Never remove a reused library or a concurrent replacement.
             if created is not None:

@@ -12,9 +12,7 @@ _RECORD = struct.Struct("=III")
 _LANG = {"web": 0, "go": 1, "rs": 2}
 
 
-def _load(path, digest):
-    import ctypes
-
+def _verified_bytes(path, digest):
     owner = os.getuid()
     parent = path.parent.stat()
     info = path.lstat()
@@ -25,8 +23,31 @@ def _load(path, digest):
         or not stat.S_ISREG(info.st_mode)
         or info.st_nlink != 1
         or info.st_size > 8_000_000
-        or sha256(path.read_bytes()).hexdigest() != digest
     ):
+        return None
+    data = path.read_bytes()
+    return data if sha256(data).hexdigest() == digest else None
+
+
+def pin_library(original, snapshot):
+    """Keep only a trusted, matching native helper beside the session archive."""
+    if not NATIVE_SHA256:
+        return
+    name = f"continuum-index-{NATIVE_SHA256}.dylib"
+    try:
+        data = _verified_bytes(original.with_name(name), NATIVE_SHA256)
+        if data is not None:
+            with snapshot.with_name(name).open("xb") as target:
+                target.write(data)
+    except OSError:
+        # A concurrent update may retire the helper. Keep the Python fallback.
+        return
+
+
+def _load(path, digest):
+    import ctypes
+
+    if _verified_bytes(path, digest) is None:
         return None
     fn = ctypes.CDLL(str(path)).continuum_tokens_v1
     fn.argtypes = (
