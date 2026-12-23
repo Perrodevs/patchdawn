@@ -13,7 +13,7 @@ import sys
 import threading
 from contextlib import suppress
 
-from continuum_code.memory.session_schema import home
+from continuum_code.memory.session_schema import home, location
 
 # LM Studio and Ollama. Any other port on this Mac could lead elsewhere, for
 # example through an SSH tunnel.
@@ -52,7 +52,8 @@ def _enabled():
     if os.environ.get("CONTINUUM_OFFLINE", "") not in ("", "0"):
         return True
     try:
-        return os.path.lexists(home() / NAME)
+        # Reading the setting must not create the data folder.
+        return os.path.lexists(location()) and os.path.lexists(home() / NAME)
     except (OSError, ValueError):
         # An unreadable setting cannot show that connections are allowed.
         return True

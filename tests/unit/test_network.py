@@ -135,6 +135,12 @@ way(); print(network.active()); network._write(); print(refused(way))
         self.assertIn("× Connection to an outside address · NOT refused", out)
         self.assertIn("× macOS lists 1 other connection(s)", out)
 
+    def test_reading_the_setting_creates_nothing(self):
+        missing = self.home / "none"
+        with patch.dict(os.environ, CONTINUUM_HOME=str(missing)):
+            self.assertFalse(network.active())
+        self.assertFalse(missing.exists())
+
     def test_unreadable_setting_counts_as_on(self):
         self.home.chmod(0o755)
         self.assertTrue(network._enabled())
