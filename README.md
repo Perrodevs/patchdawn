@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**4.2.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**4.3.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -83,6 +83,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Permissions | `/workspace`, `/permissions`, `/plan` |
 | Verify | `/languages`, `/test`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
+| Review files | `/export goal ID`, `/export diff [file]` |
 | Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal auto ID [MINUTES]`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename name`, `/pause [name]`, `/new` |
@@ -112,6 +113,10 @@ To run the remaining steps together, use `/goal auto 1 10` for up to 10 minutes 
 A draft shows conflicts with current project decisions. Acceptance records the relevant decision IDs for each step. Plans never teach memory. If a relevant decision changes, review the stale step, cancel the plan and create a new one. A conflicting step stops before inference. For a verified step, confirm the suggested `/goal link 1 2 3` to associate goal 1, step 2 with decision 3. Each step has one optional link. Undoing that change removes the link. Matching uses explicit statements and topic rules and can miss paraphrases.
 
 Only applied changes with a passing check on matching files can unlock dependent steps. After an unchecked change, try `/goal verify 1` to run available tests with approval. One passing check covers every applied step. After a discarded, cancelled or rolled back step, `/goal retry 1 2` prepares step 2 of goal 1 to run again. If the call limit runs out, `/goal budget 1 20` asks before changing it. `/goal show 1` explains what blocks a plan. If no supported check exists or a step produced no changes, review the result and cancel or replace the plan. Use `/rollback TASK` to undo an applied task. Cancelling a plan leaves existing changes and its history intact. The separate `/plan` command still enables read-only mode.
+
+### Share a plan or changes for review
+
+Use `/export goal 1` or `/export diff conf.py` to preview a Markdown file and save it in the private Continuum data folder. `/export diff` includes every pending change. The file contains only what the preview shows. Continuum sends nothing. A conservative filter refuses text that looks like a credential, an excluded file or an absolute path, so some harmless content can be refused too. Read the file before you share it.
 
 ### Continue interrupted work
 

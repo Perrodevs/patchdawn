@@ -78,7 +78,7 @@ from continuum_code.terminal import console_view as view
 from continuum_code.terminal import settings
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
-from continuum_code.workspace import multi_workspace, project_index
+from continuum_code.workspace import multi_workspace, project_index, review_export
 from continuum_code.workspace.workspace import (
     PROTECTED,
     clean,
@@ -144,6 +144,7 @@ COMMANDS = {
     "/backups": "List reversible changes in this project",
     "/pause": "Save pending changes and start a chat · /pause [name]",
     "/goal": "Plan and run one step · /goal new|draft|template|edit|show|budget|accept|next|auto|verify|retry|link|cancel",
+    "/export": "Save a private review file · /export goal ID · /export diff [file]",
     "/tasks": "List tasks and checkpoints · /tasks [page]",
     "/continue": "Resume a task in isolation · /continue [id]",
     "/cancel": "Stop a task and keep saved work · /cancel [id]",
@@ -1687,6 +1688,8 @@ class Session:
                 tasks.update(self.store, number, "paused")
         elif cmd == "/goal":
             goals.command(self.store, arg, view.ask, yes, session=self)
+        elif cmd == "/export":
+            review_export.command(self, arg, yes)
         elif cmd in ("/tasks", "/continue", "/cancel", "/rollback"):
             tasks.command(self, cmd[1:], arg, yes, changes)
         elif cmd == "/rename":
@@ -1860,6 +1863,10 @@ def launch():
                 "link",
                 "cancel",
             )
+        elif prefix == "/export":
+            choices = ("goal", "diff")
+        elif prefix == "/export diff":
+            choices = s.pending()
         elif prefix == "/goal template":
             choices = ("show", "use", "save", "delete")
         elif prefix == "/sessions":

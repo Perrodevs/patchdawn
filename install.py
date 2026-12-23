@@ -85,6 +85,7 @@ MODULES = (
     "continuum_code/workspace/multi_workspace",
     NATIVE_MODULE,
     "continuum_code/workspace/project_index",
+    "continuum_code/workspace/review_export",
     "continuum_code/workspace/source_symbols",
     "continuum_code/workspace/workspace",
     "continuum_code/workspace/workspace_plan",

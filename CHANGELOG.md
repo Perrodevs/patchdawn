@@ -1,5 +1,10 @@
 # Continuum Code changes
 
+## 4.3.0 · Review exports (local)
+
+- Save one chosen plan or the pending changes as a private Markdown file with `/export goal ID` or `/export diff [file]`. Read the exact content before confirming. Nothing is sent.
+- Leave out chats, memory and task details. Refuse the whole export when it contains possible credentials, excluded files or absolute paths.
+
 ## 4.2.0 · Bounded automatic runs (local)
 
 - Run the remaining steps of an accepted plan with `/goal auto ID [MINUTES]`. It uses the selected local model, keeps every change in memory and runs tests in the restricted copy.
