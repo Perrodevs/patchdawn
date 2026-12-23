@@ -156,7 +156,9 @@ def restore():
     if _active is not None:
         stage(Stage.SHUTDOWN)
         try:
-            emit("\033[?1006l\033[?1000l\033[?2004l\033[0m\033[r\033[?25h\033[?1049l")
+            emit(
+                "\033[?1006l\033[?1000l\033[?2004l\033[0m\033[r\033[?7h\033[?25h\033[?1049l"
+            )
         finally:
             _active = None
 
@@ -166,9 +168,17 @@ def keys():
     fd = sys.stdin.fileno()
     previous = termios.tcgetattr(fd)
     try:
-        tty.setcbreak(fd, termios.TCSANOW)
+        # Do not let the line discipline cut a UTF-8 glyph or CSI in half on
+        # Ctrl+C. Discard only unread keystrokes when cancelling a prompt.
+        mode = termios.tcgetattr(fd)
+        tty.cfmakecbreak(mode)
+        mode[3] |= termios.NOFLSH
+        termios.tcsetattr(fd, termios.TCSANOW, mode)
         emit("\033[?2004h\033[?1000h\033[?1006h")
         yield fd
+    except KeyboardInterrupt:
+        termios.tcflush(fd, termios.TCIFLUSH)
+        raise
     finally:
         termios.tcsetattr(fd, termios.TCSANOW, previous)
         emit("\033[?1006l\033[?1000l\033[?2004l")

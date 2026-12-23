@@ -220,4 +220,6 @@ class IntegrationTests(unittest.TestCase):
                 with self.assertRaises(KeyboardInterrupt), view.interactive():
                     raise KeyboardInterrupt
                 self.assertFalse(view.active())
-                self.assertTrue(out.getvalue().endswith("\x1b[r\x1b[?25h\x1b[?1049l"))
+                self.assertTrue(
+                    out.getvalue().endswith("\x1b[r\x1b[?7h\x1b[?25h\x1b[?1049l")
+                )

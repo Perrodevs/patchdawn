@@ -3,6 +3,7 @@
 import os
 import shlex
 import statistics
+import subprocess
 import sys
 import tempfile
 import time
@@ -34,7 +35,18 @@ def sample(width, height, color="256", low_power=False, frames=100):
     }
 
 
-def terminal(binary, columns, lines, low_power=False):
+def counters(pid):
+    """Sample the CLI process only. ps reports cumulative CPU time and RSS in KiB."""
+    cpu, rss = subprocess.check_output(
+        ["/bin/ps", "-p", str(pid), "-o", "time=", "-o", "rss="], text=True
+    ).split()
+    seconds = 0.0
+    for part in cpu.split(":"):
+        seconds = seconds * 60 + float(part)
+    return seconds, int(rss) / 1024
+
+
+def terminal(binary, columns, lines, low_power=False, *, chat=False, focus=False):
     import pexpect
 
     from preferences import write
@@ -45,7 +57,10 @@ def terminal(binary, columns, lines, low_power=False):
         work.mkdir()
         settings = base / "private"
         settings.mkdir(mode=0o700)
-        write(settings / "settings.json", {"low_power": low_power})
+        write(
+            settings / "settings.json",
+            {"low_power": low_power, **({"focus": True} if focus else {})},
+        )
         env = {
             **os.environ,
             "TERM_PROGRAM": "Apple_Terminal",
@@ -76,18 +91,34 @@ def terminal(binary, columns, lines, low_power=False):
             child.sendline(b"1")
             child.expect_exact(b"Type a message")
             child.expect_exact(b"\x1b[?25h")
-            data = bytearray()
+            if chat:
+                child.sendline(b"/status")
+                child.expect_exact(b"pending")
+                child.expect_exact(b"Type a message")
+
+            def drain(seconds):
+                data = bytearray()
+                end = time.monotonic() + seconds
+                while time.monotonic() < end:
+                    try:
+                        data.extend(child.read_nonblocking(65536, timeout=0.08))
+                    except pexpect.TIMEOUT:
+                        pass
+                return data
+
+            drain(1.5)
+            cpu, rss = counters(child.pid)
             start = time.monotonic()
-            while time.monotonic() - start < 2.5:
-                try:
-                    data.extend(child.read_nonblocking(65536, timeout=0.1))
-                except pexpect.TIMEOUT:
-                    pass
+            data = drain(4)
             duration = time.monotonic() - start
-            t = time.monotonic()
-            child.send(b"typed-draft")
-            child.expect_exact(b"typed-draft")
-            latency = time.monotonic() - t
+            total, final = counters(child.pid)
+            samples = []
+            for n in range(20):
+                draft = f"typed-draft-{n:02}".encode()
+                t = time.monotonic()
+                child.send(b"\x15" + draft)
+                child.expect_exact(draft)
+                samples.append(1000 * (time.monotonic() - t))
             child.send(b"\x15/exit\r")
             child.expect_exact(b"\x1b[?1049l")
             child.expect(pexpect.EOF)
@@ -96,7 +127,11 @@ def terminal(binary, columns, lines, low_power=False):
                 "power": "low" if low_power else "normal",
                 "emitted_fps": round(data.count(b"\x1b[?25h") / duration, 1),
                 "KiB/s": round(len(data) / 1024 / duration, 1),
-                "draft_ms": round(latency * 1000, 2),
+                "scene": "focus" if focus else "chat" if chat else "welcome",
+                "cpu_percent": round(100 * (total - cpu) / duration, 2),
+                "rss_MiB": [round(rss, 1), round(final, 1)],
+                "draft_median_ms": round(statistics.median(samples), 2),
+                "draft_p95_ms": round(sorted(samples)[18], 2),
             }
         finally:
             child.close(force=True)
@@ -111,10 +146,12 @@ if __name__ == "__main__":
         (164, 36),
         (164, 36, "truecolor"),
         (219, 55, "256", True),
-        (24, 3),
+        (262, 64),
     ]:
         print(sample(*size), flush=True)
     if len(sys.argv) > 1:
         executable = Path(sys.argv[1]).resolve(strict=True)
         for layout in [(80, 24), (126, 66), (165, 49), (220, 68, True)]:
             print(terminal(executable, *layout), flush=True)
+        for mode in ({"chat": True}, {"chat": True, "focus": True}):
+            print(terminal(executable, 165, 49, **mode), flush=True)
