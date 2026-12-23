@@ -433,8 +433,20 @@ class Session:
             )
         return percent
 
+    def scan_project(self):
+        omissions = {}
+        files = snapshot(self.root, omissions=omissions)
+        self.sensitive_count = omissions.get("sensitive", 0)
+        return files
+
+    def report_omissions(self):
+        if self.sensitive_count:
+            print(
+                f"  Last scan · {self.sensitive_count} file(s) omitted for possible credentials"
+            )
+
     def reset(self):
-        self.base = snapshot(self.root)
+        self.base = self.scan_project()
         self.files = self.base.copy()
 
     def pending(self):
@@ -628,7 +640,7 @@ class Session:
             print("  ✓ Undone", path)
 
     def current_tree(self, items):
-        base = snapshot(self.root)
+        base = self.scan_project()
         for path, (old, new) in items.items():
             validate(self.root, path, old)
             if base.get(path) != old:
@@ -1246,7 +1258,7 @@ class Session:
         if pause and not (items or self.history):
             raise ValueError("Nothing to pause.")
         # Do not clear the active session if either the snapshot or save fails.
-        tree = snapshot(self.root)
+        tree = self.scan_project()
         model = preferred_model()
         if pause:
             with self.store.exclusive():
@@ -1465,6 +1477,7 @@ class Session:
         elif cmd in ("/index", "/refs", "/deps"):
             self.index.show(self, cmd, arg)
         elif cmd == "/files":
+            self.report_omissions()
             print(clean("\n".join(self.files)) or "No supported files.")
         elif cmd == "/git":
             git_status(self.root)
@@ -1517,6 +1530,7 @@ class Session:
         elif cmd == "/doctor":
             import infrastructure
 
+            self.report_omissions()
             infrastructure.diagnose(self)
 
             import native_index

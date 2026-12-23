@@ -58,8 +58,16 @@ SECRET = re.compile(
     r"|(?:sk-|gh[pousr]_|github_pat_|AIza|AKIA|xox[baprs]-)[\w-]{8,}"
     r"|(?:postgres(?:ql)?|mysql|redis|mongodb(?:\+srv)?|amqp)://[^\s/:@]+:[^\s]+"
     r"|(?:glpat-|npm_|pypi-)[\w-]{12,}"
-    r"|" + _JWT + r"|(?:bearer\s+|https?://[^/\s:@]+:)[^\s\"']+"
-    r"|(?<![\w.-])[\w.-]{0,80}(?:api[_-]?key|passwd|password|token|secret|authorization|clave|contraseña)[\w.-]{0,48}[\"']?\s*[:=]\s*(?:\"[^\"\n]*\"|'[^'\n]*'|(?:bearer\s+)?[^\s,;]+)",
+    r"|" + _JWT + r"|(?:bearer\s+|https?://(?=[^/\s:@]+:[^/\s@]+@)[^/\s:@]+:)[^\s\"']+"
+    # Exempt only numeric usage counters, never arbitrary token/password values.
+    r"|(?<![\w.-])(?!(?:(?:self|session)\.)?(?:max|prompt|completion|input|output|total)_tokens"
+    r"""["']?[ \t]*[:=][ \t]*\d{1,9}(?=[ \t]*(?:[,;)}\]#]|\r?\n|\Z)))"""
+    r"[\w.-]{0,80}(?:api[_-]?key|passwd|password|token|secret|authorization|clave|contraseña)"
+    r"""[\w.-]{0,48}["']?\s*"""
+    # Consume a type before a default value. A bare annotation has no value.
+    r"(?::[ \t]*(?:str|string|bytes)[ \t]*=|:(?![ \t]*(?:str|string|bytes)[ \t]*[,);])"
+    r"|==(?=\s*[\"'])|=(?!=))\s*"
+    r"""(?:"[^"\n]*"|'[^'\n]*'|(?:bearer\s+)?[^\s,;]+)""",
     re.IGNORECASE,
 )
 SENSITIVE = re.compile(
@@ -146,7 +154,7 @@ def read(root, name, exclusions=None):
     return data.decode()
 
 
-def snapshot(root):
+def snapshot(root, *, omissions=None):
     if (
         root in (Path.home(), Path("/"))
         or not root.is_dir()
@@ -179,6 +187,8 @@ def snapshot(root):
             except (OSError, ValueError, RuntimeError):
                 continue
             if has_secret(text):
+                if omissions is not None:
+                    omissions["sensitive"] = omissions.get("sensitive", 0) + 1
                 continue
             total += len(text)
             if total > 8000000 or len(files) >= 1500:

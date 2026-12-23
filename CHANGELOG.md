@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.12.2 · Keep ordinary configuration code in isolated tests
+
+- Distinguish numeric usage limits, type annotations, identifier comparisons and local port URLs from credentials. Continue filtering ambiguous literals. Report content exclusions without showing private paths in /files and /doctor.
+
 ## 3.12.1 · Recover stale connections and report test results reliably
 
 - Replace closed idle sockets before sending a request. Avoid repeated rescans of JWT prefixes. Keep unittest summaries visible after long output and preserve missing import diagnostics in restricted test copies.

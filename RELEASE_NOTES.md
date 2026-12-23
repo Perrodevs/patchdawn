@@ -1,4 +1,4 @@
-# Continuum Code 3.12.1 for macOS
+# Continuum Code 3.12.2 for macOS
 
 ## Distributed Intelligence since 3.6.0
 

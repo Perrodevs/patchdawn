@@ -120,3 +120,60 @@ class Privacy(unittest.TestCase):
             self.s.run("inspect calc.py", read_only=True)
         self.assertIn("calc.py", str(self.s.history))
         self.assertNotIn("special_marker", str(self.s.history))
+
+    def test_syntax_is_not_a_credential(self):
+        for text in (
+            "max_tokens = 100",
+            '{"max_tokens": 800, "prompt_tokens": 0}',
+            "session.prompt_tokens = 20",
+            "def f(token: str): pass",
+            "if token == end: pass",
+            "password: string;",
+            "http://localhost:8080/v1",
+            "http://127.0.0.1:1234",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(has_secret(text))
+                self.assertEqual(text, redact(text))
+
+    def test_doubtful_literals_stay_private(self):
+        for text in (
+            'password = "correcthorse"',
+            'password: str = "correcthorse"',
+            'token == "correcthorse"',
+            "password=1234",
+            'password =\n  "correcthorse"',
+            "http://local:correcthorse@localhost:8080",
+            "token=demo",
+            'max_tokens="correcthorse"',
+            "max_tokens=1234abc",
+            "max_tokens = 2; secret=correcthorse",
+            "max_tokens = 10\npassword=correcthorse",
+            "max_tokens = 10\n" + self.key,
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(has_secret(text))
+                self.assertNotIn("correcthorse", redact(text))
+                self.assertNotIn(self.key, redact(text))
+
+    def test_scan_keeps_importable_config_and_counts_hidden_files(self):
+        (self.root / "config.py").write_text("max_tokens = 100")
+        (self.root / "hidden.py").write_text("password='demo'")
+        self.s.reset()
+        with redirect_stdout(io.StringIO()) as out:
+            self.s.command("/files")
+        self.assertIn("config.py", out.getvalue())
+        self.assertNotIn("hidden.py", out.getvalue())
+        self.assertIn("1 file(s) omitted", out.getvalue())
+        from runner import test
+
+        passed, log = test(
+            {
+                **self.s.files,
+                "test_config.py": (
+                    "import config, unittest\nclass Check(unittest.TestCase):\n"
+                    "    def test_limit(self): self.assertEqual(config.max_tokens, 100)\n"
+                ),
+            }
+        )
+        self.assertTrue(passed, log)
