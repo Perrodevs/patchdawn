@@ -1,8 +1,10 @@
 # ∞ Continuum Code
 
-**2.2.3 · Persistent Universe · macOS · Python 3.12+ · [MIT](LICENSE)**
+**3.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
+
+Upgrading an existing installation? Read [backup and rollback](UPGRADING.md) before opening a project. Version 3 adds reversible session indexes and keeps the Persistent Universe interface.
 
 ## Install and start
 
@@ -71,6 +73,7 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename name`, `/pause [name]`, `/new` |
 | Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
+| Diagnostics | `/activity`, `/resources`, `/route [role] [reset]` |
 | Agents | `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
 | Extensions | `/skills`, `/skill`, `/plugins`, `/plugin`, `/mcp` |
 | Session | `/help`, `/exit` |
@@ -164,6 +167,16 @@ Check `/doctor` and run `/web index.html`. After approval the client checks a te
 Chrome checks missing resources, script errors, keyboard interaction and up to three enabled buttons or canvas input. Compatible games have additional checks for movement, collisions, scoring or restart. Unknown canvas behavior remains unverified. Multi-page, backend and remote-resource flows may need separate tests. A compatible local vision model can inspect a screenshot and measured text bounds. Functional checks continue when vision is unavailable.
 
 Authorized repairs can change only the approved page files in the copy. Recover a failed creation with `/resume` and `/web path/index.html`. Review changes after the rerun before applying. A visual assessment alone cannot verify gameplay.
+
+## Task models and limits
+
+Use `/route` to list choices. Run `/route team`, `/route agents` or `/route parallel` and select a server and an available local chat model. A route lasts until project switch or exit. For example, `/route team reset` restores use of the current model. A team checkpoint requires the original model on resumption. Ordinary chat keeps its own selection. There is no cloud fallback.
+
+In `/settings Agent`, choose global or project limits for calls per command, per-call output tokens, elapsed inference time and CLI peak resident memory. The defaults allow 20 calls and request at most 8,192 tokens each, subject to stricter role and provider limits. Set time or memory to zero to keep the normal tool and transport limits. Known multi-role plans must fit before requesting approval. A pair reserves two calls before either worker starts. Retries and screenshot analysis share the command budget.
+
+`/resources` reports reservations, elapsed time from first reservation through command end and the CLI process peak. The time check applies before requests and bounds individual socket waits. It cannot interrupt an already running server job or impose a wall-clock limit on approval, testing or cleanup. Peak memory includes earlier work in that process and excludes other processes, model weights and GPU allocations. These controls do not cap provider charges.
+
+`/activity` shows up to eight recent actions for this project in this process, including role progress and consent outcomes. “Returned” means the command returned control. Check the events and the actual verification result before applying. Use `/status` for recovery options, `/diff` for proposals and `/backups` for applied work.
 
 ## Local collaboration
 

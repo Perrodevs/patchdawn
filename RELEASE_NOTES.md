@@ -1,4 +1,13 @@
-# Continuum Code 2.2.3 for macOS
+# Continuum Code 3.0.0 for macOS
+
+## Coordination and recovery
+
+Review [the upgrade guide](UPGRADING.md) first. Opening an existing store creates a private database backup before migration. The offline downgrade utility keeps newer conversations when switching back to 2.2.3.
+
+- Stage two edits in distinct temporary folders with /parallel. Preview their integration and authorize it explicitly.
+- Choose local role models with /route and set inference budgets in /settings Agent. /resources reports the last window and CLI memory.
+- Check role progress and approvals with /activity. /status lists available recovery actions.
+- See EVALUATION.md for live local results, deterministic controls and the limits of the comparison.
 
 ## Persistent Universe and terminal isolation
 
@@ -18,7 +27,7 @@ Use /memory to inspect summary sources and /memory omitted to see missing or par
 
 Use /compact undo to expand one summary without dropping later messages. An oversized conversation may need a fresh summary on the next request. Previous summaries have no source map. Pinned requests stay with their chat and never grant permissions. Independent agent calls use separate inputs.
 
-Close older sessions, back up your project and local session data, verify the ZIP checksum and extract the archive. From its folder run the following commands with Python 3.12 or later.
+Close older sessions, back up your project and local session data, verify the ZIP checksum and extract the archive. From its folder run the following commands with Python 3.12 through 3.15.
 
 ~~~sh
 python3 -I install.py

@@ -36,6 +36,10 @@ The browser uses a disposable Chrome profile, browser sandbox and intercepted re
 
 Retry permission is scoped to the task, page, model and detected tests. Imported code can change between attempts. Review the resulting diff. A changed dependency invalidates verification and a concurrent target edit blocks integration. Never rely on passing project tests alone.
 
+## Local storage and limits
+
+Schema changes take private, unencrypted SQLite backups in the session directory. See [the migration guide](UPGRADING.md) for compatibility, retention and downgrade steps. Activity traces are memory-only and contain fixed role and action names, elapsed times and outcomes. The session database continues to hold the underlying chat and usage records. Resource limits are admission checks. They cannot terminate a remote job already accepted by a provider.
+
 ## Recovery
 
 Each write is tied to the current session revision. The applied backup, history entry and remaining proposals are recorded together in SQLite. Another terminal cannot save over that session during a write. Disk and database updates are separate.
@@ -45,7 +49,7 @@ On restart or resume, recovery compares an interrupted target to its original an
 ## Agents and review
 
 - **Team** shows the paths, goals and model before asking. One file uses four local calls, a pair uses eight, with a shared 90-second wait. The requested output limit is 1,200 tokens for implementation and 700 for other roles, subject to context limits. The planner and implementer see the original. Test design receives the path and goal. Review sees proposed snippets. Each replacement must match uniquely. Model-generated cases are JSON data and are never executed. Project tests require separate approval for two restricted copies, with up to 20 seconds per suite per copy. Repeat /test for old or invalidated results. A stored report describes a historical snapshot.
-- **Parallel editing** uses two processes, one complete file and goal each. Each can propose one replacement with a requested maximum of 1,200 output tokens. Both share a 90-second wait. Line-level conflict checks cannot prove behavioral compatibility. Inspect the combined diff and run tests.
+- **Parallel editing** uses two processes, one complete file and goal each. The parent materializes separate owner-only temporary folders and validates both candidates before showing the joint preview. Workers use the same OS account. These copies isolate proposed edits and do not sandbox arbitrary programs. Cleanup runs after success, errors and ordinary cancellation. A forced process kill can leave temporary files. Each can propose one replacement with a requested maximum of 1,200 output tokens. Both share a 90-second wait. Line-level conflict checks cannot prove behavioral compatibility. Inspect the combined diff and run tests.
 - **Second opinion** sends proposed lines and up to two neighboring lines on each side. This can include a whole new file. The recorded provider/model pair is excluded when known. Distinct names may refer to the same model. Older edits and plugins may lack author metadata. Option E selects an external reviewer and requires credentials and confirmation of the preview. Failure or cancellation keeps the proposal.
 - **Read-only subagents** require confirmation for each analysis, including in Local mode. The client checks paths, exclusions, content and local model availability before dispatch. No tools, writes, tests or conversation history are provided. Their reports and independent reviews remain in memory and may appear in terminal or provider logs. Cancelling or timing out stops the client from proceeding. An already submitted request may still run on the server.
 

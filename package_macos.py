@@ -13,6 +13,8 @@ CONTENTS = (
     "install.py",
     "README.md",
     "ROADMAP.md",
+    "UPGRADING.md",
+    "EVALUATION.md",
     "SINGULARITY.md",
     "LICENSE",
     "CONTRIBUTING.md",

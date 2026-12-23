@@ -1,0 +1,23 @@
+# Moving to Continuum Code 3.0.0
+
+## Compatibility
+
+The target is an interactive macOS terminal with Python 3.12–3.15. The local checks use Apple Silicon. They cover a fresh home, a disposable workspace, a real PTY and the bundled MCP demo. They do not establish compatibility with a second Mac, Intel, Windows, Linux, every terminal emulator or third-party MCP servers. Chrome and Playwright are optional. See README.md for setup, reduced motion and plain input.
+
+## Before updating
+
+Close all open Continuum sessions. Keep an independent copy of your project, previous executable and private data directory. The default directory is `~/.local/share/continuum-code`. If you use `CONTINUUM_HOME`, keep that setting consistent. The directory must be private to its owner. Allow space for a database copy. Run `python3 -I install.py` from the extracted, verified package. Installing replaces the launcher and leaves session storage alone.
+
+## On first use
+
+Opening a project uses the shared session database. The first transition from schema 1 or 2 takes a consistent backup in the same private directory under `sessions-v1-*.sqlite3` or `sessions-v2-*.sqlite3`. The migration checks database integrity, creates and verifies a private SQLite snapshot, then updates the schema in one write transaction. The session that performed the upgrade shows the backup name in `/status`. Backups contain private history in clear text. They stay local until you remove them.
+
+The upgrade preserves chat numbers, revisions, original messages, decisions, task records and undo data. Schema 1 first gains the revision and changes fields used in 2.x. Schema 3 adds indexes for token totals, chat changes and task state. It does not rewrite chat JSON. A new empty store needs no backup. Failure rolls back the schema transaction. Preserve the data directory and check free space, ownership and other running instances before retrying. Never replace the live database with an older snapshot while a session is open.
+
+## Switch back to 2.2.3
+
+1. Close all clients, including older ones. From the 3.0.0 package run `python3 -I session_schema.py` in an interactive terminal. Verify the private directory it shows.
+2. Enter `DOWNGRADE` to proceed. Any other response cancels. The tool requires exclusive access relative to 3.0 clients, saves a fresh schema 3 snapshot and removes the three new indexes. It keeps messages written after the upgrade.
+3. After the tool confirms schema 2, reinstall your trusted 2.2.3 executable. Use `/chats` in the original project. Opening that store in 3.0.0 again repeats the backed-up upgrade.
+
+The tool targets schema 2. Going all the way back to a schema 1 client requires the independent pre-upgrade copy and does not include subsequent work. Settings remain separate from SQLite. Files containing the new budget options use settings format 3. Version 2.2.3 preserves those files but cannot apply them. Files without the new options still use format 2. Neither operation restores project files. Use `/backups`, `/undo` or `/rollback` for project changes.
