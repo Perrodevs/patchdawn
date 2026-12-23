@@ -1149,8 +1149,12 @@ class Session:
                 self.mode = startup
         if self.interactive:
             view.stage(view.Stage.SESSION_INITIALIZATION)
-            view.welcome(self, COMMANDS)
-            self.hints = not self.history
+            # /continue can open an empty chat while a task is already running.
+            # Its first reply must go to the transcript, even before history is saved.
+            self.hints = (
+                not self.history and self.store.id is None and self.task_id is None
+            )
+            view.welcome(self, COMMANDS, hints=self.hints)
 
     def start_fresh(self, *, pause=False, title="", choose=True):
         items = self.pending()

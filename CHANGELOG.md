@@ -4,6 +4,7 @@
 
 - Check complete role plans against the available budget before asking for permission. Keep explicit integration, read-only analysis, project decisions and the approved terminal design.
 - Back up and integrity-check existing SQLite data before a transactional schema upgrade. Add three lookup indexes, a maintenance lock and a confirmed offline downgrade to schema 2 that preserves newer messages.
+- Keep the first reply visible when resuming an interrupted task that had no saved chat. A genuinely new chat still opens the welcome screen.
 - Include compatibility, recovery and local evaluation guides in the reproducible macOS package.
 
 ## 2.6.0 · Surface real role activity, approvals and recovery options in the console · December 22, 2026

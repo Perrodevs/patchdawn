@@ -95,6 +95,25 @@ class TaskTests(unittest.TestCase):
             ask.assert_called_once()
         self.assertEqual(self.state(), "completed")
 
+    def test_continue_unsaved_task_from_another_chat_keeps_reply_visible(self):
+        self.crash("generate")
+        self.s.log("user", "other session")
+        self.s.save()
+        original = self.s.store.id
+        self.s.interactive = True
+        with (
+            patch("continuum.view.welcome") as draw,
+            patch("continuum.propose", return_value={"reply": "restored"}),
+        ):
+            self.s.command("/continue 1")
+            self.assertFalse(draw.call_args.kwargs["hints"])
+            self.assertFalse(self.s.hints)
+            self.assertEqual(self.s.history[-1]["content"], "restored")
+            self.assertNotEqual(original, self.s.store.id)
+            self.s.start_fresh(choose=False)
+            self.assertTrue(draw.call_args.kwargs["hints"])
+        self.assertEqual(self.state(), "completed")
+
     def test_kill_after_first_replacement(self):
         self.crash("write", "a.py", "b.py")
         self.assertEqual(self.a.read_text(), "x=2")
