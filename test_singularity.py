@@ -129,36 +129,40 @@ class IntegrationTests(unittest.TestCase):
                     ui.scene()
                     top, left, width, height = ui.engine.region
                     self.assertLessEqual(top + height, h - 4)
-                    self.assertLessEqual(left + width, w)
+                    self.assertEqual(left + width - 1, w)
                     view.welcome(ui.session, {}, False)
                     self.assertFalse(ui.full)
-                    if ui.margin:
-                        self.assertEqual(ui.engine.region[-1], 3)
+                    ui.conversation()
+                    self.assertEqual(ui.engine.region, (1, 1, w, h - 5))
 
-    def test_transition_yields_to_input(self):
+    def test_transition_progresses_without_waiting_for_input(self):
+        from types import SimpleNamespace
+
         import console_view as view
 
         ui = view.Composer()
-        ui.size = os.terminal_size((110, 40))
-        ui.width, ui.bottom, ui.header, ui.full = 109, 35, 7, True
+        session = SimpleNamespace(
+            history=[], mode="isolated", model=SimpleNamespace(provider="LM Studio")
+        )
         with (
-            patch("shutil.get_terminal_size", return_value=ui.size),
-            patch("select.select") as select,
+            patch.object(view, "_active", ui),
+            patch("shutil.get_terminal_size", return_value=os.terminal_size((165, 49))),
             patch.object(view, "emit"),
+            patch("select.select", side_effect=AssertionError("blocked transition")),
         ):
-            select.return_value = ([0], [], [])
-            ui.shrink(0)
-            self.assertEqual(ui.engine.frames, 0)
-            select.return_value = ([], [], [])
-            with patch(
-                "console_view.time.monotonic", return_value=ui.engine.react.last
-            ):
-                ui.shrink(0)
-            self.assertEqual(ui.engine.frames, 4)
-            self.assertLess(ui.engine.region[2], 25)
-            ui.options["conversation"] = False
-            ui.shrink(0)
-            self.assertEqual(ui.engine.frames, 4)
+            view.welcome(session, {})
+            ui.scene()
+            scene = ui.engine.scene
+            previous = ui.engine.react.phase
+            view.welcome(session, {}, False)
+            for secs in (0.0, 0.3, 0.7):
+                with patch("time.monotonic", return_value=ui.transition_start + secs):
+                    ui.conversation(force=True)
+                    self.assertIs(scene, ui.engine.scene)
+                    self.assertGreaterEqual(scene.projection[0], 0.69)
+            self.assertGreater(ui.engine.react.phase, previous)
+            self.assertAlmostEqual(scene.projection[0], 0.7)
+            self.assertGreater(scene.projection[1], ui.width / 2)
 
     def test_response_excludes_background_updates(self):
         from threading import Event, Thread

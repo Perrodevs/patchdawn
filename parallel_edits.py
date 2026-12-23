@@ -26,7 +26,7 @@ def tasks(arg, command="/parallel"):
         parts = []
         for label in ("A", "B"):
             for field in ("File", "Goal"):
-                value = input(f"  {field} {label} › ").strip()
+                value = console_view.ask(f"  {field} {label} › ").strip()
                 if not value:
                     return []
                 parts.append(value)

@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 
+import console_view
 from workspace import SECRET, clean
 
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,31}")
@@ -118,7 +119,7 @@ def skill_command(session, arg, confirm):
     if action == "add":
         validate_skill(rest, "instruction")
         print("  Saved for your projects on this Mac. Omit private data.")
-        prompt = input("  Instruction › ").strip()
+        prompt = console_view.ask("  Instruction › ").strip()
         if not prompt:
             return
         validate_skill(rest, prompt)

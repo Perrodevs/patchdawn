@@ -345,6 +345,7 @@ class Menu:
     def handle(self, k):
         self.dirty = True
         rows = self.rows()
+        k = view.navigation_key(k)
         if k in ("\033[200~", "\033[201~"):
             self.paste = k.endswith("200~")
             return None
@@ -484,7 +485,7 @@ class Menu:
             if not self.preview:
                 self.preview = Engine(options)
             parts.append(self.preview.draw(y + 2, w - panel, panel, min(h - 7, 21)))
-        view.emit("".join(parts))
+        view.frame("".join(parts))
 
 
 def select_item(menu, ui):
@@ -509,7 +510,7 @@ def select_item(menu, ui):
                         return action
         finally:
             view.emit(at(ui.margin + 1) + "\033[J\033[0m\033[?25h")
-            ui.engine.clear()
+            ui.engine.invalidate()
             ui.badge = None
 
 
@@ -561,8 +562,7 @@ def open_menu(session, tab, confirm, *, focus=None):
         print("  Defaults restored.")
     elif action == "close" and ui:
         if session.history:
-            print("  /history to review the conversation")
-            session.last_result()
+            ui.engine.invalidate()
         else:
             view.welcome(session, ui.commands)
             session.hints = True

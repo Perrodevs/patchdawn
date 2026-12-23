@@ -4,6 +4,7 @@ import difflib
 import os
 import time
 
+import console_view
 from context_window import Budget
 from providers import CLOUD, LOCAL, Model, ask, endpoint, models
 from subagents import (
@@ -86,7 +87,11 @@ def implementation(history):
 
 def choose_reviewer(author, pick_model):
     print("  [1] LM Studio   [2] Ollama   [E] External provider")
-    choice = input("Reviewer for this change [Enter to cancel] › ").strip().lower()
+    choice = (
+        console_view.ask("Reviewer for this change [Enter to cancel] › ")
+        .strip()
+        .lower()
+    )
     if choice in ("1", "2"):
         return pick_model("LM Studio" if choice == "1" else "Ollama", exclude=author)
     if choice != "e":
@@ -94,7 +99,7 @@ def choose_reviewer(author, pick_model):
     providers = list(CLOUD)
     for i, provider in enumerate(providers, 1):
         print(f"  [{i}] {provider}")
-    choice = input("External provider [Enter to cancel] › ").strip()
+    choice = console_view.ask("External provider [Enter to cancel] › ").strip()
     if not choice.isdigit() or not 1 <= int(choice) <= len(providers):
         return None
     return pick_model(providers[int(choice) - 1])

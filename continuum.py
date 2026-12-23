@@ -258,7 +258,7 @@ def pick_model(provider, *, exclude=None):
             return None
         for i, name in enumerate(names, 1):
             print(f"  {i}  {clean(name)}")
-        choice = input("Model [Enter to cancel] › ").strip()
+        choice = view.ask("Model [Enter to cancel] › ").strip()
         return (
             Model(provider, names[int(choice) - 1])
             if choice.isdigit() and 1 <= int(choice) <= len(names)
@@ -266,7 +266,7 @@ def pick_model(provider, *, exclude=None):
         )
     dest, key = endpoint(provider)
     print("  External ·", dest.netloc, "·", key, "· each request requires permission")
-    name = input("Model ID [Enter to cancel] › ").strip()
+    name = view.ask("Model ID [Enter to cancel] › ").strip()
     if name and not re.fullmatch(r"[\w./:-]{1,150}", name):
         raise ValueError("Invalid model.")
     return Model(provider, name) if name else None
@@ -1433,7 +1433,7 @@ class Session:
             mcp_command(self, "list", yes)
         elif cmd == "/setup":
             print("  [1] LM Studio     [2] Ollama (experimental)")
-            choice = input("Local server [Enter to cancel] › ").strip()
+            choice = view.ask("Local server [Enter to cancel] › ").strip()
             if choice not in ("1", "2"):
                 return
             selected = pick_model("LM Studio" if choice == "1" else "Ollama")
@@ -1448,7 +1448,7 @@ class Session:
                 names = list(LOCAL) + list(CLOUD)
                 for i, name in enumerate(names, 1):
                     print(f"  {i}  {name} ·", "local" if name in LOCAL else "external")
-                choice = input("Provider [Enter to cancel] › ").strip()
+                choice = view.ask("Provider [Enter to cancel] › ").strip()
                 if not choice.isdigit() or not 1 <= int(choice) <= len(names):
                     return
                 provider = names[int(choice) - 1]

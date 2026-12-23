@@ -170,13 +170,13 @@ class Terminal:
             )
 
     def workspace(self):
-        from console_view import active
+        from console_view import active, ask
 
         if active():
             print(
                 "\n  1  Isolated · review before applying   [Enter]\n  2  Local · authorize direct edits\n  3  Plan · read-only"
             )
-            return input("  Mode › ").strip().lower()
+            return ask("  Mode › ").strip().lower()
         print("\n" + self.rule("◇ Workspace", "/workspace to switch"))
         for key, label in [
             ("1", "Isolated  · Review with /diff and confirm with /apply  [Enter]"),

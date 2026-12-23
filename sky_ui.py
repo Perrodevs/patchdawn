@@ -12,9 +12,7 @@ def tint(text, color, mode):
     return ink(rgb(color), mode) + text
 
 
-def header(width, height, model, percent, mode, ascii_only):
-    """Reserve a header band and center the wordmark in the terminal itself."""
-    bg = backdrop(mode)
+def layout(width, height):
     wide = width >= 114 and height >= 22
     logo = LOGO if width >= 144 and height >= 27 else SMALL_LOGO
     if height < 19 or width < 50:
@@ -22,6 +20,17 @@ def header(width, height, model, percent, mode, ascii_only):
     rows = 8 if wide else (len(logo) + 4 if height >= 19 else 3)
     if height < 12:
         rows = 1
+    return wide, logo, rows
+
+
+def header_height(width, height):
+    return layout(width, height)[2]
+
+
+def header(width, height, model, percent, mode, ascii_only):
+    """Reserve a header band and center the wordmark in the terminal itself."""
+    bg = backdrop(mode)
+    wide, logo, rows = layout(width, height)
     parts = [bg]
     for y in range(rows):
         parts.extend((at(y + 1), " " * width))

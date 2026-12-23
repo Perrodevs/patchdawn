@@ -5,6 +5,7 @@ import hashlib
 import json
 import time
 
+import console_view
 import tasks as journal
 from context_window import Budget
 from exclusions import Exclusions
@@ -137,10 +138,12 @@ def tasks_for_team(arg):
         print(
             "  /team file | goal · /team pair for two files · /team last to restore the report"
         )
-        name = input("  Existing file [Enter to cancel] › ").strip()
+        name = console_view.ask("  Existing file [Enter to cancel] › ").strip()
         if not name:
             return None
-        goal = input("  Goal and expected example [Enter to cancel] › ").strip()
+        goal = console_view.ask(
+            "  Goal and expected example [Enter to cancel] › "
+        ).strip()
         if not goal:
             return None
     name, goal = name.strip(), goal.strip()

@@ -23,6 +23,7 @@ MODULES = (
     "settings",
     "preferences",
     "console_view",
+    "transcript",
     "web_assets",
     "web_check",
     "context_window",
