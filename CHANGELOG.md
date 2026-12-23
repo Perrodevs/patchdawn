@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## Unreleased · Add Winter Wonderland and a world selector
+
+- Add Winter Wonderland, a procedural terminal landscape with a log cabin, pine forest, lake and mountains. Light follows the local clock, an accelerated cycle or a fixed hour. Weather, snow, smoke, clouds, lamps and reflections are simulated locally.
+- Open CONTINUUM WORLDS with /theme and preview each world before saving it. Add 18 options under Appearance / Winter Wonderland. TON 618 stays the default and keeps its own rendering path.
+- Save preferences in format 5 only when a winter option or theme is set. Older formats still load. Versions that predate this format leave the file untouched and use defaults.
+
 ## 3.13.1 · Keep ambiguous code private and prevent accidental memory conflicts
 
 - Use masked Python copies for narrowly recognized password assignments, warn by path and line and block placeholder edits. Recheck normalized aliases against active credentials. Keep value-only matches in preview so common words never trigger a conflict.
