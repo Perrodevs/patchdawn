@@ -82,6 +82,21 @@ class GalleryTests(unittest.TestCase):
                         self.assertNotIn("[38", text)
                         self.assertNotIn("[48", text)
 
+    def test_events_tint_every_color_mode(self):
+        for name in catalog.WORLDS:
+            for mode in ("truecolor", "256", "16", "mono"):
+                e = self.engine(name, color=mode)
+                for state in STATES:
+                    with self.subTest(world=name, mode=mode, state=state):
+                        e.react.set(state)
+                        e.react.since = e.react.last
+                        for _ in range(4):
+                            self.step(e, 70, 20)
+                        tones = e.scene.tones
+                        self.assertTrue(set(e.scene.px) <= set(tones))
+                        if mode == "256":
+                            self.assertEqual(set(tones), set(tones.other))
+
     def test_text_rows_stay_clear(self):
         for name in catalog.WORLDS:
             e = self.engine(name)

@@ -157,9 +157,9 @@ class Tones(dict):
 
     def __missing__(self, color):
         gain, tint, part = self.args
-        if part:
-            color = mix(color, tint, part, 64)
-        r, g, b = color >> 16, color >> 8 & 255, color & 255
+        # The key stays the original color. Only the result takes the tint.
+        lit = mix(color, tint, part, 64)
+        r, g, b = lit >> 16, lit >> 8 & 255, lit & 255
         shown = rgb24((r * gain, g * gain, b * gain))
         if self.other is None:
             shown &= 0xFCFCFC
