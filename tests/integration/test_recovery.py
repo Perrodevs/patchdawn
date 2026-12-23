@@ -25,11 +25,21 @@ s = Session(Path(sys.argv[1]))
 s.files.update({"a.py":"a=2","b.py":"b=2"})
 if len(sys.argv) > 3:
     s.files["c.py"] = "c=2"
-def stop(*args):
+def stop(*args, **options):
     os._exit(81)
 phase = sys.argv[2]
 if phase == "before":
     storage.write = stop
+elif phase in ("replace", "link"):
+    setattr(os, phase, stop)
+elif phase == "linked":
+    # The new file is in place and its hidden copy still exists.
+    real = os.unlink
+    def unlink(name, dir_fd=None):
+        if os.stat(name, dir_fd=dir_fd).st_nlink == 2:
+            stop()
+        real(name, dir_fd=dir_fd)
+    os.unlink = unlink
 elif phase == "after":
     s.store.finish = stop
 elif phase == "inside":
@@ -141,6 +151,28 @@ class Recovery(unittest.TestCase):
             writer.assert_not_called()
         s.command("/apply")
         self.assertEqual(len(s.store.active()), 2)
+
+    def check_no_hidden_copy(self, phase, *extra):
+        self.crash(phase, *extra)
+        self.assertEqual(len(list(self.root.glob(".continuum-*"))), 1)
+        other = self.root / (".continuum-" + "a" * 24)
+        other.write_text("mine")
+        (self.root / ".continuum-notes").write_text("")
+        self.session()
+        hidden = {p.name for p in self.root.glob(".continuum-*")}
+        self.assertEqual(hidden, {other.name, ".continuum-notes"})
+        self.assertEqual(other.read_text(), "mine")
+
+    def test_death_before_rename_leaves_no_hidden_copy(self):
+        self.check_no_hidden_copy("replace")
+
+    def test_death_before_new_file_leaves_no_hidden_copy(self):
+        self.check_no_hidden_copy("link", "new")
+        self.assertFalse((self.root / "c.py").exists())
+
+    def test_death_after_new_file_leaves_no_hidden_copy(self):
+        self.check_no_hidden_copy("linked", "new")
+        self.assertEqual((self.root / "c.py").read_text(), "c=2")
 
     def test_death_after_replace(self):
         self.crash("after")

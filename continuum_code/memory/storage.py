@@ -16,6 +16,7 @@ from continuum_code.workspace.workspace import (
     has_secret,
     read,
     redact,
+    remove_partial,
     validate,
     write,
 )
@@ -490,6 +491,8 @@ class Store:
                 if text == row["old"]
                 else "conflict"
             )
+            if row["new"] is not None:
+                remove_partial(self.root, row["name"], row["new"])
             self.finish(row["id"], state, row["target"])
             print("  Recovered without repeating writes ·", clean(row["name"]), state)
 

@@ -349,6 +349,36 @@ def write(root, name, old, new):
                 pass
 
 
+def remove_partial(root, name, text):
+    """Drop the hidden copy left when a process died while writing `text`.
+
+    Only a regular file with our generated name, whose bytes begin the journaled
+    text, is removed. Anything else in the folder is kept.
+    """
+    data = text.encode()
+    try:
+        with parent_fd(root, name, False) as directory:
+            for item in os.listdir(directory):
+                if not re.fullmatch(r"\.continuum-[0-9a-f]{24}", item):
+                    continue
+                fd = os.open(
+                    item,
+                    os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                    dir_fd=directory,
+                )
+                with os.fdopen(fd, "rb") as f:
+                    info = os.fstat(fd)
+                    if (
+                        stat.S_ISREG(info.st_mode)
+                        and info.st_uid == os.getuid()
+                        and data.startswith(f.read(len(data) + 1))
+                    ):
+                        os.unlink(item, dir_fd=directory)
+    except OSError:
+        # Recovery of the journal matters more than a leftover copy.
+        pass
+
+
 def reverse(old, new, current):
     """Invert only unambiguous line changes. Preserve separate manual edits."""
     if current == new:
