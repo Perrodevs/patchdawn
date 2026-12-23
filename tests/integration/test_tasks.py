@@ -31,7 +31,7 @@ CRASH = """
 import os, sys, signal
 from pathlib import Path
 from unittest.mock import patch
-from test_tasks import proposal, Session
+from tests.integration.test_tasks import proposal, Session
 s = Session(Path(sys.argv[1]))
 def stop(*args, **kwargs):
     os.kill(os.getpid(),signal.SIGKILL)
@@ -68,7 +68,7 @@ class TaskTests(unittest.TestCase):
     def crash(self, *params):
         result = subprocess.run(
             [sys.executable, "-B", "-c", CRASH, str(self.root), *params],
-            cwd=Path(__file__).parent,
+            cwd=Path(__file__).resolve().parents[2],
             timeout=12,
             check=False,
         )

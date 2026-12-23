@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import evaluate_local as ev
 from providers import Model
+from tools import evaluate_local as ev
 
 
 class Evaluation(unittest.TestCase):

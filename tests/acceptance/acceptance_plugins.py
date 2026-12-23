@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pexpect
 
-from acceptance_local import DEFAULT, configure
 from install import SOURCE, install
+from tests.acceptance.acceptance_local import DEFAULT, configure
 
 
 def trial(folder, qwen):

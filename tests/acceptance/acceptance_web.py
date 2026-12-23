@@ -7,8 +7,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import usage
-from acceptance_local import configure
 from continuum import Session
+from tests.acceptance.acceptance_local import configure
 from web_check import web_ready
 
 

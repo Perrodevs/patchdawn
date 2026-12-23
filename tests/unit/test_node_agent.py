@@ -8,7 +8,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 import node_agent
-import test_node_transport as fixture
+from tests.unit import test_node_transport as fixture
 
 
 def snapshot(**fields):

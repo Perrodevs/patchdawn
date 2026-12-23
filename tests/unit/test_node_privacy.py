@@ -11,8 +11,8 @@ from unittest.mock import patch
 import node_registry
 import node_transport
 import providers
-import test_node_transport as fixture
-from test_node_stream import encode, message, response
+from tests.unit import test_node_transport as fixture
+from tests.unit.test_node_stream import encode, message, response
 from workspace import redact
 
 

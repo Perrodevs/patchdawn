@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 import node_registry
 import node_transport
-from test_node_stream import events, frame, tool
+from tests.unit.test_node_stream import events, frame, tool
 
 TOKEN = "only-for-loopback-tests"
 CATALOG = b'{"data":[{"id":"alpha"},{"id":"alpha"},{"id":"embed"},{"id":"b","remote_host":"elsewhere"}]}'

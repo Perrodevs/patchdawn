@@ -153,7 +153,7 @@ s.commit("b.py","y=1\\n","y=2\\n")
         result = subprocess.run(
             [sys.executable, "-c", script, str(self.root)],
             check=False,
-            cwd=Path(__file__).parent,
+            cwd=Path(__file__).resolve().parents[2],
         )
         self.assertEqual(result.returncode, 99)
         self.assertEqual(self.b.read_text(), "y=2\n")

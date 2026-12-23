@@ -65,7 +65,7 @@ class Recovery(unittest.TestCase):
     def crash(self, phase, *extra):
         result = subprocess.run(
             [sys.executable, "-B", "-c", CRASH, str(self.root), phase, *extra],
-            cwd=Path(__file__).parent,
+            cwd=Path(__file__).resolve().parents[2],
             timeout=10,
             check=False,
         )

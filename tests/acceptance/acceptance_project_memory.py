@@ -13,10 +13,10 @@ from unittest.mock import patch
 
 import pexpect
 
-from acceptance_local import DEFAULT, configure
 from install import install
 from storage import Store
 from terminal_ui import VERSION
+from tests.acceptance.acceptance_local import DEFAULT, configure
 
 
 def trial(folder, binary):

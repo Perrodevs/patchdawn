@@ -15,7 +15,7 @@ import task_resources
 import usage
 from node_registry import parse
 from providers import Model
-from test_node_transport import Handler
+from tests.unit.test_node_transport import Handler
 
 
 def _where(*args):

@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pexpect
 
-from acceptance_local import configure
 from install import install
+from tests.acceptance.acceptance_local import configure
 
 
 def trial(folder):

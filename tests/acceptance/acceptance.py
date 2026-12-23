@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pexpect
 
-from acceptance_local import DEFAULT, configure
 from install import install
+from tests.acceptance.acceptance_local import DEFAULT, configure
 
 PYTHON = {
     "AGENTS.md": "Keep comments and tests intact.\n",

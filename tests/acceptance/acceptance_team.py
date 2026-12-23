@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pexpect
 
-from acceptance import JAVASCRIPT, PYTHON
-from acceptance_local import DEFAULT, configure
 from install import SOURCE, install
 from terminal_ui import VERSION
+from tests.acceptance.acceptance import JAVASCRIPT, PYTHON
+from tests.acceptance.acceptance_local import DEFAULT, configure
 
 PAIR = (
     "subtotal.py",

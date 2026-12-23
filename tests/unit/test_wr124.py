@@ -141,7 +141,8 @@ class SceneTests(unittest.TestCase):
         scene, front = view.scene, view.engine.front
         core = int(scene.cy) * w + int(scene.cx)
         white = [
-            n for n, c in enumerate(front)
+            n
+            for n, c in enumerate(front)
             if min(cell_color.split(c >> 32 & 0xFFFFFF)) > 190
         ]
         self.assertIn(core, white)
@@ -200,9 +201,14 @@ class SceneTests(unittest.TestCase):
             scene.reach[n]
             for n in range(len(scene.reach))
             if abs(
-                (((n % 165 + 0.5 - scene.cx) / scene.sx) ** 2
-                 + ((n // 165 + 0.5 - scene.cy) / scene.sy) ** 2) ** 0.5 - 0.5
-            ) < 0.02
+                (
+                    ((n % 165 + 0.5 - scene.cx) / scene.sx) ** 2
+                    + ((n // 165 + 0.5 - scene.cy) / scene.sy) ** 2
+                )
+                ** 0.5
+                - 0.5
+            )
+            < 0.02
         }
         self.assertGreater(len(ring), 4)
         view.run(6)

@@ -12,7 +12,7 @@ from plugins import DEMO, complete, entries, lookup, manifest, parse
 from providers import Model
 from providers import ask as ask_model
 
-EXAMPLE = Path(__file__).resolve().parent / "examples/plugins/notes.json"
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples/plugins/notes.json"
 FIND = "/plugin run quality search mi archivo.py"
 REPLACE = "/plugin run quality translate mi archivo.py"
 REVIEW = "/plugin run quality review mi archivo.py"

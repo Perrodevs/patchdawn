@@ -1,6 +1,6 @@
 # Local evaluation
 
-Run `python3 evaluate_local.py` from the development checkout on macOS with LM Studio and Ollama running locally. It sends one synthetic file and the same objective to each installed candidate, never chat history. It makes no provider switch, model download or fallback request. A server may load a model into RAM. Output is JSON lines from this developer check only.
+Run `python3 -m tools.evaluate_local` from the development checkout on macOS with LM Studio and Ollama running locally. It sends one synthetic file and the same objective to each installed candidate, never chat history. It makes no provider switch, model download or fallback request. A server may load a model into RAM. Output is JSON lines from this developer check only.
 
 For each size the program builds and scans a temporary project. The large case adds 1,200 unrelated modules. The task specifies the target file, as in a single /parallel assignment. Both tests must pass under the standard restricted runner and the original workspace must remain unchanged. Controls must first detect the broken calculation, catch an induced shipping regression after a fix and accept a clean fix. These deterministic controls and test_evaluation.py are separate from live inference.
 

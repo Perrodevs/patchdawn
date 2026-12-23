@@ -21,14 +21,16 @@ def verify(root, skip_mcp=False):
         "LANG": "en_US.UTF-8",
         "NO_COLOR": "1",
     }
-    tests = ["discover"]
+    tests = ["discover", "-s", "tests", "-t", "."]
     if skip_mcp:
         print("MCP tests skipped.", flush=True)
         tests = sorted(
-            p.stem
-            for p in SOURCE.glob("test_*.py")
+            ".".join(p.relative_to(SOURCE).with_suffix("").parts)
+            for p in (SOURCE / "tests").rglob("test_*.py")
             if not p.stem.startswith("test_mcp")
         )
+        if not tests:
+            raise ValueError("No test modules found.")
     subprocess.run(
         [sys.executable, "-B", "-m", "unittest", *tests, "-q"],
         cwd=SOURCE,

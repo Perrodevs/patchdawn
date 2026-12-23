@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pexpect
 
-from acceptance_local import choose_edit_mode, configure
 from install import install
+from tests.acceptance.acceptance_local import choose_edit_mode, configure
 
 lab = Path(sys.argv[1]).resolve(strict=True)
 with tempfile.TemporaryDirectory(dir=lab) as t:

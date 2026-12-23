@@ -23,7 +23,7 @@ jobs:
           python3 --version
           node --version
           python3 verify.py --skip-mcp
-          CONTINUUM_HOME="$(mktemp -d)" python3 -m unittest test_mcp_simulated -q
+          CONTINUUM_HOME="$(mktemp -d)" python3 -m unittest tests.unit.test_mcp_simulated -q
           python3 package_macos.py
           cd dist
           shasum -a 256 -c SHA256SUMS.txt

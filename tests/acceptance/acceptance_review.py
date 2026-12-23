@@ -9,8 +9,14 @@ from pathlib import Path
 
 import pexpect
 
-from acceptance_local import DEFAULT, OLLAMA, PROVIDER, choose_edit_mode, configure
 from install import SOURCE, install
+from tests.acceptance.acceptance_local import (
+    DEFAULT,
+    OLLAMA,
+    PROVIDER,
+    choose_edit_mode,
+    configure,
+)
 
 REVIEWER = "qwen/qwen3.5-9b" if OLLAMA else "qwen2.5-coder-7b-instruct"
 

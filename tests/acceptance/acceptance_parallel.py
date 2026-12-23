@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pexpect
 
-from acceptance_local import DEFAULT, choose_edit_mode, configure
 from install import SOURCE, install
+from tests.acceptance.acceptance_local import DEFAULT, choose_edit_mode, configure
 
 
 def trial(folder, binary):
