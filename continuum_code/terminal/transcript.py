@@ -12,31 +12,51 @@ USER = "e9bcff"
 MUTED = "b7a6d8"
 
 
+def _width(c):
+    if unicodedata.combining(c):
+        return 0
+    return 2 if unicodedata.east_asian_width(c) in "WF" else 1
+
+
 def cells(value):
-    return sum(
-        0
-        if unicodedata.combining(c)
-        else 2
-        if unicodedata.east_asian_width(c) in "WF"
-        else 1
-        for c in value
-    )
+    return len(value) if value.isascii() else sum(map(_width, value))
 
 
 def wrap(line, limit):
-    """Preserve indentation and whitespace, including inside code and diffs."""
-    if line.isascii():
-        for i in range(0, max(1, len(line)), limit):
-            yield line[i : i + limit]
-        return
-    start = used = 0
-    for i, c in enumerate(line):
-        size = cells(c)
-        if used + size > limit:
-            yield line[start:i]
-            start, used = i, 0
-        used += size
-    yield line[start:]
+    """Prefer word boundaries. Keep indentation and hard-wrap oversized tokens."""
+    limit = max(1, limit)
+    ascii_only = line.isascii()
+    message = line.startswith(("• ", "› "))
+    start = 0
+    while True:
+        if ascii_only:
+            end = start + limit
+        else:
+            used, end = 0, start
+            while end < len(line):
+                used += _width(line[end])
+                if used > limit and end > start:
+                    break
+                end += 1
+        if end >= len(line):
+            yield line[start:]
+            return
+        if not line[end].isspace():
+            space = line.rfind(" ", start, end)
+            if space > start and not line[start:space].isspace():
+                end = space + 1
+        yield line[start:end]
+        # A single prose separator at the exact margin becomes the line
+        # break. Preserve all whitespace in code, diffs and command output.
+        start = end
+        if (
+            message
+            and line[start] == " "
+            and not line[start - 1].isspace()
+            and start + 1 < len(line)
+            and not line[start + 1].isspace()
+        ):
+            start += 1
 
 
 class Transcript:
