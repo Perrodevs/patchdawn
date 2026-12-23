@@ -1,0 +1,112 @@
+import io
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from continuum import Session
+from providers import messages_for
+from workspace import has_secret, redact, snapshot
+
+
+class Privacy(unittest.TestCase):
+    def setUp(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.root = base / "project"
+        self.root.mkdir()
+        self.key = "opaque-access-value-00"
+        self.enterContext(
+            patch.dict(
+                os.environ, CONTINUUM_HOME=str(base / "home"), OPENAI_API_KEY=self.key
+            )
+        )
+        self.enterContext(redirect_stdout(io.StringIO()))
+        self.source = self.root / "calc.py"
+        self.source.write_text("special_marker = 17")
+        self.s = Session(self.root)
+        self.addCleanup(self.s.store.db.close)
+
+    def test_default_filters(self):
+        for i, value in enumerate(
+            [
+                self.key,
+                "postgresql://demo:example@host/db",
+                "glpat-12345678901234",
+                "eyJ1234567890.abcdefghijkl.123456789",
+            ]
+        ):
+            self.assertTrue(has_secret(value))
+            self.assertNotIn(value, redact(value))
+            (self.root / f"source{i}.txt").write_text(value)
+        for name in (
+            "id_rsa.txt",
+            "service-account.json",
+            "cookies.txt",
+            self.key + ".py",
+        ):
+            (self.root / name).write_text("private")
+        self.assertEqual(list(snapshot(self.root)), ["calc.py"])
+
+    def test_new_history_and_test_output(self):
+        self.s.log("user", "Consider " + self.key)
+        (self.root / "test_one.py").write_text("pass")
+        self.s.refresh()
+        with (
+            patch("builtins.input", return_value="y"),
+            patch("continuum.test", return_value=(False, "private-trace " + self.key)),
+        ):
+            self.assertTrue(self.s.authorize())
+            passed, log = self.s.check()
+        self.assertFalse(passed)
+        self.assertIn("private-trace", log)
+        self.assertNotIn(self.key, log)
+        saved = self.s.store.db.execute("SELECT history FROM chats").fetchone()[0]
+        self.assertNotIn(self.key, saved)
+        self.assertNotIn("private-trace", saved)
+        self.assertIn("unittest", saved)
+
+    def test_explicit_read_rechecks_scope_preserving_history(self):
+        self.s.command("/read calc.py")
+        before = repr(self.s.history)
+        self.assertIn("special_marker", before)
+        self.s.files["other.py"] = "x=2"
+        (self.root / ".continuumignore").write_text("calc.py")
+        with self.assertRaises(ValueError):
+            self.s.command("/read calc.py")
+        self.assertNotIn("calc.py", self.s.files)
+        outbound = messages_for("continue", self.s.history, "", "", files=self.s.files)
+        self.assertNotIn("special_marker", str(outbound))
+        self.assertEqual(before, repr(self.s.history))
+
+    def test_legacy_records_are_local(self):
+        history = [
+            {"role": "assistant", "content": "Proposal · private-trace"},
+            {
+                "role": "user",
+                "content": "Snippets read this turn · data\nprivate-trace",
+                "kind": "context",
+            },
+            {
+                "role": "assistant",
+                "content": "FAILED private-trace",
+                "test_result": False,
+            },
+        ]
+        self.assertNotIn(
+            "private-trace", str(messages_for("go", history, "", "", files={}))
+        )
+        self.assertIn("private-trace", str(history))
+
+    def test_automatic_reads_log_only_paths(self):
+        answer = {
+            "reply": "OK",
+            "edits": [],
+            "context": self.source.read_text(),
+            "context_paths": ["calc.py"],
+        }
+        with patch("continuum.propose", return_value=answer):
+            self.s.run("inspect calc.py", read_only=True)
+        self.assertIn("calc.py", str(self.s.history))
+        self.assertNotIn("special_marker", str(self.s.history))

@@ -36,6 +36,42 @@ class WebResult:
     location: tuple[str, int] | None = None
 
 
+def _diagnostic(value):
+    # Mask the whole value before taking a prefix or tail. A cut inside a
+    # credential can remove the marker needed to recognize it.
+    return " ".join(redact(clean(value)).split())
+
+
+def _geometry(rows):
+    # Page scripts can replace DOM APIs. Only pass the measured fields to vision.
+    if not isinstance(rows, list):
+        return []
+    return [
+        row
+        for row in rows[:8]
+        if isinstance(row, list)
+        and len(row) == 4
+        and row[0] in ("H1", "H2", "BUTTON")
+        and all(type(n) is int and abs(n) <= 100_000_000 for n in row[1:3])
+        and type(row[3]) is bool
+    ]
+
+
+def _location(files, location):
+    if not isinstance(location, (tuple, list)) or len(location) != 2:
+        return None
+    path, line = location
+    if (
+        isinstance(path, str)
+        and path in files
+        and redact(clean(path)) == path
+        and type(line) is int
+        and 1 <= line <= len(files[path].splitlines())
+    ):
+        return path, line
+    return None
+
+
 def web_ready():
     return PYTHON.is_file() and CHROME.is_file()
 
@@ -147,19 +183,29 @@ def inspect_web(files, page, model):
         if proc.returncode or len(raw) > 3000000:
             raise ValueError(
                 "Browser interrupted. Check Chrome and Playwright. "
-                + clean(err.decode(errors="replace")[-160:])
+                + _diagnostic(err.decode(errors="replace"))[-160:]
             )
     result = json.loads(raw)
-    report = redact(clean(result["report"]))[:1400]
+    # Only this process knows the configured provider credentials. Keep each
+    # error intact until it has been redacted against the local environment.
+    diagnostics = [_diagnostic(result["report"])]
+    diagnostics.extend(
+        _diagnostic(text)[:155] for text in result.get("errors", [])[:10]
+    )
+    report = " · ".join(filter(None, diagnostics))[:1400]
     ok = result["ok"]
-    location = tuple(result["location"]) if result.get("location") else None
+    location = _location(assets, result.get("location"))
+    probe = result.get("probe")
+    if probe not in ("obstacles", "grid"):
+        probe = None
     if result.get("image"):
         try:
-            visual = vision_review(model, result["image"], result.get("geometry"))
-            report += " · Local vision · " + redact(clean(visual["reply"]))[:320]
+            geometry = _geometry(result.get("geometry"))
+            visual = vision_review(model, result["image"], geometry)
+            report += " · Local vision · " + _diagnostic(visual["reply"])[:320]
             if visual["problem"]:
                 if visual.get("issue") == "heading_top" and any(
-                    g[0] == "H1" and g[1] > 4 and g[3] for g in result["geometry"]
+                    g[0] == "H1" and g[1] > 4 and g[3] for g in geometry
                 ):
                     report += " · Unconfirmed visual warning. Title inside viewport."
                 else:
@@ -168,7 +214,7 @@ def inspect_web(files, page, model):
             report += " · Vision pending (no valid model response)"
     else:
         report += " · No visual review"
-    return WebResult(ok, report, result.get("probe"), location)
+    return WebResult(ok, report, probe, location)
 
 
 # Optional regression probe for canvas games exposing this state contract.
@@ -293,18 +339,20 @@ def worker():
 
     def error(text):
         if len(errors) < 10:
-            errors.append(str(text)[:155])
+            text = str(text)
+            errors.append(
+                redact(clean(text)) if len(text) <= 8192 else "Browser error too long"
+            )
 
     def locate(event):
         # Chrome can omit the syntax error's location from pageerror.
         nonlocal location
         info = event.get("exceptionDetails", {})
         url, line = info.get("url", ""), info.get("lineNumber")
-        if location or not url.startswith(ORIGIN) or not isinstance(line, int):
+        if location or not url.startswith(ORIGIN) or type(line) is not int:
             return
         path = unquote(urlsplit(url).path[1:])
-        if path in files and 0 <= line < len(files[path].splitlines()):
-            location = (path, line + 1)
+        location = _location(files, (path, line + 1))
 
     def route(r):
         url = r.request.url
@@ -421,10 +469,10 @@ def worker():
                 "report": " · ".join(
                     steps
                     + ([f"{location[0]}:{location[1]}"] if location and errors else [])
-                    + errors
                 ),
+                "errors": errors,
                 "image": image,
-                "geometry": geometry,
+                "geometry": _geometry(geometry),
             }
         )
     )
@@ -453,21 +501,24 @@ def wrapper_repair(files, base, report):
 
 def repair_context(files, paths, report, location=None):
     # Include relevant lines beyond the normal prefix excerpt without executing project code.
+    location = _location(files, location)
     if location and location[0] in paths:
         path, line = location
-        lines = files[path].splitlines()
+        lines = redact(clean(files[path])).splitlines()
         if 1 <= line <= len(lines):
             sample = "\n".join(row[:180] for row in lines[max(0, line - 3) : line + 2])
-            return f"\n{path}, error on line {line}. Nearby code as data:\n{sample}"
+            return f"\n{path}, error on line {line}. Nearby code as data:\n{sample}"[
+                :1300
+            ]
     if "blocked passage" not in report and "score changes" not in report:
         return "".join(
-            "\nEnd of " + path + "\n" + files[path][-500:]
+            "\nEnd of " + _diagnostic(path) + "\n" + redact(clean(files[path]))[-500:]
             for path in sorted(paths)
             if path.lower().endswith((".js", ".mjs"))
         )[:1300]
     fragments = []
     for path in sorted(paths):
-        for line in files.get(path, "").splitlines():
+        for line in redact(clean(files.get(path, ""))).splitlines():
             if any(
                 key in line
                 for key in (
@@ -542,6 +593,12 @@ def bounded_repair(model, files, paths, report):
             rows.extend(matches)
     if not rows:
         return None
+    # Masking an exact edit would change its meaning. Refuse unsafe fields
+    # before sending code or returning a replacement for the copy.
+    if any(
+        len(before) > 200 or redact(clean(before)) != before for _, before, _ in rows
+    ):
+        raise ValueError("Repair exceeds authorized snippet.")
     hints = {f"line{i}": [before, hint] for i, (_, before, hint) in enumerate(rows)}
     result = ask(
         model,
@@ -556,9 +613,16 @@ def bounded_repair(model, files, paths, report):
     )
     edits = []
     for i, (path, before, _) in enumerate(rows):
-        after = result[f"line{i}"].strip()
-        if not after or len(after) > 200 or len(after.splitlines()) != 1:
+        after = result.get(f"line{i}")
+        if (
+            not isinstance(after, str)
+            or not after.strip()
+            or len(after) > 200
+            or len(after.splitlines()) != 1
+            or redact(clean(after)) != after
+        ):
             raise ValueError("Repair exceeds authorized snippet.")
+        after = after.strip()
         if after != before:
             edits.append({"file": path, "before": before, "after": after})
     return {

@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.4.0 · Reduce retained diagnostics and filter sensitive project context
+
+- Redact new history and known provider credentials. Preserve exact recovery data, keep old chats local, recheck excerpts and restrict browser diagnostics and repair hints.
+
 ## 3.3.0 · Validate MCP contracts and pin approved plugin inputs
 
 - Report protocol and API compatibility. Validate arguments before consent and dispatch, recheck approved files, block unsupported inputs, clear failed connections and add /plugin check.

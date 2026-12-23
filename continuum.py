@@ -72,8 +72,8 @@ from web_check import (
 )
 from workspace import (
     PROTECTED,
-    SECRET,
     clean,
+    has_secret,
     read,
     redact,
     reverse,
@@ -232,7 +232,7 @@ def changes(files, edits):
             replacement = text.replace(old, new, 1)
         if (
             len(replacement.encode()) > 100000
-            or SECRET.search(replacement)
+            or has_secret(replacement)
             or clean(replacement.replace("\r\n", "\n"))
             != replacement.replace("\r\n", "\n")
         ):
@@ -398,7 +398,7 @@ class Session:
         self.store.save(self.history, pending, task=task, step=step)
 
     def log(self, role, text, **metadata):
-        self.history.append({"role": role, "content": text, **metadata})
+        self.history.append({"role": role, "content": redact(clean(text)), **metadata})
 
     def review(self, name=""):
         items = self.pending()
@@ -556,7 +556,7 @@ class Session:
             return
         path = entry["name"]
         current = read(self.root, path)
-        if SECRET.search(current):
+        if has_secret(current):
             raise ValueError("Sensitive file. Review it manually.")
         restored = reverse(entry["old"], entry["new"], current)
         show_diff(path, current, restored)
@@ -701,6 +701,7 @@ class Session:
                 print("  Web ·", clean(report)[:520])
                 passed = passed and ok is True
                 log += "\n" + report
+            log = redact(clean(log))[-2400:]
             if fingerprint(self.current_tree(self.pending())) != before:
                 print("  Project updated · previous test invalidated.")
                 if not auth:
@@ -713,7 +714,15 @@ class Session:
             )
             self.log(
                 "assistant",
-                ("OK" if passed else "FAILED") + " · tests in a copy\n" + log,
+                ("OK" if passed else "FAILED")
+                + " · tests in a copy · "
+                + (
+                    ", ".join(
+                        ([] if standalone else suites(self.files))
+                        + (["browser"] if page else [])
+                    )
+                    or "verification"
+                ),
                 test_result=passed,
             )
             if self.pending():
@@ -883,6 +892,7 @@ class Session:
                 raise ValueError(
                     "Exclusions changed. Check /diff or /discard before continuing."
                 )
+            self.refresh()
         error = ""
         if not repair:
             self.verified = None
@@ -970,9 +980,13 @@ class Session:
             if result.get("context"):
                 self.log(
                     "user",
-                    "Snippets read this turn · data\n" + result["context"],
+                    "Snippets read this turn · data\n"
+                    + "\n".join(
+                        "--- " + path for path in result.get("context_paths", [])
+                    )[:1200],
                     kind="context",
                 )
+            result["reply"] = redact(clean(result["reply"]))
             with view.output_stream():
                 if view.active():
                     label = view.paint("Message · ", view.GRAY)
@@ -1033,7 +1047,13 @@ class Session:
                 validate(self.root, path, self.base.get(path))
             previous_task = tasks.proposal_id(self.history) if self.pending() else None
             self.files = proposed
-            self.log("assistant", "Proposal · " + json.dumps(edits, ensure_ascii=False))
+            targets = sorted({edit["file"] for edit in edits})
+            self.log(
+                "assistant",
+                "Proposal · "
+                + json.dumps([{"file": name} for name in targets], ensure_ascii=False),
+                kind="proposal",
+            )
             self.history[-1]["implementation"] = [self.model.provider, self.model.name]
             task_id = self.task_id or previous_task
             if task_id:
@@ -1431,8 +1451,7 @@ class Session:
                 else "Git unavailable in this project."
             )
         elif cmd == "/read":
-            if not self.pending():
-                self.reset()
+            self.refresh()
             name, sep, number = arg.rpartition(" ")
             if arg in self.files or not sep or not number.isdigit():
                 name, number = arg, "1"
@@ -1445,7 +1464,7 @@ class Session:
                 raise ValueError("No content at that line.")
             text = f"Excerpt from {name} starting at line {number}\n" + excerpt
             print(clean(text))
-            self.log("user", text, kind="excerpt")
+            self.log("user", text, kind="excerpt", path=name)
             self.save()
         elif cmd == "/team":
             with task_resources.routed(self, "team"):

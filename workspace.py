@@ -51,17 +51,41 @@ PROTECTED = re.compile(
 SECRET = re.compile(
     r"-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|\Z)"
     r"|(?:sk-|gh[pousr]_|github_pat_|AIza|AKIA|xox[baprs]-)[\w-]{8,}"
+    r"|(?:postgres(?:ql)?|mysql|redis|mongodb(?:\+srv)?|amqp)://[^\s/:@]+:[^\s]+"
+    r"|(?:glpat-|npm_|pypi-)[\w-]{12,}"
+    r"|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}"
     r"|(?:bearer\s+|https?://[^/\s:@]+:)[^\s\"']+"
     r"|(?<![\w.-])[\w.-]{0,80}(?:api[_-]?key|passwd|password|token|secret|authorization|clave|contraseña)[\w.-]{0,48}[\"']?\s*[:=]\s*(?:\"[^\"\n]*\"|'[^'\n]*'|(?:bearer\s+)?[^\s,;]+)",
     re.IGNORECASE,
 )
 SENSITIVE = re.compile(
-    r"secret|credential|token|password|private.key|api.key|auth.json|keychain",
+    r"secret|credential|token|password|private.?key|api.?key|auth\.json|keychain"
+    r"|^(?:id_(?:rsa|ed25519|ecdsa)|kubeconfig|netrc|npmrc|env|cookies?|service[-_]?account)(?:[._-]|$)",
     re.IGNORECASE,
 )
 
 
+def _credentials():
+    # Query the live environment without importing providers (which imports us).
+    for variable in (
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "GEMINI_API_KEY",
+        "OPENROUTER_API_KEY",
+        "CONTINUUM_API_KEY",
+    ):
+        value = os.getenv(variable)
+        if value and len(value) >= 8:
+            yield value
+
+
+def has_secret(text):
+    return bool(SECRET.search(text)) or any(key in text for key in _credentials())
+
+
 def redact(text):
+    for key in _credentials():
+        text = text.replace(key, "[REDACTED]")
     return SECRET.sub("[REDACTED]", text)
 
 
@@ -79,6 +103,7 @@ def safe_name(name):
         and all(len(x.encode()) <= 255 for x in p.parts)
         and p.as_posix() == name
         and name.isprintable()
+        and not has_secret(name)
         and all(
             not x.startswith(".")
             and canonical(x) not in SKIP
@@ -143,7 +168,7 @@ def snapshot(root):
                 text = read(root, key, exclusions)
             except (OSError, ValueError, RuntimeError):
                 continue
-            if SECRET.search(text):
+            if has_secret(text):
                 continue
             total += len(text)
             if total > 8000000 or len(files) >= 1500:

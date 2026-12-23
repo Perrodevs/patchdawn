@@ -5,7 +5,7 @@ import re
 import unicodedata
 from collections import defaultdict
 
-from workspace import SECRET, SENSITIVE, clean
+from workspace import SENSITIVE, clean, has_secret
 
 ACTIONS = {
     "project",
@@ -140,7 +140,7 @@ def pair(topic, choice):
         or not re.fullmatch(r"[\w .#+/@()-]+", choice)
         or not re.search(r"\w", key(topic))
         or not re.search(r"\w", choice)
-        or SECRET.search(text)
+        or has_secret(text)
         or SENSITIVE.search(text)
         or SENSITIVE_LABEL.search(norm(text))
     ):

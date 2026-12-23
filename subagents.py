@@ -11,7 +11,7 @@ import task_resources
 from context_window import Budget
 from exclusions import Exclusions
 from providers import LOCAL, ask, models, usable_model
-from workspace import SECRET, clean, read, redact, safe_name, validate
+from workspace import clean, has_secret, read, redact, safe_name, validate
 
 SECONDS = 90
 MAX_BYTES = 8000
@@ -131,7 +131,7 @@ def selected_text(session, path, pending):
             text = read(session.root, path)
     if not text.strip() or len(text.encode()) > MAX_BYTES:
         raise ValueError(f"Choose a nonempty file up to {MAX_BYTES} bytes.")
-    if SECRET.search(text):
+    if has_secret(text):
         raise ValueError("Possible secret. File will not be sent.")
     return text
 
@@ -256,9 +256,9 @@ def agents_command(session, arg, confirm):
         return
     path, _, goal = rest.partition(" | ")
     path, goal = path.strip(), goal.strip()
-    if action not in ACTIONS or not path or not safe_name(path) or SECRET.search(path):
+    if action not in ACTIONS or not path or not safe_name(path) or has_secret(path):
         raise ValueError("Use /agents run file [ | goal]. See /agents.")
-    if len(goal) > 500 or (goal and (not goal.isprintable() or SECRET.search(goal))):
+    if len(goal) > 500 or (goal and (not goal.isprintable() or has_secret(goal))):
         raise ValueError("Use a goal without secrets, up to 500 characters.")
     model = session.model
     if model.provider not in LOCAL or not usable_model(model.name):

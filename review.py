@@ -17,7 +17,7 @@ from subagents import (
     reply_text,
     show_reply,
 )
-from workspace import SECRET, clean, redact, safe_name, validate
+from workspace import clean, has_secret, redact, safe_name, validate
 
 SYSTEM = (
     "Review the proposed excerpts. Reply in English with a JSON object. "
@@ -36,7 +36,7 @@ SYSTEM = (
 def check_sensitive(*values):
     keys = [os.getenv(key) for _, key in CLOUD.values()]
     for value in values:
-        if SECRET.search(value) or any(key and key in value for key in keys):
+        if has_secret(value) or any(key and key in value for key in keys):
             raise ValueError("Possible secret. Review blocked.")
 
 

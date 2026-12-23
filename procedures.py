@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 import console_view
-from workspace import SECRET, clean
+from workspace import clean, has_secret
 
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,31}")
 
@@ -57,7 +57,7 @@ def validate_skill(name, prompt, *, stored=False):
         or len(prompt) > 1200
         or not prompt.isprintable()
         or prompt.startswith("/")
-        or SECRET.search(prompt)
+        or has_secret(prompt)
     ):
         raise ValueError(
             "Use a text instruction without commands or secrets, up to 1200 characters."

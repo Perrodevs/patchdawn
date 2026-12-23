@@ -485,7 +485,30 @@ def system_message(context):
     return RULES + "\nProject excerpts:\n" + context
 
 
-def messages_for(task, history, context, error, budget=None):
+def _history_message(item, files):
+    """Constrain old file and tool records for this turn without rewriting chats."""
+    kind = item.get("kind")
+    text = item["content"]
+    if kind == "excerpt" or (
+        not kind and text.startswith(("Excerpt from ", "Fragmento de "))
+    ):
+        path = item.get("path")
+        if path not in files or text.partition("\n")[2] not in files[path]:
+            return "[Previous excerpt withheld. Use /read for current content.]"
+    if kind == "context" or (
+        not kind and text.startswith(("Snippets read", "Fragmentos leídos"))
+    ):
+        return "[Previous excerpts omitted. Use current project files.]"
+    if not kind and text.startswith(("Proposal ·", "Propuesta ·")):
+        return "[Previous proposal omitted. Check the current snapshot.]"
+    if "test_result" in item:
+        return (
+            "Passed" if item["test_result"] else "Failed"
+        ) + " · previous verification"
+    return text
+
+
+def messages_for(task, history, context, error, budget=None, *, files=None):
     budget = budget or Budget()
     last = task + error
     system = system_message(context)
@@ -496,6 +519,8 @@ def messages_for(task, history, context, error, budget=None):
         )
     condense(history, budget, available)
     recent = active(history)
+    if files is not None:
+        recent = [dict(item, content=_history_message(item, files)) for item in recent]
     # Some chat templates reject an assistant-first conversation or repeated roles.
     messages = [{"role": "system", "content": system}]
     if recent and recent[0]["role"] == "assistant":
@@ -585,7 +610,9 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
             if step
             else ""
         )
-        messages = messages_for(task, history, context, error + suffix, limits)
+        messages = messages_for(
+            task, history, context, error + suffix, limits, files=files
+        )
         if local and decisions:
             project_memory.attach(messages, decisions, limits, task + error + suffix)
         for item in messages:
@@ -644,6 +671,7 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
         requested = result.get("read")
         if not requested:
             result["context"] = context
+            result["context_paths"] = seen
             return result
         if not local:
             raise ValueError(
@@ -661,6 +689,7 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
         if requested in seen and source in context:
             continue
         context = source.encode()[:3000].decode(errors="ignore")
+        seen = [requested]
 
 
 def vision_available(model):

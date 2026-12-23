@@ -11,7 +11,7 @@ from pathlib import Path
 
 import activity
 import console_view
-from workspace import clean, safe_name
+from workspace import clean, redact, safe_name
 
 JS_TEST = re.compile(
     r"(?:^|/)(?:test|test-[^/]+|[^/]+[.](?:test|spec))[.](?:js|mjs|cjs)$"
@@ -260,7 +260,7 @@ def run_suite(files, runner, project=None):
             console_view.working("Test suite"),
         ):
             deadline = time.monotonic() + 20
-            tail = b""
+            output = bytearray()
             try:
                 while True:
                     remaining = deadline - time.monotonic()
@@ -272,13 +272,15 @@ def run_suite(files, runner, project=None):
                     chunk = os.read(proc.stdout.fileno(), 8192)
                     if not chunk:
                         break
-                    tail = (tail + chunk)[-1800:]
+                    output.extend(chunk)
+                    if len(output) > 1024 * 1024:
+                        raise ValueError("Verification output exceeded 1 MiB.")
                 proc.wait(timeout=max(0, deadline - time.monotonic()))
             finally:
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
-            out = clean(tail.decode(errors="replace"))
+            out = redact(clean(output.decode(errors="replace")))[-1800:]
             if not console_view.active():
                 print(out)
             elif proc.returncode:

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import session_schema
 from session_schema import home
-from workspace import SECRET, clean, read, redact, validate, write
+from workspace import clean, has_secret, read, redact, validate, write
 
 
 def title_key(text):
@@ -18,7 +18,7 @@ def title_key(text):
 
 
 def session_title(text):
-    if not text.isprintable() or len(text) > 80 or SECRET.search(text):
+    if not text.isprintable() or len(text) > 80 or has_secret(text):
         raise ValueError(
             "Choose a visible name without credentials, up to 80 characters."
         )

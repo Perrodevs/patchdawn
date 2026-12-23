@@ -8,7 +8,7 @@ from pathlib import Path
 
 from mcp_client import SUPPORTED, demo_source, parse_json
 from providers import LOCAL, propose
-from workspace import SECRET, clean, read, redact
+from workspace import clean, has_secret, read, redact
 
 ACTIONS = ("demo", "connect", "list", "show", "call", "file", "ask", "disconnect")
 HELP = """  /mcp demo                Try the bundled Python analyzer
@@ -166,9 +166,8 @@ def mcp_command(session, arg, yes):
             preview = json.dumps(args, ensure_ascii=False)
             if len(preview) > 1500:
                 raise ValueError("Arguments too long. Use /mcp file for a file.")
-        if SECRET.search(json.dumps(args, ensure_ascii=False)) or any(
-            SECRET.search(s)
-            or clean(s.replace("\r\n", "\n")) != s.replace("\r\n", "\n")
+        if has_secret(json.dumps(args, ensure_ascii=False)) or any(
+            has_secret(s) or clean(s.replace("\r\n", "\n")) != s.replace("\r\n", "\n")
             for s in strings(args)
         ):
             raise ValueError("MCP blocked a possible secret or control character.")

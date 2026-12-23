@@ -10,7 +10,7 @@ from pathlib import Path
 from context_window import Budget
 from procedures import NAME
 from providers import LOCAL, ask
-from workspace import SECRET, clean, parent_fd, read, redact, safe_name, validate
+from workspace import clean, has_secret, parent_fd, read, redact, safe_name, validate
 
 API = 1
 LIMIT = 16384
@@ -63,7 +63,7 @@ def valid_text(value, limit):
         and value.strip()
         and len(value) <= limit
         and value.isprintable()
-        and not SECRET.search(value)
+        and not has_secret(value)
     )
 
 
@@ -338,7 +338,7 @@ def run(session, row, doc, command, path, confirm):
         recheck()
         text = read(root, path)
         recheck()
-    if SECRET.search(text):
+    if has_secret(text):
         raise ValueError("This file may contain secrets.")
     if kind == "find":
         count = 0

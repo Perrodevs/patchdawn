@@ -36,6 +36,12 @@ The browser uses a disposable Chrome profile, browser sandbox and intercepted re
 
 Retry permission is scoped to the task, page, model and detected tests. Imported code can change between attempts. Review the resulting diff. A changed dependency invalidates verification and a concurrent target edit blocks integration. Never rely on passing project tests alone.
 
+## Context and diagnostics
+
+New chat entries mask common credential patterns and current provider keys of at least eight characters. Detection is heuristic. Use project exclusions for confidential content. Automatic source reads and proposed edits record paths in the conversation. Test entries record the result and adapters. Bounded, filtered console diagnostics can still be used for an immediate repair. Explicit /read excerpts stay in local history. They return to the model only while their source and content are available. Earlier chats are retained. Historical answers may quote a file, so exclusions cannot retroactively erase all mentions of it. Preview any external transfer.
+
+Exact proposals and undo data must retain source bytes for recovery. Protect local session storage and its backups. These filters do not provide encryption or a guarantee against all secrets.
+
 ## Local storage and limits
 
 Schema changes take private, unencrypted SQLite backups in the session directory. See [the migration guide](UPGRADING.md) for compatibility, retention and downgrade steps. Activity traces are memory-only and contain fixed role and action names, elapsed times and outcomes. The session database continues to hold the underlying chat and usage records. Resource limits are admission checks. They cannot terminate a remote job already accepted by a provider.
