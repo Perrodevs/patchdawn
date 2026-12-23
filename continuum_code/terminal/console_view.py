@@ -4,6 +4,7 @@ import codecs
 import fcntl
 import math
 import os
+import re
 import select
 import shutil
 import signal
@@ -201,6 +202,17 @@ def keys():
         emit("\033[?1006l\033[?1000l\033[?2004l")
 
 
+def discard_input(fd):
+    """Drop everything typed before an approval appears, including a whole paste."""
+    deadline = time.monotonic() + 1
+    while True:
+        termios.tcflush(fd, termios.TCIFLUSH)
+        # A paste arrives in pieces. Its tail must not answer the question.
+        if not select.select([fd], [], [], 0.05)[0] or time.monotonic() >= deadline:
+            break
+    termios.tcflush(fd, termios.TCIFLUSH)
+
+
 def key(fd, decoder):
     chunk = os.read(fd, 1)
     if not chunk:
@@ -280,10 +292,14 @@ def draw_infinity(top, left, height, frame):
     )
 
 
+MAX_DRAFT = 32000
+
+
 class Composer:
     def __init__(self, options=None):
         self.text = ""
         self.pos = 0
+        self.dropped = 0
         self.previous = []
         self.menu = 0
         self.dismiss = False
@@ -567,6 +583,8 @@ class Composer:
                 hint += " · /pause · /cancel"
         elif self.compact and self.log.maximum:
             hint = f"  PgUp / PgDn · {self.log.offset} lines above latest · Ctrl+End to return"
+        if self.dropped and not working:
+            hint = f"  Draft limit reached · {self.dropped:,} characters left out"
         if not count:
             hint = fit(hint, w)
             seq += (
@@ -587,7 +605,10 @@ class Composer:
                 )
                 + "\033[0m"
             )
-        left = self.text[: self.pos]
+        # One cell per character keeps the cursor aligned with the real text.
+        shown = self.text.replace("\n", "|" if self.options["ascii"] else "↵")
+        shown = shown.replace("\t", " ")
+        left = shown[: self.pos]
         boxed = self.cosmic and w >= 36
         space = w - 6 if boxed else w - 3
         if cells(left) > space:
@@ -595,7 +616,7 @@ class Composer:
             while cells(left) > space - 1:
                 left = left[1:]
             left = ("<" if self.options["ascii"] else "…") + left
-        visible = fit(left + self.text[self.pos :], space)
+        visible = fit(left + shown[self.pos :], space)
         if boxed:
             seq += sky_ui.dock(self, visible)
         else:
@@ -669,6 +690,7 @@ class Composer:
             else:
                 self.index = max(0, min(len(self.previous), self.index + step))
                 self.text = (self.previous + [self.original])[self.index]
+                self.dropped = 0
                 self.pos = len(self.text)
             return
         elif (
@@ -693,17 +715,18 @@ class Composer:
             if match:
                 self.text = (prefix + " " if prefix else "") + match
                 self.pos = len(self.text)
-        elif (
-            k
-            and (k.isprintable() or self.paste and k in ("\r", "\n", "\t"))
-            and len(self.text) < 32000
-        ):
-            self.text = (
-                self.text[: self.pos]
-                + (k if k.isprintable() else " ")
-                + self.text[self.pos :]
-            )
-            self.pos += 1
+        elif k and (k.isprintable() or self.paste and k in ("\r", "\n", "\t")):
+            if len(self.text) < MAX_DRAFT:
+                self.text = (
+                    self.text[: self.pos]
+                    + ("\n" if k == "\r" else k)
+                    + self.text[self.pos :]
+                )
+                self.pos += 1
+            else:
+                self.dropped += 1
+        if not self.text:
+            self.dropped = 0
         self.dismiss = False
         self.menu = 0
 
@@ -713,7 +736,7 @@ class Composer:
         ) or session.history is not getattr(self, "history", None):
             self.previous = []
             self.text = ""
-            self.pos = 0
+            self.pos = self.dropped = 0
         self.history = session.history
         self.root = session.root
         self.session = session
@@ -742,11 +765,17 @@ class Composer:
                 while True:
                     if self.edit(key(fd, self.decoder)):
                         line = self.text.strip()
+                        if line.startswith("/"):
+                            # Commands take one line. A pasted break is a space.
+                            line = re.sub(r"[\n\t]", " ", line)
+                        elif "\n" in line:
+                            # Keep the indentation of the first pasted line.
+                            line = re.sub(r"\A(?:[ \t]*\n)+", "", self.text).rstrip()
                         if line:
                             self.previous = (self.previous + [line])[-100:]
                             self.log.offset = 0
                         self.text = ""
-                        self.pos = self.menu = 0
+                        self.pos = self.menu = self.dropped = 0
                         self.dismiss = False
                         self.started = time.monotonic()
                         return line
@@ -786,6 +815,8 @@ def ask(question, *, approval=False, pager=False):
     """Cbreak input keeps the question pinned while the user reviews the log."""
     ui = _active
     if not ui or not ui.compact:
+        if approval and sys.stdin.isatty():
+            discard_input(sys.stdin.fileno())
         return input(question)
     if approval:
         event("WAITING FOR APPROVAL")
@@ -794,6 +825,11 @@ def ask(question, *, approval=False, pager=False):
     recorded = False
     try:
         with keys() as fd:
+            if approval:
+                discard_input(fd)
+                # The discarded keys may include the end of a paste or half a glyph.
+                ui.paste = False
+                ui.decoder.reset()
             while True:
                 ui.resize()
                 w = ui.width

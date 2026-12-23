@@ -262,7 +262,7 @@ class Stability(unittest.TestCase):
         for char in "hola\n/exit":
             self.assertFalse(editor.edit(char))
         editor.edit("\033[201~")
-        self.assertEqual(editor.text, "hola /exit")
+        self.assertEqual(editor.text, "hola\n/exit")
 
     def test_unrelated_suite_does_not_trigger_web_repair(self):
         (self.root / "index.html").write_text("<p>OK</p>")

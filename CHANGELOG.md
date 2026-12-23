@@ -1,5 +1,11 @@
 # PatchDawn changes
 
+## Unreleased
+
+- Discard keys typed before an approval question appears, so an early `y` never answers it. This covers the full screen and line interfaces.
+- Keep line breaks, tabs and indentation when you paste text into a message. The draft shows each break as `↵`. Pasted commands still take a single line.
+- Say how many characters were left out when a draft reaches its 32,000 character limit.
+
 ## 6.2.2 · Terminal animation pacing (local)
 
 - Compare visible colors and glyphs before writing landscape cells. Preserve full precision inside each world.
