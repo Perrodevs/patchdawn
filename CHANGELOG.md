@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## 4.2.0 · Bounded automatic runs (local)
+
+- Run the remaining steps of an accepted plan with `/goal auto ID [MINUTES]`. It uses the selected local model, keeps every change in memory and runs tests in the restricted copy.
+- Require explicit files in every step. Stop at the time or call limit, a failed check, a file outside the plan, a browser check, a new test runner or a changed decision. Ctrl+C discards the run.
+- Review one combined diff before anything is written. Verified steps keep separate tasks, evidence and rollback.
+
 ## 4.1.0 · Reusable plans (local)
 
 - Start from a built-in implementation, research or verification outline with `/goal template use NAME OBJECTIVE`. It only creates a draft.

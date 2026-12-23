@@ -55,7 +55,16 @@ def update(store, number, state):
 
 
 @contextmanager
-def execute(session, prompt, readonly, number=None, *, step="generate", goal_step=None):
+def execute(
+    session,
+    prompt,
+    readonly,
+    number=None,
+    *,
+    step="generate",
+    goal_step=None,
+    paid=False,
+):
     store = session.store
     db = store.db
     creating = number is None
@@ -68,7 +77,7 @@ def execute(session, prompt, readonly, number=None, *, step="generate", goal_ste
             ).lastrowid
             store.check_revision()
             if goal_step:
-                goals.bind(store, number, goal_step)
+                goals.bind(store, number, goal_step, paid)
         with lease(number) as acquired:
             if not acquired:
                 raise ValueError("Task is running in another terminal.")

@@ -18,7 +18,7 @@ from continuum_code.workspace.workspace import (
 
 MAX_STEPS = 8
 MAX_CALLS = 48
-USAGE = "/goal [page] · /goal new OBJECTIVE · /goal draft OBJECTIVE · /goal template · /goal edit ID · /goal show|accept|next|verify|cancel ID · /goal retry ID STEP · /goal budget ID CALLS · /goal link ID STEP DECISION"
+USAGE = "/goal [page] · /goal new OBJECTIVE · /goal draft OBJECTIVE · /goal template · /goal edit ID · /goal show|accept|next|verify|cancel ID · /goal auto ID [MINUTES] · /goal retry ID STEP · /goal budget ID CALLS · /goal link ID STEP DECISION"
 
 
 @dataclass(frozen=True)
@@ -543,6 +543,11 @@ def command(store, arg, ask, yes, session=None):
             verify(session, number)
         print(show(store, number))
         return
+    if action == "auto" and session:
+        from continuum_code.agents import goal_auto
+
+        goal_auto.command(session, value, yes)
+        return
     if action == "draft" and session:
         draft(session, _text(value), yes)
         return
@@ -686,13 +691,13 @@ def metered(store, task):
         task_resources.plan_charge.reset(token)
 
 
-def bind(store, task, link):
+def bind(store, task, link, paid=False):
     # Caller already holds SQLite's writer transaction for the new task.
     number, pos = link
     goal, _, states = inspect_steps(store, number)
     if (
         goal["state"] != "active"
-        or goal["calls_used"] >= goal["call_limit"]
+        or (not paid and goal["calls_used"] >= goal["call_limit"])
         or states.get(pos) != "ready"
         or set(states.values()) - {"done", "ready", "blocked"}
     ):
@@ -704,8 +709,14 @@ def bind(store, task, link):
         raise ValueError("Step already started.")
 
 
-def advance(session, number, yes):
-    from continuum_code.core import tasks
+def step_prompt(step):
+    if step.paths:
+        return step.text + "\nEdit only: " + ", ".join(step.paths)
+    return step.text
+
+
+def ready(session, number):
+    """Check the plan, the model and the workspace before any inference."""
     from continuum_code.models.providers import LOCAL
 
     store = session.store
@@ -732,10 +743,24 @@ def advance(session, number, yes):
         raise ValueError(
             f"Review /goal show {number}, /tasks or /goal verify {number} before advancing."
         )
+    rules = Exclusions(store.root)
+    if any(
+        rules.blocked(name)
+        for pos, step in enumerate(steps, 1)
+        if states[pos] != "done"
+        for name in step.paths
+    ):
+        raise ValueError("A planned path is now excluded.")
+    return goal, steps, states
+
+
+def advance(session, number, yes):
+    from continuum_code.core import tasks
+
+    store = session.store
+    _, steps, states = ready(session, number)
     pos = next(i for i, state in states.items() if state == "ready")
     step = steps[pos - 1]
-    if any(Exclusions(store.root).blocked(name) for name in step.paths):
-        raise ValueError("A planned path is now excluded.")
     if project_memory.lookup(store, step.text)[1]:
         raise ValueError("Review conflicting project decisions before advancing.")
     print(show(store, number))
@@ -743,9 +768,7 @@ def advance(session, number, yes):
         f"Run only step {pos} in isolated mode with local model {clean(session.model)}?"
     ):
         return
-    prompt = step.text
-    if step.paths:
-        prompt += "\nEdit only: " + ", ".join(step.paths)
+    prompt = step_prompt(step)
     session.mode = "isolated"
     with tasks.execute(session, prompt, False, goal_step=(number, pos)) as task:
         print(f"  Goal {number} · step {pos} · task {task}")
