@@ -1868,8 +1868,9 @@ def main():
 
 
 def launch():
-    # Guard this process before it can open anything.
-    network.active()
+    # Guard this process before it can open anything, even with the mode off.
+    # Another window may turn it on later.
+    network.guard()
     if len(sys.argv) != 1 or not sys.stdin.isatty() or not sys.stdout.isatty():
         print("Interactive only. Open a terminal and type patchdawn.", file=sys.stderr)
         return 2

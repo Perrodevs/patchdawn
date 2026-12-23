@@ -63,11 +63,12 @@ def active():
     """Tell whether offline mode is on, and guard this process if so."""
     if not _enabled():
         return False
-    _install()
+    guard()
     return True
 
 
-def _install():
+def guard():
+    """Watch this process from now on, so another window can turn the mode on."""
     global _installed
     with _lock:
         if not _installed:
