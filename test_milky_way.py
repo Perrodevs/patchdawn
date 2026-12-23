@@ -87,6 +87,39 @@ class SkyTests(unittest.TestCase):
             self.sky(mw_camera="Manual").front,
         )
 
+    def test_manual_position_blends_without_reseeding(self):
+        e = self.sky(mw_camera="Manual")
+        e.options["mw_position"] = 25
+        cam = e.scene.camera
+        self.advance(e)
+        self.assertTrue(0 < cam.origin < 0.25)
+        for _ in range(32):
+            self.advance(e)
+        self.assertAlmostEqual(cam.origin, 0.25)
+
+    def test_star_gas_and_camera_controls_affect_the_world(self):
+        baseline = self.sky()
+        for key, value in (
+            ("mw_nebula", 0.0),
+            ("mw_brightness", 0.0),
+            ("mw_density", 0.5),
+            ("mw_scale", 1.25),
+            ("mw_tilt", -8),
+            ("mw_core", 0.0),
+        ):
+            with self.subTest(key=key):
+                self.assertNotEqual(baseline.front, self.sky(**{key: value}).front)
+        self.assertGreater(
+            self.sky(mw_speed=2.0).scene.camera.turns[0], baseline.scene.camera.turns[0]
+        )
+        off = self.sky(mw_meteors=False)
+        for e in (baseline, off):
+            e.react.set("SUCCESS")
+            e.react.since = e.react.last
+            for _ in range(6):
+                self.advance(e)
+        self.assertNotEqual(baseline.front, off.front)
+
     def test_static_twinkle_and_disabled_motion(self):
         e = self.sky(mw_camera="Static")
         self.assertTrue(self.advance(e))
@@ -101,8 +134,8 @@ class SkyTests(unittest.TestCase):
         e = self.sky()
         scene = e.scene
         for state, target in (
-            ("THINKING", 0xFFAA34),
-            ("EXECUTING", 0x487FFF),
+            ("THINKING", 0xFFAB2C),
+            ("EXECUTING", 0x387BFF),
             ("WAITING FOR APPROVAL", 0xFFB644),
             ("ERROR", 0xF35459),
             ("SUCCESS", 0xFFF1D5),

@@ -1,5 +1,11 @@
 # Continuum Code changes
 
+## Unreleased · Milky Way — Galactic Panorama
+
+- Select `/theme Milky Way` for a procedural view from inside the galaxy. The sky dims in free conversation space and responds to live agent events.
+- Add four camera modes and 20 controls in Appearance → Milky Way. Five controls are shared with the other worlds. The offline installer includes the new star and dust generators.
+- Use settings format 6 for Milky Way or its overrides. Earlier preferences still load. TON 618 remains the default.
+
 ## Unreleased · Add Winter Wonderland and a world selector
 
 - Add Winter Wonderland, a procedural terminal landscape with a log cabin, pine forest, lake and mountains. Light follows the local clock, an accelerated cycle or a fixed hour. Weather, snow, smoke, clouds, lamps and reflections are simulated locally.

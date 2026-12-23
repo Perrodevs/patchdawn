@@ -192,16 +192,18 @@ class MilkyWay:
     def sample(self, buf, clock, power, activity, *, progress=0, options=None, jets=0):
         gain = (
             self.opt["intensity"] * (1 - progress)
-            + self.opt["chat_intensity"] * progress
+            + math.sqrt(self.opt["chat_intensity"]) * progress
         )
         cam = self.camera
         glow = cam.glow if not self.still and self.opt["reactive"] else 0
+        # Preserve hue on the coarse xterm cube without brightening text cells.
+        gain += min(1, glow / 12) * progress * 0.12
         # Quantize the diffuse field, leaving the moving foreground independent.
         pulse = round(gain * power / self.opt["intensity"] * 16) / 16
         gain = round(gain * 24) / 24
         self._paint(
             buf,
-            cam.offsets(self.opt, self.w),
+            cam.offsets(self.w),
             cam.time,
             cam.tint if glow >= 0.5 else 0,
             round(glow),
@@ -221,6 +223,7 @@ class Camera:
     def __init__(self):
         self.time = 0.0
         self.turns = [0.0, 0.0, 0.0]
+        self.origin = None
         self.rate = 1.0
         self.glow = 0.0
         self.tint = 0
@@ -229,8 +232,8 @@ class Camera:
 
     def respond(self, state, dt, since):
         tint, strength, rate = {
-            "THINKING": (0xFFAA34, 11, 1.45),
-            "EXECUTING": (0x487FFF, 13, 1.9),
+            "THINKING": (0xFFAB2C, 11, 1.45),
+            "EXECUTING": (0x387BFF, 13, 1.9),
             "WAITING FOR APPROVAL": (0xFFB644, 9, 0.85),
             "SUCCESS": (0xFFF1D5, 6, 1.1),
             "ERROR": (0xF35459, 11, 0.9),
@@ -257,6 +260,16 @@ class Camera:
         self.glow += (target - self.glow) * blend
 
     def step(self, dt, o, width, still):
+        target = o["mw_position"] / 100
+        if self.origin is None or still:
+            self.origin = target
+        else:
+            distance = (target - self.origin + 0.5) % 1 - 0.5
+            self.origin += (
+                distance * (1 - math.exp(-dt * 4))
+                if abs(distance) * width > 0.03
+                else distance
+            )
         self.time += dt * self.rate
         mode = o["mw_camera"]
         if mode == "Manual":
@@ -276,6 +289,5 @@ class Camera:
             speed = 1 + (depth - 1) * self.rate if o["mw_parallax"] else 1
             self.turns[i] = (self.turns[i] + delta * speed) % 1
 
-    def offsets(self, o, width):
-        origin = o["mw_position"] / 100
-        return tuple((origin + v) * width for v in self.turns)
+    def offsets(self, width):
+        return tuple((self.origin + v) * width for v in self.turns)

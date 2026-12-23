@@ -126,3 +126,32 @@ The persistent scene costs more CPU and bandwidth than the earlier tiny indicato
 ## Galactic panorama integration audit
 
 The starting point is 959fc5c. The 661 baseline tests passed with Python 3.15 on macOS ARM64. Retain the native alternate screen, clipped conversation compositor, direct cells, engine clock, reaction events and settings preview. Keep procedural fields out of the transcript. The renderer must yield to STREAMING, must never issue terminal writes itself and must not start a timer. Extend the install allowlist and the world registry together.
+
+## Milky Way — Galactic Panorama
+
+Run `/theme Milky Way` or preview it in `/theme`. In `/settings` open **Appearance → Milky Way**. Static holds the view while stars twinkle. Cinematic Drift pans slowly by default. Deep Space Journey increases the speed difference between layers. Manual eases toward Camera Position. Adjust inclination, scale and seed for a different vista. Disable Enable Animation to freeze the entire scene.
+
+Of 20 controls, animation, reactive effects, both intensity levels and adaptive FPS apply across worlds. Global Stars, Nebula and ASCII preferences take precedence. The other 15 values use the `mw_` prefix. Selecting this world or saving an override uses settings format 6. Older readers that do not recognize the format keep the file intact but may load defaults.
+
+### Composition and lifecycle
+
+`galactic_field.py` combines periodic fractal value noise, warped coordinates, a luminous core and branching dust absorption. `milky_way.py` samples a seeded sky at the current cell aspect ratio, caches diffuse light and the far layer and moves two nearer layers independently. The camera tracks fractional turns across resizes. Resizing or changing the seed, scale or inclination recomputes the field. The artistic panorama does not plot catalogued star positions.
+
+The engine owns the clock and the output. A session starts drawing after project and mode selection. The compositor clips protected text and dims free space in chat. Live events ease toward gold for inference, blue during tools, amber for approval and red for errors. Success can trigger a meteor. Cancellation slows motion. STREAMING suspends scene output. The current full-response model path does not exercise incremental token delivery.
+
+Terminal.app comparison with the reference showed gaps near the center and chunky gas in indexed color. The final band uses denser clusters and faint points in place of diffuse backgrounds on limited palettes. TrueColor retains the haze. Braille provides several points per cell in supported fonts. ASCII loses fine detail. Slow motion advances in staggered cell steps. The exact star pattern depends on grid size and seed.
+
+### Local measurements
+
+On macOS ARM64 with Python 3.15, the engine rendered a 164 × 43 region in a 164 × 48 terminal, clipping eight header rows. Each state used 200 forced draws with a 50 ms clock step. Measurements include ANSI generation and UTF-8 encoding. CPU is extrapolated to 20 draws/s on one core and excludes inference and terminal display costs.
+
+| Mode | State | Mean ms | p95 ms | CPU % | Bytes/s |
+|---|---|---:|---:|---:|---:|
+| TrueColor | Idle | 0.481 | 1.284 | 0.96 | 81,014 |
+| TrueColor | Executing | 0.660 | 1.580 | 1.32 | 241,665 |
+| 256 colors | Idle | 0.454 | 1.105 | 0.91 | 41,130 |
+| TrueColor | Streaming skipped | <0.001 | <0.001 | <0.01 | 0 |
+
+The first TrueColor draw took 24.3 ms with 2,661 star groups before clipping or overlap. Benchmark process peak RSS was 28.42 MiB at that point. A separate network-disabled PTY check measured 23 key echoes at 0.63 ms median and 2.56 ms p95. These are local samples, not display refresh guarantees. Terminal.app recording and screenshots stay private.
+
+The welcome card uses [ESA’s galaxy classification](https://www.esa.int/media/the-asymmetric-milky-way-in-motion), [NASA’s estimates for size and star count](https://science.nasa.gov/universe/exoplanets/our-milky-way-galaxy-how-big-is-space/) and [NASA Space Place’s age estimate](https://spaceplace.nasa.gov/galaxies-age/en/).
