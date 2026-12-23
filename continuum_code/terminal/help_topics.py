@@ -127,6 +127,27 @@ check the plan before retrying.
 To undo that plan, review and confirm
 the rollback in each affected folder.
 /workspace rollback 1""",
+    "permissions": """Choose approvals for this chat
+
+Open the menu or use a shortcut.
+/permissions
+
+Review tests and edits.
+/permissions ask
+
+Run built-in tests in a copy.
+Apply passing edits and new files.
+/permissions auto
+
+Also allow untested project edits
+and approved checks in a copy.
+/permissions full
+
+All modes ask before a repair adds
+files. Network permissions remain
+separate. New chats reset access.
+/status
+/plan""",
     "privacy": """Control what leaves the project
 
 Check the model and permissions.

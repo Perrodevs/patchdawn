@@ -133,7 +133,7 @@ COMMANDS = {
     "/context": "Show usage and reserve · /context summary",
     "/compact": "Summarize locally · /compact undo to expand",
     "/memory": "Project decisions, history, scopes, conflicts, search and pins",
-    "/permissions": "Change editing permissions · /workspace",
+    "/permissions": "Approval mode · ask, auto or full project access",
     "/index": "Refresh the local code index or look up a symbol",
     "/refs": "Find references by name · /refs SYMBOL",
     "/deps": "Show dependencies · /deps [source file]",
@@ -356,6 +356,63 @@ class Session:
         self.diagnosed = None
         self.checked_bases = {}
 
+    @property
+    def mode(self):
+        return self._mode
+
+    @mode.setter
+    def mode(self, value):
+        # A new chat, resumed task, plan or workspace selection revokes all
+        # extra grants. Never recover them from preferences or chat history.
+        self._mode = value
+        self.permission = {"isolated": "ask", "direct": "local"}.get(value, value)
+
+    @property
+    def mode_label(self):
+        if self.permission in ("auto", "full"):
+            return "direct / " + (
+                "full project" if self.permission == "full" else "auto"
+            )
+        return self.mode
+
+    def permissions(self, arg):
+        if self.pending():
+            raise ValueError("Use /apply or /discard first.")
+        choice = arg.lower() if arg else settings.pick_permissions(self)
+        if choice == "close" and not arg:
+            return
+        if choice not in settings.PERMISSIONS:
+            raise ValueError("Use /permissions ask, auto or full.")
+        if choice != self.permission:
+            if choice == "ask":
+                if self.mode == "plan" and not yes(
+                    "Leave read-only Plan for reviewed edits?"
+                ):
+                    return
+                self.mode = "isolated"
+            else:
+                grant = (
+                    "Allow direct file edits after passing tests, new files without tests "
+                    "and automatic built-in tests in restricted copies"
+                    if choice == "auto"
+                    else "Full project access: allow direct edits including unverified changes "
+                    "to existing files and automatic runs of approved tests and checks in restricted copies"
+                )
+                if not yes(
+                    grant
+                    + ".\nProject: "
+                    + clean(self.root)
+                    + "\nAllow for this chat only?"
+                ):
+                    return
+                self.mode = "direct"
+                self.permission = choice
+            self.verified = None
+        print(
+            "  Permissions · " + settings.PERMISSIONS[choice][0] + " · this chat only"
+        )
+        print("  External transfers and new repair files still require approval.")
+
     def choose_mode(self):
         self.mode = "isolated"
         while True:
@@ -532,11 +589,12 @@ class Session:
         diagnostics.show(outcome, everything=everything)
         return outcome
 
-    def check_inputs(self):
+    def check_inputs(self, files=None):
         """Files that decide which tests and checks run."""
+        files = self.files if files is None else files
         return {
-            **project_tests.scripts(self, self.files),
-            **diagnostics.config(self, self.files),
+            **project_tests.scripts(self, files),
+            **diagnostics.config(self, files),
         }
 
     def stage_plugin(self, plugin, command, path, old, new):
@@ -761,7 +819,24 @@ class Session:
             if not pending or pending.keys() <= linked:
                 repair = set(pending) if pending else linked
                 label += " and try local fixes on failure"
-        if not yes(
+        automatic = (
+            self.mode == "direct"
+            and not page
+            and (
+                self.permission == "full"
+                or (
+                    self.permission == "auto"
+                    and not checks
+                    and not project_tests.approved(self.store)
+                )
+            )
+            and scripts == self.check_inputs(self.base)
+        )
+        if automatic:
+            print(
+                f"  {self.permission} · {label} · restricted copy · up to {runs} runs"
+            )
+        elif not yes(
             f"Run {label} in a restricted copy up to {runs} times for this task?"
         ):
             print("  Verification pending. Use /test or /web.")
@@ -1085,6 +1160,13 @@ class Session:
                 ) + task
                 if not read_only and self.current_tree(self.pending()) != self.files:
                     self.refresh()
+                if error and self.pending() and not repair:
+                    instruction += (
+                        "\nA project check failed, possibly for an unrelated reason. "
+                        "Limit repairs to the requested work. If the failure is unrelated, "
+                        "explain it without edits. Current proposal paths (data): "
+                        + json.dumps(sorted(self.pending()))[:1200]
+                    )
                 result = None
                 sources = self.files
                 if repair:
@@ -1204,6 +1286,32 @@ class Session:
                 self.task_id or previous_task,
                 [path for path in proposed if proposed[path] != self.files.get(path)],
             )
+            # Permission to rerun a suite never grants permission to edit
+            # unrelated files named in its output. Ask before staging them.
+            pending = self.pending()
+            if pending and not repair:
+                extra = sorted(
+                    name
+                    for name, text in proposed.items()
+                    if name not in pending and text != self.files.get(name)
+                )
+                if extra:
+                    print(
+                        "  A project check failed. It may be unrelated to this request."
+                    )
+                    for name in extra:
+                        show_diff(name, self.files.get(name), proposed[name])
+                    if not yes(
+                        "Additional files: "
+                        + ", ".join(extra)
+                        + "\nExpand this repair?"
+                    ):
+                        self.verified = None
+                        note = "Extra files declined. Earlier proposal kept for review. Use /diff or /discard."
+                        print("  " + note)
+                        self.log("assistant", note, kind="reply")
+                        self.save(step="failed")
+                        break
             before, self.files = self.files, proposed
             targets = sorted(
                 {
@@ -1236,14 +1344,25 @@ class Session:
             if not project_tests.suites(self, self.files) and not page:
                 self.validate_syntax()
                 question = "No tests. Apply this change to the original?"
-                automatic = self.mode == "direct" and all(
-                    old is None for old, _ in self.pending().values()
+                automatic = self.mode == "direct" and (
+                    self.permission == "full"
+                    or all(old is None for old, _ in self.pending().values())
                 )
                 if diagnostics.approved(self.store):
                     config = diagnostics.config(self, self.files)
                     if checks is None or checks[1] != config:
                         # A proposal that changes the rules needs a new permission.
-                        checks = (diagnostics.ask(self, yes, attempts - i), config)
+                        if self.permission == "full" and config == diagnostics.config(
+                            self, self.base
+                        ):
+                            diagnostics.current(self, self.files)
+                            print("  full · approved checks · restricted copy")
+                            checks = (True, config)
+                        else:
+                            checks = (diagnostics.ask(self, yes, attempts - i), config)
+                    if not checks[0]:
+                        automatic = False
+                        question = "Checks skipped. Apply this unverified change?"
                     if checks[0] and (errors := self.diagnose().errors):
                         if i + 1 < attempts:
                             error = failure_note(diagnostics.note(errors, self.files))
@@ -1277,6 +1396,10 @@ class Session:
                     break
                 error = ""
                 continue
+            if i + 1 < attempts:
+                print(
+                    "  Checking the proposal again. Project failures may be unrelated."
+                )
             error = failure_note(log)
         if (
             self.pending()
@@ -1575,7 +1698,8 @@ class Session:
                 else:
                     print("  Pending ·", clean(name))
             print(clean(self.root))
-            print(self.mode, self.model.provider, clean(self.model))
+            print(self.mode_label, self.model.provider, clean(self.model))
+            print(f"  /permissions · {self.permission} · this chat only")
             print(
                 len(self.files),
                 "text files ·",
@@ -1705,7 +1829,9 @@ class Session:
                 print("  Model ·", provider, clean(selected))
         elif cmd == "/workspace" and arg:
             multi_workspace.workspace_command(self, arg, yes)
-        elif cmd in ("/workspace", "/permissions", "/plan"):
+        elif cmd == "/permissions":
+            self.permissions(arg)
+        elif cmd in ("/workspace", "/plan"):
             if self.pending():
                 raise ValueError("Use /apply or /discard first.")
             if cmd == "/plan":
@@ -1944,6 +2070,8 @@ def launch():
             choices = project_tests.ACTIONS
         elif prefix == "/check":
             choices = diagnostics.ACTIONS
+        elif prefix == "/permissions":
+            choices = tuple(settings.PERMISSIONS)
         elif prefix == "/offline":
             choices = ("on", "off")
         elif prefix == "/eval":
@@ -2056,7 +2184,7 @@ def chat(s, complete=None):
             line = (
                 view.prompt(s, percent, COMMANDS, complete)
                 if view.active()
-                else Terminal().prompt(s.mode, percent)
+                else Terminal().prompt(s.mode_label, percent)
             )
             if line == "/exit":
                 return 0

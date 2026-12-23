@@ -237,8 +237,8 @@ PAGES = {
     "Permissions & Security": (
         (
             "/permissions",
-            "Edit permissions",
-            "Review or change the mode. Direct access requires a fresh confirmation.",
+            "Approval mode",
+            "Ask, approve for me or full project access. Only for this chat.",
         ),
         (
             "/project",
@@ -701,7 +701,9 @@ class Menu:
             return ("on" if v else "off") if type(v) is bool else str(v)
         if key == "memory":
             return "on" if self.memory else "off"
-        if key in ("/workspace", "/permissions"):
+        if key == "/permissions":
+            return s.permission
+        if key == "/workspace":
             return s.mode
         if key == "/model":
             return str(s.model)
@@ -917,6 +919,115 @@ class Menu:
                 )
             )
         view.frame("".join(parts))
+
+
+PERMISSIONS = {
+    "ask": ("Ask for approval", "Review tests and writes before they run."),
+    "auto": (
+        "Approve for me",
+        "Run built-in tests. Apply passing edits and new files.",
+    ),
+    "full": (
+        "Full access · project only",
+        "Also edit untested files and run approved checks.",
+    ),
+}
+
+
+class PermissionMenu:
+    """Session grants stay outside preferences, imports and project rules."""
+
+    def __init__(self, current):
+        self.current = current
+        self.items = tuple(PERMISSIONS)
+        self.row = self.items.index(current) if current in self.items else 0
+        self.paste = False
+        self.dirty = True
+
+    def handle(self, key):
+        key = view.navigation_key(key)
+        if key in ("\033[200~", "\033[201~"):
+            self.paste = key.endswith("200~")
+        elif not self.paste:
+            if key in ("\033", "\x04", "q"):
+                return "close"
+            if key in ("\n", "\r", " "):
+                return self.items[self.row]
+            if key in ("\033[A", "\033[D", "\033[Z"):
+                self.row = (self.row - 1) % len(self.items)
+            elif key in ("\033[B", "\033[C", "\t"):
+                self.row = (self.row + 1) % len(self.items)
+            elif key in ("1", "2", "3"):
+                self.row = int(key) - 1
+            self.dirty = True
+
+    def draw(self, ui):
+        if not self.dirty:
+            return
+        self.dirty = False
+        w, h = ui.width, ui.bottom - ui.margin
+        if h < 10 or w < 40:
+            view.emit(at(ui.margin + 1) + fit("Enlarge terminal / Esc to return", w))
+            return
+        width = min(74, w - 2)
+        gap = 3 if h >= 14 else 2
+        top = ui.margin + 1 + max(0, (h - (gap * 3 + 4)) // 2)
+        left = (w - width) // 2 + 1
+        mode = ui.color_mode
+        parts = [at(ui.margin + 1), backdrop(mode), "\033[J"]
+
+        def line(y, text, color):
+            parts.extend((at(top + y, left), tint(fit(text, width), color, mode)))
+
+        ascii_only = ui.options["ascii"]
+        tick = "*" if ascii_only else "✓"
+        cursor = ">" if ascii_only else "›"
+        line(0, f"PERMISSIONS  /  {self.current}  /  chat only", "d3a3ff")
+        for i, (name, (label, hint)) in enumerate(PERMISSIONS.items()):
+            y = 2 + i * gap
+            color = "ffad8c" if name == "full" else "f6eaff"
+            lead = cursor if self.row == i else " "
+            line(
+                y,
+                f"{lead} {i + 1}  {label}",
+                color if self.row == i or name == "full" else "c6bbd7",
+            )
+            if name == self.current:
+                parts.extend(
+                    (at(top + y, left + width - 2), tint(tick, "8de5bf", mode))
+                )
+            if width < 60:
+                hint = (
+                    "Confirm tests and edits.",
+                    "Built-in tests and edits.",
+                    "Allows untested edits.",
+                )[i]
+            line(y + 1, "     " + hint, "e4a88e" if name == "full" else "a397b5")
+        end = 2 + 2 * gap + 2
+        line(end, "  Network approval stays on.", "b9a0d4")
+        line(end + 1, f"  Mode {cursor} Up/Down  Enter  Esc", "d3a3ff")
+        view.frame("".join(parts) + "\033[0m")
+
+
+def pick_permissions(session):
+    menu = PermissionMenu(session.permission)
+    ui = view.current()
+    if ui:
+        return select_item(menu, ui)
+    print("  Permissions / this chat only / " + session.permission)
+    for i, (key, (title, hint)) in enumerate(PERMISSIONS.items(), 1):
+        mark = "*" if key == session.permission else " "
+        print(f"  {mark} {i}  {title}\n       {hint}")
+    print("  Network approval stays on. Enter cancels.")
+    while True:
+        choice = input("  Mode › ").strip().lower()
+        if not choice or choice in ("q", "\033"):
+            return "close"
+        if choice in menu.items:
+            return choice
+        if choice in ("1", "2", "3"):
+            return menu.items[int(choice) - 1]
+        print("  Choose 1, 2 or 3.")
 
 
 def select_item(menu, ui):

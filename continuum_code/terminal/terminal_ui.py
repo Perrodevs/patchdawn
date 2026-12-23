@@ -5,7 +5,7 @@ import shutil
 import sys
 import unicodedata
 
-VERSION = "6.2.0"
+VERSION = "6.2.1"
 LOGO = (
     "██████▄  ▄███▄  ████████  ▄█████ ██   ██ ██████▄   ▄███▄  ██     ██ ██▄  ██",
     "██   ██ ██▀ ▀██    ██    ██▀     ██   ██ ██   ▀██ ██▀ ▀██ ██  ▄  ██ ███▄ ██",
@@ -183,7 +183,12 @@ class Terminal:
                 "\n  1  Isolated · review before applying   [Enter]\n  2  Local · authorize direct edits\n  3  Plan · read-only"
             )
             return ask("  Mode › ").strip().lower()
-        print("\n" + self.rule("◇ Workspace", "/workspace to switch"))
+        print(
+            "\n"
+            + self.rule(
+                "◇ Workspace", "/workspace to switch · /permissions for approvals"
+            )
+        )
         for key, label in [
             ("1", "Isolated  · Review with /diff and confirm with /apply  [Enter]"),
             ("2", "Local     · Create and edit files directly in your folder"),

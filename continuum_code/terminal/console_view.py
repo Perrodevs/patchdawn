@@ -380,7 +380,7 @@ class Composer:
             self.log.offset,
             w,
             height,
-            self.session.mode,
+            getattr(self.session, "mode_label", self.session.mode),
         )
         if self.badge != badge:
             self.badge = badge
@@ -404,7 +404,8 @@ class Composer:
             if header == 3:
                 row(
                     0,
-                    f"  PATCHDAWN  v{VERSION} / {self.session.mode}" + scroll,
+                    f"  PATCHDAWN  v{VERSION} / {getattr(self.session, 'mode_label', self.session.mode)}"
+                    + scroll,
                     MUTED,
                 )
             row(
@@ -584,10 +585,11 @@ class Composer:
             for y, line in enumerate(("", bar, ""), h + 2):
                 seq += at(y) + paint(line + " " * (w - cells(line)), PANEL)
         meter = fit(f"~{self.percent}% context", w - 1)
+        access = getattr(s, "mode_label", s.mode)
         meta = fit(
-            f" {s.root.name}  /  {s.mode}"
+            f" {s.root.name}  /  {access}"
             if self.full
-            else f" {s.model} · {s.root.name} · {s.mode}",
+            else f" {s.model} · {s.root.name} · {access}",
             max(0, w - len(meter) - 2),
         )
         seq += (
