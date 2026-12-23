@@ -1,0 +1,166 @@
+"""Bounded, process-local observations from requests the user already initiated."""
+
+import hashlib
+import threading
+from contextlib import contextmanager
+from dataclasses import dataclass
+from time import monotonic
+
+from workspace import clean, has_secret
+
+
+@dataclass(slots=True)
+class _Stats:
+    discovered: float | None = None
+    latency: float = 0
+    count: int | None = None
+    names: tuple[str, ...] = ()
+    active: int = 0
+    succeeded: int = 0
+    failed: int = 0
+    cancelled: int = 0
+    finished: float | None = None
+    outcome: str = ""
+    elapsed: float = 0
+    speed: float | None = None
+
+
+_LIMIT = 128
+_lock = threading.Lock()
+_stats = {}
+_active = 0
+_MISSING = object()
+
+
+def _key(provider, node):
+    # Hash both parts. An alias can be reused for an entirely different server.
+    identity = f"node:{node.name.casefold()}\0{node.url}" if node else provider
+    return hashlib.sha256(identity.encode()).digest()
+
+
+def _entry(key):
+    """Called with the lock held. Prefer evicting the oldest idle entry."""
+    if key not in _stats:
+        if len(_stats) >= _LIMIT:
+            for old, stats in _stats.items():
+                if not stats.active:
+                    del _stats[old]
+                    break
+            else:
+                return _Stats()  # Still counted in the process-wide active total.
+        _stats[key] = _Stats()
+    return _stats[key]
+
+
+def active() -> int:
+    with _lock:
+        return _active
+
+
+def forget(node):
+    with _lock:
+        _stats.pop(_key("", node), None)
+
+
+def _tokens(result):
+    usage = result.get("usage")
+    if isinstance(usage, dict):
+        return usage.get("completion_tokens", usage.get("output_tokens"))
+    return result.get("eval_count")
+
+
+@contextmanager
+def request(model):
+    """Finish on record(), even if a fleet batch keeps its other contexts open."""
+    global _active
+    key = _key(model.provider, model.node)
+    start = monotonic()
+    with _lock:
+        stats = _entry(key)
+        stats.active += 1
+        _active += 1
+
+    done = False
+
+    def finish(outcome, tokens=None):
+        nonlocal done
+        global _active
+        with _lock:
+            if done:
+                return
+            done = True
+            _active -= 1
+            stats.active -= 1
+            stats.finished = monotonic()
+            stats.elapsed = stats.finished - start
+            stats.outcome = outcome
+            setattr(stats, outcome, getattr(stats, outcome) + 1)
+            stats.speed = None
+            if type(tokens) is int and 0 <= tokens < 10**10 and stats.elapsed > 0:
+                stats.speed = tokens / stats.elapsed
+
+    def record(result, generated=_MISSING):
+        if not isinstance(result, dict) or "error" in result:
+            finish("failed")
+        else:
+            finish("succeeded", _tokens(result) if generated is _MISSING else generated)
+
+    try:
+        yield record
+    except Exception:
+        finish("failed")
+        raise
+    finally:
+        # Ctrl-C, closing a generator or abandoning a pending worker.
+        finish("cancelled")
+
+
+def catalog(provider: str, names: list[str] | None, latency: float, node=None):
+    """Keep only a small, printable sample of eligible model IDs."""
+    sample = tuple(
+        clean(name) if len(name) <= 80 else clean(name[:79]) + "…"
+        for name in (names or [])[:8]
+        if isinstance(name, str)
+        and 0 < len(name) <= 256
+        and name.isprintable()
+        and "://" not in name
+        and not has_secret(name)
+    )
+    with _lock:
+        stats = _entry(_key(provider, node))
+        stats.discovered = monotonic()
+        stats.latency = latency
+        stats.count = len(names) if names is not None else None
+        stats.names = sample
+
+
+def lines(provider: str, node=None) -> list[str]:
+    """Snapshot only. A past response is no guarantee of current availability."""
+    with _lock:
+        stats = _stats.get(_key(provider, node), _Stats())
+        now = monotonic()
+        catalog_status = "Discovery · unknown"
+        if stats.discovered is not None:
+            status = "failed"
+            if stats.count is not None:
+                unit = "model" if stats.count == 1 else "models"
+                status = f"succeeded · {stats.count} {unit}"
+            catalog_status = (
+                f"Discovery · {status} · {stats.latency * 1000:.0f} ms"
+                f" · {now - stats.discovered:.0f}s ago"
+            )
+        result = [catalog_status]
+        if stats.names:
+            suffix = " · …" if len(stats.names) < stats.count else ""
+            result.append("Models · " + ", ".join(stats.names) + suffix)
+        result.append(
+            f"Inference · {stats.active} active · {stats.succeeded} succeeded"
+            f" · {stats.failed} failed · {stats.cancelled} cancelled"
+        )
+        if stats.finished is not None:
+            rate = "unknown" if stats.speed is None else f"{stats.speed:.1f}"
+            result.append(
+                f"Last · {stats.outcome} · {now - stats.finished:.0f}s ago"
+                f" · {stats.elapsed:.3f} s · {rate} tokens/s end-to-end"
+            )
+        return result

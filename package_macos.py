@@ -18,6 +18,7 @@ CONTENTS = (
     "docs/workspaces.md",
     "docs/nodes.md",
     "docs/fleet.md",
+    "docs/node-agent.md",
     "README.md",
     "ROADMAP.md",
     "UPGRADING.md",

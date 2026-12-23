@@ -9,6 +9,7 @@ import time
 from contextlib import ExitStack
 from multiprocessing.connection import wait
 
+import observations
 import providers
 import task_resources
 import usage
@@ -56,13 +57,16 @@ def _reap(child):
     child.close()
 
 
-def _receive(pipe, meter):
+def _receive(pipe, meter, record):
     try:
         result, counts, timings = json.loads(pipe.recv_bytes(MAX_REPLY))
         if not isinstance(result, dict):
             raise TypeError
     except (EOFError, OSError, ValueError, TypeError, RecursionError):
-        return {"error": "Worker stopped without a valid response."}
+        result = {"error": "Worker stopped without a valid response."}
+        record(result)
+        return result
+    record(result, generated=counts[-1][1] if counts else None)
     if meter:
         meter.latencies.extend(timings)
     if (ledger := usage.ledger.get()) is not None:
@@ -94,7 +98,10 @@ def run(requests):
                     tempfile.TemporaryDirectory(prefix="continuum-fleet-")
                 )
                 receive, send = ctx.Pipe(duplex=False)
-                pending[stack.enter_context(receive)] = job
+                pending[stack.enter_context(receive)] = (
+                    job,
+                    stack.enter_context(observations.request(model)),
+                )
                 slot = meter.worker_slot() if meter else None
                 with send:
                     child = ctx.Process(
@@ -113,4 +120,5 @@ def run(requests):
                 if left <= 0 or not (ready := wait(pending, timeout=left)):
                     raise ValueError(TIMEOUT)
                 for pipe in ready:
-                    yield pending.pop(pipe), _receive(pipe, meter)
+                    job, record = pending.pop(pipe)
+                    yield job, _receive(pipe, meter, record)

@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.11.0 · Measure inference activity and read optional hardware telemetry
+
+- Add /monitor, /benchmark and /doctor observations to the native terminal. Track bounded usage, timings and active fleet workers. Require explicit approval and a recent typed sample for remote hardware.
+
 ## 3.10.0 · Coordinate seven scoped agent roles with resumable queues
 
 - Assign models per job, preview each request and dispatch isolated worker processes in bounded dependency order. Stage reviewed edits atomically with the chat. Retry interrupted work without repeating completed roles.

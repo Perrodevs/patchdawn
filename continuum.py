@@ -103,6 +103,8 @@ COMMANDS = {
     "/effects": "Reactive lighting · on or off",
     "/settings": "Open settings · Ctrl+G from an empty prompt",
     "/setup": "Choose and remember a local model",
+    "/monitor": "Inspect measured node activity · /monitor NAME for hardware",
+    "/benchmark": "Measure a fixed inference · /benchmark [NODE [MODEL]]",
     "/doctor": "Check the server, model and test environment",
     "/project": "Switch folders in Finder",
     "/route": "Choose local task models · /route team|agents|parallel [reset]",
@@ -1505,7 +1507,18 @@ class Session:
             model_router.command(self, arg)
         elif cmd == "/nodes":
             nodes.command(self, arg, yes)
+        elif cmd in ("/monitor", "/benchmark"):
+            import infrastructure
+
+            if cmd == "/monitor":
+                infrastructure.show(self, arg, yes)
+            else:
+                infrastructure.benchmark(self, arg, yes)
         elif cmd == "/doctor":
+            import infrastructure
+
+            infrastructure.diagnose(self)
+
             import native_index
 
             print(

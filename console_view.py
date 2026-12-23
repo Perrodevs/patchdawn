@@ -18,6 +18,7 @@ from enum import Enum, auto
 from functools import lru_cache
 
 import activity
+import observations
 import sky_ui
 from singularity import DEFAULTS, THEMES, Engine, backdrop, depth
 from terminal_ui import VERSION, fit
@@ -525,7 +526,9 @@ class Composer:
         hint = self.notice if self.full else ""
         if working:
             elapsed = time.monotonic() - self.started
-            hint = f"  Working · {self.label} · {int(elapsed)} s · Esc to interrupt"
+            active_calls = observations.active()
+            requests = f" · {active_calls} active" if active_calls else ""
+            hint = f"  Working · {self.label}{requests} · {int(elapsed)} s · Esc to interrupt"
             if getattr(s, "task_id", None):
                 hint += " · /pause · /cancel"
         elif self.compact and self.log.maximum:

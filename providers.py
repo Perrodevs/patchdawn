@@ -10,6 +10,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 
 import console_view
+import observations
 import project_memory
 import task_resources
 import usage
@@ -175,6 +176,18 @@ def usable_model(name):
 
 
 def models(provider):
+    start = time.monotonic()
+    try:
+        names = _local_models(provider)
+    except (OSError, ValueError):
+        if provider in LOCAL:
+            observations.catalog(provider, None, time.monotonic() - start)
+        raise
+    observations.catalog(provider, names, time.monotonic() - start)
+    return names
+
+
+def _local_models(provider):
     if provider not in LOCAL:
         raise ValueError("Discovery is only available for local servers.")
     path, field, key = (
@@ -342,89 +355,94 @@ def ask(
         reserve = min(reserve, output_limit)
     reserve = task_resources.reserve(1, reserve)
     try:
-        if model.node:
-            if approved_destination != model.node:
-                raise ValueError("Missing or changed node authorization.")
-            import node_transport
+        with observations.request(model) as record:
+            if model.node:
+                if approved_destination != model.node:
+                    raise ValueError("Missing or changed node authorization.")
+                import node_transport
 
-            with console_view.working():
-                result = node_transport.chat(
-                    model.node, model.name, messages, schema, reserve
-                )
-            content = result["choices"][0]["message"]["content"]
-        elif provider == "Ollama":
-            result = request(
-                provider,
-                "/api/chat",
-                {
-                    "model": model.name,
-                    "messages": messages,
-                    "format": schema,
-                    "stream": False,
-                    "options": {
-                        "temperature": 0,
-                        "num_predict": reserve,
-                        "num_ctx": Budget.for_model(model).window,
-                    },
-                },
-            )
-            content = result["message"]["content"]
-        elif provider == "LM Studio":
-            result = request(
-                provider,
-                "/v1/chat/completions",
-                {
-                    "reasoning_effort": "none",
-                    "model": model.name,
-                    "messages": messages,
-                    "temperature": 0.1,
-                    "max_tokens": reserve,
-                    "response_format": {
-                        "type": "json_schema",
-                        "json_schema": {"name": "proposal", "schema": schema},
-                    },
-                },
-            )
-            content = result["choices"][0]["message"]["content"]
-        else:
-            dest, key = endpoint(provider)
-            if not os.getenv(key):
-                raise ValueError(f"Missing {key}. The request stayed on this Mac.")
-            if provider == "Anthropic":
-                data = {
-                    "model": model.name,
-                    "system": messages[0]["content"],
-                    "messages": messages[1:],
-                    "max_tokens": reserve,
-                }
+                with console_view.working():
+                    result = node_transport.chat(
+                        model.node, model.name, messages, schema, reserve
+                    )
+                content = result["choices"][0]["message"]["content"]
+            elif provider == "Ollama":
                 result = request(
                     provider,
-                    dest.path,
-                    data,
-                    {"x-api-key": os.environ[key], "anthropic-version": "2023-06-01"},
-                    approved_destination=approved_destination,
+                    "/api/chat",
+                    {
+                        "model": model.name,
+                        "messages": messages,
+                        "format": schema,
+                        "stream": False,
+                        "options": {
+                            "temperature": 0,
+                            "num_predict": reserve,
+                            "num_ctx": Budget.for_model(model).window,
+                        },
+                    },
                 )
-                content = next(
-                    block["text"]
-                    for block in result["content"]
-                    if block["type"] == "text"
-                )
-            else:
-                data = {
-                    "model": model.name,
-                    "messages": messages,
-                    "response_format": {"type": "json_object"},
-                }
-                data["max_tokens"] = reserve
+                content = result["message"]["content"]
+            elif provider == "LM Studio":
                 result = request(
                     provider,
-                    dest.path,
-                    data,
-                    {"Authorization": "Bearer " + os.environ[key]},
-                    approved_destination=approved_destination,
+                    "/v1/chat/completions",
+                    {
+                        "reasoning_effort": "none",
+                        "model": model.name,
+                        "messages": messages,
+                        "temperature": 0.1,
+                        "max_tokens": reserve,
+                        "response_format": {
+                            "type": "json_schema",
+                            "json_schema": {"name": "proposal", "schema": schema},
+                        },
+                    },
                 )
                 content = result["choices"][0]["message"]["content"]
-        res = json.loads(content)
+            else:
+                dest, key = endpoint(provider)
+                if not os.getenv(key):
+                    raise ValueError(f"Missing {key}. The request stayed on this Mac.")
+                if provider == "Anthropic":
+                    data = {
+                        "model": model.name,
+                        "system": messages[0]["content"],
+                        "messages": messages[1:],
+                        "max_tokens": reserve,
+                    }
+                    result = request(
+                        provider,
+                        dest.path,
+                        data,
+                        {
+                            "x-api-key": os.environ[key],
+                            "anthropic-version": "2023-06-01",
+                        },
+                        approved_destination=approved_destination,
+                    )
+                    content = next(
+                        block["text"]
+                        for block in result["content"]
+                        if block["type"] == "text"
+                    )
+                else:
+                    data = {
+                        "model": model.name,
+                        "messages": messages,
+                        "response_format": {"type": "json_object"},
+                    }
+                    data["max_tokens"] = reserve
+                    result = request(
+                        provider,
+                        dest.path,
+                        data,
+                        {"Authorization": "Bearer " + os.environ[key]},
+                        approved_destination=approved_destination,
+                    )
+                    content = result["choices"][0]["message"]["content"]
+            res = json.loads(content)
+            record(result)
         if line_keys:
             if not isinstance(res, dict) or not all(
                 isinstance(res.get(k), str) for k in line_keys

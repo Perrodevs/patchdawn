@@ -62,11 +62,12 @@ def _key(node, dest):
 
 
 class _Request:
-    def __init__(self, node, body, parse):
+    def __init__(self, node, body, parse, *, metrics=False):
         self.node = node
         self.dest = urlsplit(node.url)
         self.key = (node.name, node.url, node.key)
         self.body = body
+        self.get_path = "/continuum/metrics" if metrics else "/models"
         self.parse = parse
         self.done = threading.Event()
         self.cancelled = False
@@ -140,7 +141,7 @@ class _Request:
                 self.sock.settimeout(self.remaining())
                 try:
                     method, suffix = (
-                        ("GET", "/models")
+                        ("GET", self.get_path)
                         if self.body is None
                         else ("POST", "/chat/completions")
                     )
@@ -247,6 +248,21 @@ def _models(response):
 
 def models(node):
     return _Request(validate(node), None, _models).wait()
+
+
+def metrics(node) -> bytes:
+    """Read one small snapshot at the registered base, with normal node policy."""
+
+    def read(response):
+        limit = 8192
+        data = response.read(limit + 1)
+        if len(data) > limit or response.length:
+            raise _Failure("Incomplete or oversized node snapshot.")
+        if response.headers.get_content_type() != "application/json":
+            raise _Failure("Expected a JSON node snapshot.")
+        return data
+
+    return _Request(validate(node), None, read, metrics=True).wait()
 
 
 def chat(node, model_name, messages, schema, limit):

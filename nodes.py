@@ -4,6 +4,7 @@ import time
 
 import console_view as view
 import node_registry as registry
+import observations
 import providers
 from onboarding import preferred_model
 from workspace import clean
@@ -112,6 +113,10 @@ def command(session, arg, yes):
         raise ValueError(HELP)
     if action == "remove":
         if yes(f"Forget node {clean(name)}?"):
+            try:
+                observations.forget(registry.get(db, name))
+            except ValueError:
+                pass  # A corrupt registration must remain removable.
             registry.remove(db, name)
             close()
             session.connected = {
@@ -133,9 +138,14 @@ def command(session, arg, yes):
 
     start = time.monotonic()
     previous = session.connected.pop(node.name, None)
-    with view.working("Node discovery"):
-        names = node_transport.models(node)
+    try:
+        with view.working("Node discovery"):
+            names = node_transport.models(node)
+    except (OSError, ValueError):
+        observations.catalog("node:" + node.name, None, time.monotonic() - start, node)
+        raise
     latency = time.monotonic() - start
+    observations.catalog("node:" + node.name, names, latency, node)
     if previous and previous[0] == node:
         session.connected[node.name] = (node, tuple(names), latency)
     print(f"  Online · {len(names)} eligible models · {latency * 1000:.0f} ms")
