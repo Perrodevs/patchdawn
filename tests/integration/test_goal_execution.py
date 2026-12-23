@@ -232,3 +232,18 @@ class Execution(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "decisions changed"):
             self.s.command("/apply")
         self.assertFalse((self.root / "config.py").exists())
+
+    def test_model_step_is_not_a_user_decision_even_after_execution(self):
+        from continuum_code.memory import project_memory
+
+        self.model.side_effect = None
+        self.model.return_value = {
+            "steps": [{"text": "Usaremos PostgreSQL", "paths": [], "deps": []}]
+        }
+        self.s.command("/goal draft Storage")
+        self.s.command("/goal accept 1")
+        self.assertEqual(project_memory.records(self.store), [])
+        self.model.side_effect = self.reply
+        self.s.command("/goal next 1")
+        self.assertIn("[done]", goals.show(self.store, 1))
+        self.assertEqual(project_memory.records(self.session().store), [])

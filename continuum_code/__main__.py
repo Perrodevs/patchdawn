@@ -8,6 +8,7 @@ import signal
 import stat
 import sys
 import tempfile
+import zipfile
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -41,12 +42,27 @@ def _reap(root):
                     for n in names
                 ):
                     continue
+                # A matching path alone is not evidence that we created the file.
+                archive_fd = os.open(
+                    "continuum", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd
+                )
+                with (
+                    os.fdopen(archive_fd, "rb") as source,
+                    zipfile.ZipFile(source) as archive,
+                ):
+                    if (
+                        archive.comment != b"Continuum Code local CLI"
+                        or "__main__.py" not in archive.namelist()
+                        or archive.getinfo("__main__.py").comment
+                        != b"session-snapshot-v1"
+                    ):
+                        continue
                 for name in names:
                     os.unlink(name, dir_fd=fd)
                 folder.rmdir()
             finally:
                 os.close(fd)
-        except OSError:
+        except (OSError, zipfile.BadZipFile, ValueError, NotImplementedError):
             # Active session, concurrent exit, or an inaccessible directory.
             continue
 

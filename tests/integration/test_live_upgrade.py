@@ -185,3 +185,13 @@ class LiveUpgrade(unittest.TestCase):
             self.assertEqual(set(self.runtime.iterdir()), {original, keep, link})
             active("/fleet add ROLE", "/fleet")
             self.assertEqual((keep / "notes").read_text(), "keep")
+
+    def test_unrecognized_archive_is_never_reaped(self):
+        install.install(self.binary)
+        keep = self.runtime / "run-12345678"
+        self.runtime.mkdir(mode=0o700, parents=True)
+        keep.mkdir(mode=0o700)
+        path = keep / "continuum"
+        path.write_bytes(b"personal file")
+        with self.session():
+            self.assertEqual(path.read_bytes(), b"personal file")
