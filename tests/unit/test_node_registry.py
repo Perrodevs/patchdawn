@@ -10,8 +10,8 @@ from dataclasses import FrozenInstanceError, asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 
-import node_registry as registry
-from storage import Store
+from continuum_code.integrations.nodes import node_registry as registry
+from continuum_code.memory.storage import Store
 
 
 class NodeProfiles(unittest.TestCase):

@@ -49,7 +49,7 @@ def counters(pid):
 def terminal(binary, columns, lines, low_power=False, *, chat=False, focus=False):
     import pexpect
 
-    from preferences import write
+    from continuum_code.terminal.preferences import write
 
     with tempfile.TemporaryDirectory() as td:
         base = Path(td)

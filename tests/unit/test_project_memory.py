@@ -9,10 +9,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import project_memory as memory
-from context_window import Budget
-from continuum import Session
-from providers import Model, propose
+from continuum_code.core.app import Session
+from continuum_code.memory import project_memory as memory
+from continuum_code.memory.context_window import Budget
+from continuum_code.models.providers import Model, propose
 
 
 class ProjectMemoryTests(unittest.TestCase):
@@ -24,7 +24,10 @@ class ProjectMemoryTests(unittest.TestCase):
         self.enterContext(patch.object(Budget, "for_model", return_value=Budget()))
         self.output = self.enterContext(redirect_stdout(io.StringIO()))
         self.ask = self.enterContext(
-            patch("providers.ask", return_value={"reply": "OK", "edits": []})
+            patch(
+                "continuum_code.models.providers.ask",
+                return_value={"reply": "OK", "edits": []},
+            )
         )
         self.s = self.session()
 
@@ -240,7 +243,9 @@ class ProjectMemoryTests(unittest.TestCase):
     def test_cloud_requests_never_attach_index(self):
         self.seed("Use SQLite")
         model = Model("OpenAI", "example")
-        with patch("providers.approve_cloud", return_value=True) as approved:
+        with patch(
+            "continuum_code.models.providers.approve_cloud", return_value=True
+        ) as approved:
             propose(model, {}, [], "What database?", decisions=self.rows())
             self.assertNotIn("SQLite", str(approved.call_args))
         self.assertNotIn("SQLite", self.last())
@@ -275,7 +280,9 @@ class ProjectMemoryTests(unittest.TestCase):
         self.rows()
         earlier.log("user", "Use React", kind="request")
         earlier.save()
-        with patch("project_memory.parse", wraps=memory.parse) as parser:
+        with patch(
+            "continuum_code.memory.project_memory.parse", wraps=memory.parse
+        ) as parser:
             self.rows()
             self.rows()
             parser.assert_called_once_with("Use React")
@@ -308,7 +315,7 @@ class ProjectMemoryTests(unittest.TestCase):
         original = self.chats()
         with (
             patch(
-                "project_memory.parse",
+                "continuum_code.memory.project_memory.parse",
                 side_effect=[("database", "SQLite"), KeyboardInterrupt()],
             ),
             self.assertRaises(KeyboardInterrupt),
@@ -343,7 +350,7 @@ class ProjectMemoryTests(unittest.TestCase):
         self.assertEqual(self.chats()[0], before[0])
 
     def test_untrusted_skill_prompt_not_a_personal_decision(self):
-        from procedures import save
+        from continuum_code.integrations.procedures import save
 
         save(self.s.store.db, "demo", "Use SQLite", False)
         self.s.command("/skill demo")
@@ -449,18 +456,20 @@ class ProjectMemoryTests(unittest.TestCase):
         self.assertIn("[REDACTED]", out.getvalue())
 
     def test_similarity_needs_consent_and_excludes_values(self):
-        import semantic_memory as sem
+        from continuum_code.memory import semantic_memory as sem
 
         self.s.command("/memory remember retry limit = ExampleCase")
         original = self.chats()
         other = self.session("other")
         other.command("/memory remember never here = OtherValue")
         cmd = "/memory semantic How often should we try again?"
-        with patch("node_transport.local_embeddings") as request:
-            with patch("continuum.yes", return_value=False):
+        with patch(
+            "continuum_code.integrations.nodes.node_transport.local_embeddings"
+        ) as request:
+            with patch("continuum_code.core.app.yes", return_value=False):
                 self.s.command(cmd)
             request.assert_not_called()
-            with patch("continuum.yes", return_value=True):
+            with patch("continuum_code.core.app.yes", return_value=True):
                 request.return_value = {
                     "model": sem.MODEL,
                     "data": [
@@ -485,7 +494,7 @@ class ProjectMemoryTests(unittest.TestCase):
                 request.assert_called_once()
 
     def test_bad_vectors_never_reach_the_console(self):
-        import semantic_memory as sem
+        from continuum_code.memory import semantic_memory as sem
 
         for bad in (
             None,

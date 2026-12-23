@@ -8,11 +8,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import continuum as c
-import providers as ai
-import runner
-from storage import Store
-from workspace import redact, snapshot
+from continuum_code.core import app as c
+from continuum_code.execution import runner
+from continuum_code.memory.storage import Store
+from continuum_code.models import providers as ai
+from continuum_code.workspace.workspace import redact, snapshot
 
 
 class Project(unittest.TestCase):
@@ -145,7 +145,7 @@ class Project(unittest.TestCase):
     def test_crash_after_replace(self):
         script = """import os,sys
 from pathlib import Path
-from storage import Store
+from continuum_code.memory.storage import Store
 s=Store(Path(sys.argv[1]))
 s.finish=lambda *args:os._exit(99)
 s.commit("b.py","y=1\\n","y=2\\n")

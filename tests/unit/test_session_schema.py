@@ -6,8 +6,8 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import session_schema as schema
-from storage import Store
+from continuum_code.memory import session_schema as schema
+from continuum_code.memory.storage import Store
 
 HISTORY = [{"role": "user", "content": "Remember the blue theme ∞"}]
 
@@ -85,7 +85,10 @@ class Migration(unittest.TestCase):
         schema.downgrade(self.folder, lambda: True)
         expected = self.rows(self.path, 2)
         with (
-            patch("session_schema.os.link", side_effect=OSError("No space")),
+            patch(
+                "continuum_code.memory.session_schema.os.link",
+                side_effect=OSError("No space"),
+            ),
             self.assertRaises(OSError),
         ):
             Store(self.project)

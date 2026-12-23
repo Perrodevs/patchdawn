@@ -12,12 +12,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import providers
-import storage
-import tasks
-from context_window import Budget
-from continuum import Session
-from providers import Model
+from continuum_code.core import tasks
+from continuum_code.core.app import Session
+from continuum_code.memory import storage
+from continuum_code.memory.context_window import Budget
+from continuum_code.models import providers
+from continuum_code.models.providers import Model
 
 
 def proposal(*files):
@@ -37,11 +37,11 @@ def stop(*args, **kwargs):
     os.kill(os.getpid(),signal.SIGKILL)
 phase=sys.argv[2]
 if phase=='generate':
-    with patch('continuum.propose',stop):
+    with patch('continuum_code.core.app.propose',stop):
         s.command("first task")
 else:
     s.store.finish=stop
-    with patch('builtins.input',return_value='y'),patch('continuum.propose',return_value=proposal(*sys.argv[3:])):
+    with patch('builtins.input',return_value='y'),patch('continuum_code.core.app.propose',return_value=proposal(*sys.argv[3:])):
         s.command("edit files")
 """
 
@@ -79,7 +79,7 @@ class TaskTests(unittest.TestCase):
         return tasks.status(tasks.find(self.s.store, n))
 
     def stage(self, *paths):
-        with patch("continuum.propose", return_value=proposal(*paths)):
+        with patch("continuum_code.core.app.propose", return_value=proposal(*paths)):
             self.s.command("change selected files")
 
     def test_kill_before_first_chat(self):
@@ -87,7 +87,9 @@ class TaskTests(unittest.TestCase):
         self.assertEqual(self.state(), "interrupted")
         self.s.command("/tasks")
         self.assertIn("first task", self.out.getvalue())
-        with patch("continuum.propose", return_value={"reply": "hello"}) as ask:
+        with patch(
+            "continuum_code.core.app.propose", return_value={"reply": "hello"}
+        ) as ask:
             self.s.command("/continue")
             self.assertEqual(ask.call_args.args[3], "first task")
             with self.assertRaises(ValueError):
@@ -102,8 +104,10 @@ class TaskTests(unittest.TestCase):
         original = self.s.store.id
         self.s.interactive = True
         with (
-            patch("continuum.view.welcome") as draw,
-            patch("continuum.propose", return_value={"reply": "restored"}),
+            patch("continuum_code.core.app.view.welcome") as draw,
+            patch(
+                "continuum_code.core.app.propose", return_value={"reply": "restored"}
+            ),
         ):
             self.s.command("/continue 1")
             self.assertFalse(draw.call_args.kwargs["hints"])
@@ -120,8 +124,8 @@ class TaskTests(unittest.TestCase):
         self.assertEqual(self.b.read_text(), "x=1")
         self.answer.return_value = "y"
         with (
-            patch("storage.write", wraps=storage.write) as writer,
-            patch("continuum.propose", side_effect=AssertionError),
+            patch("continuum_code.memory.storage.write", wraps=storage.write) as writer,
+            patch("continuum_code.core.app.propose", side_effect=AssertionError),
         ):
             self.s.command("/continue 1")
             self.assertEqual([call.args[1] for call in writer.call_args_list], ["b.py"])
@@ -134,7 +138,7 @@ class TaskTests(unittest.TestCase):
         self.crash("write", "a.py")
         self.assertEqual(self.state(), "completed")
         with (
-            patch("storage.write", side_effect=AssertionError),
+            patch("continuum_code.memory.storage.write", side_effect=AssertionError),
             self.assertRaises(ValueError),
         ):
             self.s.command("/continue 1")
@@ -150,7 +154,9 @@ class TaskTests(unittest.TestCase):
             ):
                 self.s.command("say hello")
         self.assertEqual(self.state(), "paused")
-        with patch("continuum.propose", return_value={"reply": "hello"}) as ask:
+        with patch(
+            "continuum_code.core.app.propose", return_value={"reply": "hello"}
+        ) as ask:
             self.session().command("/continue")
             ask.assert_called_once()
         self.assertEqual(self.state(), "completed")
@@ -167,12 +173,12 @@ class TaskTests(unittest.TestCase):
     def test_plan_remains_read_only_after_interruption(self):
         self.s.mode = "plan"
         with (
-            patch("continuum.propose", side_effect=KeyboardInterrupt),
+            patch("continuum_code.core.app.propose", side_effect=KeyboardInterrupt),
             self.assertRaises(KeyboardInterrupt),
         ):
             self.s.command("describe a.py")
         fresh = self.session()
-        with patch("continuum.propose", return_value=proposal("a.py")):
+        with patch("continuum_code.core.app.propose", return_value=proposal("a.py")):
             fresh.command("/continue")
         self.assertFalse(fresh.pending())
         self.assertEqual(fresh.mode, "plan")
@@ -181,13 +187,18 @@ class TaskTests(unittest.TestCase):
     def test_disconnect_resets_grants_and_mode(self):
         self.s.mode = "direct"
         with (
-            patch("continuum.propose", side_effect=ValueError("LM Studio offline")),
+            patch(
+                "continuum_code.core.app.propose",
+                side_effect=ValueError("LM Studio offline"),
+            ),
             self.assertRaises(ValueError),
         ):
             self.s.command("edit a")
         self.assertEqual(self.state(), "paused")
         self.s.model = Model("OpenAI", "external")
-        with patch("continuum.propose", return_value=proposal("a.py")) as ask:
+        with patch(
+            "continuum_code.core.app.propose", return_value=proposal("a.py")
+        ) as ask:
             self.s.command("/continue")
             self.assertEqual(ask.call_args.args[0].provider, "LM Studio")
         self.assertEqual(self.s.mode, "isolated")
@@ -198,7 +209,7 @@ class TaskTests(unittest.TestCase):
         (self.root / "test_example.py").write_text("pass")
         self.answer.side_effect = ["y", KeyboardInterrupt]
         with (
-            patch("continuum.test", return_value=(True, "OK")),
+            patch("continuum_code.core.app.test", return_value=(True, "OK")),
             self.assertRaises(KeyboardInterrupt),
         ):
             self.stage("a.py")
@@ -206,8 +217,8 @@ class TaskTests(unittest.TestCase):
         self.answer.side_effect = None
         self.answer.return_value = "y"
         with (
-            patch("continuum.test", side_effect=AssertionError),
-            patch("continuum.propose", side_effect=AssertionError),
+            patch("continuum_code.core.app.test", side_effect=AssertionError),
+            patch("continuum_code.core.app.propose", side_effect=AssertionError),
         ):
             self.session().command("/continue")
         self.assertEqual(self.a.read_text(), "x=2")
@@ -216,11 +227,11 @@ class TaskTests(unittest.TestCase):
     def test_changed_snapshot_requires_new_permission(self):
         (self.root / "test_example.py").write_text("pass")
         self.answer.side_effect = ["y", "n"]
-        with patch("continuum.test", return_value=(True, "OK")):
+        with patch("continuum_code.core.app.test", return_value=(True, "OK")):
             self.stage("a.py")
         self.b.write_text("x=3")
         self.answer.side_effect = None
-        with patch("continuum.test", side_effect=AssertionError):
+        with patch("continuum_code.core.app.test", side_effect=AssertionError):
             self.session().command("/continue")
         self.assertIn("Run unittest", self.answer.call_args.args[0])
         self.assertEqual(self.a.read_text(), "x=1")
@@ -267,7 +278,7 @@ class TaskTests(unittest.TestCase):
 
     def test_isolate_projects_and_filter_secrets(self):
         with (
-            patch("continuum.propose", side_effect=KeyboardInterrupt),
+            patch("continuum_code.core.app.propose", side_effect=KeyboardInterrupt),
             self.assertRaises(KeyboardInterrupt),
         ):
             self.s.command("check token=hidden-test-value")

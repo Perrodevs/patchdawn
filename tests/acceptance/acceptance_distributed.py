@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pexpect
 
+from continuum_code.models.providers import DEFAULT
 from install import install
-from providers import DEFAULT
 
 
 def trial(root, binary):

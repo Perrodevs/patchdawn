@@ -1,0 +1,305 @@
+import json
+import os
+import re
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from continuum_code.core import activity
+from continuum_code.terminal import console_view
+from continuum_code.workspace.workspace import clean, redact, safe_name
+
+JS_TEST = re.compile(
+    r"(?:^|/)(?:test|test-[^/]+|[^/]+[.](?:test|spec))[.](?:js|mjs|cjs)$"
+)
+
+
+def is_python_test(name):
+    return name.endswith(".py") and Path(name).name.startswith("test")
+
+
+TS_TEST = re.compile(
+    r"(?:^|/)(?:test|test-[^/]+|[^/]+[.](?:test|spec))[.](?:ts|mts|cts)$"
+)
+
+
+def discover(files):
+    found = {key: [] for key in ("unittest", "node", "typescript", "rust", "go")}
+    for name, text in files.items():
+        if is_python_test(name):
+            found["unittest"].append(name)
+        elif JS_TEST.search(name):
+            found["node"].append(name)
+        elif TS_TEST.search(name):
+            found["typescript"].append(name)
+        elif name.endswith(".rs") and ("#[test]" in text or "#[cfg(test)]" in text):
+            found["rust"].append(name)
+        elif name.endswith("_test.go"):
+            found["go"].append(name)
+    return {key: sorted(names) for key, names in found.items() if names}
+
+
+def scripts(files):
+    return {name: files[name] for names in discover(files).values() for name in names}
+
+
+def suites(files):
+    return list(discover(files))
+
+
+def describe_suites(files):
+    labels = []
+    for suite, names in discover(files).items():
+        if suite == "unittest":
+            count = len(names)
+            noun = "file" if count == 1 else "files"
+            labels.append(f"unittest ({count} {noun} test*.py, including subfolders)")
+        else:
+            labels.append(
+                {
+                    "node": "node",
+                    "typescript": "TypeScript (Node native)",
+                    "rust": "Rust (rustc --test)",
+                    "go": "Go (offline go test)",
+                }[suite]
+            )
+    return " and ".join(labels)
+
+
+# Executed only by the isolated interpreter inside the existing sandbox.
+# Use one loader per discovery root, preserving package imports and load_tests.
+# Paths come from the disposable tree, never from interpolated Python code.
+PYTHON_DISCOVERY = """
+import os
+import sys
+import unittest
+from pathlib import Path
+
+root = Path.cwd()
+expected = {p for p in root.rglob("test*.py") if p.is_file()}
+starts = set()
+packages = set()
+for path in expected:
+    folder = path.parent
+    while folder != root and (folder / "__init__.py").is_file():
+        packages.add(folder)
+        folder = folder.parent
+    starts.add(folder)
+
+visited = set()
+empty = set()
+class Loader(unittest.TestLoader):
+    # unittest otherwise imports every package, even ones unrelated to tests.
+    # Keep discovery and load_tests hooks along the paths to candidate files.
+    def _find_test_path(self, full_path, *args, **kwargs):
+        path = Path(full_path)
+        if path.is_dir() and path not in packages:
+            return None, False
+        return super()._find_test_path(full_path, *args, **kwargs)
+
+    def loadTestsFromModule(self, module, *args, **kwargs):
+        source = getattr(module, "__file__", None)
+        tests = super().loadTestsFromModule(module, *args, **kwargs)
+        if source:
+            path = Path(source).resolve()
+            visited.add(path)
+            if path in expected and not tests.countTestCases():
+                empty.add(path)
+        return tests
+
+# Python may list every sys.path folder while formatting a missing import. A
+# folder denied by the sandbox would then replace the real error.
+def readable(entry):
+    try:
+        os.scandir(entry).close()
+    except NotADirectoryError:
+        return True
+    except OSError:
+        return False
+    return True
+
+sys.path[:] = filter(readable, sys.path)
+sys.path.insert(0, str(root))
+suite = unittest.TestSuite()
+for start in sorted(starts):
+    previous = sys.path.copy()
+    try:
+        suite.addTests(Loader().discover(str(start)))
+    except ImportError as error:
+        print("Incomplete discovery. Check imports and duplicate names.", error)
+        sys.exit(1)
+    finally:
+        sys.path[:] = previous
+
+result = unittest.TextTestRunner().run(suite)
+missing = expected - visited
+for paths, reason in ((missing, "not loaded"), (empty, "without unittest cases")):
+    if paths:
+        print("Incomplete discovery. Files", reason, len(paths))
+        for path in sorted(paths)[:5]:
+            print("  ", path.relative_to(root))
+if not result.testsRun or result.testsRun == len(result.skipped):
+    sys.exit("No effective unittest cases ran.")
+if missing or empty:
+    sys.exit(1)
+sys.exit(0 if result.wasSuccessful() else 1)
+"""
+
+
+def node_executable(project=None):
+    # Do not search relative paths or execute a Node supplied by the workspace.
+    for directory in dict.fromkeys(
+        [*os.get_exec_path(), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"]
+    ):
+        if not os.path.isabs(directory):
+            continue
+        node = shutil.which("node", path=directory)
+        if node:
+            resolved = Path(node).resolve()
+            if project and (
+                resolved.is_relative_to(project) or Path(node).is_relative_to(project)
+            ):
+                continue
+            return str(resolved)
+    return None
+
+
+def languages(files, project):
+    from continuum_code.execution import compiled_tests
+
+    selected = discover(files)
+    node = node_executable(project)
+    tools = {
+        "unittest": sys.executable,
+        "node": node,
+        "typescript": node,
+        **{name: compiled_tests.executable(name, project) for name in ("rust", "go")},
+    }
+    print("  Test adapters · discovery only · /test asks before running")
+    for suite, tool in tools.items():
+        print(
+            f"  {suite} · {len(selected.get(suite, []))} test files · {clean(tool) if tool else 'tool not found'}"
+        )
+    print(
+        "  TypeScript requires Node with native type stripping. No packages are installed."
+    )
+
+
+def test(files, project=None):
+    runners = suites(files)
+    if not runners:
+        return False, "No supported tests."
+    results = [run_suite(files, runner, project) for runner in runners]
+    return all(passed for passed, _ in results), "\n".join(log for _, log in results)
+
+
+def run_suite(files, runner, project=None):
+    if not os.access("/usr/bin/sandbox-exec", os.X_OK):
+        return False, "No tests ran. This Mac lacks sandbox-exec."
+    if runner in ("rust", "go"):
+        from continuum_code.execution import compiled_tests
+
+        return compiled_tests.run(files, runner, project)
+    if runner not in ("unittest", "node", "typescript"):
+        raise ValueError("Unsupported test adapter.")
+    js = runner in ("node", "typescript")
+    if js:
+        node = node_executable(project)
+        if not node:
+            return False, "Node is not installed."
+        exe = os.path.realpath(node)
+        args = [
+            exe,
+            "--test",
+            "--test-isolation=none",
+            "--test-reporter=tap",
+            *["./" + name for name in discover(files).get(runner, [])],
+        ]
+    else:
+        exe = os.path.realpath(sys.executable)
+        # Unbuffered, so printed text cannot land after the unittest summary.
+        args = [exe, "-I", "-B", "-u", "-c", PYTHON_DISCOVERY]
+    print("  ›", runner, "· restricted temporary copy", flush=True)
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d).resolve()
+        for name, s in files.items():
+            if not safe_name(name):
+                raise ValueError("Invalid test path.")
+            p = root / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(s)
+        # Restrict reads to the disposable copy, runtimes and system dependencies.
+        paths = [
+            str(root),
+            exe,
+            sys.base_prefix,
+            os.path.realpath(sys.prefix),
+            "/System",
+            "/usr/lib",
+            "/usr/share",
+            "/dev/null",
+            "/dev/urandom",
+            "/dev/random",
+            "/usr/libexec",
+            "/opt/homebrew/Cellar",
+            "/opt/homebrew/opt",
+            "/usr/local/Cellar",
+            "/usr/local/opt",
+        ]
+        profile = (
+            "(version 1)(deny default)(allow process-exec (literal "
+            + json.dumps(exe)
+            + " "
+            + json.dumps(
+                os.path.realpath(sys.base_prefix)
+                + "/Resources/Python.app/Contents/MacOS/Python"
+            )
+            + '))(allow sysctl-read)(allow file-read-metadata)(allow file-read* (literal "/"))(allow file-read* '
+            + "".join("(subpath " + json.dumps(p) + ")" for p in paths)
+            + ")"
+        )
+        with (
+            subprocess.Popen(
+                ["/usr/bin/sandbox-exec", "-p", profile, *args],
+                cwd=root,
+                env={"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            ) as proc,
+            console_view.working("Test suite"),
+        ):
+            deadline = time.monotonic() + 20
+            output = bytearray()
+            try:
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if (
+                        remaining <= 0
+                        or not select.select([proc.stdout], [], [], remaining)[0]
+                    ):
+                        raise ValueError("Verification stopped after 20 seconds.")
+                    chunk = os.read(proc.stdout.fileno(), 8192)
+                    if not chunk:
+                        break
+                    output.extend(chunk)
+                    if len(output) > 1024 * 1024:
+                        raise ValueError("Verification output exceeded 1 MiB.")
+                proc.wait(timeout=max(0, deadline - time.monotonic()))
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+            out = redact(clean(output.decode(errors="replace")))[-1800:]
+            if not console_view.active():
+                print(out)
+            elif proc.returncode:
+                print(out[-350:])
+            pattern = r"(?m)^# pass [1-9]" if js else r"(?m)^Ran [1-9]"
+            passed = proc.returncode == 0 and bool(re.search(pattern, out))
+            activity.note("tests passed" if passed else "tests failed")
+            return passed, out

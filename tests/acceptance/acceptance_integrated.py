@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pexpect
 
+from continuum_code.terminal.terminal_ui import VERSION
 from install import SOURCE, install
-from terminal_ui import VERSION
 from tests.acceptance.acceptance_local import DEFAULT, configure
 
 

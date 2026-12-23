@@ -9,10 +9,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import continuum
-import fleet_queue
-import providers
-from context_window import Budget
+from continuum_code.agents import fleet_queue
+from continuum_code.core import app as continuum
+from continuum_code.memory.context_window import Budget
+from continuum_code.models import providers
 
 
 def edit(path="precio.py", before="precio=1", after="precio=2"):
@@ -35,19 +35,29 @@ class Fleet(unittest.TestCase):
         (self.root / "otra.py").write_text("otra_variable=17\n")
         self.session = self.open_session()
         self.cmd = self.session.command
-        self.yes = self.enterContext(patch("continuum.yes", return_value=True))
+        self.yes = self.enterContext(
+            patch("continuum_code.core.app.yes", return_value=True)
+        )
         self.catalog = self.enterContext(
-            patch("providers.models", return_value=[self.session.model.name])
+            patch(
+                "continuum_code.models.providers.models",
+                return_value=[self.session.model.name],
+            )
         )
         self.enterContext(patch.object(Budget, "for_model", return_value=Budget()))
-        self.enterContext(patch("providers.request", side_effect=AssertionError))
         self.enterContext(
-            patch("task_resources.plan_workers", return_value=(2, "auto"))
+            patch("continuum_code.models.providers.request", side_effect=AssertionError)
+        )
+        self.enterContext(
+            patch(
+                "continuum_code.core.task_resources.plan_workers",
+                return_value=(2, "auto"),
+            )
         )
         self.responses = {}
         self.waves = []
         self.run_workers = self.enterContext(
-            patch("fleet_workers.run", side_effect=self.workers)
+            patch("continuum_code.agents.fleet_workers.run", side_effect=self.workers)
         )
 
     def open_session(self):
@@ -250,7 +260,10 @@ class Fleet(unittest.TestCase):
         self.assertEqual(self.states(), {1: "staged"})
 
     def test_local_only_policy_rechecked_for_previously_queued_node(self):
-        with patch("node_transport.models", return_value=["remote"]) as catalog:
+        with patch(
+            "continuum_code.integrations.nodes.node_transport.models",
+            return_value=["remote"],
+        ) as catalog:
             self.cmd("/nodes add gpu https://example.test/v1")
             self.cmd("/nodes connect gpu")
             self.cmd("/fleet add reviewer | precio.py | Review price")

@@ -8,10 +8,10 @@ from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 from unittest.mock import patch
 
-import fleet_queue as queue
-import node_registry
-from providers import Model
-from storage import Store
+from continuum_code.agents import fleet_queue as queue
+from continuum_code.integrations.nodes import node_registry
+from continuum_code.memory.storage import Store
+from continuum_code.models.providers import Model
 
 DIGEST = "c" * 64
 DEFAULT_MODEL = Model()

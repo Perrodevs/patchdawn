@@ -6,10 +6,10 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-import usage
-from continuum import Session
+from continuum_code.core import usage
+from continuum_code.core.app import Session
+from continuum_code.execution.web_check import web_ready
 from tests.acceptance.acceptance_local import configure
-from web_check import web_ready
 
 
 def trial(project, mode):

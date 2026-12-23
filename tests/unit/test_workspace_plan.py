@@ -8,9 +8,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import storage
-from continuum import Session
-from multi_workspace import workspace_command
+from continuum_code.core.app import Session
+from continuum_code.memory import storage
+from continuum_code.workspace.multi_workspace import workspace_command
 
 
 class PlanTests(unittest.TestCase):
@@ -111,14 +111,14 @@ class PlanTests(unittest.TestCase):
             raise KeyboardInterrupt
 
         with (
-            patch("storage.write", side_effect=interrupted),
+            patch("continuum_code.memory.storage.write", side_effect=interrupted),
             self.assertRaises(KeyboardInterrupt),
         ):
             self.cmd("apply 1")
         self.assertTrue(self.b.exists())
         self.assertEqual(self.a.read_text(), "a=1")
         self.s = self.chat(self.ui)
-        with patch("storage.write", wraps=replace) as write:
+        with patch("continuum_code.memory.storage.write", wraps=replace) as write:
             self.cmd("recover 1")
             write.assert_called_once()
             self.cmd("recover 1", Mock(side_effect=AssertionError))
@@ -167,7 +167,7 @@ class PlanTests(unittest.TestCase):
             original(root, *args)
 
         with (
-            patch("storage.write", side_effect=fail_second),
+            patch("continuum_code.memory.storage.write", side_effect=fail_second),
             self.assertRaises(OSError),
         ):
             self.cmd("apply 2")

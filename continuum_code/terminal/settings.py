@@ -1,0 +1,1036 @@
+"""Keyboard-driven, inline settings. Action rows delegate to existing commands."""
+
+import codecs
+import select
+
+from continuum_code.models.providers import CLOUD, LOCAL
+from continuum_code.terminal import console_view as view
+from continuum_code.terminal.preferences import VALUES
+from continuum_code.terminal.sky_ui import at, tint
+from continuum_code.terminal.terminal_ui import fit
+from continuum_code.worlds.engine.singularity import (
+    THEMES,
+    WINTER,
+    WR124,
+    Engine,
+    Reaction,
+    backdrop,
+    depth,
+)
+from continuum_code.worlds.milky_way import milky_way
+from continuum_code.worlds.milky_way.milky_way import MILKY
+from continuum_code.worlds.wr124 import wr124
+
+# Keys in VALUES are editable. Slash rows reuse the existing permission checks.
+# A dash is a read-only explanation rather than an inactive switch.
+PAGES = {
+    "General": (
+        (
+            "startup",
+            "Startup mode",
+            "Ask each time, or start in Isolated or Plan. Direct always needs consent.",
+        ),
+        (
+            "restore",
+            "Offer to resume",
+            "Ask about the last saved chat when opening a project.",
+        ),
+        ("shortcut", "Ctrl+G settings", "Open settings from an empty composer."),
+        (
+            "-",
+            "Language / English",
+            "Other interface languages are unavailable. Chat supports your model's languages.",
+        ),
+        (
+            "-",
+            "Confirmations / required",
+            "Approvals cannot be disabled or restored from preferences.",
+        ),
+        (
+            "-",
+            "Keyboard shortcuts",
+            "Tab completes commands. Ctrl+U clears input. Esc interrupts a model call.",
+        ),
+    ),
+    "Appearance": (
+        (
+            "theme",
+            "Theme",
+            "TON 618, Winter Wonderland, Milky Way, WR 124 or the original infinity.",
+        ),
+        (
+            "ambient",
+            "Ambient scene",
+            "Enable the welcome scene and ambient indicators.",
+        ),
+        ("milky", MILKY, "Open camera, starlight, dust and panorama options."),
+        (
+            "winter",
+            "Winter Wonderland",
+            "Open time, weather, snow, lights and other options for this world.",
+        ),
+        (
+            "wr124",
+            "Stellar Genesis",
+            "Open quality, camera, gas, wind and other options for WR 124.",
+        ),
+        (
+            "motion",
+            "Animate",
+            "Turn off for still frames. Environment motion limits take precedence.",
+        ),
+        (
+            "universe",
+            "Persistent Universe",
+            "Keep the sky in chat. Turning it off also hides TON 618 during chat.",
+        ),
+        (
+            "conversation",
+            "Persistent Singularity",
+            "Keep the disk against the sky in chat. Requires Persistent Universe.",
+        ),
+        ("stars", "Background Stars", "Show scattered stars with varying intensity."),
+        ("nebula", "Nebula Effects", "Add faint clouds behind the disk."),
+        (
+            "reactive",
+            "Reactive Colors",
+            "Respond to model, approval, tool and result events with motion enabled.",
+        ),
+        (
+            "jets",
+            "Relativistic Jets",
+            "Show jets while a tool runs with reactive lighting and motion enabled.",
+        ),
+        ("intensity", "Welcome Intensity", "Adjust the welcome disk brightness."),
+        (
+            "chat_intensity",
+            "Conversation Intensity",
+            "Adjust disk brightness in chat. Active work can brighten it briefly.",
+        ),
+        (
+            "scale",
+            "Conversation Scale",
+            "Set the disk size relative to the welcome scene.",
+        ),
+        ("particles", "Particle Density", "Particles per 4,200 cells, up to 180."),
+        ("speed", "Animation Speed", "Multiplier for orbital motion."),
+        (
+            "transition",
+            "Transition Duration",
+            "Time to move the disk into chat. Skipped on slow connections and in low power mode.",
+        ),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Lower the frame rate for expensive frames and large updates.",
+        ),
+        (
+            "focus",
+            "Focus Mode",
+            "Hide the sky and use full-width text during chat. Keep the welcome scene.",
+        ),
+        (
+            "palette",
+            "Palette",
+            "Solar uses a violet sky in chat. Other palettes apply to both scenes.",
+        ),
+        (
+            "ascii",
+            "ASCII art only",
+            "Use plain ASCII for the scene, stars, wordmark and prompt border.",
+        ),
+        ("color", "Color depth", "Automatic, truecolor, 256, 16 or monochrome."),
+    ),
+    "Models & Providers": (
+        (
+            "/model",
+            "Active model",
+            "Choose an available model on the current provider.",
+        ),
+        ("/setup", "Local default", "Select and remember a local model on this Mac."),
+        (
+            "/provider",
+            "Switch provider",
+            "Select a provider for this session. External requests require approval.",
+        ),
+        (
+            "/route",
+            "Task models",
+            "Choose a local model per role with /route team, /route agents or /route parallel.",
+        ),
+        ("-", "Available local servers", ", ".join(LOCAL)),
+        ("-", "External providers", ", ".join(CLOUD)),
+        (
+            "/doctor",
+            "Local availability",
+            "Check the selected local server without a project upload.",
+        ),
+        (
+            "/context",
+            "Context limits",
+            "Inspect the detected or estimated model window and reserve.",
+        ),
+        (
+            "-",
+            "Reasoning / hybrid",
+            "Unavailable. No automatic routing between local and cloud models.",
+        ),
+    ),
+    "Agent": (
+        (
+            "/workspace",
+            "Workspace mode",
+            "Choose Plan, Isolated or explicitly authorize direct changes.",
+        ),
+        ("/plan", "Plan only", "Switch to read-only planning."),
+        (
+            "attempts",
+            "Chat attempts",
+            "Maximum attempts for ordinary proposals and their authorized checks. 1 disables outer retries.",
+        ),
+        (
+            "model_calls",
+            "Model calls",
+            "Maximum inference requests per command, including retries and vision. Parallel edits reserve two.",
+        ),
+        (
+            "output_cap",
+            "Output tokens per call",
+            "Lower the requested output maximum. Smaller limits may truncate edits.",
+        ),
+        (
+            "model_seconds",
+            "Inference window (s)",
+            "0 keeps existing timeouts. Starts on first inference, limits new calls and socket waits.",
+        ),
+        (
+            "client_mb",
+            "CLI peak limit (MiB)",
+            "0 disables this check. Stop new calls if this process peak reaches the limit. Excludes model server RAM.",
+        ),
+        (
+            "workers",
+            "Agent concurrency",
+            "Auto runs up to two agents based on RAM, CPUs and memory pressure. Single queues one at a time. Low power also queues them.",
+        ),
+        (
+            "/resources",
+            "Resource diagnostics",
+            "Inspect limits, CLI peak memory and the last inference window.",
+        ),
+        (
+            "/tasks",
+            "Recovery",
+            "Inspect interrupted work and safe continuation options.",
+        ),
+        (
+            "/skills",
+            "Execution strategies",
+            "Inspect reusable procedures and their effects.",
+        ),
+        (
+            "-",
+            "Tool behavior",
+            "Tools retain independent approvals, timeouts and execution limits.",
+        ),
+    ),
+    "Permissions & Security": (
+        (
+            "/permissions",
+            "Edit permissions",
+            "Review or change the mode. Direct access requires a fresh confirmation.",
+        ),
+        (
+            "/project",
+            "Project folder",
+            "Select another project using Finder. Pending edits must be resolved first.",
+        ),
+        (
+            "/files",
+            "Accessible files",
+            "List the current text snapshot after exclusions and secret checks.",
+        ),
+        (
+            "-",
+            "Terminal / restricted",
+            "No general shell. Approved tests run in a restricted copy.",
+        ),
+        (
+            "-",
+            "Network / approval",
+            "External inference requires destination and context review every time.",
+        ),
+        (
+            "/plugins",
+            "External tools",
+            "Inspect project extensions. Running a tool has its own permission checks.",
+        ),
+        (
+            "-",
+            "Approvals / required",
+            "Settings cannot grant access to files, commands, servers or credentials.",
+        ),
+    ),
+    "Memory & Context": (
+        (
+            "memory",
+            "Project memory",
+            "Pause indexing and lookup, or re-enable them including chats written while paused.",
+        ),
+        (
+            "/memory project",
+            "Project decisions",
+            "Inspect local decisions and their sources.",
+        ),
+        ("/context", "Context budget", "Review active context and omitted content."),
+        ("/history", "Chat history", "Inspect saved messages from this conversation."),
+        ("/chats", "Saved chats", "Browse and resume project sessions."),
+        (
+            "/memory",
+            "Pins and summaries",
+            "Inspect summary sources, pins and omissions.",
+        ),
+        (
+            "-",
+            "Repository instructions",
+            "Inspect AGENTS.md with /read AGENTS.md when accessible. Content grants no permissions.",
+        ),
+        (
+            "-",
+            "Privacy",
+            "History stays in local SQLite. Review every external transfer.",
+        ),
+    ),
+    "Performance": (
+        (
+            "fps",
+            "Maximum FPS",
+            "Upper bound. SSH and low power cap the scene at 6 FPS.",
+        ),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Reduce redraw rate for expensive frames and high output volume.",
+        ),
+        ("quality", "Render quality", "Standard removes the secondary turbulent wave."),
+        ("particles", "Orbital particles", "Also available in Appearance."),
+        ("low_power", "Low power", "Reduce motion rate and simplify the light field."),
+        ("motion", "Animate", "Pause motion while keeping the still scene."),
+        (
+            "pause_busy",
+            "Freeze during work",
+            "Freeze the chat scene during tool and model waits.",
+        ),
+        (
+            "stats",
+            "Renderer diagnostics",
+            "View actual frame cost, output size and capabilities.",
+        ),
+    ),
+    "Integrations": (
+        (
+            "/mcp list",
+            "MCP connection",
+            "Inspect the active local server and available tools.",
+        ),
+        ("/plugins", "Project plugins", "Review installed integrations."),
+        (
+            "/provider",
+            "Model providers",
+            "Select from the built-in local and external providers.",
+        ),
+        ("/doctor", "Diagnostics", "Inspect tools and local server availability."),
+    ),
+    "Advanced": (
+        (
+            "/activity",
+            "Recent activity",
+            "Review roles, confirmations and recovery. Kept in memory for eight actions.",
+        ),
+        (
+            "stats",
+            "Renderer diagnostics",
+            "Inspect the current terminal and measured render costs.",
+        ),
+        (
+            "/status",
+            "Harness and session",
+            "Inspect project, provider, usage and outstanding changes.",
+        ),
+        (
+            "-",
+            "Logs / debug",
+            "Persistent debug logging unavailable. Diagnostics exclude credentials.",
+        ),
+        ("-", "Experimental", "No experimental switches are available in this build."),
+        (
+            "export",
+            "Export preferences",
+            "Write only effective, validated preferences to settings-export.json in private storage.",
+        ),
+        (
+            "import",
+            "Import preferences",
+            "Replace the selected scope with the private settings-export.json after confirmation.",
+        ),
+        (
+            "reset",
+            "Restore defaults",
+            "Clear this scope after confirmation. Chat history and model credentials remain intact.",
+        ),
+    ),
+}
+TABS = list(PAGES)
+WORLDS = "CONTINUUM WORLDS"
+STELLAR = "Stellar Genesis"
+# Rows that open a page, and the world each page previews.
+ENTRIES = {"winter": WINTER, "milky": MILKY, "mw": MILKY, "wr124": STELLAR}
+PREVIEWS = {WINTER: WINTER, MILKY: MILKY, STELLAR: WR124}
+LABELS = {
+    WR124: wr124.TITLE,
+    MILKY: milky_way.TITLE,
+    "Original": "Original Continuum",
+    "static": "Static Observatory",
+    "orbit": "Cinematic Orbit",
+    "drift": "Stellar Drift",
+    "deep": "Deep Nebula",
+    "manual": "Manual",
+    "minimal": "Minimal",
+    "balanced": "Balanced",
+    "cinematic": "Cinematic",
+    "ultra": "Ultra",
+}
+# Pages opened from a row or a command. Esc returns to the category above.
+SUBPAGES = {
+    MILKY: (
+        (
+            "motion",
+            "Enable Animation",
+            "Shared motion control. Reduced motion takes precedence.",
+        ),
+        (
+            "mw_camera",
+            "Camera Mode",
+            "Drift across the band, travel in depth or hold a manual view.",
+        ),
+        (
+            "mw_speed",
+            "Camera Speed",
+            "Pan speed in Cinematic Drift and Deep Space Journey.",
+        ),
+        (
+            "mw_position",
+            "Camera Position",
+            "Horizontal offset as a percentage of the panorama.",
+        ),
+        ("mw_tilt", "Galactic Inclination", "Tilt the central star band in degrees."),
+        (
+            "mw_scale",
+            "Galactic Scale",
+            "Set the thickness and scale of clouds in the band.",
+        ),
+        ("mw_density", "Star Density", "Number of stars when Stars is enabled."),
+        (
+            "mw_brightness",
+            "Star Brightness",
+            "Adjust stellar light independently of gas.",
+        ),
+        ("mw_twinkle", "Star Twinkle", "Vary foreground star brightness gently."),
+        ("mw_dust", "Dust Density", "Control absorption by the dark filaments."),
+        ("mw_nebula", "Nebula Intensity", "Diffuse emission when nebulae are enabled."),
+        (
+            "mw_core",
+            "Core Luminosity",
+            "Set the concentration of light near the center.",
+        ),
+        ("mw_parallax", "Parallax", "Pan nearby stars faster than the galactic band."),
+        (
+            "mw_meteors",
+            "Shooting Stars",
+            "Allow occasional trails and a trail on success.",
+        ),
+        ("reactive", "Reactive Effects", "Shared lighting response to agent events."),
+        ("intensity", "Ambient Intensity", "Shared welcome brightness."),
+        (
+            "chat_intensity",
+            "Conversation Intensity",
+            "Shared brightness behind the conversation.",
+        ),
+        (
+            "mw_chars",
+            "Character Mode",
+            "Auto uses Braille in 256 colors or better. Global ASCII overrides this.",
+        ),
+        ("mw_seed", "Procedural Seed", "Choose a repeatable sky."),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Shared limit based on frame cost and output size.",
+        ),
+    ),
+    WINTER: (
+        ("motion", "Enable Animation", "Turn off for a still landscape."),
+        (
+            "winter_time",
+            "Time Mode",
+            "Real uses this Mac's clock. Accelerated runs a full day per cycle. Fixed holds one hour.",
+        ),
+        ("winter_hour", "Fixed Time", "Hour shown when Time Mode is fixed."),
+        (
+            "winter_cycle",
+            "Cycle Duration",
+            "Minutes for a full day when Time Mode is accelerated.",
+        ),
+        (
+            "winter_weather",
+            "Weather",
+            "Sets snow, wind, visibility and clouds. Changes blend in gradually.",
+        ),
+        (
+            "winter_dynamic",
+            "Dynamic Weather",
+            "Let the weather drift by itself. Simulated locally, without network data.",
+        ),
+        ("winter_snow", "Snow Density", "Multiplier for the current weather."),
+        ("winter_snow_speed", "Snow Speed", "Multiplier for falling speed."),
+        ("winter_wind", "Wind Intensity", "Moves snow, smoke and clouds."),
+        ("winter_clouds", "Cloud Density", "Multiplier for the current weather."),
+        ("winter_smoke", "Chimney Smoke", "Show smoke rising from the cabin."),
+        ("winter_lights", "Christmas Lights", "Show garlands and lit trees."),
+        (
+            "winter_reflections",
+            "Lake Reflections",
+            "Mirror the sky and shore in open water.",
+        ),
+        (
+            "winter_meteors",
+            "Shooting Stars",
+            "Allow occasional shooting stars at night.",
+        ),
+        (
+            "reactive",
+            "Reactive Effects",
+            "Windows, smoke and lamps follow model, tool, approval and result events.",
+        ),
+        ("intensity", "Ambient Intensity", "Adjust the welcome scene brightness."),
+        (
+            "chat_intensity",
+            "Conversation Intensity",
+            "Adjust the scene brightness behind a conversation.",
+        ),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Lower the frame rate for expensive frames and large updates.",
+        ),
+    ),
+    STELLAR: (
+        (
+            "wr124_quality",
+            "Quality Preset",
+            "Sets gas layers, filament sampling and refresh. Minimal uses plain ASCII.",
+        ),
+        ("motion", "Animation", "Turn off for a still nebula."),
+        (
+            "wr124_camera",
+            "Camera Mode",
+            "Orbit, drift and deep move slowly in depth. Manual uses the next three rows.",
+        ),
+        ("wr124_camera_speed", "Camera Speed", "Multiplier for the moving cameras."),
+        ("wr124_x", "Manual Horizontal", "Star position with the manual camera."),
+        ("wr124_y", "Manual Vertical", "Star position with the manual camera."),
+        ("wr124_tilt", "Manual Tilt", "Viewing angle with the manual camera."),
+        ("wr124_scale", "Nebula Scale", "Size of the nebula in every camera mode."),
+        ("wr124_density", "Nebula Density", "Amount of light the gas gives off."),
+        (
+            "wr124_filaments",
+            "Filament Detail",
+            "Contrast between fine filaments and smooth gas.",
+        ),
+        ("wr124_core", "Core Luminosity", "Brightness of the star and its halo."),
+        ("wr124_wind", "Stellar Wind", "Number of grains leaving the star."),
+        ("wr124_wind_speed", "Wind Speed", "Multiplier for the grains."),
+        (
+            "wr124_turbulence",
+            "Gas Turbulence",
+            "How far currents bend the gas and the wind.",
+        ),
+        ("wr124_dust", "Cosmic Dust", "Dark lanes that absorb light."),
+        (
+            "wr124_stars",
+            "Star Density",
+            "Background stars. Background Stars must be on.",
+        ),
+        ("wr124_diffraction", "Stellar Diffraction", "Length of the rays."),
+        ("wr124_pulses", "Energy Pulses", "Waves of light that follow real activity."),
+        (
+            "reactive",
+            "Reactive Effects",
+            "Color, light and wind follow model, tool, approval and result events.",
+        ),
+        ("wr124_parallax", "Parallax", "Move layers and stars at different depths."),
+        ("wr124_saturation", "Color Saturation", "0% gives a neutral gray nebula."),
+        ("intensity", "Ambient Intensity", "Adjust the welcome scene brightness."),
+        (
+            "chat_intensity",
+            "Conversation Intensity",
+            "Adjust the scene brightness behind a conversation.",
+        ),
+        ("wr124_seed", "Procedural Seed", "Each number grows a different nebula."),
+        (
+            "wr124_glyphs",
+            "Character Mode",
+            "Braille has the finest detail. Try blocks, text or ascii if points look uneven.",
+        ),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Lower the frame rate for expensive frames and large updates.",
+        ),
+    ),
+    WORLDS: (
+        ("world:TON 618", "TON 618", "A supermassive black hole and its quasar disk."),
+        (
+            "world:" + WINTER,
+            WINTER,
+            "A snowy valley with a cabin, a lake and a living sky.",
+        ),
+        (
+            "world:" + MILKY,
+            milky_way.TITLE,
+            "Drift through stars and dark dust lanes inside our galaxy.",
+        ),
+        (
+            "world:" + WR124,
+            wr124.TITLE,
+            "A Wolf-Rayet star inside a living nebula of gas and dust.",
+        ),
+        (
+            "world:Original",
+            "Original Continuum",
+            "The original lavender infinity, without a landscape.",
+        ),
+    ),
+}
+
+
+def diagnostics(ui):
+    if not ui:
+        return "Line interface / renderer inactive"
+    e = ui.engine
+    return (
+        f"{ui.width}x{ui.bottom + 5} / {e.mode} / {e.hz} FPS cap / {e.frames} frames / "
+        f"{1000 * e.elapsed / max(1, e.frames):.2f} ms mean / {e.bytes} bytes"
+    )
+
+
+class Menu:
+    def __init__(self, session, tab):
+        self.session = session
+        self.prefs = session.preferences
+        self.tab = TABS.index(tab)
+        self.row = 0
+        self.page = None
+        self.search = None
+        self.changed = set()
+        self.paste = False
+        self.preview = None
+        # Shared by every preview, so a new option does not restart its motion.
+        self.react = Reaction()
+        self.dirty = True
+        self.note = self.prefs.notice
+        store = session.store
+        self.memory = not store.db.execute(
+            "SELECT 1 FROM decision_opt_out WHERE project=?", (store.key,)
+        ).fetchone()
+
+    def rows(self):
+        if self.search is None:
+            return SUBPAGES[self.page] if self.page else PAGES[TABS[self.tab]]
+        matches = {}
+        for rows in (*PAGES.values(), *map(SUBPAGES.get, PREVIEWS)):
+            for row in rows:
+                if self.search.casefold() in row[1].casefold():
+                    matches.setdefault(row[1], row)
+        return sorted(
+            matches.values(), key=lambda row: row[0] != self.search.casefold()
+        )
+
+    def open(self, page):
+        self.page = page
+        self.row = 0
+        if page == WORLDS:
+            key = "world:" + self.prefs.current("theme")
+            self.row = next(i for i, row in enumerate(self.rows()) if row[0] == key)
+
+    def shown(self, key):
+        """Options for the preview. A world is previewed before it is saved."""
+        options = self.prefs.options
+        if key.startswith("world:"):
+            return options | {"theme": key[6:]}
+        page = self.page or ENTRIES.get(key.partition("_")[0])
+        if page in PREVIEWS:
+            return options | {"theme": PREVIEWS[page]}
+        return options
+
+    def value(self, key):
+        s = self.session
+        if key.startswith("world:"):
+            return "active" if key[6:] == self.prefs.current("theme") else "select"
+        if key in VALUES:
+            v = self.prefs.current(key)
+            if key == "mw_position":
+                return f"{v:+d}%"
+            if key == "winter_hour":
+                return f"{v:02}:00"
+            if key == "wr124_tilt":
+                return f"{v} deg"
+            if type(v) is str and v in LABELS:
+                return LABELS[v]
+            if key == "winter_cycle":
+                return f"{v} min"
+            if type(v) is float and (
+                key in ("intensity", "chat_intensity", "scale")
+                or key.startswith(("winter_", "wr124_"))
+            ):
+                return f"{v:.0%}"
+            if key == "speed":
+                return f"{v:g}x"
+            if key == "transition":
+                return f"{v:g} s"
+            return ("on" if v else "off") if type(v) is bool else str(v)
+        if key == "memory":
+            return "on" if self.memory else "off"
+        if key in ("/workspace", "/permissions"):
+            return s.mode
+        if key == "/model":
+            return str(s.model)
+        if key == "/provider":
+            return s.model.provider
+        if key == "/mcp list":
+            return f"{len(s.mcp.tools)} tools" if s.mcp.proc else "offline"
+        if key == "-":
+            return "info"
+        return key if key.startswith("/") else "open"
+
+    def handle(self, k):
+        self.dirty = True
+        rows = self.rows()
+        k = view.navigation_key(k)
+        if k in ("\033[200~", "\033[201~"):
+            self.paste = k.endswith("200~")
+            return None
+        if self.paste:
+            return None
+        if k in ("\033", "\x04"):
+            if self.search is None and self.page:
+                back = self.page
+                self.page = None
+                self.note = ""
+                if back == WORLDS:
+                    return "close"
+                self.row = next(
+                    (
+                        i
+                        for i, row in enumerate(self.rows())
+                        if ENTRIES.get(row[0]) == back
+                    ),
+                    0,
+                )
+                return None
+            if self.search is None:
+                return "close"
+            self.search = None
+            self.row = 0
+        elif self.search is not None and k in ("\b", "\x7f"):
+            self.search = self.search[:-1]
+            self.row = 0
+        elif self.search is not None and k.isprintable() and k != " ":
+            self.search = (self.search + k)[:42]
+            self.row = 0
+        elif k == "/":
+            self.search = ""
+            self.row = 0
+        elif k in ("\033[D", "\033[C", "\t", "\033[Z"):
+            self.tab = (self.tab + (-1 if k in ("\033[D", "\033[Z") else 1)) % len(TABS)
+            self.search = self.page = None
+            self.row = 0
+            self.note = ""
+        elif k in ("\033[A", "\033[B"):
+            self.row = (self.row + (1 if k.endswith("B") else -1)) % max(1, len(rows))
+            self.note = ""
+        elif k == "g":
+            self.prefs.scope = "project" if self.prefs.scope == "global" else "global"
+            self.note = "Project values take precedence over global defaults."
+            self.preview = None
+        elif k in (" ", "\n", "\r") and rows:
+            name, _, helptext = rows[self.row]
+            if name in VALUES:
+                choices = VALUES[name]
+                value = choices[
+                    (choices.index(self.prefs.current(name)) + 1) % len(choices)
+                ]
+                self.prefs.update({name: value})
+                self.changed.add(name)
+                self.preview = None
+                self.note = (
+                    "Saved. Project override active."
+                    if self.prefs.options[name] != value
+                    else "Saved"
+                )
+                view.configure(self.prefs.options)
+            elif name in ENTRIES:
+                self.search = None
+                self.note = ""
+                self.open(ENTRIES[name])
+            elif name.startswith("world:"):
+                self.prefs.update({"theme": name[6:]})
+                self.preview = None
+                self.note = (
+                    "Saved"
+                    if self.prefs.options["theme"] == name[6:]
+                    else "Saved. Project override active."
+                )
+                view.configure(self.prefs.options)
+            elif name == "-":
+                self.note = helptext
+            elif name == "stats":
+                self.note = diagnostics(view.current())
+            elif name == "memory":
+                return "/memory off" if self.memory else "/memory on"
+            else:
+                return name
+        return None
+
+    def draw(self, ui):
+        rows = self.rows()
+        w, h = ui.width, ui.bottom - ui.margin
+        y = ui.margin + 1
+        if h < 10 or w < 40:
+            if self.dirty:
+                view.emit(at(y) + fit("Enlarge terminal / Esc to return", w))
+            self.dirty = False
+            return
+        selected_key = rows[self.row][0] if rows else ""
+        options = self.shown(selected_key)
+        mode = depth(options["color"])
+        preview = (
+            w >= 98 and h >= 17 and options["ambient"] and options["theme"] in THEMES
+        )
+        side = 25 if w >= 76 and h >= 15 else 0
+        panel = min(max(w // 3, w - 88), 96) if preview else 0
+        length = w - side - panel - 3
+        visible = h - 6
+        offset = max(0, self.row - visible + 1)
+        parts = []
+        chat = selected_key in (
+            "universe",
+            "conversation",
+            "scale",
+            "chat_intensity",
+            "focus",
+            "transition",
+        )
+        if self.dirty:
+
+            def line(i, x, txt, color="c5b9d9", width=w):
+                parts.extend(
+                    (
+                        at(y + i, x),
+                        backdrop(mode),
+                        tint(fit(txt, min(width, w - x + 1)), color, mode),
+                    )
+                )
+
+            for i in range(h + 5):
+                line(i, 1, " " * w)
+            title = (
+                "Find / " + self.search
+                if self.search is not None
+                else self.page
+                if self.page == WORLDS
+                else f"{TABS[self.tab]} / {self.page}"
+                if self.page
+                else TABS[self.tab]
+            )
+            line(0, 2, f"SETTINGS   /   {title}   [{self.prefs.scope}]", "e9c2ff")
+            if preview:
+                label = "Conversation preview" if chat else "Welcome preview"
+                if chat and (options["focus"] or not options["universe"]):
+                    label += "  /  sky hidden"
+                line(0, w - panel, label, "bd99fa", panel)
+            if side:
+                for i, category in enumerate(TABS):
+                    line(
+                        i + 2,
+                        2,
+                        ("> " if i == self.tab else "  ") + category,
+                        "da88ff" if i == self.tab else "8c7ca2",
+                        side - 1,
+                    )
+            for i, (name, label, _) in enumerate(rows[offset : offset + visible]):
+                selected = i + offset == self.row
+                val = fit(self.value(name), max(6, length // 3))
+                mark = "*" if name in self.changed else " "
+                entry = fit(label, length - len(val) - 5).ljust(length - len(val) - 5)
+                line(
+                    i + 2,
+                    side + 2,
+                    ("> " if selected else "  ") + mark + entry + " " + val,
+                    "ffcf7f" if selected else "d6cde6",
+                    length,
+                )
+            if not rows:
+                line(2, side + 2, "No matching settings")
+            line(h - 4, 2, self.note, "f5b96e")
+            line(
+                h - 3,
+                2,
+                rows[self.row][2] if rows else "Backspace edits the filter.",
+                "c8b7df",
+            )
+            line(
+                h - 1,
+                2,
+                "Tab / Shift+Tab  categories    Up/Down  move    Enter/Space  select    /  find    g  scope    Esc  back"
+                if w >= 104
+                else "Tab page  Enter change  / find  g scope  Esc back",
+                "9f90b9",
+            )
+            self.dirty = False
+            self.preview = None
+            parts.append("\033[0m")
+        if preview:
+            if not self.preview:
+                self.preview = Engine(options, self.react)
+                self.transition_start = (
+                    self.preview.react.last if selected_key == "transition" else None
+                )
+            parts.append(
+                self.preview.draw(
+                    y + 2,
+                    w - panel,
+                    panel,
+                    min(h - 7, 21),
+                    chat=chat,
+                    transition_start=self.transition_start,
+                )
+            )
+        view.frame("".join(parts))
+
+
+def select_item(menu, ui):
+    decoder = codecs.getincrementaldecoder("utf8")("replace")
+    with view.keys() as fd:
+        view.emit("\033[?25l")
+        try:
+            while True:
+                previous = ui.size
+                ui.resize()
+                if ui.size != previous:
+                    menu.dirty = True
+                menu.draw(ui)
+                if select.select([fd], [], [], 0.08)[0]:
+                    k = view.key(fd, decoder)
+                    if ui.width < 40 or ui.bottom - ui.margin < 10:
+                        if k in ("\033", "\x04"):
+                            return "close"
+                        continue
+                    action = menu.handle(k)
+                    if action:
+                        return action
+        finally:
+            view.emit(at(ui.margin + 1) + "\033[J\033[0m\033[?25h")
+            ui.engine.invalidate()
+            ui.badge = None
+
+
+def simple(menu):
+    while True:
+        print(f"  Settings / {menu.page or TABS[menu.tab]} / {menu.prefs.scope}")
+        rows = menu.rows()
+        for i, (name, label, _) in enumerate(rows, 1):
+            print(f"  {i:2}  {label}  {menu.value(name)}")
+        print("  " + menu.note)
+        k = input("  Number, n/p page, g scope, Enter to close > ").strip()
+        if not k:
+            if menu.handle("\033"):
+                return "close"
+            continue
+        if k.isdigit() and 1 <= int(k) <= len(rows):
+            menu.row = int(k) - 1
+            action = menu.handle("\n")
+            if action:
+                return action
+        elif k in ("n", "p", "g"):
+            menu.handle({"n": "\t", "p": "\033[Z", "g": "g"}[k])
+
+
+def open_menu(session, tab, confirm, *, focus=None, page=None):
+    menu = Menu(session, tab)
+    if page:
+        menu.open(page)
+    if focus:
+        menu.row = next(i for i, row in enumerate(menu.rows()) if row[0] == focus)
+    ui = view.current()
+    action = select_item(menu, ui) if ui else simple(menu)
+    prefs = menu.prefs
+    if action.startswith("/"):
+        return session._command(action)
+    if action == "export":
+        if not prefs.export_file.exists() or confirm(
+            "Replace the private settings export?"
+        ):
+            prefs.export()
+            print("  Exported", prefs.export_file)
+    elif action == "import" and confirm(
+        f"Replace {prefs.scope} preferences from settings-export.json?"
+    ):
+        prefs.import_file()
+        view.configure(prefs.options)
+        print("  Settings imported.")
+    elif action == "reset" and confirm(
+        f"Reset {prefs.scope} preferences? Chats and permissions are preserved."
+    ):
+        prefs.update({}, replace=True)
+        view.configure(prefs.options)
+        print("  Defaults restored.")
+    elif action == "close" and ui:
+        if session.history or not ui.from_welcome:
+            ui.engine.invalidate()
+        else:
+            view.welcome(session, ui.commands)
+            session.hints = True
+
+
+def shortcut(session, cmd, arg, confirm):
+    prefs = session.preferences
+    key = {"/theme": "theme", "/ambient": "ambient", "/effects": "reactive"}[cmd]
+    if not arg:
+        if cmd == "/theme":
+            return open_menu(session, "Appearance", confirm, page=WORLDS)
+        return open_menu(session, "Appearance", confirm, focus=key)
+    if cmd == "/theme":
+        plain = arg.casefold()
+        if plain == milky_way.TITLE.casefold():
+            arg = MILKY
+        elif plain == "original continuum":
+            arg = "Original"
+        elif plain in ("wr 124", "wr124", STELLAR.casefold(), wr124.TITLE.casefold()):
+            arg = WR124
+        value = next((v for v in VALUES[key] if v.casefold() == arg.casefold()), None)
+    else:
+        value = {"on": True, "off": False}.get(arg.casefold())
+    if value is None:
+        raise ValueError(
+            "Use /theme TON 618, /theme Winter Wonderland, /theme Milky Way, /theme WR 124 or /theme Original."
+            if cmd == "/theme"
+            else f"Use {cmd} on or {cmd} off."
+        )
+    prefs.update({key: value})
+    view.configure(prefs.options)
+    if view.active() and view.current().from_welcome and not session.history:
+        view.welcome(session, view.current().commands)
+        session.hints = True
+    else:
+        print(f"  {prefs.scope} / {key} = {prefs.options[key]}")

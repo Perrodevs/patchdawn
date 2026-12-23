@@ -8,10 +8,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import continuum
-import node_registry
-import nodes
-import providers
+from continuum_code.core import app as continuum
+from continuum_code.integrations.nodes import node_registry, nodes
+from continuum_code.models import providers
 
 
 class NodeWorkflow(unittest.TestCase):
@@ -27,13 +26,18 @@ class NodeWorkflow(unittest.TestCase):
         self.log = self.enterContext(redirect_stdout(io.StringIO()))
         self.s = continuum.Session(root)
         self.addCleanup(self.s.store.db.close)
-        self.yes = self.enterContext(patch("continuum.yes", return_value=True))
+        self.yes = self.enterContext(
+            patch("continuum_code.core.app.yes", return_value=True)
+        )
         self.get = self.enterContext(
-            patch("node_transport.models", return_value=["alpha"])
+            patch(
+                "continuum_code.integrations.nodes.node_transport.models",
+                return_value=["alpha"],
+            )
         )
         self.chat = self.enterContext(
             patch(
-                "node_transport.chat",
+                "continuum_code.integrations.nodes.node_transport.chat",
                 return_value={
                     "choices": [
                         {"message": {"content": '{"reply":"OK","edits":[],"read":""}'}}
@@ -48,7 +52,7 @@ class NodeWorkflow(unittest.TestCase):
 
     def test_selector_and_approval(self):
         with patch(
-            "console_view.ask",
+            "continuum_code.terminal.console_view.ask",
             return_value=str(len(providers.LOCAL) + len(providers.CLOUD) + 1),
         ):
             self.s.command("/provider")
@@ -57,12 +61,12 @@ class NodeWorkflow(unittest.TestCase):
         self.s.command("/model")
         self.assertEqual(self.get.call_count, 2)
         with (
-            patch("console_view.approval", return_value="n"),
+            patch("continuum_code.terminal.console_view.approval", return_value="n"),
             self.assertRaises(PermissionError),
         ):
             providers.propose(self.s.model, {}, [], "test")
         self.chat.assert_not_called()
-        with patch("console_view.approval", return_value="y"):
+        with patch("continuum_code.terminal.console_view.approval", return_value="y"):
             providers.propose(
                 self.s.model,
                 {"file": "project-only-data"},

@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pexpect
 
+from continuum_code.execution.runner import is_python_test, suites
+from continuum_code.terminal.terminal_ui import VERSION
+from continuum_code.workspace.workspace import snapshot
 from install import install
-from runner import is_python_test, suites
-from terminal_ui import VERSION
 from tests.acceptance.acceptance_local import DEFAULT, choose_edit_mode, configure
-from workspace import snapshot
 
 TARGET = "pip/_internal/utils/datetime.py"
 TESTS = """import datetime

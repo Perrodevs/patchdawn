@@ -4,8 +4,8 @@ import json
 import os
 from pathlib import Path
 
-from providers import DEFAULT as QWEN
-from providers import usable_model
+from continuum_code.models.providers import DEFAULT as QWEN
+from continuum_code.models.providers import usable_model
 
 OLLAMA = os.environ.get("CONTINUUM_TEST_OLLAMA")
 DEFAULT = OLLAMA or QWEN

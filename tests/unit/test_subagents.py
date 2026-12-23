@@ -9,10 +9,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from context_window import Budget
-from continuum import Session
-from providers import Model, ask, models
-from subagents import OUTPUT_LIMIT
+from continuum_code.agents.subagents import OUTPUT_LIMIT
+from continuum_code.core.app import Session
+from continuum_code.memory.context_window import Budget
+from continuum_code.models.providers import Model, ask, models
 
 RUN = "/agents run mi archivo.py"
 PENDING = "/agents pending mi archivo.py"
@@ -37,13 +37,18 @@ class Reviewers(unittest.TestCase):
             patch.object(Budget, "for_model", return_value=Budget())
         )
         self.models = self.enterContext(
-            patch("subagents.models", return_value=[self.session.model.name])
+            patch(
+                "continuum_code.agents.subagents.models",
+                return_value=[self.session.model.name],
+            )
         )
-        self.ask = self.enterContext(patch("subagents.ask", return_value=OK))
+        self.ask = self.enterContext(
+            patch("continuum_code.agents.subagents.ask", return_value=OK)
+        )
 
     def test_refusal_skips_read_and_requests_in_every_mode(self):
         self.confirm.return_value = ""
-        with patch("subagents.read") as read:
+        with patch("continuum_code.agents.subagents.read") as read:
             for mode in ("plan", "isolated", "direct"):
                 self.session.mode = mode
                 self.cmd(RUN)
@@ -89,9 +94,9 @@ class Reviewers(unittest.TestCase):
     def test_ollama_remote_alias_never_receives_content(self):
         self.session.model = Model("Ollama", "alias")
         with (
-            patch("subagents.models", wraps=models),
+            patch("continuum_code.agents.subagents.models", wraps=models),
             patch(
-                "providers.request",
+                "continuum_code.models.providers.request",
                 return_value={"models": [{"name": "alias", "remote_host": "remote"}]},
             ) as transport,
         ):
@@ -176,7 +181,7 @@ class Reviewers(unittest.TestCase):
         for model in (Model(), Model("Ollama", "test")):
             msg = {"content": raw}
             with patch(
-                "providers.request",
+                "continuum_code.models.providers.request",
                 return_value={"message": msg, "choices": [{"message": msg}]},
             ) as transport:
                 self.assertEqual(
@@ -283,7 +288,7 @@ class Reviewers(unittest.TestCase):
             return OK
 
         self.ask.side_effect = stalled
-        with patch("subagents.SECONDS", 0.08):
+        with patch("continuum_code.agents.subagents.SECONDS", 0.08):
             self.cmd(RUN)
         self.ask.assert_called_once()
         self.assertEqual(self.session.agent_report.status, "Timed out")
@@ -317,7 +322,7 @@ class Reviewers(unittest.TestCase):
         other = self.root.parent / "otro"
         other.mkdir()
         with (
-            patch("continuum.choose_project", return_value=other),
+            patch("continuum_code.core.app.choose_project", return_value=other),
             patch.object(Session, "welcome"),
         ):
             self.cmd("/project")
@@ -345,7 +350,9 @@ class Reviewers(unittest.TestCase):
             return OK
 
         self.ask.side_effect = check_timer
-        with patch("subagents.signal.setitimer", wraps=signal.setitimer) as timer:
+        with patch(
+            "continuum_code.agents.subagents.signal.setitimer", wraps=signal.setitimer
+        ) as timer:
             self.cmd(RUN)
         self.assertEqual(self.ask.call_count, 2)
         self.assertEqual(

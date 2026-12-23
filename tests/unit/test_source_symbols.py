@@ -1,6 +1,6 @@
 import unittest
 
-from source_symbols import extract
+from continuum_code.workspace.source_symbols import extract
 
 
 class LexicalSymbols(unittest.TestCase):

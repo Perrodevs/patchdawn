@@ -85,7 +85,7 @@ class IntegrationTests(unittest.TestCase):
             self.assertFalse(Engine(DEFAULTS).motion)
 
     def test_menu_colors_and_picker_obey_preferences(self):
-        import console_view as view
+        from continuum_code.terminal import console_view as view
 
         for level in ("mono", "16"):
             ui = view.Composer({**DEFAULTS, "color": level, "ambient": False})
@@ -114,7 +114,7 @@ class IntegrationTests(unittest.TestCase):
     def test_idle_resize_and_ascii(self):
         from types import SimpleNamespace
 
-        import console_view as view
+        from continuum_code.terminal import console_view as view
 
         ui = view.Composer({**DEFAULTS, "ascii": True})
         model = SimpleNamespace(provider="LM Studio")
@@ -138,7 +138,7 @@ class IntegrationTests(unittest.TestCase):
     def test_transition_progresses_without_waiting_for_input(self):
         from types import SimpleNamespace
 
-        import console_view as view
+        from continuum_code.terminal import console_view as view
 
         ui = view.Composer()
         session = SimpleNamespace(
@@ -167,7 +167,7 @@ class IntegrationTests(unittest.TestCase):
     def test_response_excludes_background_updates(self):
         from threading import Event, Thread
 
-        import console_view as view
+        from continuum_code.terminal import console_view as view
 
         ui = view.Composer()
         ui.full = True
@@ -203,7 +203,7 @@ class IntegrationTests(unittest.TestCase):
         import io
         from contextlib import redirect_stdout
 
-        import console_view as view
+        from continuum_code.terminal import console_view as view
 
         with redirect_stdout(io.StringIO()) as out:
             with view.interactive():
@@ -212,7 +212,7 @@ class IntegrationTests(unittest.TestCase):
             with (
                 patch("sys.stdin.isatty", return_value=True),
                 patch.object(out, "isatty", return_value=True),
-                patch("storage.home", side_effect=ValueError),
+                patch("continuum_code.memory.storage.home", side_effect=ValueError),
                 patch(
                     "shutil.get_terminal_size", return_value=os.terminal_size((80, 24))
                 ),

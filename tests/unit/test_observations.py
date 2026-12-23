@@ -7,9 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from unittest.mock import patch
 
-import observations
-from node_registry import Node
-from providers import Model
+from continuum_code.integrations.nodes.node_registry import Node
+from continuum_code.memory import observations
+from continuum_code.models.providers import Model
 
 
 class Observations(unittest.TestCase):

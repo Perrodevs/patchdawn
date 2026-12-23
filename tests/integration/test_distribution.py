@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import install
-from storage import Store
+from continuum_code.memory.storage import Store
 
 
 class Distribution(unittest.TestCase):
@@ -38,7 +38,7 @@ class Distribution(unittest.TestCase):
         self.assertEqual(first.read_bytes(), second.read_bytes())
 
     def test_symlinked_module_is_rejected(self):
-        module = self.source / "storage.py"
+        module = self.source / "continuum_code/memory/storage.py"
         original = module.rename(self.source.parent / "outside.py")
         module.symlink_to(original)
         with self.assertRaises(ValueError):
@@ -47,7 +47,7 @@ class Distribution(unittest.TestCase):
     def test_syntax_error_preserves_previous_install(self):
         install.install(self.binary)
         previous = self.binary.read_bytes()
-        module = self.source / "storage.py"
+        module = self.source / "continuum_code/memory/storage.py"
         module.write_text("def broken(:\n")
         with self.assertRaises(ValueError):
             install.build(self.source.parent / "output")
@@ -114,7 +114,7 @@ class Distribution(unittest.TestCase):
         with closing(store.db):
             store.save(history, pending)
         install.install(self.binary)
-        with (self.source / "storage.py").open("a") as module:
+        with (self.source / "continuum_code/memory/storage.py").open("a") as module:
             module.write("\n# Updated module\n")
         with self.assertRaises(ValueError):
             install.check(self.binary)

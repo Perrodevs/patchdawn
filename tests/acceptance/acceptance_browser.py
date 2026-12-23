@@ -8,8 +8,8 @@ import tempfile
 import threading
 from pathlib import Path
 
-from providers import Model
-from web_check import inspect_web, web_ready
+from continuum_code.execution.web_check import inspect_web, web_ready
+from continuum_code.models.providers import Model
 
 
 def blocked(model):

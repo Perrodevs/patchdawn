@@ -7,10 +7,17 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from continuum import Session
-from plugins import DEMO, complete, entries, lookup, manifest, parse
-from providers import Model
-from providers import ask as ask_model
+from continuum_code.core.app import Session
+from continuum_code.integrations.plugins import (
+    DEMO,
+    complete,
+    entries,
+    lookup,
+    manifest,
+    parse,
+)
+from continuum_code.models.providers import Model
+from continuum_code.models.providers import ask as ask_model
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples/plugins/notes.json"
 FIND = "/plugin run quality search mi archivo.py"
@@ -112,7 +119,9 @@ class Plugins(unittest.TestCase):
 
     def test_cancel_install_and_picker(self):
         with (
-            patch("plugins.select_manifest", return_value=""),
+            patch(
+                "continuum_code.integrations.plugins.select_manifest", return_value=""
+            ),
             patch("builtins.input", return_value="") as ask,
         ):
             self.cmd("/plugin install")
@@ -125,7 +134,7 @@ class Plugins(unittest.TestCase):
         with patch("builtins.input", return_value="n"):
             self.cmd("/plugin enable quality")
         with (
-            patch("plugins.read") as read,
+            patch("continuum_code.integrations.plugins.read") as read,
             self.assertRaisesRegex(ValueError, "disabled"),
         ):
             self.cmd(FIND)
@@ -139,7 +148,10 @@ class Plugins(unittest.TestCase):
     def test_example_snapshot_and_duplicate(self):
         source = self.base / "ejemplo de notes.json"
         source.write_bytes(EXAMPLE.read_bytes())
-        with patch("plugins.select_manifest", return_value=str(source)):
+        with patch(
+            "continuum_code.integrations.plugins.select_manifest",
+            return_value=str(source),
+        ):
             self.confirm("/plugin install")
         source.write_text("{}")
         self.confirm("/plugin enable notes")
@@ -165,8 +177,8 @@ class Plugins(unittest.TestCase):
         self.demo()
         with (
             patch("builtins.input", return_value="") as ask,
-            patch("plugins.read") as read,
-            patch("plugins.ask") as propose,
+            patch("continuum_code.integrations.plugins.read") as read,
+            patch("continuum_code.integrations.plugins.ask") as propose,
         ):
             for command in (REVIEW, REPLACE, FIND, FIND):
                 self.cmd(command)
@@ -186,7 +198,7 @@ class Plugins(unittest.TestCase):
 
         with (
             patch("builtins.input", side_effect=revoke),
-            patch("plugins.read") as read,
+            patch("continuum_code.integrations.plugins.read") as read,
             self.assertRaisesRegex(ValueError, "changed"),
         ):
             self.cmd(FIND)
@@ -216,7 +228,7 @@ class Plugins(unittest.TestCase):
         ):
             with (
                 self.subTest(path=path),
-                patch("plugins.ask") as propose,
+                patch("continuum_code.integrations.plugins.ask") as propose,
                 self.assertRaises(ValueError),
             ):
                 self.confirm("/plugin run quality review " + path)
@@ -230,7 +242,9 @@ class Plugins(unittest.TestCase):
             "reply": "ok",
             "edits": [{"file": "x.py", "before": "", "after": "a"}],
         }
-        with patch("plugins.ask", return_value=result) as ask:
+        with patch(
+            "continuum_code.integrations.plugins.ask", return_value=result
+        ) as ask:
             self.confirm(REVIEW)
             _, messages = ask.call_args.args
             self.assertEqual(ask.call_args.kwargs, {"review_only": True})
@@ -244,7 +258,10 @@ class Plugins(unittest.TestCase):
 
     def test_cloud_and_local_failure(self):
         self.demo()
-        with patch("plugins.ask", side_effect=ValueError("desconexión")) as ask:
+        with patch(
+            "continuum_code.integrations.plugins.ask",
+            side_effect=ValueError("desconexión"),
+        ) as ask:
             with self.assertRaisesRegex(ValueError, "desconexión"):
                 self.confirm(REVIEW)
             self.assertEqual(self.session.model.provider, "LM Studio")
@@ -334,7 +351,9 @@ class Plugins(unittest.TestCase):
             "edits": [{"file": "otra.py"}],
         }
         response = {"choices": [{"message": {"content": json.dumps(answer)}}]}
-        with patch("providers.request", return_value=response) as request:
+        with patch(
+            "continuum_code.models.providers.request", return_value=response
+        ) as request:
             self.assertEqual(
                 ask_model(Model(), [], review_only=True), {"reply": "resultado"}
             )
@@ -349,13 +368,16 @@ class Plugins(unittest.TestCase):
     def test_no_model_for_oversized_review(self):
         self.demo()
         self.p.write_text("z" * 8001)
-        with patch("plugins.ask") as ask, self.assertRaisesRegex(ValueError, "8000"):
+        with (
+            patch("continuum_code.integrations.plugins.ask") as ask,
+            self.assertRaisesRegex(ValueError, "8000"),
+        ):
             self.confirm(REVIEW)
         ask.assert_not_called()
 
     def test_no_full_scan_to_stage(self):
         self.demo()
-        with patch("continuum.snapshot") as scan:
+        with patch("continuum_code.core.app.snapshot") as scan:
             self.confirm(REPLACE)
         scan.assert_not_called()
         self.assertEqual(list(self.session.pending()), [self.p.name])
@@ -365,8 +387,8 @@ class Plugins(unittest.TestCase):
         self.assertIn("check", complete(self.store, "/plugin"))
         self.assertIn("quality", complete(self.store, "/plugin check"))
         with (
-            patch("plugins.ask") as ask,
-            patch("plugins.read") as read,
+            patch("continuum_code.integrations.plugins.ask") as ask,
+            patch("continuum_code.integrations.plugins.read") as read,
             patch("builtins.input") as consent,
         ):
             self.cmd("/plugin check quality")
@@ -414,8 +436,8 @@ class Plugins(unittest.TestCase):
 
         with (
             patch("builtins.input", side_effect=change),
-            patch("plugins.ask") as ask,
-            patch("plugins.read") as read,
+            patch("continuum_code.integrations.plugins.ask") as ask,
+            patch("continuum_code.integrations.plugins.read") as read,
             self.assertRaisesRegex(ValueError, "changed"),
         ):
             self.cmd(REVIEW)
@@ -439,8 +461,8 @@ class Plugins(unittest.TestCase):
             with (
                 self.subTest(fn=fn),
                 patch("builtins.input", side_effect=fn),
-                patch("plugins.ask") as ask,
-                patch("plugins.read") as read,
+                patch("continuum_code.integrations.plugins.ask") as ask,
+                patch("continuum_code.integrations.plugins.read") as read,
                 self.assertRaisesRegex(ValueError, "changed"),
             ):
                 self.cmd(REVIEW)
@@ -448,7 +470,7 @@ class Plugins(unittest.TestCase):
             read.assert_not_called()
 
     def test_recheck_exclusions_after_context_lookup(self):
-        from context_window import Budget
+        from continuum_code.memory.context_window import Budget
 
         self.demo()
 
@@ -457,8 +479,11 @@ class Plugins(unittest.TestCase):
             return Budget()
 
         with (
-            patch("plugins.Budget.for_model", side_effect=change),
-            patch("plugins.ask") as ask,
+            patch(
+                "continuum_code.integrations.plugins.Budget.for_model",
+                side_effect=change,
+            ),
+            patch("continuum_code.integrations.plugins.ask") as ask,
             self.assertRaisesRegex(ValueError, "Unauthorized"),
         ):
             self.confirm(REVIEW)

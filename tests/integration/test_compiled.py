@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import compiled_tests as compiled
+from continuum_code.execution import compiled_tests as compiled
 
 
 class TestAdapters(unittest.TestCase):

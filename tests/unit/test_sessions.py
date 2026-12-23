@@ -9,8 +9,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from continuum import Session
-from providers import Model
+from continuum_code.core.app import Session
+from continuum_code.models.providers import Model
 
 
 class Sessions(unittest.TestCase):
@@ -79,7 +79,9 @@ class Sessions(unittest.TestCase):
         with (
             patch("builtins.input", side_effect=AssertionError),
             patch.object(self.s.mcp, "close") as close,
-            patch("providers.request", side_effect=AssertionError),
+            patch(
+                "continuum_code.models.providers.request", side_effect=AssertionError
+            ),
         ):
             result = self.cmd("/pause Mi página")
             close.assert_called_once()
@@ -240,7 +242,9 @@ class Sessions(unittest.TestCase):
         self.s.log("user", "Otro mensaje")
         self.s.save()
         before = self.s.history.copy()
-        with patch("providers.request", side_effect=AssertionError):
+        with patch(
+            "continuum_code.models.providers.request", side_effect=AssertionError
+        ):
             self.assertIn("› /resume 2", self.cmd("/chats"))
             result = self.cmd("/chats SUMA")
             self.assertIn("Tienda · Reparar suma", result)
@@ -256,8 +260,11 @@ class Sessions(unittest.TestCase):
         original = self.s.pending()
         self.s.mode = "direct"
         with (
-            patch("console_view.active", return_value=True),
-            patch("console_view.pick_chat", side_effect=[None, self.s.store.id, 1]),
+            patch("continuum_code.terminal.console_view.active", return_value=True),
+            patch(
+                "continuum_code.terminal.console_view.pick_chat",
+                side_effect=[None, self.s.store.id, 1],
+            ),
         ):
             self.cmd("/chats")
             self.cmd("/chats")
@@ -285,7 +292,7 @@ class Sessions(unittest.TestCase):
     def pick(self, keys, query="", height=24):
         from contextlib import nullcontext
 
-        import console_view as view
+        from continuum_code.terminal import console_view as view
 
         with (
             patch.object(view, "_active", view.Composer()),
@@ -323,9 +330,13 @@ class Sessions(unittest.TestCase):
         self.cmd("/pause Mi tienda")
         self.s.mode = "direct"
         with (
-            patch("console_view.active", return_value=True),
-            patch("console_view.pick_chat", return_value=1) as picker,
-            patch("providers.request", side_effect=AssertionError),
+            patch("continuum_code.terminal.console_view.active", return_value=True),
+            patch(
+                "continuum_code.terminal.console_view.pick_chat", return_value=1
+            ) as picker,
+            patch(
+                "continuum_code.models.providers.request", side_effect=AssertionError
+            ),
             patch("builtins.input", side_effect=AssertionError),
             patch.object(self.s, "welcome"),
         ):

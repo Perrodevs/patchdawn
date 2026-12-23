@@ -11,15 +11,15 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import storage
-from context_window import Budget
-from continuum import Session
+from continuum_code.core.app import Session
+from continuum_code.memory import storage
+from continuum_code.memory.context_window import Budget
 
 CRASH = """
 import os, sys
 from pathlib import Path
-import storage
-from continuum import Session
+from continuum_code.memory import storage
+from continuum_code.core.app import Session
 
 s = Session(Path(sys.argv[1]))
 s.files.update({"a.py":"a=2","b.py":"b=2"})
@@ -74,7 +74,7 @@ class Recovery(unittest.TestCase):
     def check_partial(self):
         self.assertEqual(self.a.read_text(), "a=2")
         self.assertEqual(self.b.read_text(), "b=1")
-        with patch("storage.write") as writer:
+        with patch("continuum_code.memory.storage.write") as writer:
             s = self.session()
             row = s.store.sessions()[0]
             self.assertEqual(json.loads(row["pending"]), {"b.py": ["b=1", "b=2"]})
@@ -86,7 +86,9 @@ class Recovery(unittest.TestCase):
         self.assertEqual(
             s.store.db.execute("SELECT count(*) FROM applying").fetchone()[0], 0
         )
-        with patch("storage.write", wraps=storage.write) as writer:
+        with patch(
+            "continuum_code.memory.storage.write", wraps=storage.write
+        ) as writer:
             s.command("/apply")
             self.assertEqual([call.args[1] for call in writer.call_args_list], ["b.py"])
         self.assertEqual(len(s.store.active()), 2)
@@ -110,7 +112,9 @@ class Recovery(unittest.TestCase):
                     {"a.py", "b.py", "c.py"} if phase == "before" else {"b.py", "c.py"}
                 )
                 self.assertEqual(set(s.pending()), expected)
-                with patch("storage.write", wraps=storage.write) as writer:
+                with patch(
+                    "continuum_code.memory.storage.write", wraps=storage.write
+                ) as writer:
                     s.command("/apply")
                     self.assertCountEqual(
                         [call.args[1] for call in writer.call_args_list], expected
@@ -131,7 +135,7 @@ class Recovery(unittest.TestCase):
         self.assertEqual(self.a.read_text(), "a=1")
         with (
             patch("builtins.input", return_value="n"),
-            patch("storage.write") as writer,
+            patch("continuum_code.memory.storage.write") as writer,
         ):
             s.command("/apply")
             writer.assert_not_called()
@@ -200,7 +204,7 @@ class Recovery(unittest.TestCase):
             raise KeyboardInterrupt
 
         with (
-            patch("storage.write", side_effect=interrupt),
+            patch("continuum_code.memory.storage.write", side_effect=interrupt),
             self.assertRaises(KeyboardInterrupt),
         ):
             s.apply()
@@ -241,7 +245,7 @@ class Recovery(unittest.TestCase):
                 other.store.save(history, pending)
             original(*args)
 
-        with patch("storage.write", side_effect=race):
+        with patch("continuum_code.memory.storage.write", side_effect=race):
             s.apply()
         self.assertEqual(self.a.read_text(), "a=2")
         self.assertFalse(s.pending())
@@ -258,7 +262,7 @@ class Recovery(unittest.TestCase):
         other.save()
         with (
             self.assertRaisesRegex(ValueError, "Another terminal"),
-            patch("storage.write") as writer,
+            patch("continuum_code.memory.storage.write") as writer,
         ):
             s.command("/undo a.py")
         writer.assert_not_called()

@@ -8,10 +8,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from context_window import Budget
-from continuum import Session
-from providers import Model, propose
-from web_check import WebResult, wrapper_repair
+from continuum_code.core.app import Session
+from continuum_code.execution.web_check import WebResult, wrapper_repair
+from continuum_code.memory.context_window import Budget
+from continuum_code.models.providers import Model, propose
 
 PAGE = "site/index.html"
 JS = "site/main.js"
@@ -33,10 +33,10 @@ class WebRetry(unittest.TestCase):
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(patch.dict(os.environ, CONTINUUM_HOME=str(tmp / "state")))
         self.enterContext(redirect_stdout(io.StringIO()))
-        self.enterContext(patch("continuum.web_ready", return_value=True))
-        self.web = self.enterContext(patch("continuum.inspect_web"))
+        self.enterContext(patch("continuum_code.core.app.web_ready", return_value=True))
+        self.web = self.enterContext(patch("continuum_code.core.app.inspect_web"))
         self.test_runner = self.enterContext(
-            patch("continuum.test", return_value=(False, "fallo Python"))
+            patch("continuum_code.core.app.test", return_value=(False, "fallo Python"))
         )
         self.ask = self.enterContext(patch("builtins.input", return_value="s"))
         self.root = tmp / "local"
@@ -56,7 +56,7 @@ class WebRetry(unittest.TestCase):
     def test_create_then_fill_missing_then_repair(self):
         self.web.side_effect = [WebResult(False, ERROR), WebResult(True, "ok")]
         with patch(
-            "continuum.propose",
+            "continuum_code.core.app.propose",
             side_effect=[reply(PAGE, "", HTML), reply(JS, "", "start();" + TAIL)],
         ) as model:
             self.s.command("Crea un juego web")
@@ -83,7 +83,7 @@ class WebRetry(unittest.TestCase):
             WebResult(True, GRID, "grid"),
         ]
         self.ask.side_effect = ["s", "n"]
-        with patch("continuum.propose", side_effect=AssertionError):
+        with patch("continuum_code.core.app.propose", side_effect=AssertionError):
             session.command("/web " + PAGE)
         self.assertEqual(self.ask.call_count, 2)
         self.assertEqual(self.web.call_count, 3)
@@ -100,7 +100,7 @@ class WebRetry(unittest.TestCase):
         new = reply(PAGE, "", HTML)
         new["edits"].extend(reply(JS, "", "wrong();")["edits"])
         with patch(
-            "continuum.propose",
+            "continuum_code.core.app.propose",
             side_effect=[
                 new,
                 {"edits": [], "reply": "ok"},
@@ -117,7 +117,10 @@ class WebRetry(unittest.TestCase):
     def test_never_force_creation_when_repairing(self):
         with (
             patch.object(Budget, "for_model", return_value=Budget()),
-            patch("providers.ask", return_value={"reply": "ok", "edits": []}) as ask,
+            patch(
+                "continuum_code.models.providers.ask",
+                return_value={"reply": "ok", "edits": []},
+            ) as ask,
         ):
             propose(Model(), {JS: "wrong();"}, [], "Crea una web", ERROR)
         ask.assert_called_once()
@@ -127,7 +130,7 @@ class WebRetry(unittest.TestCase):
         self.web.return_value = WebResult(False, "bad")
         with (
             patch(
-                "continuum.propose",
+                "continuum_code.core.app.propose",
                 return_value=reply("test_other.py", "False", "True"),
             ),
             self.assertRaisesRegex(ValueError, "outside"),
@@ -172,7 +175,9 @@ class WebRetry(unittest.TestCase):
             WebResult(False, GRID + " · error", "grid"),
             WebResult(True, "gameplay unverified"),
         ]
-        with patch("continuum.propose", return_value=reply(JS, "start", "run")):
+        with patch(
+            "continuum_code.core.app.propose", return_value=reply(JS, "start", "run")
+        ):
             self.s.authorize(PAGE, runs=2, web_task=True)
             self.s.check()
             self.s.run("repara", repair=self.s.verified["repair"])
@@ -182,7 +187,8 @@ class WebRetry(unittest.TestCase):
     def test_unsupported_canvas_stays_pending_in_direct(self):
         self.web.return_value = WebResult(None, "gameplay unverified")
         with patch(
-            "continuum.propose", return_value=reply(PAGE, "", "<canvas></canvas>")
+            "continuum_code.core.app.propose",
+            return_value=reply(PAGE, "", "<canvas></canvas>"),
         ) as model:
             self.s.run("Crea una página")
         model.assert_called_once()
@@ -216,7 +222,8 @@ class WebRetry(unittest.TestCase):
         ]
         self.ask.side_effect = ["s", "n"]
         with patch(
-            "continuum.propose", return_value=reply(JS, "badCall", "render")
+            "continuum_code.core.app.propose",
+            return_value=reply(JS, "badCall", "render"),
         ) as model:
             self.s.command("/web " + PAGE)
         prompt = model.call_args.args[3]
@@ -226,7 +233,7 @@ class WebRetry(unittest.TestCase):
         self.assertIn("render();", self.s.files[JS])
 
     def test_location_cannot_request_an_unrelated_file(self):
-        from web_check import repair_context
+        from continuum_code.execution.web_check import repair_context
 
         context = repair_context(
             {JS: "hello();", "other.js": "PRIVATE"}, {JS}, "broken", ("other.js", 1)
@@ -234,7 +241,7 @@ class WebRetry(unittest.TestCase):
         self.assertNotIn("PRIVATE", context)
 
     def test_counter_checks_the_change_not_the_label(self):
-        from web_check import stalled_counter
+        from continuum_code.execution.web_check import stalled_counter
 
         self.assertTrue(stalled_counter("+1", "Contador 0 +1", "Contador 0 +1"))
         self.assertTrue(stalled_counter("Add", "Counter 0", "Counter 10"))

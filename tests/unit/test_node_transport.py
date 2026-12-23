@@ -13,8 +13,7 @@ from http.server import BaseHTTPRequestHandler
 from socketserver import ThreadingTCPServer
 from unittest.mock import patch
 
-import node_registry
-import node_transport
+from continuum_code.integrations.nodes import node_registry, node_transport
 from tests.unit.test_node_stream import events, frame, tool
 
 TOKEN = "only-for-loopback-tests"

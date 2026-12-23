@@ -10,8 +10,8 @@ from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 
-import compiled_tests
 import install
+from continuum_code.execution import compiled_tests
 
 RUSTC = compiled_tests.executable("rust")
 
@@ -59,7 +59,7 @@ class NativeInstallation(unittest.TestCase):
                 "-I",
                 "-c",
                 (
-                    "import sys; sys.path.insert(0, sys.argv[1]); import native_index; "
+                    "import sys; sys.path.insert(0, sys.argv[1]); from continuum_code.workspace import native_index; "
                     "assert native_index.tokens('x ' * 150, 'web') == [('x', None, 1)] * 150"
                 ),
                 str(self.binary),

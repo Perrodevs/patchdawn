@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pexpect
 
+from continuum_code.memory.storage import Store
 from install import install
-from storage import Store
 
 
 def trial(folder, binary):

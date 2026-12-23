@@ -7,7 +7,7 @@ import unittest
 from dataclasses import replace
 from unittest.mock import patch
 
-import node_agent
+from continuum_code.integrations.nodes import node_agent
 from tests.unit import test_node_transport as fixture
 
 

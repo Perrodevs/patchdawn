@@ -9,9 +9,15 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import settings
-import sky_ui
-from continuum import Session
+from continuum_code.core.app import Session
+from continuum_code.terminal import settings, sky_ui
+from continuum_code.terminal.preferences import (
+    VALUES,
+    Preferences,
+    Unsupported,
+    read,
+    version,
+)
 from continuum_code.worlds.engine import cell_color
 from continuum_code.worlds.engine.singularity import (
     DEFAULTS,
@@ -24,7 +30,6 @@ from continuum_code.worlds.engine.singularity import (
 from continuum_code.worlds.winter import winter_light
 from continuum_code.worlds.winter.winter import FLAKES, LAKE, SKY, WinterWonderland
 from continuum_code.worlds.wr124.wr124 import TITLE
-from preferences import VALUES, Preferences, Unsupported, read, version
 
 
 def setUpModule():
@@ -391,7 +396,9 @@ class IntegrationTests(unittest.TestCase):
             read(self.path)
 
     def test_selector_previews_before_saving(self):
-        with patch("settings.simple", return_value="close") as shown:
+        with patch(
+            "continuum_code.terminal.settings.simple", return_value="close"
+        ) as shown:
             self.app.command("/theme")
         menu = shown.call_args.args[0]
         self.assertEqual(menu.page, "CONTINUUM WORLDS")

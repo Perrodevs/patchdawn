@@ -7,11 +7,11 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import providers
-from context_window import Budget
-from continuum import Session
-from providers import CLOUD, Model
-from review import implementation, review_messages
+from continuum_code.agents.review import implementation, review_messages
+from continuum_code.core.app import Session
+from continuum_code.memory.context_window import Budget
+from continuum_code.models import providers
+from continuum_code.models.providers import CLOUD, Model
 
 AUTHOR = Model("LM Studio", "autor")
 OLD = "# fuera del fragmento\n# interno\n# uno\n# dos\nreturn a + b\n"
@@ -61,17 +61,20 @@ class Review(unittest.TestCase):
             patch.object(Budget, "for_model", return_value=Budget())
         )
         self.send = self.enterContext(
-            patch("providers.request", return_value=response())
+            patch("continuum_code.models.providers.request", return_value=response())
         )
         self.catalog = self.enterContext(
-            patch("continuum.models", return_value=["autor", "otro"])
+            patch("continuum_code.core.app.models", return_value=["autor", "otro"])
         )
         self.available = self.enterContext(
-            patch("review.models", return_value=["otro"])
+            patch("continuum_code.agents.review.models", return_value=["otro"])
         )
         edit = {"file": self.file.name, "before": "a + b", "after": "a * b"}
         with (
-            patch("continuum.propose", return_value={"reply": "OK", "edits": [edit]}),
+            patch(
+                "continuum_code.core.app.propose",
+                return_value={"reply": "OK", "edits": [edit]},
+            ),
             patch("builtins.input", return_value="n"),
         ):
             self.s.run("cambia")
@@ -176,7 +179,7 @@ class Review(unittest.TestCase):
             os.environ["CONTINUUM_API_URL"] = "https://other.invalid/path"
             return True
 
-        with patch("continuum.yes", changed):
+        with patch("continuum_code.core.app.yes", changed):
             self.run_review(["e", str(list(CLOUD).index("Compatible") + 1), "otro"])
         self.assertIn("Authorized destination changed", self.out.getvalue())
         self.send.assert_not_called()
@@ -205,7 +208,7 @@ class Review(unittest.TestCase):
             self.file.write_text("manual")
             return True
 
-        with patch("continuum.yes", change):
+        with patch("continuum_code.core.app.yes", change):
             self.run_review(REMOTE[:-1])
         self.send.assert_not_called()
         self.assertEqual(self.file.read_text(), "manual")
@@ -219,7 +222,7 @@ class Review(unittest.TestCase):
             other.store.save(other.history, {})
             return True
 
-        with patch("continuum.yes", discard):
+        with patch("continuum_code.core.app.yes", discard):
             self.run_review(REMOTE[:-1])
         self.assertIn("Another terminal", self.out.getvalue())
         self.send.assert_not_called()
@@ -262,7 +265,7 @@ class Review(unittest.TestCase):
             self.intact()
 
     def test_cancel_timeout_disconnect(self):
-        from review import DeadlineReached
+        from continuum_code.agents.review import DeadlineReached
 
         for exc, status in (
             (KeyboardInterrupt, "Cancelled"),
@@ -313,7 +316,9 @@ class Review(unittest.TestCase):
             "reply": "prematuro",
         }
         final = {"read": "", "edits": [], "reply": "final"}
-        with patch("providers.ask", side_effect=[first, final]) as ask:
+        with patch(
+            "continuum_code.models.providers.ask", side_effect=[first, final]
+        ) as ask:
             result = providers.propose(
                 AUTHOR, {"a.py": "a", "b.py": "b"}, [], "lee a.py"
             )

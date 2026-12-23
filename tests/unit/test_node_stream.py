@@ -6,7 +6,7 @@ import unittest
 from http.client import HTTPResponse
 from unittest.mock import Mock, patch
 
-from node_stream import parse
+from continuum_code.integrations.nodes.node_stream import parse
 
 
 def response(data, headers=None):
@@ -137,7 +137,10 @@ class NodeFrames(unittest.TestCase):
             ]:
                 with self.assertRaises(ValueError):
                     parse(response(data, header), stream, False)
-            with patch("node_stream.MAX_BODY", 12), self.assertRaises(ValueError):
+            with (
+                patch("continuum_code.integrations.nodes.node_stream.MAX_BODY", 12),
+                self.assertRaises(ValueError),
+            ):
                 parse(response(data, "Connection: close"), stream, False)
 
     def test_cancellation_propagates(self):

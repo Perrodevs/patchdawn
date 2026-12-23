@@ -8,9 +8,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import multi_workspace as mw
-from continuum import Session
-from providers import Model
+from continuum_code.core.app import Session
+from continuum_code.models.providers import Model
+from continuum_code.workspace import multi_workspace as mw
 
 
 class Workspaces(unittest.TestCase):
@@ -81,7 +81,7 @@ class Workspaces(unittest.TestCase):
         self.assertFalse(self.s.history)
 
     def test_git_never_discovers_parent(self):
-        with patch("continuum.git_status") as status:
+        with patch("continuum_code.core.app.git_status") as status:
             with self.assertRaises(ValueError):
                 self.cmd("git api")
             status.assert_not_called()

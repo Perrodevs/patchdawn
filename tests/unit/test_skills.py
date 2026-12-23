@@ -7,9 +7,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from continuum import Session
-from procedures import find, names, save
-from providers import Model, propose
+from continuum_code.core.app import Session
+from continuum_code.integrations.procedures import find, names, save
+from continuum_code.models.providers import Model, propose
 
 EDIT = {
     "reply": "proposal",
@@ -40,7 +40,7 @@ class Skills(unittest.TestCase):
     def test_personal_across_projects(self):
         with patch("builtins.input", side_effect=["Explica el resultado", ""]):
             self.s.command("/skill add summary")
-        with patch("continuum.propose", return_value=EDIT) as ask:
+        with patch("continuum_code.core.app.propose", return_value=EDIT) as ask:
             for s in (self.s, self.project("b")):
                 s.mode = "direct"
                 s.command("/skill summary main.py")
@@ -53,7 +53,7 @@ class Skills(unittest.TestCase):
 
     def test_edit_in_plan(self):
         self.s.command("/plan")
-        with patch("continuum.propose", return_value=EDIT):
+        with patch("continuum_code.core.app.propose", return_value=EDIT):
             self.s.command("/skill fix x debe valer 2")
         self.assertEqual(self.path.read_text(), "x=1")
         self.assertFalse(self.s.pending())
@@ -62,7 +62,7 @@ class Skills(unittest.TestCase):
     def test_editable_isolated_pending_review(self):
         save(self.db, "arreglar", "Corrige la constante", True)
         with (
-            patch("continuum.propose", return_value=EDIT) as ask,
+            patch("continuum_code.core.app.propose", return_value=EDIT) as ask,
             patch("builtins.input", return_value="n") as confirm,
         ):
             self.s.command("/skill arreglar")
@@ -77,7 +77,7 @@ class Skills(unittest.TestCase):
     def test_editable_direct(self):
         self.s.mode = "direct"
         with (
-            patch("continuum.propose", return_value=EDIT),
+            patch("continuum_code.core.app.propose", return_value=EDIT),
             patch("builtins.input", return_value="s") as consent,
         ):
             self.s.command("/skill fix usa x=2")
@@ -113,7 +113,10 @@ class Skills(unittest.TestCase):
         self.assertEqual(find(self.db, "ejemplo").prompt, "primera")
 
     def test_info_never_sends(self):
-        with patch("continuum.propose") as ask, redirect_stdout(io.StringIO()) as out:
+        with (
+            patch("continuum_code.core.app.propose") as ask,
+            redirect_stdout(io.StringIO()) as out,
+        ):
             self.s.command("/skills")
             self.s.command("/skill show review")
             with self.assertRaises(ValueError):
@@ -124,8 +127,8 @@ class Skills(unittest.TestCase):
     def test_no_cloud_on_denial(self):
         self.s.model = Model("OpenAI", "model")
         with (
-            patch("providers.approve_cloud", return_value=False),
-            patch("providers.request") as call,
+            patch("continuum_code.models.providers.approve_cloud", return_value=False),
+            patch("continuum_code.models.providers.request") as call,
         ):
             self.s.command("/skill explain")
         call.assert_not_called()
@@ -146,7 +149,8 @@ class Skills(unittest.TestCase):
             }
 
         with patch(
-            "providers.request", side_effect=[answer("main.py"), answer("")]
+            "continuum_code.models.providers.request",
+            side_effect=[answer("main.py"), answer("")],
         ) as call:
             result = propose(Model(), {"main.py": "x=1"}, [], "lee main.py")
         self.assertEqual(result["reply"], "ok")

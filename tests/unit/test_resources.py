@@ -6,11 +6,11 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import parallel_edits
-import providers
-import task_resources as resources
-from continuum import Session, changes
-from providers import Model
+from continuum_code.agents import parallel_edits
+from continuum_code.core import task_resources as resources
+from continuum_code.core.app import Session, changes
+from continuum_code.models import providers
+from continuum_code.models.providers import Model
 
 
 class Limits(unittest.TestCase):
@@ -26,8 +26,8 @@ class Limits(unittest.TestCase):
     def test_route_is_local_scoped_and_restored_after_failure(self):
         previous = self.app.model = Model("OpenAI", "example")
         with (
-            patch("console_view.ask", side_effect=["2", "1"]),
-            patch("continuum.models", return_value=["demo"]),
+            patch("continuum_code.terminal.console_view.ask", side_effect=["2", "1"]),
+            patch("continuum_code.core.app.models", return_value=["demo"]),
         ):
             self.app.command("/route team")
 
@@ -36,7 +36,7 @@ class Limits(unittest.TestCase):
             raise KeyboardInterrupt
 
         with (
-            patch("continuum.team_command", side_effect=query),
+            patch("continuum_code.core.app.team_command", side_effect=query),
             self.assertRaises(KeyboardInterrupt),
         ):
             self.app.command("/team")
@@ -45,8 +45,8 @@ class Limits(unittest.TestCase):
         self.app.command("/route team reset")
         self.assertFalse(self.app.routes)
         with (
-            patch("console_view.ask", return_value="2"),
-            patch("continuum.pick_model", return_value=previous),
+            patch("continuum_code.terminal.console_view.ask", return_value="2"),
+            patch("continuum_code.core.app.pick_model", return_value=previous),
             self.assertRaises(ValueError),
         ):
             self.app.command("/route agents")
@@ -57,7 +57,7 @@ class Limits(unittest.TestCase):
         with (
             resources.measure(self.app),
             patch(
-                "providers.request",
+                "continuum_code.models.providers.request",
                 return_value={
                     "choices": [
                         {"message": {"content": '{"reply":"ok","edits":[],"read":""}'}}
@@ -70,7 +70,10 @@ class Limits(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "call limit"):
                 providers.ask(Model(), [])
             with (
-                patch("providers.vision_available", return_value=True),
+                patch(
+                    "continuum_code.models.providers.vision_available",
+                    return_value=True,
+                ),
                 self.assertRaisesRegex(ValueError, "call limit"),
             ):
                 providers.vision_review(Model(), "")
@@ -83,7 +86,7 @@ class Limits(unittest.TestCase):
     def test_incomplete_plan_blocked_before_consent(self):
         self.app.preferences.update({"model_calls": 1})
         (self.app.root / "code.py").write_text("value=1")
-        with patch("continuum.yes") as confirm:
+        with patch("continuum_code.core.app.yes") as confirm:
             for cmd in (
                 "/agents run code.py",
                 "/team code.py | adjust",
@@ -102,7 +105,7 @@ class Limits(unittest.TestCase):
         self.app.preferences.update({"model_calls": 1})
         with (
             resources.measure(self.app),
-            patch("parallel_edits.run_pair") as run,
+            patch("continuum_code.agents.parallel_edits.run_pair") as run,
             self.assertRaisesRegex(ValueError, "call limit"),
         ):
             parallel_edits.isolated_edits(Model(), [], {}, changes, self.app.root)
@@ -110,13 +113,16 @@ class Limits(unittest.TestCase):
 
     def test_window_and_peak_apply_before_network(self):
         self.app.preferences.update({"model_seconds": 30, "client_mb": 64})
-        with resources.measure(self.app) as m, patch("providers.request") as send:
+        with (
+            resources.measure(self.app) as m,
+            patch("continuum_code.models.providers.request") as send,
+        ):
             with (
-                patch("task_resources.peak_mb", return_value=65),
+                patch("continuum_code.core.task_resources.peak_mb", return_value=65),
                 self.assertRaisesRegex(ValueError, "memory budget"),
             ):
                 providers.ask(Model(), [])
-            with patch("task_resources.peak_mb", return_value=10):
+            with patch("continuum_code.core.task_resources.peak_mb", return_value=10):
                 m.reserve(1, 500)
                 m.started -= 32
                 with self.assertRaisesRegex(ValueError, "time budget"):
@@ -148,8 +154,8 @@ class Activity(unittest.TestCase):
         self.addCleanup(self.app.store.db.close)
 
     def test_activity_is_bounded_private_and_not_in_history(self):
-        import activity
-        from continuum import yes
+        from continuum_code.core import activity
+        from continuum_code.core.app import yes
 
         def perform(*args):
             activity.role("Architecture")
@@ -157,7 +163,7 @@ class Activity(unittest.TestCase):
             raise ValueError("private error")
 
         with (
-            patch("continuum.team_command", side_effect=perform),
+            patch("continuum_code.core.app.team_command", side_effect=perform),
             patch("builtins.input", return_value="n"),
         ):
             for _ in range(10):

@@ -2,7 +2,7 @@
 
 import unittest
 
-from mcp_schema import check_schema, validate
+from continuum_code.integrations.mcp.mcp_schema import check_schema, validate
 
 
 def field(rule):

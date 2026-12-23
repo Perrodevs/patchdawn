@@ -11,12 +11,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from continuum import Session, changes
+from continuum_code.core.app import Session, changes
+from continuum_code.core.onboarding import preferred_model, remember_model
+from continuum_code.execution.runner import node_executable, run_suite
+from continuum_code.models.providers import Model, ask, models
+from continuum_code.workspace.workspace import snapshot, validate
 from install import MODULES, install
-from onboarding import preferred_model, remember_model
-from providers import Model, ask, models
-from runner import node_executable, run_suite
-from workspace import snapshot, validate
 
 
 class Community(unittest.TestCase):
@@ -36,7 +36,10 @@ class Community(unittest.TestCase):
     def test_setup_remembers_local_only(self):
         with (
             patch("builtins.input", side_effect=["2", "1"]),
-            patch("providers.request", return_value={"models": [{"name": "small:1b"}]}),
+            patch(
+                "continuum_code.models.providers.request",
+                return_value={"models": [{"name": "small:1b"}]},
+            ),
         ):
             self.s.command("/setup")
         self.assertEqual(preferred_model(), Model("Ollama", "small:1b"))
@@ -53,12 +56,12 @@ class Community(unittest.TestCase):
     def test_unusable_server_listing(self):
         for payload in [None, {}, {"models": ""}]:
             with (
-                patch("providers.request", return_value=payload),
+                patch("continuum_code.models.providers.request", return_value=payload),
                 self.assertRaises(ValueError),
             ):
                 models("Ollama")
         with patch(
-            "providers.request",
+            "continuum_code.models.providers.request",
             return_value={
                 "models": [
                     None,
@@ -77,7 +80,7 @@ class Community(unittest.TestCase):
     def test_setup_cancel(self):
         with (
             patch("builtins.input", return_value=""),
-            patch("providers.request") as call,
+            patch("continuum_code.models.providers.request") as call,
         ):
             self.s.command("/setup")
         call.assert_not_called()
@@ -85,7 +88,10 @@ class Community(unittest.TestCase):
 
     def test_doctor_offline(self):
         with (
-            patch("onboarding.models", side_effect=ValueError("sin conexión")),
+            patch(
+                "continuum_code.core.onboarding.models",
+                side_effect=ValueError("sin conexión"),
+            ),
             redirect_stdout(io.StringIO()) as output,
         ):
             self.s.command("/doctor")
@@ -95,7 +101,7 @@ class Community(unittest.TestCase):
 
     def test_doctor_cloud_does_not_contact_provider(self):
         self.s.model = Model("OpenAI", "model")
-        with patch("providers.request") as request:
+        with patch("continuum_code.models.providers.request") as request:
             self.s.command("/doctor")
         request.assert_not_called()
 
@@ -104,7 +110,7 @@ class Community(unittest.TestCase):
             {"reply": "hola", "edits": [], "prompt_tokens": 1, "context": "malformed"}
         )
         with patch(
-            "providers.request",
+            "continuum_code.models.providers.request",
             return_value={"choices": [{"message": {"content": body}}]},
         ):
             answer = ask(Model(), [])
@@ -144,7 +150,10 @@ class Community(unittest.TestCase):
         (self.project / ".continuumignore").write_text("notes.txt")
         with self.assertRaises(ValueError):
             self.s.apply()
-        with patch("continuum.test") as runner, self.assertRaises(ValueError):
+        with (
+            patch("continuum_code.core.app.test") as runner,
+            self.assertRaises(ValueError),
+        ):
             self.s.check()
         runner.assert_not_called()
         other = Session(self.project)
@@ -185,8 +194,8 @@ class Community(unittest.TestCase):
 
     def test_missing_sandbox(self):
         with (
-            patch("runner.os.access", return_value=False),
-            patch("runner.subprocess.Popen") as launch,
+            patch("continuum_code.execution.runner.os.access", return_value=False),
+            patch("continuum_code.execution.runner.subprocess.Popen") as launch,
         ):
             self.assertFalse(run_suite({}, "node")[0])
         launch.assert_not_called()

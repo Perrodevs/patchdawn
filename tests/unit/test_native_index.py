@@ -8,10 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import compiled_tests
 import install
-import native_index
-import source_symbols
+from continuum_code.execution import compiled_tests
+from continuum_code.workspace import native_index, source_symbols
 
 
 class IndexBackend(unittest.TestCase):

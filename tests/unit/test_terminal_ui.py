@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from terminal_ui import LOGO, SMALL_LOGO, Terminal, fit
+from continuum_code.terminal.terminal_ui import LOGO, SMALL_LOGO, Terminal, fit
 
 
 class WelcomeTests(unittest.TestCase):
@@ -69,7 +69,7 @@ class WelcomeTests(unittest.TestCase):
 
 class InteractiveWelcomeTests(unittest.TestCase):
     def test_infinity_fits_and_rotates(self):
-        from console_view import infinity
+        from continuum_code.terminal.console_view import infinity
 
         for height in (4, 7, 12):
             front = infinity(height, 0)
@@ -90,8 +90,8 @@ class InteractiveWelcomeTests(unittest.TestCase):
             )
 
     def test_brand_in_empty_terminal_only(self):
-        import console_view as view
-        from continuum import COMMANDS
+        from continuum_code.core.app import COMMANDS
+        from continuum_code.terminal import console_view as view
 
         for columns, lines in ((126, 66), (80, 24), (48, 17), (35, 12)):
             with self.subTest(size=(columns, lines)):
@@ -157,7 +157,7 @@ class InteractiveWelcomeTests(unittest.TestCase):
                     self.assertIsNone(ui.mark)
 
     def test_english_confirmation_defaults_to_no(self):
-        from continuum import yes
+        from continuum_code.core.app import yes
 
         for value, allowed in [
             ("Y", True),

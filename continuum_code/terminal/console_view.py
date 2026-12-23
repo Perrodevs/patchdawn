@@ -1,0 +1,1168 @@
+"""TTY composer. Keep commands and prompts on the main thread."""
+
+import codecs
+import fcntl
+import math
+import os
+import select
+import shutil
+import signal
+import struct
+import sys
+import termios
+import threading
+import time
+import tty
+from contextlib import contextmanager, redirect_stdout
+from enum import Enum, auto
+from functools import lru_cache
+
+from continuum_code.core import activity
+from continuum_code.memory import observations
+from continuum_code.terminal import sky_ui
+from continuum_code.terminal.terminal_ui import VERSION, fit
+from continuum_code.terminal.transcript import (
+    MUTED,
+    SessionOutput,
+    Transcript,
+    cells,
+    wrap,
+)
+from continuum_code.worlds.engine.singularity import (
+    DEFAULTS,
+    THEMES,
+    Engine,
+    backdrop,
+    depth,
+)
+
+
+class Stage(Enum):
+    BOOT = auto()
+    PROJECT_SELECTION = auto()
+    MODE_SELECTION = auto()
+    SESSION_INITIALIZATION = auto()
+    WELCOME = auto()
+    ACTIVE_SESSION = auto()
+    SHUTDOWN = auto()
+
+
+def stage(value):
+    if _active:
+        _active.stage = value
+        if value in (Stage.MODE_SELECTION, Stage.PROJECT_SELECTION, Stage.SHUTDOWN):
+            _active.compact = False
+            _active.full = False
+
+
+_active = None
+_output = threading.RLock()
+PURPLE = "38;5;183"
+GRAY = "38;5;245"
+PANEL = "48;5;238"
+BLUE = "48;5;75;38;5;16"
+
+
+def active():
+    return _active is not None
+
+
+def current():
+    return _active
+
+
+def configure(options):
+    if active() and options != _active.options:
+        ui = _active
+        ui.options = options
+        if ui._engine:
+            ui.engine = Engine(ui.options, ui.engine.react)
+        ui.badge = None
+        ui.size = None
+        if ui.session:
+            ui.resize()
+
+
+def emit(text):
+    with _output:
+        terminal = sys.stdout
+        if isinstance(terminal, SessionOutput):
+            terminal = terminal.terminal
+        terminal.write(text)
+        terminal.flush()
+
+
+def frame(text):
+    # Disable wrapping only for this bounded frame, including its last cell.
+    if text:
+        emit("\033[?7l" + text + "\033[?7h")
+
+
+def paint(value, color):
+    if active() and _active.color_mode == "mono":
+        return f"\033[7m{value}\033[0m" if color == BLUE else value
+    if active() and _active.color_mode == "16":
+        if color.startswith(PANEL):
+            color = "100;97"
+        elif color == BLUE:
+            color = "104;97"
+        elif color.startswith("38;5;"):
+            color = {GRAY: "90", "38;5;223": "93", "38;5;117": "96"}.get(color, "95")
+    return f"\033[{color}m{value}\033[0m"
+
+
+def aspect_ratio(size):
+    try:
+        raw = fcntl.ioctl(sys.stdin.fileno(), termios.TIOCGWINSZ, b"\0" * 8)
+        rows, columns, x, y = struct.unpack("HHHH", raw)
+        ratio = y * columns / (x * rows)
+        if (columns, rows) == tuple(size) and 1.25 <= ratio <= 3:
+            return round(ratio, 3)
+    except (OSError, ValueError, ZeroDivisionError, AttributeError):
+        pass
+    return 2.04
+
+
+def at(row, column=1):
+    return f"\033[{row};{column}H"
+
+
+@contextmanager
+def interactive():
+    global _active
+    if (
+        not (sys.stdin.isatty() and sys.stdout.isatty())
+        or os.getenv("TERM") == "dumb"
+        or os.getenv("NO_COLOR")
+        or os.getenv("CONTINUUM_SIMPLE")
+        or shutil.get_terminal_size().lines < 9
+        or shutil.get_terminal_size().columns < 24
+    ):
+        yield
+        return
+    from continuum_code.memory.storage import home
+    from continuum_code.terminal.preferences import BASE, read
+
+    try:
+        global_options = BASE | read(home() / "settings.json")
+    except (OSError, ValueError, RecursionError):
+        # Preferences handles recovery once the project lock is available.
+        global_options = BASE
+
+    def terminate(signum, frame):
+        raise SystemExit(128 + signum)
+
+    _active = Composer(global_options)
+    previous = signal.signal(signal.SIGTERM, terminate)
+    try:
+        emit("\033[?1049h\033[H\033[2J")
+        with redirect_stdout(SessionOutput(_active, sys.stdout, _output)):
+            yield
+    finally:
+        try:
+            restore()
+        finally:
+            signal.signal(signal.SIGTERM, previous)
+
+
+def restore():
+    global _active
+    if _active is not None:
+        stage(Stage.SHUTDOWN)
+        try:
+            emit(
+                "\033[?1006l\033[?1000l\033[?2004l\033[0m\033[r\033[?7h\033[?25h\033[?1049l"
+            )
+        finally:
+            _active = None
+
+
+@contextmanager
+def keys():
+    fd = sys.stdin.fileno()
+    previous = termios.tcgetattr(fd)
+    try:
+        # Do not let the line discipline cut a UTF-8 glyph or CSI in half on
+        # Ctrl+C. Discard only unread keystrokes when cancelling a prompt.
+        mode = termios.tcgetattr(fd)
+        tty.cfmakecbreak(mode)
+        mode[3] |= termios.NOFLSH
+        termios.tcsetattr(fd, termios.TCSANOW, mode)
+        emit("\033[?2004h\033[?1000h\033[?1006h")
+        yield fd
+    except KeyboardInterrupt:
+        termios.tcflush(fd, termios.TCIFLUSH)
+        raise
+    finally:
+        termios.tcsetattr(fd, termios.TCSANOW, previous)
+        emit("\033[?1006l\033[?1000l\033[?2004l")
+
+
+def key(fd, decoder):
+    chunk = os.read(fd, 1)
+    if not chunk:
+        raise EOFError
+    if chunk == b"\x1b":
+        while len(chunk) < 40 and select.select([fd], [], [], 0.025)[0]:
+            more = os.read(fd, 1)
+            if not more:
+                raise EOFError
+            if chunk == b"\x1b" and more in (b"\r", b"\n"):
+                break
+            chunk += more
+            if len(chunk) > 2 and (chunk[-1:] in b"~ABCDHF" or chunk[-1:].isalpha()):
+                break
+    if chunk == b"\x1b[M":
+        # Older emulators can accept button tracking but ignore SGR encoding.
+        # Consume all three X10 bytes so coordinates never enter a draft.
+        while len(chunk) < 6 and select.select([fd], [], [], 0.025)[0]:
+            more = os.read(fd, 6 - len(chunk))
+            if not more:
+                raise EOFError
+            chunk += more
+        return (
+            {96: "wheel-up", 97: "wheel-down"}.get(chunk[3], "")
+            if len(chunk) == 6
+            else ""
+        )
+    if chunk.startswith(b"\x1b[<"):
+        if chunk.endswith(b"M"):
+            if chunk.startswith(b"\x1b[<64;"):
+                return "wheel-up"
+            if chunk.startswith(b"\x1b[<65;"):
+                return "wheel-down"
+        return ""
+    return decoder.decode(chunk)
+
+
+def navigation_key(k):
+    return {"wheel-up": "\033[A", "wheel-down": "\033[B"}.get(k, k)
+
+
+# Unicode braille cells hold two columns of four dots.
+DOTS = ((1, 8), (2, 16), (4, 32), (64, 128))
+
+
+@lru_cache(maxsize=64)
+def infinity(rows, frame):
+    """Project a round lavender stroke into terminal cells, rotating around Y."""
+    width = 4 * rows
+    pixels = [[0] * width for _ in range(rows)]
+    angle = math.pi * frame / 18
+    radius = max(1, rows * 0.29)
+    # Trace the two loops at sub-dot intervals, then fill a circular brush.
+    for i in range(width * 8):
+        t = math.tau * i / (width * 8)
+        x = (width - radius) * math.sin(t) * (1 - 0.30 * math.cos(t) ** 2)
+        z = radius * math.cos(t)
+        cx = width - 0.5 + x * math.cos(angle) + z * math.sin(angle)
+        cy = rows * 2 - 0.5 + (rows * 2 - radius) * math.sin(2 * t)
+        for y in range(
+            max(0, math.ceil(cy - radius)), min(4 * rows, int(cy + radius) + 1)
+        ):
+            dx = math.sqrt(max(0, radius**2 - (y - cy) ** 2))
+            for col in range(
+                max(0, math.ceil(cx - dx)), min(2 * width, int(cx + dx) + 1)
+            ):
+                pixels[y // 4][col // 2] |= DOTS[y % 4][col % 2]
+    return tuple(
+        "".join(chr(0x2800 + dots) if dots else " " for dots in row) for row in pixels
+    )
+
+
+def draw_infinity(top, left, height, frame):
+    return "".join(
+        at(top + i, left) + paint(line, "38;5;141")
+        for i, line in enumerate(infinity(height, frame))
+    )
+
+
+class Composer:
+    def __init__(self, options=None):
+        self.text = ""
+        self.pos = 0
+        self.previous = []
+        self.menu = 0
+        self.dismiss = False
+        self.paste = False
+        self.size = None
+        self.mark = None
+        self.header = 0
+        self.intro = 0
+        self.last_menu = 0
+        self.session = None
+        self.started = None
+        self.options = (options or DEFAULTS).copy()
+        self._engine = None
+        self.stage = Stage.BOOT
+        self.from_welcome = False
+        self.notice = ""
+        self.full = False
+        self.cursor = 3
+        self.compact = False
+        self.margin = 0
+        self.label = ""
+        self.log = Transcript()
+        self.transition_start = None
+        self.inset = 0
+        self.aspect = 2.04
+        self.lines = {}
+        self.badge = None
+        self.decoder = codecs.getincrementaldecoder("utf8")("replace")
+
+    @property
+    def color_mode(self):
+        return self._engine.mode if self._engine else depth(self.options["color"])
+
+    @property
+    def engine(self):
+        if self._engine is None:
+            self._engine = Engine(self.options)
+        return self._engine
+
+    @engine.setter
+    def engine(self, engine):
+        self._engine = engine
+
+    def resize(self):
+        size = shutil.get_terminal_size()
+        if size == self.size:
+            return
+        if self.size and active() and self is current():
+            # Some emulators reflow the previous screen before delivering SIGWINCH.
+            # Clear only this alternate viewport, once per actual size change.
+            frame(at(1) + backdrop(self.color_mode) + "\033[2J\033[0m")
+        self.size = size
+        self.width = max(1, size.columns)
+        self.bottom = max(1, size.lines - 5)
+        self.aspect = aspect_ratio(size)
+        self.last_menu = 0
+        self.badge = None
+        self.inset = sky_ui.header_height(self.width, self.bottom)
+        if self._engine:
+            self._engine.clear()
+
+    @property
+    def text_width(self):
+        w = self.width
+        if (
+            w >= 110
+            and self.cosmic
+            and self.options["universe"]
+            and self.options["conversation"]
+            and not self.options["focus"]
+        ):
+            return max(75, int(w * 0.62))
+        return max(2, w - 5)
+
+    def conversation(self, menu=0, *, force=False):
+        """Own the entire transcript rectangle. Modal input clips the bottom."""
+        engine = self.engine
+        if engine.react.state == "STREAMING":
+            return ""
+        state = engine.react.state
+        if (
+            state in ("ERROR", "CANCELLED", "SUCCESS")
+            and time.monotonic() - engine.react.since > 0.95
+        ):
+            engine.react.set("IDLE")
+            state = "IDLE"
+            self.label = ""
+        w = self.width
+        height = self.bottom - max(0, menu - 1)
+        header = 3 if height >= 8 else 1
+        available = max(1, height - header)
+        self.log.layout(self.text_width, available)
+        badge = (
+            state,
+            self.label,
+            self.log.version,
+            self.log.offset,
+            w,
+            height,
+            self.session.mode,
+        )
+        if self.badge != badge:
+            self.badge = badge
+            self.lines = {}
+
+            def row(index, text, tint):
+                if index >= height:
+                    return
+                text = fit(text, w)
+                span = min(w, cells(text) + 2)
+                self.lines[index] = (span, text + " " * (span - cells(text)), tint)
+
+            color = {
+                "ERROR": "ff8969",
+                "THINKING": "ffc777",
+                "EXECUTING": "74beff",
+                "WAITING FOR APPROVAL": "ffbb65",
+                "SUCCESS": "a1efc7",
+            }.get(state, "cf9fff")
+            scroll = f"  /  {self.log.offset} lines up" if self.log.offset else ""
+            if header == 3:
+                row(
+                    0,
+                    f"  CONTINUUM CODE  v{VERSION} / {self.session.mode}" + scroll,
+                    MUTED,
+                )
+            row(
+                1 if header == 3 else 0,
+                f"  {state}  {self.label}" + (scroll if header == 1 else ""),
+                color,
+            )
+            for i, (text, tint) in enumerate(self.log.visible(), header):
+                if text:
+                    row(i, "  " + text, tint)
+        return engine.draw(
+            1,
+            1,
+            w,
+            self.bottom,
+            chat=True,
+            lines=self.lines,
+            transition_start=self.transition_start,
+            inset=self.inset,
+            aspect=self.aspect,
+            clip=(0, self.bottom - height),
+            force=force,
+        )
+
+    def choices(self):
+        if self.dismiss or not self.text.startswith("/") or " " in self.text:
+            return []
+        return [c for c in self.commands if c.startswith(self.text)]
+
+    @property
+    def cosmic(self):
+        return (
+            self.options["ambient"]
+            and self.options["theme"] in THEMES
+            and self.width >= 32
+            and self.bottom >= 9
+        )
+
+    def scene(self, menu=0):
+        if not self.full or not self.cosmic:
+            return ""
+        return self.engine.draw(
+            1,
+            1,
+            self.width,
+            self.bottom,
+            inset=self.header,
+            aspect=self.aspect,
+            clip=(self.header, max(0, menu - 1)),
+        )
+
+    def tick(self):
+        if self.engine.react.state == "STREAMING" or self.tiny:
+            return
+        if self.full:
+            delta = self.scene(self.last_menu)
+        elif self.compact:
+            delta = self.conversation(self.last_menu)
+        elif self.mark:
+            delta = self.watermark(True)
+        else:
+            return
+        if delta:
+            frame("\033[?25l" + delta + at(self.bottom + 3, self.cursor) + "\033[?25h")
+
+    @property
+    def tiny(self):
+        return self.size is not None and (self.width < 24 or self.size.lines < 9)
+
+    def watermark(self, visible):
+        """Draw only on the empty welcome screen. Never scroll chat or menu rows."""
+        rows = min(12, self.width // 5, self.bottom - self.header - 3)
+        mark = None
+        if (
+            visible
+            and self.options["ambient"]
+            and not self.options["ascii"]
+            and self.header
+            and rows >= 4
+        ):
+            elapsed = time.monotonic() - self.intro
+            frame = 0
+            if self.engine.motion and 0.32 < elapsed < 1.76:
+                frame = round((elapsed - 0.32) * 12.5) % 18
+            mark = (
+                (self.header + self.bottom - rows) // 2 + 1,
+                (self.width - 4 * rows) // 2 + 1,
+                rows,
+                frame,
+            )
+        if self.mark == mark:
+            return ""
+        seq = ""
+        if self.mark and (not mark or self.mark[:3] != mark[:3]):
+            top, left, height, _ = self.mark
+            for y in range(top, min(top + height, self.bottom + 1)):
+                if left <= self.width:
+                    seq += at(y, left) + " " * min(height * 4, self.width - left + 1)
+        self.mark = mark
+        if mark:
+            seq += draw_infinity(*mark)
+        return seq
+
+    def draw(self, working=False):
+        self.resize()
+        if self.tiny:
+            frame(at(1) + "\033[2J" + fit("Enlarge terminal", self.width))
+            return
+        s = self.session
+        h, w = self.bottom, self.width
+        items = [] if working else self.choices()
+        count = min(len(items), 8, max(0, h - 3))
+        if self.full:
+            count = min(count, h - self.header + 1)
+        self.menu %= max(1, len(items))
+        start = max(0, self.menu - count + 1)
+        seq = "\033[?25l"
+        mode = self.engine.mode
+        bg = backdrop(mode)
+        if self.compact:
+            seq += self.conversation(count)
+        elif self.full:
+            seq += self.scene(count)
+        else:
+            seq += self.watermark(
+                not working and not items and not self.text and not s.history
+            )
+            for j in range(count, self.last_menu):
+                seq += at(h + 1 - j) + "\033[2K"
+        self.last_menu = count
+        hint = self.notice if self.full else ""
+        if working:
+            elapsed = time.monotonic() - self.started
+            active_calls = observations.active()
+            requests = f" · {active_calls} active" if active_calls else ""
+            hint = f"  Working · {self.label}{requests} · {int(elapsed)} s · Esc to interrupt"
+            if getattr(s, "task_id", None):
+                hint += " · /pause · /cancel"
+        elif self.compact and self.log.maximum:
+            hint = f"  PgUp / PgDn · {self.log.offset} lines above latest · Ctrl+End to return"
+        if not count:
+            hint = fit(hint, w)
+            seq += (
+                at(h + 1)
+                + bg
+                + sky_ui.tint(hint + " " * (w - cells(hint)), "cab1ef", mode)
+                + "\033[0m"
+            )
+        for i, item in enumerate(items[start : start + count]):
+            label = fit(item.ljust(15) + self.commands[item], w - 2)
+            selected = start + i == self.menu
+            seq += (
+                at(h + 2 - count + i)
+                + bg
+                + paint(
+                    ("› " if selected else "  ") + label + " " * (w - 2 - cells(label)),
+                    BLUE if selected else GRAY,
+                )
+                + "\033[0m"
+            )
+        left = self.text[: self.pos]
+        boxed = self.cosmic and w >= 36
+        space = w - 6 if boxed else w - 3
+        if cells(left) > space:
+            left = left[-(space - 1) :]
+            while cells(left) > space - 1:
+                left = left[1:]
+            left = ("<" if self.options["ascii"] else "…") + left
+        visible = fit(left + self.text[self.pos :], space)
+        if boxed:
+            seq += sky_ui.dock(self, visible)
+        else:
+            bar = "› " + (
+                visible if self.text else fit("Type a message or / for commands", w - 2)
+            )
+            for y, line in enumerate(("", bar, ""), h + 2):
+                seq += at(y) + paint(line + " " * (w - cells(line)), PANEL)
+        meter = fit(f"~{self.percent}% context", w - 1)
+        meta = fit(
+            f" {s.root.name}  /  {s.mode}"
+            if self.full
+            else f" {s.model} · {s.root.name} · {s.mode}",
+            max(0, w - len(meter) - 2),
+        )
+        seq += (
+            at(h + 5)
+            + bg
+            + sky_ui.tint(
+                meta + " " * (w - cells(meta) - len(meter) - 1) + meter + " ",
+                "a692ba",
+                mode,
+            )
+            + "\033[0m"
+        )
+        self.cursor = (5 if boxed else 3) + cells(left)
+        frame(seq + at(h + 3, self.cursor) + "\033[?25h")
+
+    def edit(self, k, working=False):
+        if self.compact and not self.paste and self.log.scroll(k):
+            return
+        if k in ("wheel-up", "wheel-down"):
+            return
+
+        if (
+            k == "\x07"
+            and not self.paste
+            and not self.text
+            and not working
+            and self.options.get("shortcut", True)
+        ):
+            self.text = "/settings"
+            return True
+        if k == "\033[200~":
+            self.paste = True
+        elif k == "\033[201~":
+            self.paste = False
+        elif k in ("\x7f", "\b"):
+            if self.pos:
+                self.text = self.text[: self.pos - 1] + self.text[self.pos :]
+                self.pos -= 1
+        elif k == "\x1b[D":
+            self.pos = max(0, self.pos - 1)
+        elif k == "\x1b[C":
+            self.pos = min(len(self.text), self.pos + 1)
+        elif k in ("\x01", "\x1b[H"):
+            self.pos = 0
+        elif k in ("\x05", "\x1b[F"):
+            self.pos = len(self.text)
+        elif k == "\x15":
+            self.text = self.text[self.pos :]
+            self.pos = 0
+        elif k == "\x1b":
+            self.dismiss = True
+            return
+        elif k in ("\x1b[A", "\x1b[B") and not working:
+            step = -1 if k.endswith("A") else 1
+            if self.choices():
+                self.menu += step
+            else:
+                self.index = max(0, min(len(self.previous), self.index + step))
+                self.text = (self.previous + [self.original])[self.index]
+                self.pos = len(self.text)
+            return
+        elif (
+            k in ("\t", "\r", "\n")
+            and self.choices()
+            and not working
+            and not self.paste
+        ):
+            self.text = self.choices()[self.menu % len(self.choices())]
+            self.pos = len(self.text)
+            self.dismiss = True
+            if k != "\t":
+                return True
+            return
+        elif k in ("\r", "\n") and not self.paste and not working:
+            return True
+        elif k == "\x04" and not self.text and not working:
+            raise EOFError
+        elif k == "\t" and not working and not self.paste:
+            prefix, _, part = self.text.rpartition(" ")
+            match = self.complete(prefix, part, 0)
+            if match:
+                self.text = (prefix + " " if prefix else "") + match
+                self.pos = len(self.text)
+        elif (
+            k
+            and (k.isprintable() or self.paste and k in ("\r", "\n", "\t"))
+            and len(self.text) < 32000
+        ):
+            self.text = (
+                self.text[: self.pos]
+                + (k if k.isprintable() else " ")
+                + self.text[self.pos :]
+            )
+            self.pos += 1
+        self.dismiss = False
+        self.menu = 0
+
+    def prompt(self, session, percent, commands, complete):
+        if session.root != getattr(
+            self, "root", None
+        ) or session.history is not getattr(self, "history", None):
+            self.previous = []
+            self.text = ""
+            self.pos = 0
+        self.history = session.history
+        self.root = session.root
+        self.session = session
+        if self.full and getattr(self, "percent", None) != percent:
+            self.percent = percent
+            welcome(session, commands)
+        self.percent = percent
+        self.commands = commands
+        self.complete = complete
+        self.index = len(self.previous)
+        self.original = self.text
+        self.resize()
+        with keys() as fd:
+            while True:
+                self.draw()
+                while True:
+                    animate = (
+                        self.full
+                        or self.compact
+                        and self.cosmic
+                        and self.options["universe"]
+                        and not self.options["focus"]
+                    )
+                    wait = (
+                        max(0.005, min(0.15, self.engine.due - time.monotonic()))
+                        if animate and self.engine.motion and not self.tiny
+                        else 0.1
+                    )
+                    if select.select([fd], [], [], wait)[0]:
+                        break
+                    if self.size != shutil.get_terminal_size():
+                        if self.header:
+                            welcome(session, commands)
+                        self.draw()
+                    else:
+                        self.tick()
+                while True:
+                    if self.edit(key(fd, self.decoder)):
+                        line = self.text.strip()
+                        if line:
+                            self.previous = (self.previous + [line])[-100:]
+                            self.log.offset = 0
+                        self.text = ""
+                        self.pos = self.menu = 0
+                        self.dismiss = False
+                        self.started = time.monotonic()
+                        return line
+                    if not select.select([fd], [], [], 0)[0]:
+                        break
+
+
+def prompt(session, percent, commands, complete):
+    return _active.prompt(session, percent, commands, complete)
+
+
+def message(text):
+    if active():
+        _active.log.write("› " + text + "\n\n")
+        _active.draw()
+
+
+def event(state, label=""):
+    if active():
+        _active.label = label
+        _active.engine.react.set(state)
+        _active.engine.due = 0
+
+
+@contextmanager
+def output_stream():
+    """Serialize a response write, whether one complete reply or multiple chunks."""
+    with _output:
+        event("STREAMING")
+        try:
+            yield
+        finally:
+            event("IDLE")
+
+
+def ask(question, *, approval=False, pager=False):
+    """Cbreak input keeps the question pinned while the user reviews the log."""
+    ui = _active
+    if not ui or not ui.compact:
+        return input(question)
+    if approval:
+        event("WAITING FOR APPROVAL")
+    text = ""
+    pasting = False
+    recorded = False
+    try:
+        with keys() as fd:
+            while True:
+                ui.resize()
+                w = ui.width
+                if ui.tiny:
+                    frame(at(1) + "\033[2J" + fit("Enlarge terminal", w))
+                else:
+                    lines = [
+                        part
+                        for line in question.split("\n")
+                        for part in wrap(line, w - 3)
+                    ]
+                    if len(lines) > ui.bottom:
+                        # Keep the complete question reviewable even in a narrow TTY.
+                        if not recorded:
+                            ui.log.write(question + "\n")
+                            recorded = True
+                        lines = [fit("PgUp to review full prompt", w - 3), lines[-1]]
+                    height = min(max(5, len(lines) + 2), ui.bottom + 2)
+                    top = ui.bottom + 6 - height
+                    seq = ui.conversation(max(0, height - 4))
+                    mode = ui.engine.mode
+                    for i, line in enumerate(
+                        (lines + [""] * max(0, height - 2 - len(lines)))[
+                            -(height - 2) :
+                        ]
+                    ):
+                        seq += (
+                            at(top + i)
+                            + backdrop(mode)
+                            + sky_ui.tint(
+                                "  " + line + " " * (w - 2 - cells(line)),
+                                "ffca78",
+                                mode,
+                            )
+                        )
+                    visible = fit(text, w - 5)
+                    seq += (
+                        at(ui.bottom + 4)
+                        + backdrop(mode)
+                        + sky_ui.tint(
+                            "› " + visible + " " * (w - 2 - cells(visible)),
+                            "fff3ff",
+                            mode,
+                        )
+                    )
+                    hint = fit("  PgUp / PgDn to review · Esc to cancel", w)
+                    frame(
+                        seq
+                        + at(ui.bottom + 5)
+                        + sky_ui.tint(hint.ljust(w), "bb9cda", mode)
+                        + "\033[0m"
+                        + at(ui.bottom + 4, 3 + cells(visible))
+                    )
+                while not select.select([fd], [], [], 0.09)[0]:
+                    if ui.size != shutil.get_terminal_size():
+                        break
+                    if not ui.tiny:
+                        delta = ui.conversation(max(0, height - 4))
+                        if delta:
+                            frame(delta + at(ui.bottom + 4, 3 + cells(visible)))
+                else:
+                    k = key(fd, ui.decoder)
+                    if k in ("\033[200~", "\033[201~"):
+                        pasting = k.endswith("200~")
+                    elif pasting:
+                        if (
+                            not approval
+                            and not pager
+                            and k.isprintable()
+                            and len(text) < 4096
+                        ):
+                            text += k
+                    elif k in ("\033", "\x04") or pager and k == "q":
+                        raise KeyboardInterrupt
+                    elif ui.tiny or ui.log.scroll(k):
+                        continue
+                    elif k in ("\r", "\n") or pager and k == " ":
+                        ui.log.offset = 0
+                        if not pager:
+                            ui.log.write(("› " if recorded else question) + text + "\n")
+                        return text
+                    elif k in ("\b", "\x7f"):
+                        text = text[:-1]
+                    elif k == "\x15":
+                        text = ""
+                    elif not pager and k.isprintable() and len(text) < 4096:
+                        text += k
+                    continue
+    finally:
+        if approval:
+            event("IDLE")
+        ui.engine.invalidate()
+
+
+def approval(question):
+    answer = ask(question, approval=True)
+    allowed = answer.strip().lower() in ("y", "yes", "s", "si", "sí")
+    activity.note("approved" if allowed else "declined")
+    return answer
+
+
+@contextmanager
+def working(tool=""):
+    if tool:
+        activity.note(tool)
+    ui = _active
+    if (
+        ui is None
+        or ui.session is None
+        or ui.started is None
+        or threading.current_thread() != threading.main_thread()
+    ):
+        yield
+        return
+    event(
+        "EXECUTING" if tool else "THINKING",
+        tool or activity.current_role() or ui.session.model.provider,
+    )
+    done = threading.Event()
+    with keys() as fd:
+
+        def monitor():
+            changed = True
+            second = -1
+            while not done.is_set():
+                with _output:
+                    if done.is_set():
+                        return
+                    if ui.engine.react.state != "STREAMING":
+                        if (
+                            changed
+                            or second != int(time.monotonic())
+                            or ui.size != shutil.get_terminal_size()
+                        ):
+                            ui.draw(True)
+                            second = int(time.monotonic())
+                            changed = False
+                        else:
+                            ui.tick()
+                if select.select([fd], [], [], 0.06)[0] and not done.is_set():
+                    changed = True
+                    try:
+                        k = key(fd, ui.decoder)
+                    except EOFError:
+                        return
+                    if (
+                        k in ("\r", "\n")
+                        and not ui.paste
+                        and ui.text.strip() in ("/pause", "/cancel")
+                        and getattr(ui.session, "task_id", None)
+                    ):
+                        ui.session.task_action = ui.text.strip()
+                        ui.text = ""
+                        ui.pos = ui.menu = 0
+                        k = "\x1b"
+                    if k == "\x1b":
+                        os.kill(os.getpid(), signal.SIGINT)
+                        return
+                    ui.edit(k, True)
+
+        watcher = threading.Thread(target=monitor, daemon=True)
+        watcher.start()
+        try:
+            yield
+        finally:
+            done.set()
+            watcher.join()
+            event("IDLE")
+
+
+def welcome(session, commands, hints=True):
+    from continuum_code.terminal.terminal_ui import Terminal
+
+    if not active():
+        return
+    fresh = hints and not session.history
+    stage(Stage.WELCOME if fresh else Stage.ACTIVE_SESSION)
+    ui = _active
+    ui.compact = not fresh
+    if not fresh or ui.session is not session or ui.log.source is not session.history:
+        ui.notice = ""
+    ui.resize()
+    ui.log.bind(session.history)
+    ui.session = session
+    ui.badge = None
+    ui.commands = commands
+    ui.last_menu = 0
+    ui.mark = None
+    ui.transition_start = time.monotonic() if ui.full and not fresh else None
+    ui.full = fresh and ui.cosmic
+    if ui.full:
+        ui.engine.invalidate()
+        layout, ui.header = sky_ui.header(
+            ui.width,
+            ui.bottom,
+            session.model,
+            getattr(ui, "percent", None),
+            ui.engine.mode,
+            ui.options["ascii"],
+            ui.options["theme"],
+        )
+        frame(at(1) + layout)
+        return
+    if ui.compact:
+        ui.header = 0
+        ui.engine.invalidate()
+        return
+    rows = Terminal().welcome(session, banner=fresh)
+    _active.header = 0
+    _active.mark = None
+    _active.size = None
+    _active.resize()
+    if not fresh:
+        return
+    # Leave room for the mark, the input dock and a possible pause notice.
+    if _active.width >= 39 and _active.bottom - rows >= 10:
+        names = ("/project", "/chats", "/status", "/permissions", "/model", "/help")
+        if _active.bottom - rows < 17:
+            names = ("/chats", "/status", "/help")
+        else:
+            print(paint("\n  Describe a task or try a command.\n", GRAY))
+            rows += 3
+        if (
+            session.store.id is None
+            and "/tasks" in commands
+            and session.store.unfinished()
+        ):
+            names = (*names[:-1], "/tasks")
+        for name in names:
+            print(
+                "  "
+                + name.ljust(15)
+                + paint(fit(commands[name], _active.width - 18), GRAY)
+            )
+            rows += 1
+        if session.store.id is None and session.store.latest_id() is not None:
+            print(
+                paint(
+                    fit(
+                        "  /resume        Resume the last session · /chats to browse",
+                        _active.width,
+                    ),
+                    GRAY,
+                )
+            )
+            rows += 1
+    _active.header = rows
+    _active.intro = time.monotonic()
+
+
+def details(lines):
+    """Page long reviews in the alternate screen, including very wide lines."""
+    if not active():
+        for line in lines:
+            print(line)
+        return
+    ui = _active
+    ui.resize()
+    used = 0
+    for line in lines:
+        for part in line.expandtabs(4).split("\n"):
+            # The same cell width governs both the pager and the viewport.
+            for piece in wrap(part, ui.text_width):
+                if used >= max(1, ui.bottom - 3 - ui.margin):
+                    ask("  Space to continue · Esc to cancel", pager=True)
+                    ui.resize()
+                    used = 0
+                print(piece)
+                used += 1
+
+
+def chat_lines(rows, width, selected, query, pending, offset, more):
+    title = "Pending chats" if pending else "Project chats"
+    page = (
+        f" · {offset + 1}–{offset + len(rows)}" + ("+" if more else "") if rows else ""
+    )
+    yield paint(fit("  " + title + page, width), PURPLE)
+    yield fit("  Search › " + query + "▏", width)
+    if not rows:
+        yield paint(
+            fit(
+                "  No matches" if query or pending else "  No saved chats",
+                width,
+            ),
+            GRAY,
+        )
+    for i, row in enumerate(rows):
+        prefix = ("› " if selected == i else "  ") + f"#{row.number} "
+        if width >= 64:
+            prefix += row.when + "  "
+        suffix = (" · current" if row.current else "") + (
+            " · " + row.status if row.pending else ""
+        )
+        label = fit(row.label, width - cells(prefix + suffix))
+        line = fit(prefix + label + suffix, width)
+        if selected == i:
+            line = paint(line + " " * (width - cells(line)), BLUE)
+        yield line
+    hint = "↑↓ select · Enter open · Esc close · Tab " + (
+        "all" if pending else "pending"
+    )
+    yield paint(
+        fit("  " + (hint if width >= 55 else "↑↓  Enter  Esc  Tab filter"), width), GRAY
+    )
+
+
+def pick_chat(store, query=""):
+    """Inline, read-only picker. Only an explicit Enter returns a session ID."""
+    ui = _active
+    pending = pasting = False
+    selected = offset = 0
+    loaded = None
+    decoder = codecs.getincrementaldecoder("utf8")("replace")
+    with keys() as fd:
+        try:
+            while True:
+                ui.resize()
+                if ui.bottom < 5 or ui.width < 24:
+                    raise ValueError("Enlarge the terminal or use /sessions.")
+                size = min(10, ui.bottom - 4 - ui.margin)
+                target = (query, pending, offset, size)
+                if loaded != target and not pasting:
+                    rows = store.chat_rows(query, pending, offset, size + 1)
+                    loaded = target
+                visible = rows[:size]
+                selected = max(0, min(selected, len(visible) - 1))
+                lines = list(
+                    chat_lines(
+                        visible,
+                        ui.width,
+                        selected,
+                        query,
+                        pending,
+                        offset,
+                        len(rows) > size,
+                    )
+                )
+                frame(
+                    "\033[?25l"
+                    + at(1)
+                    + "\033[J"
+                    + "".join(at(i + 1) + line for i, line in enumerate(lines))
+                )
+                while (
+                    not select.select([fd], [], [], 0.15)[0]
+                    and ui.size == shutil.get_terminal_size()
+                ):
+                    pass
+                if ui.size != shutil.get_terminal_size():
+                    continue
+                k = navigation_key(key(fd, decoder))
+                if k in ("\033[200~", "\033[201~"):
+                    pasting = k == "\033[200~"
+                elif k in ("\x1b", "\x04"):
+                    return None
+                elif k and k.isprintable() and len(query) < 160:
+                    query += k
+                    selected = offset = 0
+                elif pasting:
+                    continue
+                elif k in ("\r", "\n") and visible:
+                    return visible[selected].number
+                elif k in ("\x7f", "\b", "\x15", "\t"):
+                    if k == "\t":
+                        pending = not pending
+                    else:
+                        query = "" if k == "\x15" else query[:-1]
+                    selected = offset = 0
+                elif k in ("\033[B", "\033[6~"):
+                    if selected + 1 < len(visible) and k == "\033[B":
+                        selected += 1
+                    elif len(rows) > size:
+                        offset += size
+                        selected = 0
+                elif k in ("\033[A", "\033[5~"):
+                    if selected and k == "\033[A":
+                        selected -= 1
+                    elif offset:
+                        step = min(size, offset)
+                        offset -= step
+                        selected = step - 1 if k == "\033[A" else 0
+        finally:
+            ui.engine.invalidate()
+            emit("\033[?25h")

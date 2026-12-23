@@ -8,12 +8,11 @@ from contextlib import redirect_stdout
 from dataclasses import asdict, replace
 from unittest.mock import patch
 
-import node_registry
-import node_transport
-import providers
+from continuum_code.integrations.nodes import node_registry, node_transport
+from continuum_code.models import providers
+from continuum_code.workspace.workspace import redact
 from tests.unit import test_node_transport as fixture
 from tests.unit.test_node_stream import encode, message, response
-from workspace import redact
 
 
 class NodePrivacy(unittest.TestCase):
@@ -105,8 +104,11 @@ class NodePrivacy(unittest.TestCase):
         original = repr(history)
         with (
             redirect_stdout(io.StringIO()) as output,
-            patch("console_view.approval", return_value="yes"),
-            patch("providers.ask", return_value={"reply": "ok", "edits": []}) as ask,
+            patch("continuum_code.terminal.console_view.approval", return_value="yes"),
+            patch(
+                "continuum_code.models.providers.ask",
+                return_value={"reply": "ok", "edits": []},
+            ) as ask,
         ):
             providers.propose(
                 model, {"a.py": "private body"}, history, "approved snippet"

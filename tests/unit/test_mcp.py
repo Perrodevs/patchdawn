@@ -7,9 +7,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from continuum import Session
-from mcp_client import demo_source, parse_json, readable
-from providers import Model
+from continuum_code.core.app import Session
+from continuum_code.integrations.mcp.mcp_client import demo_source, parse_json, readable
+from continuum_code.models.providers import Model
 
 
 class MCPTests(unittest.TestCase):
@@ -51,12 +51,15 @@ class MCPTests(unittest.TestCase):
 
     def test_no_implicit_start(self):
         with (
-            patch("mcp_client.start") as launch,
+            patch("continuum_code.integrations.mcp.mcp_client.start") as launch,
             patch("builtins.input", return_value=""),
         ):
             self.cmd("/mcp")
             self.cmd("/mcp demo")
-            with patch("mcp_commands.choose_server", return_value=""):
+            with patch(
+                "continuum_code.integrations.mcp.mcp_commands.choose_server",
+                return_value="",
+            ):
                 self.cmd("/mcp connect")
             launch.assert_not_called()
 
@@ -123,8 +126,13 @@ class MCPTests(unittest.TestCase):
 
     def test_sandbox_required(self):
         with (
-            patch("mcp_client.os.access", return_value=False),
-            patch("mcp_client.subprocess.Popen") as start,
+            patch(
+                "continuum_code.integrations.mcp.mcp_client.os.access",
+                return_value=False,
+            ),
+            patch(
+                "continuum_code.integrations.mcp.mcp_client.subprocess.Popen"
+            ) as start,
         ):
             with self.assertRaisesRegex(ValueError, "sandbox-exec"):
                 self.demo()
@@ -168,7 +176,10 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
             "edits": [{"file": "nuevo.py", "before": "", "after": "x=1"}],
         }
         with (
-            patch("mcp_commands.propose", return_value=malicious) as model,
+            patch(
+                "continuum_code.integrations.mcp.mcp_commands.propose",
+                return_value=malicious,
+            ) as model,
             patch("builtins.input", side_effect=["n", "s"]),
         ):
             self.cmd("/mcp ask explica")
@@ -209,7 +220,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
 
     def test_timeout_reaps_child(self):
         with (
-            patch("mcp_client.TIMEOUT", 0.25),
+            patch("continuum_code.integrations.mcp.mcp_client.TIMEOUT", 0.25),
             self.assertRaisesRegex(ValueError, "timed out"),
         ):
             self.client.connect("lento", b"import time; time.sleep(20)")
@@ -306,7 +317,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
         self.demo()
         other = self.base / "otra"
         other.mkdir()
-        with patch("continuum.choose_project", return_value=other):
+        with patch("continuum_code.core.app.choose_project", return_value=other):
             self.cmd("/project")
         self.assertIsNone(self.client.proc)
         self.assertIsNone(self.session.mcp.proc)
@@ -366,7 +377,7 @@ for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'),
         )
         proc = self.client.proc
         with (
-            patch("mcp_client.TIMEOUT", 0.20),
+            patch("continuum_code.integrations.mcp.mcp_client.TIMEOUT", 0.20),
             self.assertRaisesRegex(ValueError, "timed out"),
         ):
             self.client.call("symbols", {"text": "x=1"})

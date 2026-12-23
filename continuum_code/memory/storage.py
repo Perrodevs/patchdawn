@@ -1,0 +1,531 @@
+"""Local SQLite session store. The database never lives inside the working copy."""
+
+import fcntl
+import json
+import sqlite3
+import time
+import unicodedata
+from contextlib import contextmanager
+from dataclasses import dataclass
+
+from continuum_code.agents import goals
+from continuum_code.memory import session_schema
+from continuum_code.memory.session_schema import home
+from continuum_code.workspace.workspace import (
+    clean,
+    has_secret,
+    read,
+    redact,
+    validate,
+    write,
+)
+
+
+def title_key(text):
+    return unicodedata.normalize("NFC", " ".join(text.split()).casefold())
+
+
+def session_title(text):
+    if not text.isprintable() or len(text) > 80 or has_secret(text):
+        raise ValueError(
+            "Choose a visible name without credentials, up to 80 characters."
+        )
+    title = " ".join(text.split())
+    if not title or title.isdecimal():
+        raise ValueError("Use /rename name. Numbers are reserved for /resume.")
+    return title
+
+
+@dataclass(frozen=True)
+class ChatSummary:
+    number: int
+    when: str
+    label: str
+    pending: int
+    current: bool
+
+    @property
+    def status(self):
+        if self.pending:
+            return f"{self.pending} pending"
+        return ""
+
+
+class Store:
+    def __init__(self, root):
+        self.root = root
+        info = root.stat()
+        self.key = json.dumps([str(root), info.st_dev, info.st_ino])
+        folder = home()
+        self.db = session_schema.connect(folder)
+        self.db.row_factory = sqlite3.Row
+        self.batch = self.attempt = self.id = None
+        self.rev = 0
+        try:
+            with self.exclusive():
+                self.backup_path = session_schema.upgrade(
+                    self.db, folder, self._ensure_tables
+                )
+                self.recover()
+        except BaseException:
+            self.db.close()
+            raise
+
+    def _ensure_tables(self):
+        self.db.execute("""CREATE TABLE IF NOT EXISTS skills(
+                name TEXT PRIMARY KEY, prompt TEXT NOT NULL,
+                editable INTEGER NOT NULL CHECK(editable IN (0,1)))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS plugins(
+                project TEXT NOT NULL, name TEXT NOT NULL, manifest TEXT NOT NULL,
+                source TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0
+                CHECK(enabled IN (0,1)), PRIMARY KEY(project,name))""")
+        # Track the exact chat revision during a write. Older sessions need no migration.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS applying(
+                chat INTEGER PRIMARY KEY, revision INTEGER NOT NULL,
+                change_id INTEGER NOT NULL UNIQUE)""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS batches(
+                change_id INTEGER PRIMARY KEY, batch TEXT NOT NULL)""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS usage_log(
+                chat INTEGER, received INTEGER, generated INTEGER, cached INTEGER,
+                partial INTEGER)""")
+        # Separate from model history. Older clients can still read the chats.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS chat_titles(
+                chat INTEGER PRIMARY KEY, project TEXT NOT NULL, title TEXT NOT NULL,
+                lookup TEXT NOT NULL, UNIQUE(project,lookup))""")
+        # Derived index only. Never migrate or rewrite the original chat JSON.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS project_decisions(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL,
+                name TEXT NOT NULL, value_key TEXT NOT NULL, topic TEXT NOT NULL,
+                choice TEXT NOT NULL, chat INTEGER, entry INTEGER,
+                UNIQUE(project,name,value_key))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS decision_scans(
+                project TEXT NOT NULL, chat INTEGER NOT NULL, revision INTEGER NOT NULL,
+                entries INTEGER NOT NULL, PRIMARY KEY(project,chat))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS decision_aliases(
+                project TEXT NOT NULL, alias TEXT NOT NULL, name TEXT NOT NULL,
+                PRIMARY KEY(project,alias))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS decision_opt_out(
+                project TEXT PRIMARY KEY)""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS tasks(
+                id INTEGER PRIMARY KEY, project TEXT NOT NULL, chat INTEGER,
+                revision INTEGER NOT NULL, prompt TEXT NOT NULL, readonly INTEGER NOT NULL,
+                state TEXT NOT NULL, step TEXT NOT NULL)""")
+        self.db.execute("CREATE INDEX IF NOT EXISTS project_tasks ON tasks(project,id)")
+        goals.ensure_tables(self.db)
+
+    @contextmanager
+    def exclusive(self):
+        # Coordinate short filesystem operations, never block while waiting for a model.
+        with (home() / "writes.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            info = self.root.stat()
+            if json.dumps([str(self.root), info.st_dev, info.st_ino]) != self.key:
+                raise ValueError("Folder replaced. Choose the project again.")
+            yield
+
+    def check_revision(self):
+        if self.id is None:
+            return
+        row = self.db.execute(
+            "SELECT revision FROM chats WHERE id=? AND project=?", (self.id, self.key)
+        ).fetchone()
+        if not row or row["revision"] != self.rev:
+            raise ValueError("Another terminal updated this session. Revision locked.")
+
+    def unfinished(self):
+        return (
+            self.db.execute(
+                "SELECT 1 FROM tasks WHERE project=? AND state IN ('running','pending','paused') LIMIT 1",
+                (self.key,),
+            ).fetchone()
+            is not None
+        )
+
+    def latest_id(self):
+        # The picker and /resume need one identifier, not twenty full chats.
+        row = self.db.execute(
+            "SELECT id FROM chats WHERE project=? ORDER BY updated DESC, id DESC LIMIT 1",
+            (self.key,),
+        ).fetchone()
+        return row["id"] if row else None
+
+    def sessions(self):
+        return self.db.execute(
+            "SELECT id,updated,history,pending FROM chats WHERE project=? ORDER BY updated DESC, id DESC LIMIT 20",
+            (self.key,),
+        ).fetchall()
+
+    def title(self):
+        row = self.db.execute(
+            "SELECT title FROM chat_titles WHERE project=? AND chat=?",
+            (self.key, self.id),
+        ).fetchone()
+        return row["title"] if row else ""
+
+    def resolve_chat(self, arg):
+        if not arg:
+            return self.latest_id()
+        if arg.isdecimal():
+            if len(arg) > 19 or not 0 < int(arg) < 2**63:
+                raise ValueError("Session number out of range.")
+            return int(arg)
+        row = self.db.execute(
+            "SELECT chat FROM chat_titles WHERE project=? AND lookup=?",
+            (self.key, title_key(arg)),
+        ).fetchone()
+        if not row:
+            raise ValueError("Session not found in this project. See /sessions.")
+        return row["chat"]
+
+    def session_lines(self, arg):
+        """Select by project, showing visible requests only, never raw proposals."""
+        query = ""
+        page = 1
+        if arg == "pendientes":
+            arg = "pending"
+        if arg.startswith(("search ", "buscar ")) and arg[7:].strip():
+            query = title_key(arg[7:])
+        elif arg.isdecimal() and len(arg) <= 8 and int(arg) > 0:
+            page = int(arg)
+        elif arg not in ("", "pending"):
+            raise ValueError(
+                "Use /sessions [page], /sessions pending or /sessions search text."
+            )
+        paged = not query and arg != "pending"
+        rows = self.chat_rows(
+            query, arg == "pending", 20 * (page - 1), 21 if paged else None
+        )
+        lines = []
+        for row in rows:
+            if paged and len(lines) == 20:
+                lines.append(f"  More conversations · /sessions {page + 1}")
+                break
+            marker = "›" if row.current else " "
+            suffix = " · " + row.status if row.pending else ""
+            lines.append(
+                f"{marker} /resume {row.number} · {row.when} · {row.label}{suffix}"
+            )
+        return lines or ["  No matching sessions in this project."]
+
+    def chat_rows(self, query="", pending=False, offset=0, limit=None):
+        """Return only visible metadata. Close the cursor before waiting for keys."""
+        query = title_key(query)
+        sql = """SELECT c.id,c.updated,c.history,c.pending,t.title
+               FROM chats c LEFT JOIN chat_titles t ON c.id=t.chat AND c.project=t.project
+               WHERE c.project=?"""
+        if pending:
+            sql += " AND c.pending!='{}'"
+        sql += " ORDER BY c.updated DESC,c.id DESC"
+        args = (self.key,)
+        if not query and limit is not None:
+            sql += " LIMIT ? OFFSET ?"
+            args += (limit, offset)
+            offset = 0
+        results = []
+        for row in self.db.execute(sql, args):
+            title = row["title"] or ""
+            requests = (
+                " ".join(clean(redact(m["content"])).split())
+                for m in json.loads(row["history"])
+                if m["role"] == "user"
+                and not m.get("checkpoint")
+                and m.get("kind") in (None, "request")
+                and (
+                    m.get("kind")
+                    or not m["content"].startswith(
+                        (
+                            "Excerpt from ",
+                            "Snippets read",
+                            "Fragmento de ",
+                            "Fragmentos leídos",
+                        )
+                    )
+                )
+                and m["content"] not in ("Retry after failure", "Reintento tras fallo")
+            )
+            if query and query not in title_key(title):
+                match = next(
+                    (text for text in requests if query in title_key(text)), None
+                )
+                if match is None:
+                    continue
+                label = (title + " · " if title else "") + match
+            else:
+                label = title or next(requests, "Untitled")
+            when = time.strftime("%d/%m %H:%M", time.localtime(row["updated"]))
+            count = len(json.loads(row["pending"]))
+            if offset:
+                offset -= 1
+                continue
+            results.append(
+                ChatSummary(row["id"], when, label[:80], count, row["id"] == self.id)
+            )
+            if limit is not None and len(results) == limit:
+                break
+        return results
+
+    def load(self, number):
+        row = self.db.execute(
+            "SELECT * FROM chats WHERE project=? AND id=?", (self.key, number)
+        ).fetchone()
+        if row is None:
+            raise ValueError("Session not found in this project.")
+        self.id = row["id"]
+        self.rev = row["revision"]
+        return json.loads(row["history"]), json.loads(row["pending"])
+
+    def save(
+        self,
+        history,
+        pending,
+        *,
+        title=None,
+        task=None,
+        step=None,
+        memory_only=False,
+        fleet_ids=(),
+    ):
+        if not history and not pending and self.id is None:
+            return
+        number, rev = self.id, self.rev
+        new_task = task is None and pending and step == "proposal"
+        with self.db:
+            saved = history
+            if new_task:
+                # Combined parallel and plugin proposals have no in-flight task.
+                # Publish their checkpoint and chat together, or neither.
+                task = self.db.execute(
+                    """INSERT INTO tasks(project,prompt,readonly,revision,state,step)
+                       VALUES(?,?,0,0,'pending','proposal')""",
+                    (self.key, redact(history[-1]["content"].splitlines()[0])[:140]),
+                ).lastrowid
+                saved = [*history[:-1], dict(history[-1], task_id=task)]
+            args = (
+                time.time(),
+                json.dumps(saved, ensure_ascii=False),
+                json.dumps(pending, ensure_ascii=False),
+            )
+            if number is None:
+                number = self.db.execute(
+                    "INSERT INTO chats(updated,history,pending,project) VALUES(?,?,?,?)",
+                    (*args, self.key),
+                ).lastrowid
+                rev = 0
+            else:
+                if not self.db.execute(
+                    """UPDATE chats SET updated=?, history=?, pending=?, revision=revision+1
+                       WHERE id=? AND revision=? AND NOT EXISTS (
+                           SELECT 1 FROM applying WHERE chat=chats.id)""",
+                    (*args, self.id, self.rev),
+                ).rowcount:
+                    raise ValueError(
+                        "Another terminal updated this session. Use /new or /resume."
+                    )
+                rev += 1
+                if memory_only:
+                    # A view-only change leaves the original turns and proposal intact.
+                    # Never revive work already stale before this transition.
+                    self.db.execute(
+                        """UPDATE tasks SET revision=? WHERE project=? AND chat=?
+                           AND revision=? AND state IN ('paused','running','pending')""",
+                        (rev, self.key, number, self.rev),
+                    )
+            if task is not None:
+                self.db.execute(
+                    """UPDATE tasks SET chat=?,revision=?,step=coalesce(?,step),
+                       state=CASE WHEN ?='reply' THEN 'completed'
+                                  WHEN ?='discarded' THEN 'cancelled' ELSE state END
+                       WHERE id=? AND project=? AND (chat IS NULL OR chat=?)
+                       AND state IN ('running','paused','pending')""",
+                    (number, rev, step, step, step, task, self.key, number),
+                )
+            if title is not None:
+                title = session_title(title)
+                try:
+                    self.db.execute(
+                        """INSERT INTO chat_titles(chat,project,title,lookup) VALUES (?,?,?,?)
+                           ON CONFLICT(chat) DO UPDATE SET title=excluded.title,lookup=excluded.lookup""",
+                        (number, self.key, title, title_key(title)),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError(
+                        "A session with that name already exists in this project."
+                    ) from exc
+            if fleet_ids:
+                from continuum_code.agents import fleet_queue
+
+                fleet_queue.staged(self, fleet_ids, in_transaction=True)
+        if new_task:
+            history[-1]["task_id"] = task
+        self.id, self.rev = number, rev
+
+    def active(self):
+        return self.db.execute(
+            "SELECT * FROM changes WHERE project=? AND state='applied' ORDER BY id DESC",
+            (self.key,),
+        ).fetchall()
+
+    def last_batch(self):
+        return self.db.execute(
+            """
+            SELECT c.* FROM changes c JOIN batches b ON c.id=b.change_id
+            WHERE c.project=? AND c.chat=? AND c.state='applied' AND b.batch=(
+                SELECT b.batch FROM changes c JOIN batches b ON c.id=b.change_id
+                WHERE c.project=? AND c.chat=? ORDER BY c.id DESC LIMIT 1)
+            ORDER BY c.id DESC""",
+            (self.key, self.id, self.key, self.id),
+        ).fetchall()
+
+    def _acknowledge(self, number):
+        # Called inside finish's transaction, including after an unexpected exit.
+        row = self.db.execute(
+            """
+            SELECT c.id, c.history, c.pending, w.name, w.old, w.new
+            FROM applying a JOIN chats c ON c.id=a.chat AND c.revision=a.revision
+            JOIN changes w ON w.id=a.change_id AND w.chat=c.id AND w.project=c.project
+            WHERE w.id=? AND c.project=?""",
+            (number, self.key),
+        ).fetchone()
+        if not row:
+            return
+        pending = json.loads(row["pending"])
+        name = row["name"]
+        if pending.get(name) != [row["old"], row["new"]]:
+            return
+        del pending[name]
+        history = json.loads(row["history"])
+        history.append(
+            {
+                "role": "assistant",
+                "content": "Applied to original · " + name,
+                "change_id": number,
+            }
+        )
+        batch = self.db.execute(
+            "SELECT batch FROM batches WHERE change_id=?", (number,)
+        ).fetchone()
+        if batch:
+            history[-1]["batch_id"] = batch[0]
+            if batch[0].startswith("task:"):
+                self.db.execute(
+                    """UPDATE tasks SET step=?,state=CASE WHEN ? THEN state ELSE 'completed' END
+                       WHERE id=? AND project=? AND chat=?""",
+                    (
+                        "partial" if pending else "applied",
+                        bool(pending),
+                        batch[0][5:],
+                        self.key,
+                        row["id"],
+                    ),
+                )
+        self.db.execute(
+            """
+            UPDATE chats SET history=?,pending=?,revision=revision+1,updated=?
+            WHERE id=?""",
+            (
+                json.dumps(history, ensure_ascii=False),
+                json.dumps(pending, ensure_ascii=False),
+                time.time(),
+                row["id"],
+            ),
+        )
+
+    def applied_event(self):
+        """Adopt only the acknowledgement for this attempt, even after Ctrl+C."""
+        if self.attempt is None:
+            return None
+        row = self.db.execute(
+            "SELECT history FROM chats WHERE id=? AND project=? AND revision=?",
+            (self.id, self.key, self.rev + 1),
+        ).fetchone()
+        if row:
+            history = json.loads(row["history"])
+            if history and history[-1].get("change_id") == self.attempt:
+                self.rev += 1
+                return history[-1]
+        return None
+
+    def finish(self, number, state, target):
+        with self.db:
+            if state == "applied" and target is not None:
+                self.db.execute(
+                    "UPDATE changes SET state='undone' WHERE project=? AND id=?",
+                    (self.key, target),
+                )
+                self.db.execute(
+                    """UPDATE tasks SET state='reverted' WHERE project=? AND step='applied'
+                       AND 'task:'||id=(SELECT batch FROM batches WHERE change_id=?)
+                       AND NOT EXISTS (SELECT 1 FROM batches b JOIN changes c ON c.id=b.change_id
+                                       WHERE b.batch='task:'||tasks.id AND c.state='applied')""",
+                    (self.key, target),
+                )
+                state = "reverted"
+            self.db.execute("UPDATE changes SET state=? WHERE id=?", (state, number))
+            if state == "applied":
+                self._acknowledge(number)
+            self.db.execute("DELETE FROM applying WHERE change_id=?", (number,))
+
+    def recover(self):
+        for row in self.db.execute(
+            "SELECT * FROM changes WHERE project=? AND state='writing'", (self.key,)
+        ).fetchall():
+            try:
+                text = read(self.root, row["name"])
+            except FileNotFoundError:
+                text = None
+            except (OSError, ValueError, RuntimeError):
+                text = object()
+            state = (
+                "applied"
+                if text == row["new"]
+                else "cancelled"
+                if text == row["old"]
+                else "conflict"
+            )
+            self.finish(row["id"], state, row["target"])
+            print("  Recovered without repeating writes ·", clean(row["name"]), state)
+
+    def commit(self, name, old, new, target=None):
+        self.attempt = None
+        with self.exclusive():
+            self.recover()
+            try:
+                self._commit(name, old, new, target)
+            except BaseException:
+                self.recover()
+                raise
+
+    def _commit(self, name, old, new, target):
+        if target is not None:
+            latest = self.db.execute(
+                "SELECT id FROM changes WHERE project=? AND name=? AND state='applied' ORDER BY id DESC LIMIT 1",
+                (self.key, name),
+            ).fetchone()
+            if not latest or latest["id"] != target:
+                raise ValueError("Backup changed. Check /backups before undoing.")
+        if new is None:
+            original = self.db.execute(
+                "SELECT name,new FROM changes WHERE id=? AND project=? AND old IS NULL AND state='applied'",
+                (target, self.key),
+            ).fetchone()
+            if not original or tuple(original) != (name, old):
+                raise ValueError(
+                    "Only unchanged files created by Continuum can be removed."
+                )
+        validate(self.root, name, old)
+        with self.db:
+            number = self.db.execute(
+                "INSERT INTO changes(project,chat,name,old,new,state,target) VALUES(?,?,?,?,?,'writing',?)",
+                (self.key, self.id, name, old, new, target),
+            ).lastrowid
+            if self.batch and target is None:
+                self.db.execute("INSERT INTO batches VALUES(?,?)", (number, self.batch))
+            # The insert above takes SQLite's writer lock before the revision check.
+            self.check_revision()
+            if target is None and self.id is not None:
+                self.db.execute(
+                    "INSERT INTO applying VALUES(?,?,?)", (self.id, self.rev, number)
+                )
+                self.attempt = number
+        write(self.root, name, old, new)
+        self.finish(number, "applied", target)

@@ -8,9 +8,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from context_window import Budget, active, condense, omissions
-from continuum import Session
-from providers import Model, messages_for, propose
+from continuum_code.core.app import Session
+from continuum_code.memory.context_window import Budget, active, condense, omissions
+from continuum_code.models.providers import Model, messages_for, propose
 
 
 class MemoryTests(unittest.TestCase):
@@ -65,7 +65,7 @@ class MemoryTests(unittest.TestCase):
 
     def test_pin_omitted_request_persists_and_is_sent_once(self):
         self.fill()
-        with patch("providers.ask", side_effect=AssertionError):
+        with patch("continuum_code.models.providers.ask", side_effect=AssertionError):
             self.assertIn("/history 2", self.command("/memory search oleander"))
             self.assertIn("Pinned", self.command("/memory pin 2"))
         self.s = self.session()
@@ -163,8 +163,10 @@ class MemoryTests(unittest.TestCase):
         self.fill()
         self.command("/memory pin 2")
         with (
-            patch("providers.approve_cloud", return_value=False) as consent,
-            patch("providers.ask") as ask,
+            patch(
+                "continuum_code.models.providers.approve_cloud", return_value=False
+            ) as consent,
+            patch("continuum_code.models.providers.ask") as ask,
         ):
             with self.assertRaises(PermissionError):
                 propose(Model("OpenAI", "demo"), {}, self.s.history, "next")
@@ -204,14 +206,16 @@ class MemoryTests(unittest.TestCase):
     def test_paused_generation_survives_view_only_changes(self):
         self.fill()
         with (
-            patch("continuum.propose", side_effect=KeyboardInterrupt),
+            patch("continuum_code.core.app.propose", side_effect=KeyboardInterrupt),
             self.assertRaises(KeyboardInterrupt),
         ):
             self.command("continue the work")
         self.command("/memory pin 2")
         self.command("/compact undo")
         self.s = self.session()
-        with patch("continuum.propose", return_value={"reply": "saved"}) as ask:
+        with patch(
+            "continuum_code.core.app.propose", return_value={"reply": "saved"}
+        ) as ask:
             self.command("/continue 1")
             ask.assert_called_once()
         self.assertIn("oleander", self.command("/memory pins"))

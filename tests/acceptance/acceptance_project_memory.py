@@ -13,9 +13,9 @@ from unittest.mock import patch
 
 import pexpect
 
+from continuum_code.memory.storage import Store
+from continuum_code.terminal.terminal_ui import VERSION
 from install import install
-from storage import Store
-from terminal_ui import VERSION
 from tests.acceptance.acceptance_local import DEFAULT, configure
 
 

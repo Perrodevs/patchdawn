@@ -9,9 +9,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from context_window import Budget
-from continuum import Session
-from providers import DEFAULT
+from continuum_code.core.app import Session
+from continuum_code.memory.context_window import Budget
+from continuum_code.models.providers import DEFAULT
 
 
 class IntegratedSimulation(unittest.TestCase):
@@ -24,13 +24,14 @@ class IntegratedSimulation(unittest.TestCase):
         self.file.write_text("# TODO: importe\nimporte = 8 + 3\n")
         self.enterContext(
             patch(
-                "mcp_client.start", side_effect=AssertionError("Servidor no autorizado")
+                "continuum_code.integrations.mcp.mcp_client.start",
+                side_effect=AssertionError("Servidor no autorizado"),
             )
         )
         self.enterContext(patch.object(Budget, "for_model", return_value=Budget()))
         self.request = self.enterContext(
             patch(
-                "providers.request",
+                "continuum_code.models.providers.request",
                 side_effect=AssertionError("Transporte no autorizado"),
             )
         )
@@ -64,7 +65,7 @@ class IntegratedSimulation(unittest.TestCase):
         return s
 
     def test_blocked_or_denied_tool_never_receives_data(self):
-        with patch("mcp_commands.read") as read:
+        with patch("continuum_code.integrations.mcp.mcp_commands.read") as read:
             for name in ("edicion", "borrar", "desconocida"):
                 with self.assertRaises(ValueError):
                     self.s.command(f"/mcp file {name} tienda.py")

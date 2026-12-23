@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import continuum as c
+from continuum_code.core import app as c
 from install import build
 
 

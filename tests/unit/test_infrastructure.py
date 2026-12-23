@@ -6,8 +6,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import continuum
-import observations
+from continuum_code.core import app as continuum
+from continuum_code.memory import observations
 
 
 class Infrastructure(unittest.TestCase):
@@ -26,14 +26,24 @@ class Infrastructure(unittest.TestCase):
         self.s.command(
             "/nodes add probe https://server.test/v1 key=CONTINUUM_NODE_SECRET"
         )
-        self.yes = self.enterContext(patch("continuum.yes", return_value=True))
+        self.yes = self.enterContext(
+            patch("continuum_code.core.app.yes", return_value=True)
+        )
         self.get = self.enterContext(
-            patch("node_transport.models", return_value=["test-agent"])
+            patch(
+                "continuum_code.integrations.nodes.node_transport.models",
+                return_value=["test-agent"],
+            )
         )
         self.sample = self.enterContext(
-            patch("node_agent.sample", return_value=["GPU temperature · 41.5 °C"])
+            patch(
+                "continuum_code.integrations.nodes.node_agent.sample",
+                return_value=["GPU temperature · 41.5 °C"],
+            )
         )
-        self.enterContext(patch("telemetry.gpu_percent", return_value=None))
+        self.enterContext(
+            patch("continuum_code.core.telemetry.gpu_percent", return_value=None)
+        )
         self.enterContext(patch.dict(observations._stats, {}, clear=True))
 
     def test_default_passive_and_agent_approval(self):
@@ -63,7 +73,9 @@ class Infrastructure(unittest.TestCase):
                 "usage": {"completion_tokens": 5},
             }
 
-        with patch("node_transport.chat", side_effect=respond):
+        with patch(
+            "continuum_code.integrations.nodes.node_transport.chat", side_effect=respond
+        ):
             self.s.command("/benchmark probe")
         self.assertEqual(observations.active(), 0)
         self.s.command("/monitor")
@@ -83,6 +95,6 @@ class Infrastructure(unittest.TestCase):
 
     def test_local_benchmark_denied(self):
         self.yes.return_value = False
-        with patch("providers.ask") as ask:
+        with patch("continuum_code.models.providers.ask") as ask:
             self.s.command("/benchmark")
         ask.assert_not_called()

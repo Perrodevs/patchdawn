@@ -5,7 +5,11 @@ import os
 import unittest
 from unittest.mock import patch
 
-from web_check import bounded_repair, inspect_web, repair_context
+from continuum_code.execution.web_check import (
+    bounded_repair,
+    inspect_web,
+    repair_context,
+)
 
 PAGE = "index.html"
 JS = "main.js"
@@ -14,10 +18,18 @@ FILES = {PAGE: "<p>Page</p>", JS: "start();\nrender();"}
 
 class WebPrivacy(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("web_check.web_ready", return_value=True))
-        self.enterContext(patch("providers.vision_available", return_value=True))
-        self.review = self.enterContext(patch("providers.vision_review"))
-        start = self.enterContext(patch("web_check.subprocess.Popen"))
+        self.enterContext(
+            patch("continuum_code.execution.web_check.web_ready", return_value=True)
+        )
+        self.enterContext(
+            patch("continuum_code.models.providers.vision_available", return_value=True)
+        )
+        self.review = self.enterContext(
+            patch("continuum_code.models.providers.vision_review")
+        )
+        start = self.enterContext(
+            patch("continuum_code.execution.web_check.subprocess.Popen")
+        )
         self.proc = start.return_value.__enter__.return_value
         self.proc.returncode = 0
 
@@ -106,7 +118,7 @@ class WebPrivacy(unittest.TestCase):
     def test_exact_repairs_reject_unsafe_lines_in_both_directions(self):
         before = "const pipeBottomY = pipe.y;"
         after = "const pipeBottomY = pipe.y + pipeGap;"
-        with patch("providers.ask") as ask:
+        with patch("continuum_code.models.providers.ask") as ask:
             for value in ("password='hidden'", "pipe.\x1by", "x" * 300):
                 unsafe = f"const pipeBottomY = {value};"
                 with self.subTest(value=value):

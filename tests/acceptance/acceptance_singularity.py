@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pexpect
 
+from continuum_code.terminal.preferences import read
 from install import install
-from preferences import read
 
 
 def trial(folder, binary):

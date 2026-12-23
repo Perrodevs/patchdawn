@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pexpect
 
+from continuum_code.models.providers import LOCAL
 from install import install
-from providers import LOCAL
 from tests.acceptance.acceptance_local import DEFAULT, PROVIDER, configure
 
 

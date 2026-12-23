@@ -7,10 +7,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import console_view as view
-import settings
-from continuum import COMMANDS, Session
-from preferences import BASE, Preferences, read
+from continuum_code.core.app import COMMANDS, Session
+from continuum_code.terminal import console_view as view
+from continuum_code.terminal import settings
+from continuum_code.terminal.preferences import BASE, Preferences, read
 
 
 class SettingsTests(unittest.TestCase):
@@ -80,7 +80,9 @@ class SettingsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.p.update(bad)
         with (
-            patch("preferences.os.replace", side_effect=OSError),
+            patch(
+                "continuum_code.terminal.preferences.os.replace", side_effect=OSError
+            ),
             self.assertRaises(OSError),
         ):
             self.p.update({"fps": 10})
@@ -96,13 +98,13 @@ class SettingsTests(unittest.TestCase):
         self.p.export()
         self.p.update({"stars": True})
         for action in ("import", "reset", "export"):
-            with patch("settings.simple", return_value=action):
+            with patch("continuum_code.terminal.settings.simple", return_value=action):
                 settings.open_menu(self.app, "Advanced", lambda _: False)
             self.assertTrue(read(self.path)["stars"])
             self.assertFalse(read(self.p.export_file)["stars"])
         self.p.import_file()
         self.assertFalse(self.p.options["stars"])
-        with patch("settings.simple", return_value="reset"):
+        with patch("continuum_code.terminal.settings.simple", return_value="reset"):
             settings.open_menu(self.app, "Advanced", lambda _: True)
         self.assertEqual(self.p.options, BASE)
 
@@ -197,8 +199,13 @@ class SettingsTests(unittest.TestCase):
 
     def test_permissions_delegated_without_elevation(self):
         with (
-            patch("settings.simple", return_value="/permissions"),
-            patch("terminal_ui.Terminal.workspace", return_value="2"),
+            patch(
+                "continuum_code.terminal.settings.simple", return_value="/permissions"
+            ),
+            patch(
+                "continuum_code.terminal.terminal_ui.Terminal.workspace",
+                return_value="2",
+            ),
             patch("builtins.input", return_value=""),
         ):
             self.app.command("/settings")
@@ -232,7 +239,9 @@ class SettingsTests(unittest.TestCase):
         for cmd in ("/theme ???", "/ambient 0", "/effects false"):
             with self.assertRaises(ValueError):
                 self.app.command(cmd)
-        with patch("settings.simple", return_value="close") as select:
+        with patch(
+            "continuum_code.terminal.settings.simple", return_value="close"
+        ) as select:
             self.app.command("/effects")
             menu = select.call_args.args[0]
             self.assertEqual(menu.rows()[menu.row][0], "reactive")

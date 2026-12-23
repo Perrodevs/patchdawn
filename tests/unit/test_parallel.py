@@ -9,12 +9,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import parallel_edits as pe
-from context_window import Budget
-from continuum import Session
-from providers import Model, ask
-from review import implementation
-from subagents import DeadlineReached, deadline
+from continuum_code.agents import parallel_edits as pe
+from continuum_code.agents.review import implementation
+from continuum_code.agents.subagents import DeadlineReached, deadline
+from continuum_code.core.app import Session
+from continuum_code.memory.context_window import Budget
+from continuum_code.models.providers import Model, ask
 
 A = "mi tienda.py"
 B = "precio.py"
@@ -81,7 +81,9 @@ class Workers(unittest.TestCase):
     def test_schema_and_output_bound(self):
         data = {"choices": [{"message": {"content": json.dumps(result(A, "x", "y"))}}]}
         with (
-            patch("providers.request", return_value=data) as transport,
+            patch(
+                "continuum_code.models.providers.request", return_value=data
+            ) as transport,
             patch.object(Budget, "for_model", return_value=Budget()),
         ):
             ask(Model(), [], edit_path=A, output_limit=1200)
@@ -350,7 +352,7 @@ class Parallel(unittest.TestCase):
 
 class PrivateCopies(unittest.TestCase):
     def exercise(self, callback):
-        from continuum import changes
+        from continuum_code.core.app import changes
 
         with (
             tempfile.TemporaryDirectory() as tmp,

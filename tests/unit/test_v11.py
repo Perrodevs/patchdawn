@@ -6,11 +6,11 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import continuum as cli
-import providers
-from context_window import Budget, active, condense, percentage
-from web_assets import missing_assets
-from web_check import WebResult
+from continuum_code.core import app as cli
+from continuum_code.execution.web_assets import missing_assets
+from continuum_code.execution.web_check import WebResult
+from continuum_code.memory.context_window import Budget, active, condense, percentage
+from continuum_code.models import providers
 
 
 def create(name="app/main.js", content="const x = 1;"):
@@ -60,7 +60,8 @@ class Workflows(unittest.TestCase):
     def test_isolated_resume_apply_undo(self):
         with (
             patch(
-                "continuum.propose", return_value={"reply": "ok", "edits": [create()]}
+                "continuum_code.core.app.propose",
+                return_value={"reply": "ok", "edits": [create()]},
             ),
             patch("builtins.input", return_value="n"),
         ):
@@ -127,14 +128,17 @@ class Workflows(unittest.TestCase):
     def test_followup(self):
         page = create("app/index.html", '<script src="./main.js?v=1"></script>')
         with patch(
-            "continuum.propose",
+            "continuum_code.core.app.propose",
             side_effect=[{"reply": "p", "edits": [page]}, {"edits": [create()]}],
         ):
             self.s.mode = "direct"
             with (
-                patch("continuum.web_ready", return_value=True),
+                patch("continuum_code.core.app.web_ready", return_value=True),
                 patch("builtins.input", return_value="s"),
-                patch("continuum.inspect_web", return_value=WebResult(True, "OK")),
+                patch(
+                    "continuum_code.core.app.inspect_web",
+                    return_value=WebResult(True, "OK"),
+                ),
             ):
                 self.s.run("crea una web")
         self.assertTrue(self.path.exists())
@@ -144,7 +148,7 @@ class Workflows(unittest.TestCase):
         self.s.mode = "direct"
         with (
             patch(
-                "continuum.propose",
+                "continuum_code.core.app.propose",
                 side_effect=[{"reply": "p", "edits": [page]}, {"edits": [create()]}],
             ),
             self.assertRaises(ValueError),

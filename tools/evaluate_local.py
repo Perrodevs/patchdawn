@@ -7,12 +7,12 @@ import time
 from contextlib import redirect_stdout
 from pathlib import Path
 
-import runner
-import usage
-from continuum import changes
-from parallel_edits import messages, replacement
-from providers import Model, ask, models
-from workspace import snapshot
+from continuum_code.agents.parallel_edits import messages, replacement
+from continuum_code.core import usage
+from continuum_code.core.app import changes
+from continuum_code.execution import runner
+from continuum_code.models.providers import Model, ask, models
+from continuum_code.workspace.workspace import snapshot
 
 SOURCE = """def total(unit, count):
     if count < 0:

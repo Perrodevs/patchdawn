@@ -8,11 +8,11 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from context_window import Budget
-from continuum import Session
-from providers import Model, messages_for
-from review import implementation
-from subagents import DeadlineReached
+from continuum_code.agents.review import implementation
+from continuum_code.agents.subagents import DeadlineReached
+from continuum_code.core.app import Session
+from continuum_code.memory.context_window import Budget
+from continuum_code.models.providers import Model, messages_for
 
 PATH = "mis cuentas.py"
 CMD = f"/team {PATH} | multiplica 8 por 3"
@@ -47,13 +47,19 @@ class TeamTests(unittest.TestCase):
             patch.object(Budget, "for_model", return_value=Budget())
         )
         self.models = self.enterContext(
-            patch("team.models", return_value=[self.s.model.name])
+            patch("continuum_code.agents.team.models", return_value=[self.s.model.name])
         )
         self.ask = self.enterContext(
-            patch("team.ask", side_effect=[PLAN, EDIT, CASES, OPINION])
+            patch(
+                "continuum_code.agents.team.ask",
+                side_effect=[PLAN, EDIT, CASES, OPINION],
+            )
         )
         self.test = self.enterContext(
-            patch("team.test", side_effect=[(False, "private"), (True, "private")])
+            patch(
+                "continuum_code.agents.team.test",
+                side_effect=[(False, "private"), (True, "private")],
+            )
         )
 
     def open_session(self):
@@ -335,7 +341,7 @@ class TeamTests(unittest.TestCase):
         self.assertIn("Tests failed", self.input.call_args.args[0])
         self.assertEqual(self.path.read_text(), OLD)
         self.input.side_effect = ["s", "n"]
-        with patch("continuum.test", return_value=(True, "")):
+        with patch("continuum_code.core.app.test", return_value=(True, "")):
             restored.command("/test")
         restored.command("/apply")
         self.assertEqual(self.input.call_args.args[0], "Apply to original? [y/N] ")
@@ -352,7 +358,7 @@ class TeamTests(unittest.TestCase):
 
     def test_round_final_amount_exposes_passing_but_incorrect_change(self):
         # A whole-number discount masks an error in the order of rounding.
-        from runner import test
+        from continuum_code.execution.runner import test
 
         original = "def total(precios):\n    return sum(precios)\n"
         edit = {
@@ -601,7 +607,7 @@ class TeamTests(unittest.TestCase):
         self.assertIn("Run /test again", self.input.call_args.args[0])
         self.tests.write_text("# segunda versión")
         self.input.side_effect = ["s", "n"]
-        with patch("continuum.test", return_value=(True, "")) as runner:
+        with patch("continuum_code.core.app.test", return_value=(True, "")) as runner:
             self.cmd("/test")
         self.assertEqual(runner.call_args.args[0][self.tests.name], "# segunda versión")
         self.assertEqual(runner.call_args.args[0]["envio.py"], self.other.read_text())
@@ -642,7 +648,9 @@ class TeamTests(unittest.TestCase):
 
     def test_pair_shared_deadline_not_reset_for_second_file(self):
         cmd = self.pair()
-        with patch("team.time.monotonic", side_effect=[0, 40, 40, 91]):
+        with patch(
+            "continuum_code.agents.team.time.monotonic", side_effect=[0, 40, 40, 91]
+        ):
             self.cmd(cmd)
         self.assertEqual(self.ask.call_count, 2)
         self.assertIn("Timed out", self.out.getvalue())
@@ -669,7 +677,7 @@ class TeamTests(unittest.TestCase):
         self.cmd(self.pair())
         self.other.write_text("# avance manual")
         with (
-            patch("continuum.test") as run,
+            patch("continuum_code.core.app.test") as run,
             self.assertRaisesRegex(ValueError, "[Cc]onflict"),
         ):
             self.cmd("/test")
@@ -725,7 +733,7 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(), OLD)
 
     def test_argument_check_only_on_unambiguous_plain_functions(self):
-        from team import changed_arity
+        from continuum_code.agents.team import changed_arity
 
         extra = "def other(): return 0\n"
         self.assertEqual(changed_arity(PATH, OLD + extra, NEW + extra), 2)
@@ -741,7 +749,7 @@ class TeamTests(unittest.TestCase):
         )
 
     def test_reject_ambiguous_or_sensitive_cases(self):
-        from team import suggested_cases
+        from continuum_code.agents.team import suggested_cases
 
         first = CASES["cases"][0]
         for items in (
@@ -762,11 +770,11 @@ class TeamTests(unittest.TestCase):
     def test_local_design_transport_ignores_edits(self):
         import json
 
-        from providers import ask
+        from continuum_code.models.providers import ask
 
         payload = json.dumps({**CASES, "edits": EDIT["edits"]})
         with patch(
-            "providers.request",
+            "continuum_code.models.providers.request",
             return_value={"choices": [{"message": {"content": payload}}]},
         ) as request:
             with self.assertRaises(ValueError):

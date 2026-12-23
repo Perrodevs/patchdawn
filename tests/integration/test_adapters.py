@@ -6,9 +6,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import runner
-from continuum import Session
-from workspace import PROTECTED
+from continuum_code.core.app import Session
+from continuum_code.execution import runner
+from continuum_code.workspace.workspace import PROTECTED
 
 TYPESCRIPT = """import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,7 +48,7 @@ class AdapterTests(unittest.TestCase):
             session = Session(root)
             self.addCleanup(session.store.db.close)
             with (
-                patch("continuum.test") as run,
+                patch("continuum_code.core.app.test") as run,
                 patch("builtins.input", return_value="n") as consent,
             ):
                 session.command("/test")

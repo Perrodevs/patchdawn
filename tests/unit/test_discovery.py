@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from runner import describe_suites, test
+from continuum_code.execution.runner import describe_suites, test
 
 PASS = """import unittest
 class Smoke(unittest.TestCase):
@@ -96,8 +96,8 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_no_sandbox_no_execution(self):
         with (
-            patch("runner.os.access", return_value=False),
-            patch("runner.subprocess.Popen") as spawn,
+            patch("continuum_code.execution.runner.os.access", return_value=False),
+            patch("continuum_code.execution.runner.subprocess.Popen") as spawn,
         ):
             self.assertFalse(test({"tests/test_envio.py": PASS})[0])
         spawn.assert_not_called()

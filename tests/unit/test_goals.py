@@ -9,10 +9,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import goals
-from continuum import Session
-from goals import Step
-from team import fingerprint
+from continuum_code.agents import goals
+from continuum_code.agents.goals import Step
+from continuum_code.agents.team import fingerprint
+from continuum_code.core.app import Session
 
 
 class PlanTests(unittest.TestCase):
@@ -26,7 +26,9 @@ class PlanTests(unittest.TestCase):
             patch("socket.socket.connect", side_effect=AssertionError("network"))
         )
         self.enterContext(
-            patch("continuum.propose", side_effect=AssertionError("model"))
+            patch(
+                "continuum_code.core.app.propose", side_effect=AssertionError("model")
+            )
         )
         self.root = self.folder / "project"
         self.root.mkdir()

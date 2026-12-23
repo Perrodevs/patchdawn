@@ -7,9 +7,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from continuum import Session
-from providers import messages_for
-from workspace import has_secret, redact, snapshot
+from continuum_code.core.app import Session
+from continuum_code.models.providers import messages_for
+from continuum_code.workspace.workspace import has_secret, redact, snapshot
 
 
 class Privacy(unittest.TestCase):
@@ -65,7 +65,10 @@ class Privacy(unittest.TestCase):
         self.s.refresh()
         with (
             patch("builtins.input", return_value="y"),
-            patch("continuum.test", return_value=(False, "private-trace " + self.key)),
+            patch(
+                "continuum_code.core.app.test",
+                return_value=(False, "private-trace " + self.key),
+            ),
         ):
             self.assertTrue(self.s.authorize())
             passed, log = self.s.check()
@@ -116,7 +119,7 @@ class Privacy(unittest.TestCase):
             "context": self.source.read_text(),
             "context_paths": ["calc.py"],
         }
-        with patch("continuum.propose", return_value=answer):
+        with patch("continuum_code.core.app.propose", return_value=answer):
             self.s.run("inspect calc.py", read_only=True)
         self.assertIn("calc.py", str(self.s.history))
         self.assertNotIn("special_marker", str(self.s.history))
@@ -165,7 +168,7 @@ class Privacy(unittest.TestCase):
         self.assertIn("config.py", out.getvalue())
         self.assertNotIn("hidden.py", out.getvalue())
         self.assertIn("1 file(s) omitted", out.getvalue())
-        from runner import test
+        from continuum_code.execution.runner import test
 
         passed, log = test(
             {
@@ -179,7 +182,7 @@ class Privacy(unittest.TestCase):
         self.assertTrue(passed, log)
 
     def test_masked_password_stays_in_copy_and_cannot_be_written(self):
-        from continuum import changes
+        from continuum_code.core.app import changes
 
         path = self.root / "config.py"
         value = "correcthorse"
@@ -233,9 +236,9 @@ class Privacy(unittest.TestCase):
             self.assertNotIn("config.py", snapshot(self.root))
 
     def test_masked_source_never_sends_original_literal(self):
-        from context_window import Budget
-        from node_registry import Node
-        from providers import Model, propose
+        from continuum_code.integrations.nodes.node_registry import Node
+        from continuum_code.memory.context_window import Budget
+        from continuum_code.models.providers import Model, propose
 
         value = "correcthorse"
         (self.root / "config.py").write_text(f"password='{value}'\ncount=10\n")
@@ -248,9 +251,12 @@ class Privacy(unittest.TestCase):
         ):
             with (
                 patch(
-                    "providers.ask", return_value={"reply": "OK", "edits": []}
+                    "continuum_code.models.providers.ask",
+                    return_value={"reply": "OK", "edits": []},
                 ) as ask,
-                patch("providers.approve_cloud", return_value=True) as approved,
+                patch(
+                    "continuum_code.models.providers.approve_cloud", return_value=True
+                ) as approved,
                 patch.object(Budget, "for_model", return_value=Budget()),
             ):
                 propose(model, self.s.files, [], "Read config.py")
@@ -288,7 +294,7 @@ class Privacy(unittest.TestCase):
         self.assertTrue(has_secret(text + " password=demo"))
 
     def test_literal_marker_allows_unrelated_edits_and_indexing(self):
-        from continuum import changes
+        from continuum_code.core.app import changes
 
         original = 'MARK = "[REDACTED]"\ncount = 2\n'
         self.source.write_text(original)

@@ -2,9 +2,14 @@
 
 import json
 
-from providers import Model, ask
-from subagents import OUTPUT_LIMIT, SECONDS, deadline, messages_for
-from team import suggested_cases, test_prompt
+from continuum_code.agents.subagents import (
+    OUTPUT_LIMIT,
+    SECONDS,
+    deadline,
+    messages_for,
+)
+from continuum_code.agents.team import suggested_cases, test_prompt
+from continuum_code.models.providers import Model, ask
 
 SOURCE = "# cambio manual\ndef envio(importe):\n    return 5 if importe == 25 else 0\n"
 RULES = {

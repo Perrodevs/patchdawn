@@ -9,13 +9,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import settings
-import sky_ui
-from continuum import Session
+from continuum_code.core.app import Session
+from continuum_code.terminal import settings, sky_ui
+from continuum_code.terminal.preferences import VALUES, Preferences, read, version
 from continuum_code.worlds.engine import cell_color
 from continuum_code.worlds.engine.singularity import DEFAULTS, WR124, Engine
 from continuum_code.worlds.wr124 import stellar_field, wr124
-from preferences import VALUES, Preferences, read, version
 
 
 def setUpModule():

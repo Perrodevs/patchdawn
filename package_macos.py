@@ -7,8 +7,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from continuum_code.terminal.terminal_ui import VERSION
 from install import MODULES, RUST_SOURCE, SOURCE
-from terminal_ui import VERSION
 
 NAME = f"Continuum-Code-{VERSION}"
 CONTENTS = (

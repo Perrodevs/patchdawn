@@ -8,10 +8,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import parallel_edits as pe
-import task_resources as resources
-from continuum import Session
-from providers import Model
+from continuum_code.agents import parallel_edits as pe
+from continuum_code.core import task_resources as resources
+from continuum_code.core.app import Session
+from continuum_code.models.providers import Model
 
 
 def trace_worker(pipe, model, name, path):
@@ -81,8 +81,8 @@ class Scheduling(unittest.TestCase):
         self.assertEqual(meter.latencies, [0.1, 0.1])
         self.assertGreater(meter.duration, 0)
         with (
-            patch("telemetry.gpu_percent", return_value=None),
-            patch("telemetry.hardware", return_value=(24576, 8, 1)),
+            patch("continuum_code.core.telemetry.gpu_percent", return_value=None),
+            patch("continuum_code.core.telemetry.hardware", return_value=(24576, 8, 1)),
         ):
             self.app.command("/resources")
         self.assertIn("GPU now unavailable", self.out.getvalue())

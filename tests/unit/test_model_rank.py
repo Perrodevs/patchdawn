@@ -3,8 +3,8 @@
 import unittest
 from dataclasses import FrozenInstanceError, replace
 
-from model_rank import Candidate, choose
-from providers import Model
+from continuum_code.models.model_rank import Candidate, choose
+from continuum_code.models.providers import Model
 
 
 class ModelRanking(unittest.TestCase):

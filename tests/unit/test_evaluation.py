@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from providers import Model
+from continuum_code.models.providers import Model
 from tools import evaluate_local as ev
 
 

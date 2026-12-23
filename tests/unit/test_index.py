@@ -6,10 +6,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from context_window import Budget
-from continuum import Session
-from project_index import Index
-from providers import excerpts
+from continuum_code.core.app import Session
+from continuum_code.memory.context_window import Budget
+from continuum_code.models.providers import excerpts
+from continuum_code.workspace.project_index import Index
 
 
 class ProjectIndexTests(unittest.TestCase):

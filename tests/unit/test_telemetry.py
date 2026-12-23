@@ -3,7 +3,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-import telemetry
+from continuum_code.core import telemetry
 
 
 class Telemetry(unittest.TestCase):
@@ -11,7 +11,9 @@ class Telemetry(unittest.TestCase):
         self.enterContext(patch("sys.platform", "darwin"))
         self.enterContext(patch("os.cpu_count", return_value=8))
         self.libc = self.enterContext(patch("ctypes.CDLL"))
-        self.run = self.enterContext(patch("telemetry.subprocess.run"))
+        self.run = self.enterContext(
+            patch("continuum_code.core.telemetry.subprocess.run")
+        )
 
     def test_hardware_reads_current_pressure_without_launching_ioreg(self):
         levels = iter([1, 4, None])

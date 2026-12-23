@@ -9,9 +9,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import continuum as cli
-from context_window import Budget, active, condense, summarize
-from providers import messages_for
+from continuum_code.core import app as cli
+from continuum_code.memory.context_window import Budget, active, condense, summarize
+from continuum_code.models.providers import messages_for
 
 
 def user(text):
@@ -117,7 +117,7 @@ class LocalHistory(unittest.TestCase):
             reply("Otro", team={"steps": ["Precio [9].*"]}),
         ]
         before = json.dumps(self.s.history)
-        with patch("continuum.propose") as ask:
+        with patch("continuum_code.core.app.propose") as ask:
             text = self.output("/history search precio [9].*")
             ask.assert_not_called()
         self.assertIn("Matching entries · 12", text)
@@ -176,7 +176,7 @@ class LocalHistory(unittest.TestCase):
         self.assertIn("Matching entries · 0", self.output("/history search lote"))
 
     def test_sessions_tied_timestamp_match_resume(self):
-        with patch("storage.time.time", return_value=10):
+        with patch("continuum_code.memory.storage.time.time", return_value=10):
             for title in ("Uno", "Dos"):
                 self.s.log("user", title)
                 self.s.save()

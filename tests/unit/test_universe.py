@@ -9,9 +9,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import console_view as view
+from continuum_code.terminal import console_view as view
+from continuum_code.terminal.transcript import SessionOutput, Transcript, cells, wrap
 from continuum_code.worlds.engine.singularity import DEFAULTS, Engine
-from transcript import SessionOutput, Transcript, cells, wrap
 
 
 class ViewportTests(unittest.TestCase):

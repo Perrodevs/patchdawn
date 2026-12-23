@@ -8,11 +8,11 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import usage
-from console_view import Composer
-from continuum import Session
-from providers import Model, request, vision_available
-from web_check import WebResult
+from continuum_code.core import usage
+from continuum_code.core.app import Session
+from continuum_code.execution.web_check import WebResult
+from continuum_code.models.providers import Model, request, vision_available
+from continuum_code.terminal.console_view import Composer
 
 
 class Stability(unittest.TestCase):
@@ -36,7 +36,7 @@ class Stability(unittest.TestCase):
 
     def propose(self, extra=()):
         return patch(
-            "continuum.propose",
+            "continuum_code.core.app.propose",
             return_value={
                 "reply": "cambio",
                 "edits": [{"file": "a.py", "before": "1", "after": "2"}, *extra],
@@ -57,7 +57,7 @@ class Stability(unittest.TestCase):
     def test_create_without_suite(self):
         with (
             patch(
-                "continuum.propose",
+                "continuum_code.core.app.propose",
                 return_value={
                     "reply": "ok",
                     "edits": [{"file": "b.txt", "before": "", "after": "nuevo"}],
@@ -72,7 +72,7 @@ class Stability(unittest.TestCase):
         (self.root / "test_a.py").write_text("pass")
         with (
             patch(
-                "continuum.propose",
+                "continuum_code.core.app.propose",
                 side_effect=[
                     {
                         "reply": "cambio",
@@ -84,7 +84,7 @@ class Stability(unittest.TestCase):
                 ],
             ),
             patch("builtins.input", return_value="s") as ask,
-            patch("continuum.test", return_value=(False, "error")),
+            patch("continuum_code.core.app.test", return_value=(False, "error")),
         ):
             self.s.command("corrige")
         self.assertEqual(self.path.read_text(), "x=1")
@@ -112,7 +112,7 @@ class Stability(unittest.TestCase):
         with (
             self.propose(),
             patch("builtins.input", return_value="s") as ask,
-            patch("continuum.test", side_effect=run),
+            patch("continuum_code.core.app.test", side_effect=run),
         ):
             self.s.command("cambia")
         self.assertEqual(seen, [None, "cambio external"])
@@ -129,7 +129,7 @@ class Stability(unittest.TestCase):
         with (
             self.propose(),
             patch("builtins.input", return_value="s"),
-            patch("continuum.test", side_effect=run) as execute,
+            patch("continuum_code.core.app.test", side_effect=run) as execute,
             self.assertRaisesRegex(ValueError, "authorize"),
         ):
             self.s.command("cambia")
@@ -146,7 +146,7 @@ class Stability(unittest.TestCase):
         with (
             self.propose(),
             patch("builtins.input", return_value="s"),
-            patch("continuum.test", side_effect=run),
+            patch("continuum_code.core.app.test", side_effect=run),
             self.assertRaisesRegex(ValueError, "[Cc]onflict"),
         ):
             self.s.command("cambia")
@@ -173,7 +173,7 @@ class Stability(unittest.TestCase):
         (self.root / "test_a.py").write_text("pass")
         with (
             patch("builtins.input", return_value="s"),
-            patch("continuum.test", return_value=(True, "ok")) as run,
+            patch("continuum_code.core.app.test", return_value=(True, "ok")) as run,
         ):
             self.s.command("/test")
             self.assertIn("test_a.py", run.call_args.args[0])
@@ -185,9 +185,9 @@ class Stability(unittest.TestCase):
     def test_browser_declined(self):
         (self.root / "index.html").write_text("<button>OK</button>")
         with (
-            patch("continuum.web_ready", return_value=True),
+            patch("continuum_code.core.app.web_ready", return_value=True),
             patch("builtins.input", return_value="n"),
-            patch("continuum.inspect_web") as web,
+            patch("continuum_code.core.app.inspect_web") as web,
         ):
             self.s.command("/web")
         web.assert_not_called()
@@ -206,9 +206,9 @@ class Stability(unittest.TestCase):
             return WebResult(True, "ok")
 
         with (
-            patch("continuum.web_ready", return_value=True),
+            patch("continuum_code.core.app.web_ready", return_value=True),
             patch("builtins.input", return_value="s"),
-            patch("continuum.inspect_web", side_effect=inspect),
+            patch("continuum_code.core.app.inspect_web", side_effect=inspect),
         ):
             self.s.command("/web")
         self.assertEqual(len(snapshots), 2)
@@ -220,7 +220,7 @@ class Stability(unittest.TestCase):
             ("LM Studio", "/v1/chat/completions"),
         ):
             with (
-                patch("providers.models", return_value=[]),
+                patch("continuum_code.models.providers.models", return_value=[]),
                 patch("http.client.HTTPConnection") as transport,
                 self.assertRaisesRegex(ValueError, "remote"),
             ):
@@ -268,11 +268,17 @@ class Stability(unittest.TestCase):
         (self.root / "index.html").write_text("<p>OK</p>")
         (self.root / "test_a.py").write_text("pass")
         with (
-            patch("continuum.web_ready", return_value=True),
+            patch("continuum_code.core.app.web_ready", return_value=True),
             patch("builtins.input", return_value="s"),
-            patch("continuum.test", return_value=(False, "unrelated failure")),
-            patch("continuum.inspect_web", return_value=WebResult(True, "ok")),
-            patch("continuum.propose") as propose,
+            patch(
+                "continuum_code.core.app.test",
+                return_value=(False, "unrelated failure"),
+            ),
+            patch(
+                "continuum_code.core.app.inspect_web",
+                return_value=WebResult(True, "ok"),
+            ),
+            patch("continuum_code.core.app.propose") as propose,
         ):
             self.s.command("/web index.html")
         propose.assert_not_called()
@@ -281,8 +287,8 @@ class Stability(unittest.TestCase):
     def test_local_one_line_with_echo(self):
         import json
 
-        from parallel_edits import messages
-        from providers import ask
+        from continuum_code.agents.parallel_edits import messages
+        from continuum_code.models.providers import ask
 
         source = "def f():\n    return 1\n# fin\n"
         prompt = messages("a.py", "Change 'return 1' to 'return 2'", source)
@@ -295,7 +301,7 @@ class Stability(unittest.TestCase):
             result = {
                 "message": {"content": json.dumps({"edits": [edit], "reply": "ok"})}
             }
-            with patch("providers.request", return_value=result):
+            with patch("continuum_code.models.providers.request", return_value=result):
                 if tail == "# fin":
                     change = ask(Model("Ollama", "local"), prompt, edit_path="a.py")
                     self.assertEqual(change["edits"][0]["after"], "    return 2")
@@ -306,7 +312,7 @@ class Stability(unittest.TestCase):
     def test_finder_denial_and_outside(self):
         with (
             patch("builtins.input", return_value="n"),
-            patch("continuum.subprocess.run") as run,
+            patch("continuum_code.core.app.subprocess.run") as run,
         ):
             self.s.command("/finder a.py")
             with self.assertRaises((OSError, ValueError)):
@@ -353,7 +359,7 @@ class TerminalInterrupt(unittest.TestCase):
         import signal
         from contextlib import nullcontext
 
-        import continuum
+        from continuum_code.core import app as continuum
 
         for terminal, previous in (
             (True, signal.SIG_IGN),
@@ -362,12 +368,21 @@ class TerminalInterrupt(unittest.TestCase):
         ):
             with (
                 self.subTest(terminal=terminal, previous=previous),
-                patch("continuum.sys.stdin.isatty", return_value=terminal),
-                patch("continuum.sys.stdout.isatty", return_value=terminal),
-                patch("continuum.view.interactive", return_value=nullcontext()),
-                patch("continuum.launch", side_effect=KeyboardInterrupt),
-                patch("continuum.signal.getsignal", return_value=previous),
-                patch("continuum.signal.signal") as set_handler,
+                patch(
+                    "continuum_code.core.app.sys.stdin.isatty", return_value=terminal
+                ),
+                patch(
+                    "continuum_code.core.app.sys.stdout.isatty", return_value=terminal
+                ),
+                patch(
+                    "continuum_code.core.app.view.interactive",
+                    return_value=nullcontext(),
+                ),
+                patch("continuum_code.core.app.launch", side_effect=KeyboardInterrupt),
+                patch(
+                    "continuum_code.core.app.signal.getsignal", return_value=previous
+                ),
+                patch("continuum_code.core.app.signal.signal") as set_handler,
                 self.assertRaises(KeyboardInterrupt),
             ):
                 try:

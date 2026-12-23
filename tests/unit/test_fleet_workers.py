@@ -10,11 +10,10 @@ from pathlib import Path
 from socketserver import ThreadingTCPServer
 from unittest.mock import patch
 
-import fleet_workers
-import task_resources
-import usage
-from node_registry import parse
-from providers import Model
+from continuum_code.agents import fleet_workers
+from continuum_code.core import task_resources, usage
+from continuum_code.integrations.nodes.node_registry import parse
+from continuum_code.models.providers import Model
 from tests.unit.test_node_transport import Handler
 
 
@@ -22,7 +21,7 @@ def _where(*args):
     def inspect(*args, **kwargs):
         return {"reply": os.getcwd(), "files": os.listdir(), "pid": os.getpid()}
 
-    with patch("providers.ask", inspect):
+    with patch("continuum_code.models.providers.ask", inspect):
         fleet_workers._worker(*args)
 
 

@@ -6,10 +6,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import continuum
-import model_router
-import providers
-from context_window import Budget
+from continuum_code.core import app as continuum
+from continuum_code.memory.context_window import Budget
+from continuum_code.models import model_router, providers
 
 
 class Router(unittest.TestCase):
@@ -19,11 +18,16 @@ class Router(unittest.TestCase):
         self.out = self.enterContext(redirect_stdout(io.StringIO()))
         self.a = self.session(base / "a")
         self.b = self.session(base / "b")
-        self.enterContext(patch("continuum.yes", return_value=True))
+        self.enterContext(patch("continuum_code.core.app.yes", return_value=True))
         self.get = self.enterContext(
-            patch("node_transport.models", return_value=["remote"])
+            patch(
+                "continuum_code.integrations.nodes.node_transport.models",
+                return_value=["remote"],
+            )
         )
-        self.local = self.enterContext(patch("providers.models", return_value=[]))
+        self.local = self.enterContext(
+            patch("continuum_code.models.providers.models", return_value=[])
+        )
         self.a.command(
             "/nodes add gpu https://example.test/v1 reasoning=on tools=on cost=2 ram=4096"
         )
@@ -58,8 +62,10 @@ class Router(unittest.TestCase):
         self.a.command("/router preview explain this")
         self.get.assert_called_once()
         with (
-            patch("console_view.approval", return_value="n") as deny,
-            patch("node_transport.chat") as chat,
+            patch(
+                "continuum_code.terminal.console_view.approval", return_value="n"
+            ) as deny,
+            patch("continuum_code.integrations.nodes.node_transport.chat") as chat,
         ):
             self.a.command("Please explain the tradeoffs.")
         deny.assert_called_once()

@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pexpect
 
+from continuum_code.integrations.mcp.mcp_client import demo_source
 from install import install
-from mcp_client import demo_source
 
 
 def trial(folder, *, with_model):

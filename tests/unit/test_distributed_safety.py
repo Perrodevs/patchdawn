@@ -8,12 +8,12 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import fleet_queue
-import multi_workspace as mw
-import storage
-from context_window import Budget
-from continuum import Session
-from providers import Model
+from continuum_code.agents import fleet_queue
+from continuum_code.core.app import Session
+from continuum_code.memory import storage
+from continuum_code.memory.context_window import Budget
+from continuum_code.models.providers import Model
+from continuum_code.workspace import multi_workspace as mw
 
 
 class DistributedSafety(unittest.TestCase):
@@ -26,7 +26,9 @@ class DistributedSafety(unittest.TestCase):
         self.home = self.open_project("home")
         self.other = self.open_project("peer")
         self.cmd(f"add peer {self.other.root}")
-        self.enterContext(patch("providers.request", side_effect=AssertionError))
+        self.enterContext(
+            patch("continuum_code.models.providers.request", side_effect=AssertionError)
+        )
         self.enterContext(patch.object(Budget, "for_model", return_value=Budget()))
 
     def open_project(self, name):
@@ -78,7 +80,7 @@ class DistributedSafety(unittest.TestCase):
                 raise KeyboardInterrupt
 
         with (
-            patch("storage.write", side_effect=interrupt),
+            patch("continuum_code.memory.storage.write", side_effect=interrupt),
             self.assertRaises(KeyboardInterrupt),
         ):
             self.cmd("apply 1")
@@ -91,7 +93,7 @@ class DistributedSafety(unittest.TestCase):
             db.execute(
                 "UPDATE tasks SET state='pending' WHERE chat=?", (self.other.store.id,)
             )
-        with patch("storage.write", side_effect=AssertionError):
+        with patch("continuum_code.memory.storage.write", side_effect=AssertionError):
             self.cmd("recover 1")
         self.assertEqual(
             [r[0] for r in db.execute("SELECT state FROM tasks")], ["completed"] * 2
@@ -107,7 +109,10 @@ class DistributedSafety(unittest.TestCase):
                 raise OSError("Interruption")
             write(root, name, *args)
 
-        with patch("storage.write", side_effect=stop), self.assertRaises(OSError):
+        with (
+            patch("continuum_code.memory.storage.write", side_effect=stop),
+            self.assertRaises(OSError),
+        ):
             self.cmd("apply 1")
         self.cmd("rollback 1")
         self.assertEqual(self.home.pending(), {"b.py": [None, "b=2"]})
@@ -158,7 +163,10 @@ class DistributedSafety(unittest.TestCase):
 
     def queue_pair(self):
         self.enterContext(
-            patch("task_resources.plan_workers", return_value=(2, "auto"))
+            patch(
+                "continuum_code.core.task_resources.plan_workers",
+                return_value=(2, "auto"),
+            )
         )
         (self.home.root / "b.py").write_text("b=1")
         for path in ("a.py", "b.py"):
@@ -167,9 +175,12 @@ class DistributedSafety(unittest.TestCase):
     def test_second_denial_skips_entire_batch_including_discovery(self):
         self.queue_pair()
         with (
-            patch("continuum.yes", side_effect=[True, False]),
-            patch("providers.models", return_value=[self.home.model.name]) as catalog,
-            patch("fleet_workers.run") as run,
+            patch("continuum_code.core.app.yes", side_effect=[True, False]),
+            patch(
+                "continuum_code.models.providers.models",
+                return_value=[self.home.model.name],
+            ) as catalog,
+            patch("continuum_code.agents.fleet_workers.run") as run,
         ):
             self.home.command("/fleet run")
         catalog.assert_not_called()
@@ -189,9 +200,12 @@ class DistributedSafety(unittest.TestCase):
             return True
 
         with (
-            patch("continuum.yes", side_effect=approve),
-            patch("providers.models", return_value=[self.home.model.name]),
-            patch("fleet_workers.run") as run,
+            patch("continuum_code.core.app.yes", side_effect=approve),
+            patch(
+                "continuum_code.models.providers.models",
+                return_value=[self.home.model.name],
+            ),
+            patch("continuum_code.agents.fleet_workers.run") as run,
             self.assertRaisesRegex(ValueError, "Conflict"),
         ):
             self.home.command("/fleet run")
