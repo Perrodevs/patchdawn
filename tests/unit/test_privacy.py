@@ -296,6 +296,9 @@ class Privacy(unittest.TestCase):
             "token = os.environ.get('APP_TOKEN')",
             "if token == '(':",
             'while (token !== "}") {',
+            r"tokens = re.findall(r'\d+|\(|\)', text)",
+            "while tokens:\n    if ready:\n        pass",
+            "if not token:\n    value = tokens.pop()",
         ):
             with self.subTest(source=source):
                 self.assertFalse(has_secret(source))
@@ -310,6 +313,9 @@ class Privacy(unittest.TestCase):
             "token = None if x else 'correcthorse'",
             "password = os.environ.get('X', 'correcthorse')",
             "self.token = correcthorse",
+            "password:\n  correcthorse",
+            "tokens = ['correcthorse']",
+            "tokens = load('sk-" + "a" * 20 + "')",
             "if token == 'correcthorse':",
             "token = peek()\npassword = correcthorse",
         ):

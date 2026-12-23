@@ -70,6 +70,9 @@ _CODE = (
     r"(?:\.[A-Za-z_]\w*)+"
     r"|os\.environ(?:\.get\(|\[)[\"'][A-Z_][A-Z_0-9]*[\"'][)\]]"
     r")[ \t]*;?[ \t]*(?:\#[^\"'\r\n]{0,200})?(?:\r?\n|\Z)"
+    # A block that starts below, as in "while tokens:".
+    r"|:[ \t]*\r?\n[ \t]+(?:(?:if|for|while|return|raise|break|continue|pass|try|with|yield)\b"
+    r"|[A-Za-z_][\w.]{0,60}(?:[(\[]|[ ][-+*/]?=[ ]))"
     # Comparing with punctuation, as a parser does.
     r"|[ \t]*[!=]==?[ \t]*(?P<quote>[\"'])[^\w\s\"']{0,3}(?P=quote)))"
 )
@@ -84,6 +87,8 @@ SECRET = re.compile(
     r"""["']?[ \t]*[:=][ \t]*\d{1,9}(?=[ \t]*(?:[,;)}\]#]|\r?\n|\Z)))"""
     # A keyword argument that only repeats its own name holds no value.
     r"(?!(?P<name>[A-Za-z_]\w*)=(?P=name)[ \t]*[,)\r\n])"
+    # A tokenizer builds a list. Known key formats are still caught inside it.
+    r"(?!(?:[a-z_]\w*\.)?(?:[a-z]+_)?tokens = [a-z_][\w.]{0,60}[(\[][^\r\n]{0,300}(?:\r?\n|\Z))"
     r"(?!(?:self|this)\.(?P<field>[A-Za-z_]\w*) = (?P=field);?[ \t]*(?:\r?\n|\Z))"
     r"[\w.-]{0,80}(?:api[_-]?key|passwd|password|token|secret|authorization|clave|contraseña)"
     r"""[\w.-]{0,48}["']?""" + _CODE +
