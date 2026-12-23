@@ -69,6 +69,9 @@ class MilkyWay:
         self.key = None
 
     def bind(self, react, mode):
+        if not hasattr(react, "galactic_camera"):
+            react.galactic_camera = Camera()
+        self.camera = react.galactic_camera
         self.react = react
         self.braille = not self.opt["ascii"] and (
             self.opt["mw_chars"] == "Braille"
@@ -151,3 +154,60 @@ class MilkyWay:
                 power += round((2 + layer) * math.sin(clock * (0.72 + p) + p * 29))
             ink = light(color, power, tint, strength, gain)
             buf[i] = pack(ink, buf[i] >> 32, glyph)
+
+    def _meteor(self, buf, age, gain):
+        if not 0 <= age < 1.4:
+            return
+        t = age / 1.4
+        length = max(2, min(12, self.w // 13))
+        for j in range(length):
+            x = int(self.w * (0.16 + 0.68 * t)) - j
+            y = self.inset + int((self.h - self.inset) * (0.12 + 0.31 * x / self.w))
+            if 0 <= x < self.w and 0 <= y < self.h:
+                idx = y * self.w + x
+                color = light(
+                    0xFFF1D5,
+                    64 * (1 - j / length) * math.sin(math.pi * t) ** 0.5,
+                    0,
+                    0,
+                    gain,
+                )
+                buf[idx] = pack(color, buf[idx] >> 32, GLYPH["*" if j == 0 else "."])
+
+    def advance(self, dt, still):
+        self.still = still
+        self.camera.step(0 if still else max(0, min(0.25, dt)), self.opt, self.w)
+
+    def sample(self, buf, clock, power, activity, *, progress=0, options=None, jets=0):
+        gain = power * (1 + (self.opt["chat_intensity"] - 1) * progress)
+        self._paint(
+            buf, self.camera.offsets(self.opt, self.w), self.camera.time, 0, 0, gain
+        )
+        if self.opt["mw_meteors"] and not self.still:
+            self._meteor(buf, (self.camera.time + 17) % 51, gain)
+
+
+class Camera:
+    """Store only fractional longitudes and elapsed time across resizes."""
+
+    def __init__(self):
+        self.time = 0.0
+        self.turns = [0.0, 0.0, 0.0]
+        self.rate = 1.0
+
+    def step(self, dt, o, width):
+        self.time += dt * self.rate
+        mode = o["mw_camera"]
+        if mode in ("Static", "Manual"):
+            return
+        journey = mode == "Deep Space Journey"
+        delta = dt * o["mw_speed"] * (0.32 if journey else 0.14) / width
+        for i, depth in enumerate((1, 2.1, 5.4) if journey else (1, 1.35, 2.1)):
+            speed = 1 + (depth - 1) * self.rate if o["mw_parallax"] else 1
+            self.turns[i] = (self.turns[i] + delta * speed) % 1
+
+    def offsets(self, o, width):
+        origin = o["mw_position"] / 100
+        if o["mw_camera"] == "Manual":
+            return (origin * width,) * 3
+        return tuple((origin + v) * width for v in self.turns)
