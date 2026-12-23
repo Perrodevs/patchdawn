@@ -193,6 +193,234 @@ class History(Case):
         self.assertEqual(len(self.trail()), 1)
 
 
+class Retirement(Case):
+    def test_command_keeps_the_source(self):
+        self.seed("Use SQLite")
+        chats = self.table("chats")
+        self.assertIn("source kept", self.run_memory("retract 1"))
+        self.assertEqual(self.values(), [])
+        self.assertEqual(self.trail(), [(1, "SQLite", "retracted", None)])
+        self.assertIn("chat 1 /history 1 · retracted", self.run_memory("history"))
+        self.assertEqual(self.table("chats"), chats)
+        self.s.command("Which database do we use?")
+        self.assertNotIn("SQLite", self.last())
+        with self.assertRaisesRegex(ValueError, "no longer current"):
+            self.s.command("/memory retract 1")
+        # Reopening the store must not mistake a retired value for a leftover.
+        self.assertEqual(len(self.trail(self.session())), 1)
+        self.assertIn("Forgot #1", self.run_memory("forget 1"))
+        self.assertFalse(self.trail())
+
+    def test_retired_value_can_be_decided_again(self):
+        self.seed("Use SQLite")
+        self.run_memory("alias 1 = almacén de datos")
+        self.run_memory("retract 1")
+        self.run_memory("remember database = SQLite")
+        self.assertEqual(self.values(), [(2, "SQLite")])
+        found, _ = memory.lookup(self.s.store, "¿Cuál es el almacén de datos?")
+        self.assertEqual([r["id"] for r in found], [2])
+        self.run_memory("forget 2")
+        self.assertEqual((self.values(), self.trail()), ([], []))
+        self.assertFalse(self.table("decision_aliases"))
+
+    def test_statement_asks_first(self):
+        for text in (
+            "Ya no usamos SQLite.",
+            "We no longer use SQLite",
+            "Do not use SQLite",
+            "Hemos dejado de usar SQLite",
+            "We don't use SQLite anymore",
+            "We no longer use SQLite for the database",
+        ):
+            with self.subTest(text=text):
+                self.run_memory("remember database = SQLite")
+                number = self.values()[0][0]
+                asked = []
+
+                def answer(value, asked=asked):
+                    return lambda question: asked.append(question) or value
+
+                memory.lookup(self.s.store, text, answer(False))
+                self.assertEqual(self.values(), [(number, "SQLite")])
+                memory.lookup(self.s.store, text, answer(True))
+                self.assertEqual(self.values(), [])
+                self.assertEqual(len(asked), 2)
+                self.assertIn(f"#{number}", asked[0])
+
+    def test_statement_without_a_prompt_only_suggests(self):
+        self.seed("Use SQLite")
+        self.s.command("Ya no usamos SQLite")
+        self.assertIn("/memory retract ID", self.output.getvalue())
+        self.assertEqual(self.values(), [(1, "SQLite")])
+        self.ask.assert_called_once()
+
+    def test_unrelated_negatives_never_ask(self):
+        self.seed("Use SQLite")
+        for text in (
+            "We no longer use tabs",
+            "Do not use SQLite in the login page tests yet",
+            "Why do we no longer use SQLite?",
+            "Do not use colors\nor SQLite",
+        ):
+            memory.lookup(self.s.store, text, lambda q: self.fail(q))
+        self.assertEqual(len(self.values()), 1)
+
+    def test_change_from_another_terminal_while_asking(self):
+        self.seed("Use SQLite")
+        other = self.session()
+
+        def answer(_):
+            other.command("/memory forget 1")
+            return True
+
+        memory.lookup(self.s.store, "Ya no usamos SQLite", answer)
+        self.assertIn("Decision not found", self.output.getvalue())
+        self.assertFalse(self.trail())
+
+    def test_missing_value_is_not_a_decision(self):
+        self.seed("Use SQLite", "Decision: database = none")
+        self.assertEqual(self.values(), [(1, "SQLite")])
+        with self.assertRaisesRegex(ValueError, "retract"):
+            self.s.command("/memory remember database = ninguna")
+        self.s.command("Decisión: base de datos = ninguna")
+        self.assertIn("Not saved as a value", self.output.getvalue())
+        self.assertEqual(self.values(), [(1, "SQLite")])
+
+
+class Scope(Case):
+    def scoped(self):
+        self.run_memory("remember database [tests] = SQLite")
+        self.run_memory("remember database = PostgreSQL")
+
+    def test_task_naming_a_scope_uses_it(self):
+        self.scoped()
+        for text in (
+            "Write tests for the store",
+            "¿Qué base de datos usamos en las pruebas?",
+        ):
+            self.s.command(text)
+            self.assertIn('"scope": "tests"', self.last())
+            self.assertIn("SQLite", self.last())
+            self.assertNotIn("PostgreSQL", self.last())
+        self.assertIn("· [tests]", self.output.getvalue())
+
+    def test_general_question_shows_both_without_conflict(self):
+        self.scoped()
+        self.s.command("Which database do we use?")
+        self.assertIn('{"topic": "database", "value": "PostgreSQL"}', self.last())
+        self.assertIn(
+            '{"topic": "database", "scope": "tests", "value": "SQLite"}', self.last()
+        )
+        self.assertNotIn("Conflicting", self.output.getvalue())
+
+    def test_unscoped_requests_are_unchanged(self):
+        self.run_memory("remember database = SQLite")
+        self.s.command("Which database do we use?")
+        self.assertNotIn("scope", self.last())
+
+    def test_same_scope_conflicts_and_names_are_unified(self):
+        self.run_memory("remember database [tests] = SQLite")
+        shown = self.run_memory("remember base de datos [pruebas] = MySQL")
+        self.assertIn("Conflicting", shown)
+        with self.assertRaisesRegex(ValueError, "Resolve"):
+            memory.lookup(self.s.store, "Which database do we use for tests?")
+        # A shared word is not enough to stop unrelated work.
+        self.assertEqual(memory.lookup(self.s.store, "Run the tests"), ([], False))
+        self.assertIn("left out", self.output.getvalue())
+        self.run_memory("resolve 2")
+        self.assertEqual(self.trail(), [(1, "SQLite", "superseded", 2)])
+
+    def test_operations_stay_inside_their_scope(self):
+        self.scoped()
+        with self.assertRaisesRegex(ValueError, "No conflict"):
+            self.s.command("/memory resolve 1")
+        self.run_memory("forget 1")
+        self.assertEqual(self.values(), [(2, "PostgreSQL")])
+        self.assertEqual(
+            memory.lookup(self.s.store, "Use SQLite for the database"), ([], True)
+        )
+
+    def test_scope_is_explicit_and_validated(self):
+        self.assertIsNone(memory.parse("Usaremos SQLite para los tests"))
+        self.assertEqual(
+            memory.parse("Decision: database [tests] = SQLite"),
+            ("database [tests]", "SQLite"),
+        )
+        for label in (
+            "database []",
+            "database [a] [b]",
+            "[tests]",
+            "database [password]",
+            "database [sk-abcdefghij]",
+            "database [" + "x" * 31 + "]",
+        ):
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                self.s.command(f"/memory remember {label} = SQLite")
+        self.run_memory("remember database = SQLite")
+        with self.assertRaises(ValueError):
+            self.s.command("/memory alias 1 = store [tests]")
+        self.assertEqual(len(self.values()), 1)
+
+    def test_topic_named_like_a_scope(self):
+        self.scoped()
+        self.run_memory("remember test framework = pytest")
+        self.s.command("Which test framework do we use?")
+        self.assertIn("pytest", self.last())
+        self.assertNotIn("SQLite", self.last())
+
+
+class Contradiction(Case):
+    def test_migration_warns_and_continues(self):
+        self.seed("Use SQLite")
+        for text in (
+            "Migrate the storage layer to PostgreSQL",
+            "Migra el almacenamiento a PostgreSQL.",
+            "Replace SQLite with Postgres",
+        ):
+            start = len(self.output.getvalue())
+            self.s.command(text)
+            self.assertIn(
+                "differs from a recorded decision", self.output.getvalue()[start:]
+            )
+        self.assertEqual(self.ask.call_count, 3)
+        self.assertEqual(self.values(), [(1, "SQLite")])
+
+    def test_discussion_does_not_warn(self):
+        self.seed("Use SQLite")
+        for text in (
+            "Compare SQLite and PostgreSQL",
+            "Why not PostgreSQL?",
+            "Can we migrate to PostgreSQL?",
+            "Migrate the storage layer to SQLite",
+            "Move the button to the left",
+        ):
+            memory.lookup(self.s.store, text)
+        self.assertNotIn("differs", self.output.getvalue())
+        self.assertEqual(self.values(), [(1, "SQLite")])
+
+
+class Paused(Case):
+    def test_statements_written_while_off_are_never_saved(self):
+        self.seed("Use SQLite")
+        self.run_memory("off")
+        self.seed("Use React")
+        self.assertIsNone(memory.records(self.s.store))
+        shown = self.run_memory("on")
+        self.assertIn("1 statements written while off were not saved", shown)
+        self.assertIn("chat 2 /history 1", shown)
+        self.assertNotIn("React", shown)
+        self.seed("Use pnpm")
+        self.assertEqual(
+            [choice for _, choice in self.values(self.session())], ["pnpm", "SQLite"]
+        )
+
+    def test_repeated_switches_are_harmless(self):
+        self.seed("Use SQLite")
+        for action in ("off", "off", "on", "on"):
+            self.run_memory(action)
+        self.assertEqual(self.values(), [(1, "SQLite")])
+
+
 class Migration(Case):
     """3.13.3 tables, exactly as that version creates and reads them."""
 
