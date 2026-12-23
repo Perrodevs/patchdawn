@@ -116,6 +116,30 @@ way(); print(network.active()); network._write(); print(refused(way))
 """)
         self.assertEqual(out, ["True", "False", "True"])
 
+    def test_a_window_opened_before_the_change_is_protected(self):
+        # Start the real program with the mode off. Another process turns it on.
+        out = self.python("""
+from unittest.mock import patch
+from continuum_code.core import app
+way = lambda: subprocess.run(["/usr/bin/true"], check=True)
+def session():
+    way(); print(network._enabled())
+    change = "from continuum_code.security import network; network._write()"
+    subprocess.run([sys.executable, "-B", "-c", change], check=True)
+    print(refused(way), refused(lambda: socket.create_connection(("192.0.2.1", 443))))
+class Tty:
+    isatty = staticmethod(lambda: True)
+    write, flush = sys.stdout.write, sys.stdout.flush
+with (
+    patch.object(sys, "argv", ["patchdawn"]),
+    patch.object(sys, "stdin", Tty),
+    patch.object(sys, "stdout", Tty),
+    patch.object(app, "start_session", side_effect=session),
+):
+    app.launch()
+""")
+        self.assertEqual(out, ["False", "True True"])
+
     def test_doctor_reports_real_attempts(self):
         (self.home / "offline").touch()
         out = "\n".join(self.python("print(*network.report(), sep='\\n')"))
@@ -192,7 +216,7 @@ print(ok, bool(client.tools)); client.close()
             model=SimpleNamespace(provider="OpenAI"), prompt_tokens=5
         )
         with (
-            patch.object(network, "_install"),
+            patch.object(network, "guard"),
             patch("builtins.print") as printed,
         ):
             network.command(session, "on", None)
