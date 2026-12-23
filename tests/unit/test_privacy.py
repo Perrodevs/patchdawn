@@ -280,6 +280,48 @@ class Privacy(unittest.TestCase):
         ):
             self.assertTrue(has_secret(source), source)
 
+    def test_ordinary_code_about_tokens_is_not_hidden(self):
+        for source in (
+            "token = peek()",
+            "token = tokens[index]",
+            "token = self.next()  # one more",
+            "token = await client.refresh(user)",
+            "const token = lexer.next();",
+            "let token = tokens.pop().unwrap();",
+            "token: str | None = None",
+            "tokens = []",
+            "self.token = token",
+            "password = config.password",
+            "password = os.environ['APP_PASSWORD']",
+            "token = os.environ.get('APP_TOKEN')",
+            "if token == '(':",
+            'while (token !== "}") {',
+        ):
+            with self.subTest(source=source):
+                self.assertFalse(has_secret(source))
+                self.assertFalse(has_secret(source + "\nvalue = 1\n"))
+        for source in (
+            "token = correcthorse",
+            "password = correct.horse",
+            "password=peek()",
+            "token = decrypt('correcthorse')",
+            "token = peek() or 'correcthorse'",
+            "token = value  # was 'correcthorse'",
+            "token = None if x else 'correcthorse'",
+            "password = os.environ.get('X', 'correcthorse')",
+            "self.token = correcthorse",
+            "if token == 'correcthorse':",
+            "token = peek()\npassword = correcthorse",
+        ):
+            with self.subTest(source=source):
+                self.assertTrue(has_secret(source))
+
+    def test_token_scans_stay_linear(self):
+        for text in ("token = a" + "." * 50_000, "token = f(" * 10_000):
+            start = time.perf_counter()
+            has_secret(text)
+            self.assertLess(time.perf_counter() - start, 1)
+
     def test_url_scans_do_not_rescan_repeated_prefixes(self):
         text = "https://a:" * 10_000
         start = time.perf_counter()

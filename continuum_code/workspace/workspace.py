@@ -59,6 +59,20 @@ _HTTP_URL = re.compile(
     r"""https?://[^/\s:@]+:(?!\d{1,5}/)(?:(?P<login>[^\s@]+@[^\s"']*)|[^\s@]+)""",
     re.IGNORECASE,
 )
+# Spaced code that computes, passes on or clears a value holds no credential.
+# Any text literal, or a bare word that could be a password, still counts.
+_CODE = (
+    r"(?![ \t]*(?::[ \t]*[\w.\[\], |]{1,60})?(?:"
+    r"[ \t]+=[ \t]+(?:"
+    r"(?:None|True|False|null|nil|undefined|\[\]|\{\}|\"\"|'')"
+    r"|(?:await[ \t]+)?[A-Za-z_]\w*(?:(?:\.|::)[A-Za-z_]\w*){0,8}!?[(\[][^\"'`\r\n]{0,200}"
+    r"|(?:self|this|config|settings|args|options|request|req|ctx|context|process\.env)"
+    r"(?:\.[A-Za-z_]\w*)+"
+    r"|os\.environ(?:\.get\(|\[)[\"'][A-Z_][A-Z_0-9]*[\"'][)\]]"
+    r")[ \t]*;?[ \t]*(?:\#[^\"'\r\n]{0,200})?(?:\r?\n|\Z)"
+    # Comparing with punctuation, as a parser does.
+    r"|[ \t]*[!=]==?[ \t]*(?P<quote>[\"'])[^\w\s\"']{0,3}(?P=quote)))"
+)
 SECRET = re.compile(
     r"-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|\Z)"
     r"|(?:sk-|gh[pousr]_|github_pat_|AIza|AKIA|xox[baprs]-)[\w-]{8,}"
@@ -70,8 +84,9 @@ SECRET = re.compile(
     r"""["']?[ \t]*[:=][ \t]*\d{1,9}(?=[ \t]*(?:[,;)}\]#]|\r?\n|\Z)))"""
     # A keyword argument that only repeats its own name holds no value.
     r"(?!(?P<name>[A-Za-z_]\w*)=(?P=name)[ \t]*[,)\r\n])"
+    r"(?!(?:self|this)\.(?P<field>[A-Za-z_]\w*) = (?P=field);?[ \t]*(?:\r?\n|\Z))"
     r"[\w.-]{0,80}(?:api[_-]?key|passwd|password|token|secret|authorization|clave|contraseña)"
-    r"""[\w.-]{0,48}["']?"""
+    r"""[\w.-]{0,48}["']?""" + _CODE +
     # Only simple reads with no literal default, concatenation or extra argument.
     r"""(?![ \t]*(?::[ \t]*(?:str|string|bytes))?[ \t]*=[ \t]*"""
     r"""(?:os\.getenv\(["'][A-Z_][A-Z_0-9]*["']\)|(?:getpass\.)?getpass\(\)|\w+\.split\(\))"""

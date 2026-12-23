@@ -367,6 +367,7 @@ def ask(
     draft_plan=False,
     edit_path=None,
     line_keys=(),
+    vary=False,
 ):
     schema = SCHEMA
     if draft_plan:
@@ -508,7 +509,7 @@ def ask(
                         "format": schema,
                         "stream": False,
                         "options": {
-                            "temperature": 0,
+                            "temperature": 0.6 if vary else 0,
                             "num_predict": reserve,
                             "num_ctx": Budget.for_model(model).window,
                         },
@@ -523,7 +524,8 @@ def ask(
                         "reasoning_effort": "none",
                         "model": model.name,
                         "messages": messages,
-                        "temperature": 0.1,
+                        # The same prompt style tends to repeat the same mistake.
+                        "temperature": 0.6 if vary else 0.1,
                         "max_tokens": reserve,
                         "response_format": {
                             "type": "json_schema",
@@ -967,6 +969,7 @@ def propose(
             model,
             messages,
             final_read=bool(step),
+            **({"vary": True} if local and error else {}),
             **({"approved_destination": destination} if destination else {}),
         )
         if (

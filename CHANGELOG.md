@@ -26,6 +26,8 @@
 - Treat an endless loop or endless output in a test as a failed check that can be corrected.
 - Show every step in the `/goal auto` review and not only the final result.
 - Quote whole lines in the project excerpts and say which lines are missing.
+- Stop hiding files and blocking edits because of ordinary code such as `token = peek()` or `self.token = token`. Text literals and bare words after a password or token name still count as credentials.
+- Let a local model vary its answer on a retry, so it does not repeat the same mistake.
 
 ## 5.1.0 · Measure local models (local)
 
