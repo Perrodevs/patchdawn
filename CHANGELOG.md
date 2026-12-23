@@ -5,6 +5,8 @@
 - Discard keys typed before an approval question appears, so an early `y` never answers it. This covers the full screen and line interfaces.
 - Keep line breaks, tabs and indentation when you paste text into a message. The draft shows each break as `↵`. Pasted commands still take a single line.
 - Say how many characters were left out when a draft reaches its 32,000 character limit.
+- Wrap chat text at word boundaries and keep the indentation of code and diffs.
+- Reply in the language you write in. Greetings and requests to leave the project aside skip project files, rules and decisions for that turn. A message that also asks for work keeps the normal path.
 
 ## 6.3.0 · 16 new worlds (local)
 

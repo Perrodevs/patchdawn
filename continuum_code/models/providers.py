@@ -358,9 +358,23 @@ _LEAVE_PROJECT = re.compile(
 )
 
 
+# "Don't mention the code, just fix calc.py" is work. When in doubt the turn
+# takes the normal path, which also answers general questions.
+_WORK = re.compile(
+    r"[`/\\]|\w\.[a-z]\w{0,7}\b"
+    r"|\b(?:fix|edit|chang|updat|creat|add|mak|build|writ|remov|delet|renam|refactor"
+    r"|implement|run|test|generat|arregl|corr[ei]|cambi|actualiz|cre[aeé]|agreg|añad"
+    r"|haz|hac|constru|escrib|borr|elimin|renombr|ejecut|prueb|gener)",
+    re.IGNORECASE,
+)
+
+
 def _conversation_only(task):
     text = task.removeprefix("Analyze and reply without editing. ").strip().lstrip("¿¡")
-    return bool(_GREETING.fullmatch(text) or _LEAVE_PROJECT.match(text))
+    if _GREETING.fullmatch(text):
+        return True
+    leave = _LEAVE_PROJECT.match(text)
+    return bool(leave and not _WORK.search(text, leave.end()))
 
 
 CREATE_REQUEST = re.compile(

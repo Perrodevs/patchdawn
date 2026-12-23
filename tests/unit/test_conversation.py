@@ -113,6 +113,23 @@ class Conversation(unittest.TestCase):
         self.assertEqual(result["read"], "")
         self.ask.assert_called_once()
 
+    def test_work_after_a_change_of_subject_keeps_its_edits(self):
+        edits = [{"file": "calc.py", "before": "a - b", "after": "a + b"}]
+        self.ask.return_value = {"reply": "Fixed.", "read": "", "edits": edits}
+        for task in (
+            "Don't mention the code, just fix calc.py",
+            "Do not mention the project name in README.md. Update it.",
+            "Don't talk about the project\nCreate a list of ideas",
+            "No me hables del código, solo arregla la suma",
+            "No hablemos del proyecto, crea una página",
+        ):
+            with self.subTest(task=task):
+                result = providers.propose(
+                    providers.Model(), {"calc.py": "a - b"}, [], task
+                )
+                self.assertEqual(result["edits"], edits)
+                self.assertIn("a - b", str(self.ask.call_args.args[1]))
+
     def test_general_topics_and_mixed_code_requests(self):
         files = {"carrito.py": "discount = 0.1"}
         for task in (
