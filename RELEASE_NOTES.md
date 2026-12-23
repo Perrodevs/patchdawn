@@ -1,6 +1,10 @@
-# Continuum Code 3.13.3 for macOS
+# Continuum Code 4.0.0 for macOS (private development build)
 
 ## Local changes
+
+Use `/workspace check ID` to inspect project permissions, dependencies, test results and recovery progress. Use `/workspace apply-verified ID` after reviewing the diff to require passing checks on each proposed snapshot. Approvals are per folder. Existing plans without dependency snapshots need to be recreated for this command. The ordinary apply flow is still available. Independent project tests cannot establish compatibility across projects.
+
+Since 3.13.3, installed sessions also survive temporary directory cleanup. Use `/goal draft` with a local model and `/goal next ID` for one approved step at a time. Review `/memory history` before resolving changes to project decisions. See [upgrade notes](UPGRADING.md) before reverting to an older client.
 
 The 3.13.3 development build groups the runtime in `continuum_code/`, keeps the offline installer and moves tests and benchmarks out of the application directory. The command, data location, theme identifiers and settings format are unchanged. Run developer checks from the repository root using the updated module paths in CONTRIBUTING.md.
 

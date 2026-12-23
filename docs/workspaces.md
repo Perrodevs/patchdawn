@@ -35,7 +35,7 @@ The index commands inspect disk snapshots subject to each project's own exclusio
 /workspace switch home
 ```
 
-Switch selects the target of workspace commands only. A scoped chat gets its own local chat ID and only that project's context. Each model request asks for permission and uses the selected local model. A chat can analyze, while stage can create a pending proposal. Neither can execute tools or apply changes. Plan mode blocks staging and application. To stage or integrate in home, explicitly grant `/workspace access home edit`. Revoke with `/workspace access home read`.
+Switch selects the target of workspace commands only. A scoped chat gets its own local chat ID and only that project's context. When memory is on, the selected folder supplies relevant decisions. Resolve conflicts in that folder. Sharing permissions do not combine memories. Each model request asks for permission and uses the selected local model. A chat can analyze, while stage can create a pending proposal. Neither can execute tools or apply changes. Plan mode blocks staging and application. To stage or integrate in home, explicitly grant `/workspace access home edit`. Revoke with `/workspace access home read`.
 
 After a proposal is staged, use `/workspace new` to start a different scoped conversation. Saved chat IDs stay with their projects. Open that project directly and use `/resume ID` to run tests and review a proposal independently.
 

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from continuum_code.agents.review import check_sensitive
 from continuum_code.agents.subagents import reply_text
 from continuum_code.core import usage
+from continuum_code.memory import project_memory
 from continuum_code.memory.context_window import Budget
 from continuum_code.memory.storage import Store, home
 from continuum_code.models.providers import LOCAL, ask, propose, usable_model
@@ -387,7 +388,7 @@ def _chat(session, action, question, yes):
     purpose = "stage a proposal without applying it" if edit else "answer without edits"
     number = chats.get(identity)
     if not yes(
-        f"{alias} · {clean(root)} · send this task, scoped chat {number or '(new)'} and project excerpts to {model.provider} · {model.name} to {purpose}?"
+        f"{alias} · {clean(root)} · send this task, scoped chat {number or '(new)'}, relevant project decisions and excerpts to {model.provider} · {model.name} to {purpose}?"
     ):
         return
     if (
@@ -408,11 +409,15 @@ def _chat(session, action, question, yes):
             or _identity(project(session, alias, write=edit)) != identity
         ):
             raise ValueError("Workspace folder replaced.")
+        decisions, disputed = project_memory.lookup(store, question)
+        if disputed:
+            raise ValueError(f"Review /memory project in {alias} before continuing.")
         answer = propose(
             model,
             files,
             history,
             question if edit else "Analyze and reply without editing. " + question,
+            decisions=decisions,
             index=_index(session, root),
         )
         reply = redact(clean(answer["reply"]))

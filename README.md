@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**3.15.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**4.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -54,7 +54,7 @@ The [Singularity guide](SINGULARITY.md) covers the rendering pipeline, controls,
 
 ### Connected projects
 
-Keep the original project open and use `/workspace list` to see linked projects. The bare `/workspace` still selects editing permissions. See the [workspace guide](docs/workspaces.md) for the boundaries between projects and how to review or recover a plan.
+Keep the original project open and use `/workspace list` to see linked projects. The bare `/workspace` still selects editing permissions. Before applying a plan, use `/workspace check 1` and `/workspace diff 1`. Choose `/workspace apply-verified 1` to require matching test results for every proposed project and confirm each folder. See the [workspace guide](docs/workspaces.md) for the boundaries between projects and how to review or recover a plan.
 
 The default installer only requires Python. Run `python3 -I install.py --native` to build the optional Rust tokenizer from the packaged source using an installed stable rustc. No dependency downloads are required. The launcher pins the helper by its SHA-256. It falls back to Python if the library is unavailable or input needs the full lexer. Check the active implementation with `/doctor`. Both builds use the same terminal and session format.
 

@@ -118,6 +118,31 @@ class Workspaces(unittest.TestCase):
             self.cmd("new")
             self.assertFalse(self.s.workspace_chats)
 
+    def test_scoped_recall_even_with_sharing_enabled(self):
+        from continuum_code.memory import project_memory
+
+        api = self.session(self.api)
+        project_memory.records(self.s.store, "remember", "database = SQLite")
+        project_memory.records(api.store, "remember", "database = PostgreSQL")
+        self.cmd("sharing api on")
+        self.cmd("sharing home on")
+        with patch.object(mw, "propose", return_value={"reply": "ok"}) as model:
+            for alias, choice in (("api", "PostgreSQL"), ("home", "SQLite")):
+                self.cmd("switch " + alias)
+                self.cmd("chat Which database?")
+                self.assertEqual(
+                    [r["choice"] for r in model.call_args.kwargs["decisions"]], [choice]
+                )
+            project_memory.records(api.store, "off")
+            self.cmd("switch api")
+            self.cmd("chat Which database?")
+            self.assertFalse(model.call_args.kwargs["decisions"])
+            project_memory.records(api.store, "on")
+            project_memory.records(api.store, "remember", "database = MySQL")
+            with self.assertRaisesRegex(ValueError, "conflicting"):
+                self.cmd("chat Which database?")
+            self.assertEqual(model.call_count, 3)
+
     def test_share_one_time(self):
         command = "share home:main.py api:main.py | compare"
         with (

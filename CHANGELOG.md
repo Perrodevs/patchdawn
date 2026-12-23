@@ -1,5 +1,10 @@
 # Continuum Code changes
 
+## 4.0.0 · Verified multi-project changes (local)
+
+- Review files, dependencies, permissions, saved checks and partial writes with `/workspace check ID`. Require matching test evidence with `/workspace apply-verified ID` and recheck after approvals.
+- Keep scoped memory local to the selected project. Keep goal proposals in their original workflow. Preserve ordinary apply, recovery and rollback for existing workspace plans.
+
 ## 3.15.0 · Project decision history (local)
 
 - Track decision changes, scoped values, sources and confirmation history. Retire a decision without losing its origin. Forget a decision and its indexed predecessors while preserving original chats.

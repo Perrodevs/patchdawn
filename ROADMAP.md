@@ -1,6 +1,6 @@
 # Continuum Code roadmap
 
-Milestones through 3.13 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). Later milestones are proposals. See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
+Milestones through 4.0 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). Later milestones are proposals. See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
 
 ## Distributed Intelligence
 
@@ -17,8 +17,12 @@ Keep Python as the main harness, with an optional Rust tokenizer. Preserve the i
 | 3.12.1–3.12.2 | Idle connection recovery, test diagnostics and credential filtering |
 | 3.13.0 | Bilingual phrase matching, project aliases, explanations and approved local similarity preview |
 | 3.13.1 | Masked test copies and search-only value matches |
+| 3.13.2–3.13.4 | Marker handling, package layout, upgrades during live sessions and snapshot cleanup |
+| 3.14.0 | Local drafts, per-plan budgets, one-step execution, test evidence and recovery |
+| 3.15.0 | Scoped decision history, opt-out, retirement and verified links to plans |
+| 4.0.0 | Multi-project dependency checks, isolated memory and verified application with explicit folder approvals |
 
-The Linux node protocol has local coverage. A physical Linux node, PS4 Slim, off-machine network and independent Mac verification remain pending. The prior 4.x and 5.0 proposals are deferred. Reassess overlapping work before assigning new numbers.
+The Linux node protocol has local coverage. A physical Linux node, PS4 Slim, off-machine network and independent Mac verification remain pending. The earlier multi-project proposal builds on 3.7.0 and is now implemented in 4.0.0. Later workflow templates, automation, collaboration and release hardening remain proposals. Reassess overlapping work before assigning new numbers.
 
 | Milestone | Acceptance target |
 |---|---|
