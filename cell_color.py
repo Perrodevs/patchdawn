@@ -151,3 +151,12 @@ def encode(front, back, width, top, left, mode, ascii_only):
                     add(code)
                 add(char)
     return chunks
+
+
+# Reserve a bounded subset of the one-byte glyph table for subcell star groups.
+# Every Braille glyph has a density-matched fallback for ASCII terminals.
+DOT_START = len(GLYPHS)
+DOT_MASKS = tuple(i for i in range(1, 256) if i.bit_count() <= 3 or i.bit_count() >= 6)
+GLYPHS += "".join(chr(0x2800 + i) for i in DOT_MASKS)
+ASCII += "".join(" .,:;~*#@"[i.bit_count()] for i in DOT_MASKS)
+GLYPH.update({char: i for i, char in enumerate(GLYPHS[DOT_START:], DOT_START)})

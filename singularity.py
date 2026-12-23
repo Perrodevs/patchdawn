@@ -5,6 +5,7 @@ import os
 import time
 from functools import lru_cache
 
+import milky_way
 from cell_color import encode
 from ton618 import RAMP, SPARKS, Ton618
 from winter import Memory, WinterWonderland
@@ -14,8 +15,14 @@ from wr124 import StellarGenesis
 WINTER = "Winter Wonderland"
 # A world either returns indexed light, like TON 618, or sets direct = True and
 # packs its own glyph, ink and paper per cell. Both use the same Engine.
-THEMES = {"TON 618": Ton618, WINTER: WinterWonderland, WR124: StellarGenesis}
+THEMES = {
+    "TON 618": Ton618,
+    WINTER: WinterWonderland,
+    milky_way.MILKY: milky_way.MilkyWay,
+    WR124: StellarGenesis,
+}
 DEFAULTS = {
+    **milky_way.DEFAULTS,
     "theme": "TON 618",
     "ambient": True,
     "stars": True,

@@ -4,6 +4,15 @@ from singularity import backdrop, ink, rgb
 from terminal_ui import LOGO, SMALL_LOGO, VERSION, fit
 
 CARDS = {
+    "Milky Way": (
+        "MILKY WAY",
+        (
+            "Type: Barred spiral galaxy",
+            "Diameter: ~100,000 light-years",
+            "Stars: ~100-400 billion",
+            "Age: ~13.6 billion years",
+        ),
+    ),
     "TON 618": (
         "TON 618",
         (

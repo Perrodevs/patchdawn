@@ -4,7 +4,13 @@
 
 - Add WR 124 — Stellar Genesis, a procedural Wolf-Rayet star inside a volumetric nebula drawn with Braille points and terminal colors. Gas, dust, wind and waves of light follow model, tool, approval, success and error events.
 - Choose it from CONTINUUM WORLDS or with `/theme WR 124`. Add 26 rows under Appearance / Stellar Genesis for quality, camera, gas, wind, stars, light and characters. TON 618 stays the default.
-- Save preferences in format 6 only when this theme or one of its options is set. Formats 1 to 5 still load. Versions that predate format 6 leave the file untouched and use defaults.
+- Save preferences in format 7 only when this theme or one of its options is set. Formats 1 to 6 still load. Versions that predate format 7 leave the file untouched and use defaults.
+
+## Unreleased · Milky Way — Galactic Panorama
+
+- Select `/theme Milky Way` for a procedural view from inside the galaxy. The sky dims in free conversation space and responds to live agent events.
+- Add four camera modes and 20 controls in Appearance → Milky Way. Five controls are shared with the other worlds. The offline installer includes the new star and dust generators.
+- Use settings format 6 for Milky Way or its overrides. Earlier preferences still load. TON 618 remains the default.
 
 ## Unreleased · Add Winter Wonderland and a world selector
 

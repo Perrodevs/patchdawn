@@ -4,12 +4,14 @@ import codecs
 import select
 
 import console_view as view
+import milky_way
+import wr124
+from milky_way import MILKY
 from preferences import VALUES
 from providers import CLOUD, LOCAL
 from singularity import THEMES, WINTER, WR124, Engine, Reaction, backdrop, depth
 from sky_ui import at, tint
 from terminal_ui import fit
-from wr124 import TITLE
 
 # Keys in VALUES are editable. Slash rows reuse the existing permission checks.
 # A dash is a read-only explanation rather than an inactive switch.
@@ -46,13 +48,14 @@ PAGES = {
         (
             "theme",
             "Theme",
-            "TON 618, WR 124, Winter Wonderland or the original lavender infinity.",
+            "TON 618, Winter Wonderland, Milky Way, WR 124 or the original infinity.",
         ),
         (
             "ambient",
             "Ambient scene",
             "Enable the welcome scene and ambient indicators.",
         ),
+        ("milky", MILKY, "Open camera, starlight, dust and panorama options."),
         (
             "winter",
             "Winter Wonderland",
@@ -373,10 +376,11 @@ TABS = list(PAGES)
 WORLDS = "CONTINUUM WORLDS"
 STELLAR = "Stellar Genesis"
 # Rows that open a page, and the world each page previews.
-ENTRIES = {"winter": WINTER, "wr124": STELLAR}
-PREVIEWS = {WINTER: WINTER, STELLAR: WR124}
+ENTRIES = {"winter": WINTER, "milky": MILKY, "mw": MILKY, "wr124": STELLAR}
+PREVIEWS = {WINTER: WINTER, MILKY: MILKY, STELLAR: WR124}
 LABELS = {
-    WR124: TITLE,
+    WR124: wr124.TITLE,
+    MILKY: milky_way.TITLE,
     "Original": "Original Continuum",
     "static": "Static Observatory",
     "orbit": "Cinematic Orbit",
@@ -390,6 +394,72 @@ LABELS = {
 }
 # Pages opened from a row or a command. Esc returns to the category above.
 SUBPAGES = {
+    MILKY: (
+        (
+            "motion",
+            "Enable Animation",
+            "Shared motion control. Reduced motion takes precedence.",
+        ),
+        (
+            "mw_camera",
+            "Camera Mode",
+            "Drift across the band, travel in depth or hold a manual view.",
+        ),
+        (
+            "mw_speed",
+            "Camera Speed",
+            "Pan speed in Cinematic Drift and Deep Space Journey.",
+        ),
+        (
+            "mw_position",
+            "Camera Position",
+            "Horizontal offset as a percentage of the panorama.",
+        ),
+        ("mw_tilt", "Galactic Inclination", "Tilt the central star band in degrees."),
+        (
+            "mw_scale",
+            "Galactic Scale",
+            "Set the thickness and scale of clouds in the band.",
+        ),
+        ("mw_density", "Star Density", "Number of stars when Stars is enabled."),
+        (
+            "mw_brightness",
+            "Star Brightness",
+            "Adjust stellar light independently of gas.",
+        ),
+        ("mw_twinkle", "Star Twinkle", "Vary foreground star brightness gently."),
+        ("mw_dust", "Dust Density", "Control absorption by the dark filaments."),
+        ("mw_nebula", "Nebula Intensity", "Diffuse emission when nebulae are enabled."),
+        (
+            "mw_core",
+            "Core Luminosity",
+            "Set the concentration of light near the center.",
+        ),
+        ("mw_parallax", "Parallax", "Pan nearby stars faster than the galactic band."),
+        (
+            "mw_meteors",
+            "Shooting Stars",
+            "Allow occasional trails and a trail on success.",
+        ),
+        ("reactive", "Reactive Effects", "Shared lighting response to agent events."),
+        ("intensity", "Ambient Intensity", "Shared welcome brightness."),
+        (
+            "chat_intensity",
+            "Conversation Intensity",
+            "Shared brightness behind the conversation.",
+        ),
+        (
+            "mw_chars",
+            "Character Mode",
+            "Auto uses Braille in 256 colors or better. Global ASCII overrides this.",
+        ),
+        ("mw_seed", "Procedural Seed", "Choose a repeatable sky."),
+        (
+            "adaptive",
+            "Adaptive FPS",
+            "Shared limit based on frame cost and output size.",
+        ),
+    ),
     WINTER: (
         ("motion", "Enable Animation", "Turn off for a still landscape."),
         (
@@ -514,8 +584,13 @@ SUBPAGES = {
             "A snowy valley with a cabin, a lake and a living sky.",
         ),
         (
+            "world:" + MILKY,
+            milky_way.TITLE,
+            "Drift through stars and dark dust lanes inside our galaxy.",
+        ),
+        (
             "world:" + WR124,
-            TITLE,
+            wr124.TITLE,
             "A Wolf-Rayet star inside a living nebula of gas and dust.",
         ),
         (
@@ -592,6 +667,8 @@ class Menu:
             return "active" if key[6:] == self.prefs.current("theme") else "select"
         if key in VALUES:
             v = self.prefs.current(key)
+            if key == "mw_position":
+                return f"{v:+d}%"
             if key == "winter_hour":
                 return f"{v:02}:00"
             if key == "wr124_tilt":
@@ -923,16 +1000,18 @@ def shortcut(session, cmd, arg, confirm):
         return open_menu(session, "Appearance", confirm, focus=key)
     if cmd == "/theme":
         plain = arg.casefold()
-        if plain == "original continuum":
+        if plain == milky_way.TITLE.casefold():
+            arg = MILKY
+        elif plain == "original continuum":
             arg = "Original"
-        elif plain in ("wr 124", "wr124", STELLAR.casefold(), TITLE.casefold()):
+        elif plain in ("wr 124", "wr124", STELLAR.casefold(), wr124.TITLE.casefold()):
             arg = WR124
         value = next((v for v in VALUES[key] if v.casefold() == arg.casefold()), None)
     else:
         value = {"on": True, "off": False}.get(arg.casefold())
     if value is None:
         raise ValueError(
-            "Use /theme TON 618, /theme WR 124, /theme Winter Wonderland or /theme Original."
+            "Use /theme TON 618, /theme Winter Wonderland, /theme Milky Way, /theme WR 124 or /theme Original."
             if cmd == "/theme"
             else f"Use {cmd} on or {cmd} off."
         )

@@ -381,9 +381,10 @@ class IntegrationTests(unittest.TestCase):
             self.app.command("/theme TON 618")
             self.assertEqual(json.loads(self.path.read_text())["version"], 2)
             self.app.command("/theme " + name)
-            self.assertEqual(json.loads(self.path.read_text())["version"], 6)
+            self.assertEqual(json.loads(self.path.read_text())["version"], 7)
             self.assertEqual(Preferences(self.app.store).options["theme"], WR124)
         self.assertEqual(version({"theme": "Winter Wonderland"}), 5)
+        self.assertEqual(version({"theme": "Milky Way"}), 6)
 
     def test_every_setting_changes_and_saves(self):
         menu = settings.Menu(self.app, "Appearance")
