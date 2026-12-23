@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 2.6.0 · Surface real role activity, approvals and recovery options in the console · December 22, 2026
+
+- Added /activity, live role labels, worker progress and /status recovery shortcuts. Keep eight recent actions in memory and exclude messages, arguments, file contents and error payloads.
+
 ## 2.5.0 · Route local task models and bound inference across retries and workers · December 22, 2026
 
 - Added temporary per-project task choices and persistent model-call, output, time and client memory controls in Settings. /resources reports actual peak client memory and elapsed time. External posts require an explicitly approved matching destination.

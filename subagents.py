@@ -6,6 +6,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+import activity
 from context_window import Budget
 from exclusions import Exclusions
 from providers import LOCAL, ask, models, usable_model
@@ -116,6 +117,7 @@ def show_last(session):
         print("  Goal ·", report.goal)
     for result in report.replies:
         show_reply(*result)
+    activity.note(report.status)
     report.summary()
 
 
@@ -187,6 +189,7 @@ def analyze(session, model, report, roles, pending):
                     f"  [{step}/{len(jobs)}] {ROLES[role][0]} · Ctrl+C cancels all",
                     flush=True,
                 )
+                activity.role(ROLES[role][0])
                 since = time.monotonic()
                 if role == "review" and model.provider == "Ollama":
                     from review import review_text

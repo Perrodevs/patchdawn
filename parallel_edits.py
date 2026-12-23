@@ -10,6 +10,7 @@ from multiprocessing.connection import wait
 from pathlib import Path
 from typing import NamedTuple
 
+import activity
 import console_view
 import task_resources
 import usage
@@ -133,6 +134,7 @@ def run_pair(model, prompts):
                 child = ctx.Process(target=worker, args=(send, model, name, prompt))
                 processes.append(child)
                 child.start()
+                activity.note("Agent " + "AB"[index] + " started")
         while running:
             for pipe in wait(running):
                 index = running[pipe]
@@ -152,6 +154,9 @@ def run_pair(model, prompts):
                         )
                     raise ValueError(f"Agent {label} · {reason}")
                 results[index] = result
+                activity.note("Agent " + label + " replied")
+                if len(running) == 2:
+                    console_view.event("EXECUTING", "Waiting for agent " + "BA"[index])
                 if not console_view.active():
                     print(f"  Agent {label} · response received", flush=True)
                 pipe.close()

@@ -116,3 +116,49 @@ class Limits(unittest.TestCase):
                         approved_destination=approved,
                     )
             conn.assert_not_called()
+
+
+class Activity(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, CONTINUUM_HOME=str(root / "private")))
+        self.out = self.enterContext(redirect_stdout(io.StringIO()))
+        project = root / "demo"
+        project.mkdir()
+        self.app = Session(project)
+        self.addCleanup(self.app.store.db.close)
+
+    def test_activity_is_bounded_private_and_not_in_history(self):
+        import activity
+        from continuum import yes
+
+        def perform(*args):
+            activity.role("Architecture")
+            yes("private file approval")
+            raise ValueError("private error")
+
+        with (
+            patch("continuum.team_command", side_effect=perform),
+            patch("builtins.input", return_value="n"),
+        ):
+            for _ in range(10):
+                with self.assertRaises(ValueError):
+                    self.app.command("/team private argument")
+        self.assertIsNone(activity.active.get())
+        self.assertEqual(len(self.app.recent), 8)
+        self.app.command("/activity")
+        text = self.out.getvalue()
+        self.assertIn("Architecture → declined", text)
+        self.assertIn("stopped · ValueError", text)
+        self.assertNotIn("private", text)
+        self.assertFalse(self.app.history)
+
+    def test_cancel_is_distinct_from_failure(self):
+        with (
+            patch.object(self.app, "run", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.app.command("secret")
+        self.app.command("/activity")
+        self.assertIn("chat · cancelled", self.out.getvalue())
+        self.assertNotIn("secret", self.out.getvalue())

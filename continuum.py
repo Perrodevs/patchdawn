@@ -10,8 +10,10 @@ import subprocess
 import sys
 import time
 import uuid
+from collections import deque
 from pathlib import Path
 
+import activity
 import console_view as view
 import project_memory
 import settings
@@ -99,6 +101,7 @@ COMMANDS = {
     "/doctor": "Check the server, model and test environment",
     "/project": "Switch folders in Finder",
     "/route": "Choose local task models · /route team|agents|parallel [reset]",
+    "/activity": "Inspect recent roles, permissions, timing and recovery",
     "/resources": "View model budgets, elapsed time and CLI memory",
     "/status": "Show the project, model and pending changes",
     "/context": "Show usage and reserve · /context summary",
@@ -293,6 +296,7 @@ class Session:
         self.preferences = Preferences(self.store)
         self.routes = {}
         self.last_meter = None
+        self.recent = deque(maxlen=8)
         self.undo = list(self.store.active())
 
     def choose_mode(self):
@@ -1252,7 +1256,14 @@ class Session:
             subprocess.run(["/usr/bin/open", "-R", str(self.root / name)], check=True)
 
     def command(self, line):
-        with usage.capture() as calls, task_resources.measure(self):
+        action = line.partition(" ")[0]
+        if action not in COMMANDS:
+            action = "unknown command" if line.startswith("/") else "chat"
+        with (
+            activity.track(self, action),
+            usage.capture() as calls,
+            task_resources.measure(self),
+        ):
             try:
                 return self._command(line)
             finally:
@@ -1325,9 +1336,13 @@ class Session:
             self.change_project()
         elif cmd == "/route":
             task_resources.configure(self, arg, pick_model)
+        elif cmd == "/activity":
+            activity.show(self)
         elif cmd == "/resources":
             task_resources.describe(self)
         elif cmd == "/status":
+            activity.recovery(self)
+            print("  /activity for roles and permissions · /resources for limits")
             print(
                 f"  {self.preferences.options['theme']} / {settings.diagnostics(view.current())}"
             )

@@ -17,6 +17,7 @@ from contextlib import contextmanager, redirect_stdout
 from enum import Enum, auto
 from functools import lru_cache
 
+import activity
 import sky_ui
 from singularity import DEFAULTS, THEMES, Engine, backdrop, depth
 from terminal_ui import VERSION, fit
@@ -861,11 +862,16 @@ def ask(question, *, approval=False, pager=False):
 
 
 def approval(question):
-    return ask(question, approval=True)
+    answer = ask(question, approval=True)
+    allowed = answer.strip().lower() in ("y", "yes", "s", "si", "sí")
+    activity.note("approved" if allowed else "declined")
+    return answer
 
 
 @contextmanager
 def working(tool=""):
+    if tool:
+        activity.note(tool)
     ui = _active
     if (
         ui is None
@@ -875,7 +881,10 @@ def working(tool=""):
     ):
         yield
         return
-    event("EXECUTING" if tool else "THINKING", tool or ui.session.model.provider)
+    event(
+        "EXECUTING" if tool else "THINKING",
+        tool or activity.current_role() or ui.session.model.provider,
+    )
     done = threading.Event()
     with keys() as fd:
 

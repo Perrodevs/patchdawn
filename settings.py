@@ -312,6 +312,11 @@ PAGES = {
     ),
     "Advanced": (
         (
+            "/activity",
+            "Recent activity",
+            "Review roles, confirmations and recovery. Kept in memory for eight actions.",
+        ),
+        (
             "stats",
             "Renderer diagnostics",
             "Inspect the current terminal and measured render costs.",

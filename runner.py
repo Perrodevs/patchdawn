@@ -9,6 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import activity
 import console_view
 from workspace import clean, safe_name
 
@@ -229,4 +230,6 @@ def run_suite(files, runner, project=None):
             elif proc.returncode:
                 print(out[-350:])
             pattern = r"(?m)^# pass [1-9]" if js else r"(?m)^Ran [1-9]"
-            return proc.returncode == 0 and bool(re.search(pattern, out)), out
+            passed = proc.returncode == 0 and bool(re.search(pattern, out))
+            activity.note("tests passed" if passed else "tests failed")
+            return passed, out

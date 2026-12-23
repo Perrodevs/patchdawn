@@ -5,6 +5,7 @@ import hashlib
 import json
 import time
 
+import activity
 import console_view
 import tasks as journal
 from context_window import Budget
@@ -273,6 +274,7 @@ class Team:
                     raise ValueError("Local model unavailable. Check /doctor.")
                 self.guard()
                 self.calls += 1
+                activity.role(label.partition(" · ")[0])
                 result = ask(self.model, prompt, **options)
         finally:
             self.elapsed += time.monotonic() - start
@@ -573,6 +575,7 @@ def run_team(team, confirm, changes):
             status = "Timed out"
         if isinstance(exc, (OSError, ValueError)):
             print("  ×", redact(clean(exc))[:300])
+        activity.note(status)
         team.record(f"{status} · incomplete verification")
     finally:
         print(
