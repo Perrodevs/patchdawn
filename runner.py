@@ -22,24 +22,51 @@ def is_python_test(name):
     return name.endswith(".py") and Path(name).name.startswith("test")
 
 
+TS_TEST = re.compile(
+    r"(?:^|/)(?:test|test-[^/]+|[^/]+[.](?:test|spec))[.](?:ts|mts|cts)$"
+)
+
+
+def discover(files):
+    found = {key: [] for key in ("unittest", "node", "typescript", "rust", "go")}
+    for name, text in files.items():
+        if is_python_test(name):
+            found["unittest"].append(name)
+        elif JS_TEST.search(name):
+            found["node"].append(name)
+        elif TS_TEST.search(name):
+            found["typescript"].append(name)
+        elif name.endswith(".rs") and ("#[test]" in text or "#[cfg(test)]" in text):
+            found["rust"].append(name)
+        elif name.endswith("_test.go"):
+            found["go"].append(name)
+    return {key: sorted(names) for key, names in found.items() if names}
+
+
+def scripts(files):
+    return {name: files[name] for names in discover(files).values() for name in names}
+
+
 def suites(files):
-    result = []
-    if any(is_python_test(n) for n in files):
-        result.append("unittest")
-    if any(JS_TEST.search(n) for n in files):
-        result.append("node")
-    return result
+    return list(discover(files))
 
 
 def describe_suites(files):
     labels = []
-    for suite in suites(files):
+    for suite, names in discover(files).items():
         if suite == "unittest":
-            count = sum(is_python_test(n) for n in files)
+            count = len(names)
             noun = "file" if count == 1 else "files"
             labels.append(f"unittest ({count} {noun} test*.py, including subfolders)")
         else:
-            labels.append(suite)
+            labels.append(
+                {
+                    "node": "node",
+                    "typescript": "TypeScript (Node native)",
+                    "rust": "Rust (rustc --test)",
+                    "go": "Go (offline go test)",
+                }[suite]
+            )
     return " and ".join(labels)
 
 
@@ -128,6 +155,27 @@ def node_executable(project=None):
     return None
 
 
+def languages(files, project):
+    import compiled_tests
+
+    selected = discover(files)
+    node = node_executable(project)
+    tools = {
+        "unittest": sys.executable,
+        "node": node,
+        "typescript": node,
+        **{name: compiled_tests.executable(name, project) for name in ("rust", "go")},
+    }
+    print("  Test adapters · discovery only · /test asks before running")
+    for suite, tool in tools.items():
+        print(
+            f"  {suite} · {len(selected.get(suite, []))} test files · {clean(tool) if tool else 'tool not found'}"
+        )
+    print(
+        "  TypeScript requires Node with native type stripping. No packages are installed."
+    )
+
+
 def test(files, project=None):
     runners = suites(files)
     if not runners:
@@ -139,7 +187,13 @@ def test(files, project=None):
 def run_suite(files, runner, project=None):
     if not os.access("/usr/bin/sandbox-exec", os.X_OK):
         return False, "No tests ran. This Mac lacks sandbox-exec."
-    js = runner == "node"
+    if runner in ("rust", "go"):
+        import compiled_tests
+
+        return compiled_tests.run(files, runner, project)
+    if runner not in ("unittest", "node", "typescript"):
+        raise ValueError("Unsupported test adapter.")
+    js = runner in ("node", "typescript")
     if js:
         node = node_executable(project)
         if not node:
@@ -150,7 +204,7 @@ def run_suite(files, runner, project=None):
             "--test",
             "--test-isolation=none",
             "--test-reporter=tap",
-            *["./" + name for name in files if JS_TEST.search(name)],
+            *["./" + name for name in discover(files).get(runner, [])],
         ]
     else:
         exe = os.path.realpath(sys.executable)

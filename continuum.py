@@ -53,7 +53,8 @@ from providers import (
     system_message,
 )
 from review import review_command
-from runner import JS_TEST, describe_suites, is_python_test, suites, test
+from runner import describe_suites, languages, suites, test
+from runner import scripts as test_scripts
 from storage import Store, home
 from subagents import ACTIONS as AGENT_ACTIONS
 from subagents import agents_command
@@ -119,6 +120,7 @@ COMMANDS = {
     "/provider": "Switch providers",
     "/plan": "Enable read-only mode",
     "/workspace": "Choose isolated or direct editing",
+    "/languages": "Detect runtimes and test files without running code",
     "/test": "Run tests in a restricted copy",
     "/diff": "Review proposals · optionally specify a file",
     "/apply": "Apply proposals · optionally specify a file",
@@ -611,11 +613,7 @@ class Session:
     def authorize(self, page=None, runs=3, *, web_task=False):
         self.verified = None
         runs = min(runs, self.preferences.options["attempts"])
-        scripts = {
-            k: v
-            for k, v in self.files.items()
-            if is_python_test(k) or JS_TEST.search(k)
-        }
+        scripts = test_scripts(self.files)
         standalone = bool(web_task and page and self.standalone_site(page))
         use_tests = bool(suites(self.files)) and not standalone
         if page and not web_ready():
@@ -663,11 +661,7 @@ class Session:
             self.refresh()
             page = auth["page"] if auth else None
             if auth:
-                scripts = {
-                    k: v
-                    for k, v in self.files.items()
-                    if is_python_test(k) or JS_TEST.search(k)
-                }
+                scripts = test_scripts(self.files)
                 if auth["tests"] != fingerprint(scripts) or auth["model"] != self.model:
                     self.verified = None
                     raise ValueError("Tests or model changed. Please authorize again.")
@@ -1579,6 +1573,9 @@ class Session:
                     f"{i} {item['role']} {clean(redact(item['content'])[:120])}"
                     for i, item in enumerate(self.history, 1)
                 )
+        elif cmd == "/languages":
+            self.refresh()
+            languages(self.files, self.root)
         elif cmd in ("/test", "/web"):
             self.refresh()
             page = page_for(self.files, self.pending())
@@ -1591,7 +1588,7 @@ class Session:
                 if page not in self.files or not page.lower().endswith(".html"):
                     raise ValueError("Use /web path.html inside the project.")
             if not page and not suites(self.files):
-                print("  No supported unittest or Node tests.")
+                print("  No supported tests. Check /languages.")
             elif self.authorize(page, web_task=cmd == "/web"):
                 passed, _ = self.check()
                 if (

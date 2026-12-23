@@ -26,6 +26,8 @@ EXT = {
     "mjs",
     "cjs",
     "ts",
+    "mts",
+    "cts",
     "jsx",
     "tsx",
     "rs",
@@ -43,7 +45,7 @@ EXT = {
     "txt",
 }
 PROTECTED = re.compile(
-    r"(^|/)(__?tests?__?|tests?|test[^/]*|specs?|fixtures?|agents\.md|package-lock\.json)(/|$)|[._-](?:test|spec)\.",
+    r"(^|/)(__?tests?__?|tests?|test[^/]*|specs?|fixtures?|agents\.md|package-lock\.json)(/|$)|[._-](?:test|spec)\.|_test\.go$",
     re.IGNORECASE,
 )
 SECRET = re.compile(

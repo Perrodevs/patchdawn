@@ -1,5 +1,9 @@
 # Continuum Code changes
 
+## 3.2.0 · Discover and run approved TypeScript, Rust and Go tests in isolated copies
+
+- Add /languages, native Node TypeScript, standalone rustc and offline Go. Check test inputs before reusing approval and separate compilation from test execution.
+
 ## 3.1.0 · Index project symbols and prioritize local source excerpts
 
 - Added /index, /refs and /deps with file, line and proposal origins. Reparse only changed source in memory. Local chat prioritizes referenced symbols within the existing excerpt budget.

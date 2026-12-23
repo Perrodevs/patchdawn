@@ -66,9 +66,9 @@ Use trusted projects and keep an independent backup. Read [Security and privacy]
 | Task | Commands |
 |---|---|
 | Setup | `/setup`, `/doctor`, `/provider`, `/model`, `/status` |
-| Inspect | `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
+| Inspect | `/index [symbol]`, `/refs name`, `/deps [path]`, `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
 | Permissions | `/workspace`, `/permissions`, `/plan` |
-| Verify | `/test`, `/web [path.html]`, `/review file \| goal` |
+| Verify | `/languages`, `/test`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename name`, `/pause [name]`, `/new` |
@@ -150,6 +150,19 @@ For example, search for a product decision, inspect its original wording and pin
 A pin reserves space in the conversation. It does not grant permissions or make the model obey. Independent reviews, repair prompts and specialist agents have their own inputs. Include essential requirements in their task descriptions. If the active conversation is too large after undo, the next request can trigger another summary. If pinned text, detected constraints and the latest failure cannot fit, the request stops. Review pins, shorten the request or use a larger local context.
 
 ## Run checks
+
+Use `/index` to inspect definitions, `/refs name` to find uses and `/deps` to view imports with source locations. Results come from the current bounded project snapshot, including staged proposals. The in-memory index reuses unchanged files. Python uses its syntax tree. JavaScript, TypeScript, Rust and Go use approximate token matching, without cross-file type or alias resolution.
+
+Use `/languages` to inspect tool paths and matching files without executing them. `/test` asks before compiling or running. Nothing is downloaded or installed by the CLI.
+
+| Adapter | Scope |
+|---|---|
+| Python | Standard library unittest |
+| JavaScript and TypeScript | Node test runner. TypeScript requires native type stripping, supports .test and .spec with .ts, .mts or .cts, and skips type checking. |
+| Rust | Standalone .rs files with literal `#[test]` or `#[cfg(test)]` via rustc --test, edition 2021, with Apple Command Line Tools. No Cargo or build scripts. |
+| Go | Directories with *_test.go, offline, standard library and package sources only. Modules, cgo and toolchain downloads are disabled. |
+
+Rust and Go compile in temporary scratch space, then run the binary under a separate read-only profile. Each compiler adapter has a 60-second budget and accepts up to 32 test targets. Missing tools or zero effective tests leave the check unverified.
 
 Review all detected tests before approving. Python discovery includes nested test*.py files even outside packages. Empty, skipped-only and incomplete runs are not successful checks. JavaScript suites require a Node runtime supporting `--test-isolation=none`. Recheck with `/test` after manual edits. The client blocks conflicting writes. A manual override can still apply unverified work.
 

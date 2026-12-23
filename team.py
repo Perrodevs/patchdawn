@@ -14,7 +14,7 @@ from exclusions import Exclusions
 from parallel_edits import messages, replacement, tasks
 from providers import LOCAL, ask, models, usable_model
 from review import check_sensitive, review_messages, review_text
-from runner import describe_suites, suites, test
+from runner import describe_suites, scripts, suites, test
 from subagents import (
     MAX_BYTES,
     OUTPUT_LIMIT,
@@ -399,6 +399,12 @@ class Team:
         runners = suites(self.base)
         if not runners:
             self.record("No supported tests · change unverified", step="proposal")
+            return
+        if scripts(self.base) != scripts({**self.base, **self.proposed}):
+            self.record(
+                "Test inputs changed. Review /diff and authorize /test separately.",
+                step="proposal",
+            )
             return
         names = describe_suites(self.base)
         print("  Only project tests will run. Review code before accepting.")

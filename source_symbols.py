@@ -7,7 +7,7 @@ text and ambiguous regex/division expressions can produce missing/extra hits.
 
 import re
 
-WEB = frozenset({"js", "jsx", "mjs", "cjs", "ts", "tsx"})
+WEB = frozenset({"js", "jsx", "mjs", "cjs", "mts", "cts", "ts", "tsx"})
 EXTENSIONS = WEB | {"go", "rs"}
 DECLARATIONS = {
     "web": "class function const let var type interface enum namespace",

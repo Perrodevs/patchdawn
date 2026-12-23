@@ -17,6 +17,7 @@ MODULES = (
     "activity",
     "task_resources",
     "runner",
+    "compiled_tests",
     "workspace",
     "project_index",
     "source_symbols",
