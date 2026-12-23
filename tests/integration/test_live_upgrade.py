@@ -249,6 +249,29 @@ class LiveUpgrade(unittest.TestCase):
             active("/fleet add ROLE", "/fleet")
             self.assertEqual((keep / "notes").read_text(), "keep")
 
+    def test_reap_incomplete_startup(self):
+        install.install(self.binary)
+        self.runtime.mkdir(mode=0o700, parents=True)
+        installed = self.binary.read_bytes()
+        folders = {}
+        for name, data in {
+            "abandon1": None,
+            "starting": None,
+            "nocopied": b"",
+            "halfcopy": installed[: len(installed) // 2],
+            "personal": installed[:100] + b"personal notes",
+        }.items():
+            folder = folders[name] = self.runtime / f"run-{name}"
+            folder.mkdir(mode=0o700)
+            if data is not None:
+                (folder / "continuum").write_bytes(data)
+        # Another session may sit between creating its directory and locking it.
+        old = time.time() - 7200
+        os.utime(folders["abandon1"], (old, old))
+        with self.session():
+            left = {folder for folder in folders.values() if folder.exists()}
+            self.assertEqual(left, {folders["starting"], folders["personal"]})
+
     def test_unrecognized_archive_is_never_reaped(self):
         install.install(self.binary)
         keep = self.runtime / "run-12345678"

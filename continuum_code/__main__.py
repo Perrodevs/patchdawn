@@ -8,6 +8,7 @@ import signal
 import stat
 import sys
 import tempfile
+import time
 import zipfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -22,7 +23,17 @@ def _private(path):
     )
 
 
-def _reap(root):
+def _partial(fd, original):
+    """Match a copy cut short by comparing it with the start of the original."""
+    copy = os.open("continuum", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+    with os.fdopen(copy, "rb") as source, original.open("rb") as installed:
+        size = os.fstat(source.fileno()).st_size
+        return size < os.fstat(installed.fileno()).st_size and (
+            source.read(size + 1) == installed.read(size)
+        )
+
+
+def _reap(root, original):
     # Hold a lease on the directory itself. Never recursively remove unknown data.
     for folder in root.iterdir():
         if not re.fullmatch(r"run-[a-z0-9_]{8}", folder.name):
@@ -34,6 +45,11 @@ def _reap(root):
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 names = os.listdir(fd)
+                if not names:
+                    # A new session may not have locked its directory yet.
+                    if time.time() - os.fstat(fd).st_mtime > 3600:
+                        folder.rmdir()
+                    continue
                 if "continuum" not in names or not all(
                     re.fullmatch(r"continuum(?:-index-[a-f0-9]{64}\.dylib)?", n)
                     and stat.S_ISREG(
@@ -41,6 +57,10 @@ def _reap(root):
                     )
                     for n in names
                 ):
+                    continue
+                if names == ["continuum"] and _partial(fd, original):
+                    os.unlink("continuum", dir_fd=fd)
+                    folder.rmdir()
                     continue
                 # A matching path alone is not evidence that we created the file.
                 archive_fd = os.open(
@@ -82,12 +102,12 @@ def _hangup(signum, frame):
 
 
 @contextmanager
-def _runtime():
+def _runtime(original):
     root = Path.home() / "Library/Application Support/Continuum Code/Runtime"
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not _private(root) or root.parent.is_symlink():
         raise SystemExit("Continuum needs a private Runtime directory (0700).")
-    _reap(root)
+    _reap(root, original)
     previous = signal.signal(signal.SIGHUP, _hangup)
     try:
         with tempfile.TemporaryDirectory(prefix="run-", dir=root) as directory:
@@ -112,7 +132,7 @@ def run():
     # zipimport caches offsets but reopens the file for lazy imports. Take a
     # private copy from one open file, so an atomic replacement cannot mix builds.
     original = Path(archive).resolve(strict=True)
-    with _runtime() as snapshot:
+    with _runtime(original) as snapshot:
         with original.open("rb") as source, snapshot.open("xb") as destination:
             shutil.copyfileobj(source, destination)
         sys.path[0] = str(snapshot)

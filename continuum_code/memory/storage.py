@@ -230,7 +230,7 @@ class Store:
                 for m in json.loads(row["history"])
                 if m["role"] == "user"
                 and not m.get("checkpoint")
-                and m.get("kind") in (None, "request")
+                and m.get("kind") in (None, "request", "goal_request")
                 and (
                     m.get("kind")
                     or not m["content"].startswith(

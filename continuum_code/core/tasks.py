@@ -77,7 +77,11 @@ def execute(session, prompt, readonly, number=None, *, step="generate", goal_ste
             else:
                 row = find(store, number)
                 if row["state"] not in ("running", "pending", "paused"):
-                    raise ValueError("This task has already ended.")
+                    link = goals.linked(store, number)
+                    raise ValueError(
+                        "This task has already ended."
+                        + (f" Review /goal show {link['goal']}." if link else "")
+                    )
                 update(store, number, "running")
             session.task_id = number
             session.task_action = None

@@ -232,6 +232,10 @@ class PlanTests(unittest.TestCase):
             ("done", [], applied, changes, verified),
             ("stale", [], applied, changes, dict(verified, files={})),
             ("stale", ["reverted"], applied, changes, verified),
+            ("stale", ["needs check", "stale"], applied, changes, verified),
+            ("needs check", ["done", "needs check"], applied, changes, verified),
+            ("stale", ["needs check"], applied, changes, dict(verified, files={})),
+            ("blocked", ["needs check"], None, [], {}),
             ("stale", [], applied, [dict(changes[0], state="undone")], verified),
         ]:
             with self.subTest(expected=expected, evidence=evidence):

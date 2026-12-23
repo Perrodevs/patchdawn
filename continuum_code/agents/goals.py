@@ -173,7 +173,9 @@ def step_state(
     state = task["state"]
     if state in ("cancelled", "reverted"):
         return state
-    if blocked:
+    if blocked and (
+        task["step"] != "applied" or set(dependencies) - {"done", "needs check"}
+    ):
         return "stale" if task["step"] == "applied" else "blocked"
     if state == "running":
         return state
@@ -188,7 +190,36 @@ def step_state(
         for c in changes
     ):
         return "stale"
+    # An applied step can itself outdate the check of its dependency. Both then
+    # wait for the same new check.
+    if blocked:
+        return "needs check"
     return "done" if checked and checked == current else "needs check"
+
+
+def obstacle(goal, states):
+    """Explain why an active plan cannot advance, or return an empty string."""
+    if goal["state"] != "active":
+        return ""
+    replace = f"/goal cancel {goal['id']}, then /goal new with the remaining steps."
+    for pos, state in states.items():
+        if state in ("cancelled", "reverted"):
+            return f"Step {pos} is {state} and cannot restart. Use {replace}"
+    for pos, state in states.items():
+        if state == "stale":
+            return (
+                f"Step {pos} is stale. Its files or decisions changed. "
+                f"Restore them, or use {replace}"
+            )
+    if goal["calls_used"] >= goal["call_limit"] and set(states.values()) - {
+        "done",
+        "needs check",
+    }:
+        return (
+            f"Plan call budget exhausted ({goal['calls_used']}/{goal['call_limit']}). "
+            f"Use {replace}"
+        )
+    return ""
 
 
 def inspect_steps(store, number):
@@ -259,6 +290,8 @@ def show(store, number):
         f"Goal {number} · {status} · {goal['goal']}",
         f"No standing permissions · calls {goal['calls_used']}/{goal['call_limit']}",
     ]
+    if reason := obstacle(goal, states):
+        lines.append("Blocked · " + reason)
     contexts = _context(store, number)
     previous = _previous(store, number)
     for pos, step in enumerate(steps, 1):
@@ -349,7 +382,10 @@ def command(store, arg, ask, yes, session=None):
             raise ValueError("Use /goal budget ID CALLS (1–48).")
         with store.exclusive(), store.db:
             if _find(store, int(goal_id))["state"] != "draft":
-                raise ValueError("Only drafts can change their budget.")
+                raise ValueError(
+                    "Only drafts can change their budget. For an accepted plan use "
+                    f"/goal cancel {goal_id}, then /goal new."
+                )
             store.db.execute(
                 "UPDATE goals SET call_limit=? WHERE id=?", (int(limit), int(goal_id))
             )
@@ -533,8 +569,10 @@ def advance(session, number, yes):
     store = session.store
     project_memory.records(store)
     goal, steps, states = inspect_steps(store, number)
-    if goal["state"] != "active" or goal["calls_used"] >= goal["call_limit"]:
-        raise ValueError("Plan inactive or call budget exhausted.")
+    if goal["state"] != "active":
+        raise ValueError(f"Plan is not active. Review /goal show {number}.")
+    if reason := obstacle(goal, states):
+        raise ValueError(reason)
     if (
         session.mode == "plan"
         or session.pending()
@@ -549,7 +587,9 @@ def advance(session, number, yes):
         set(states.values()) - {"done", "ready", "blocked"}
         or "ready" not in states.values()
     ):
-        raise ValueError("Review /goal show, /tasks or /goal verify before advancing.")
+        raise ValueError(
+            f"Review /goal show {number}, /tasks or /goal verify {number} before advancing."
+        )
     pos = next(i for i, state in states.items() if state == "ready")
     step = steps[pos - 1]
     if any(Exclusions(store.root).blocked(name) for name in step.paths):
@@ -604,6 +644,10 @@ def verify(session, number):
 
     store = session.store
     goal, _, states = inspect_steps(store, number)
+    if set(states.values()) & {"cancelled", "reverted", "stale"} and (
+        reason := obstacle(goal, states)
+    ):
+        raise ValueError(reason)
     if (
         goal["state"] != "active"
         or session.pending()

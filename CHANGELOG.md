@@ -4,6 +4,8 @@
 
 - Review files, dependencies, permissions, saved checks and partial writes with `/workspace check ID`. Require matching test evidence with `/workspace apply-verified ID` and recheck after approvals.
 - End the process when its window closes, including during a running task. Since 3.13.4 it kept running and used a full CPU core.
+- Verify a dependent goal step applied before its tests passed. Explain how to continue when a step was discarded, rolled back or the call budget ran out. Name and search chats created by `/goal`.
+- Remove session folders left empty or half copied by an interrupted start.
 - Keep scoped memory local to the selected project. Keep goal proposals in their original workflow. Preserve ordinary apply, recovery and rollback for existing workspace plans.
 
 ## 3.15.0 · Project decision history (local)

@@ -134,6 +134,83 @@ class Execution(unittest.TestCase):
         self.s.command("/goal verify 1")
         self.assertIn("[ready] Raise", goals.show(self.store, 1))
 
+    def apply_unchecked(self):
+        """Apply step 2 of a dependent plan after its tests fail."""
+        self.s.preferences.layers["global"]["attempts"] = 1
+        self.plan()
+        self.s.command("/goal next 1")
+        self.assertIn("[done] Add", goals.show(self.store, 1))
+        with patch("continuum_code.core.app.test", return_value=(False, "fail")):
+            self.s.command("/goal next 1")
+        if self.s.pending():
+            self.s.command("/apply")
+
+    def test_unchecked_dependent_step_can_be_verified(self):
+        self.apply_unchecked()
+        self.assertEqual(goals.show(self.store, 1).count("[needs check]"), 2)
+        with self.assertRaisesRegex(ValueError, "/goal verify 1"):
+            self.s.command("/goal next 1")
+        with patch("continuum_code.core.app.test", return_value=(False, "fail")):
+            self.s.command("/goal verify 1")
+        self.assertEqual(goals.show(self.store, 1).count("[needs check]"), 2)
+        self.session().command("/goal verify 1")
+        self.assertEqual(goals.show(self.store, 1).count("[done]"), 2)
+        self.assertEqual(
+            self.db.execute("SELECT state FROM goals").fetchone()[0], "done"
+        )
+        self.assertEqual(self.model.call_count, 2)
+
+    def test_unrelated_edit_to_unchecked_step_stays_stale(self):
+        self.apply_unchecked()
+        (self.root / "config.py").write_text("limit=9")
+        self.assertIn("[stale] Raise", goals.show(self.store, 1))
+        with self.assertRaisesRegex(ValueError, "Step 1 is stale"):
+            self.s.command("/goal verify 1")
+
+    def test_discarded_step_explains_how_to_continue(self):
+        self.plan()
+        with patch("continuum_code.core.app.yes", side_effect=[True, False]):
+            self.s.command("/goal next 1")
+        self.s.command("/discard")
+        hint = "Step 1 is cancelled.*/goal cancel 1.*/goal new"
+        self.assertRegex(goals.show(self.store, 1), hint)
+        for command in ("/goal next 1", "/goal verify 1"):
+            with self.assertRaisesRegex(ValueError, hint):
+                self.s.command(command)
+        with self.assertRaisesRegex(ValueError, "already ended.*/goal show 1"):
+            self.s.command("/continue 1")
+        self.s.command("/goal cancel 1")
+        self.assertNotIn("Blocked ·", goals.show(self.store, 1))
+        self.plan()
+        self.s.command("/goal next 2")
+        self.assertIn("[done] Add", goals.show(self.store, 2))
+
+    def test_exhausted_budget_explains_how_to_continue(self):
+        self.plan()
+        with self.db:
+            self.db.execute("UPDATE goals SET call_limit=1")
+        self.s.command("/goal next 1")
+        hint = "budget exhausted.*1/1.*/goal cancel 1.*/goal new"
+        self.assertRegex(goals.show(self.store, 1), hint)
+        with self.assertRaisesRegex(ValueError, hint):
+            self.s.command("/goal next 1")
+        with self.assertRaisesRegex(ValueError, "accepted.*/goal cancel 1"):
+            self.s.command("/goal budget 1 5")
+
+    def test_goal_chat_is_named_found_and_shown(self):
+        from continuum_code.memory import project_memory
+        from continuum_code.terminal.transcript import Transcript
+
+        self.plan()
+        self.s.command("/goal next 1")
+        (row,) = self.store.chat_rows()
+        self.assertTrue(row.label.startswith("Add setting"), row.label)
+        self.assertEqual(len(self.store.chat_rows("add setting")), 1)
+        view = Transcript()
+        view.bind(self.s.history)
+        self.assertIn("› Add setting", [line for line, _ in view.records])
+        self.assertEqual(project_memory.records(self.store), [])
+
     def test_atomic_link_lost_race(self):
         self.plan()
         with self.db:

@@ -58,7 +58,7 @@ class Transcript:
         self.__init__()
         self.source = history
         for item in history[-4000:]:
-            if item.get("kind") in ("request", "reply"):
+            if item.get("kind") in ("request", "goal_request", "reply"):
                 prefix = "› " if item["role"] == "user" else "• "
                 self.write(prefix + clean(redact(item["content"])) + "\n")
 
