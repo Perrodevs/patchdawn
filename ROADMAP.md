@@ -1,6 +1,6 @@
 # Continuum Code roadmap
 
-Milestones through 4.0 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). Later milestones are proposals. See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
+Milestones through 5.0 have local implementations. A clean installation on an independent Mac remains pending. See [upgrade checks and platform limits](UPGRADING.md) and [local evaluation](EVALUATION.md). See [Changes](CHANGELOG.md) for shipped behavior. The console stays interactive, history stays local, external transfers require explicit permission and resumed chats start isolated.
 
 ## Distributed Intelligence
 
@@ -21,8 +21,15 @@ Keep Python as the main harness, with an optional Rust tokenizer. Preserve the i
 | 3.14.0 | Local drafts, per-plan budgets, one-step execution, test evidence and recovery |
 | 3.15.0 | Scoped decision history, opt-out, retirement and verified links to plans |
 | 4.0.0 | Multi-project dependency checks, isolated memory and verified application with explicit folder approvals |
+| 4.0.1 | Retry ended goal steps and change an active call limit with consent |
+| 4.1.0 | Editable plan templates shared between projects |
+| 4.2.0 | Bounded automatic runs in memory with one final review |
+| 4.3.0 | Private Markdown exports of plans and pending changes |
+| 4.4.0 | Offline guides and narrow terminal output |
+| 4.5.0 | Random interruption trials and cleanup of partial writes |
+| 5.0.0 | Trials with a local model on copies of real projects |
 
-The Linux node protocol has local coverage. A physical Linux node, PS4 Slim, off-machine network and independent Mac verification remain pending. The earlier multi-project proposal builds on 3.7.0 and is now implemented in 4.0.0. Later workflow templates, automation, collaboration and release hardening remain proposals. Reassess overlapping work before assigning new numbers.
+The Linux node protocol has local coverage. A physical Linux node, PS4 Slim, off-machine network and independent Mac verification remain pending. The earlier multi-project proposal builds on 3.7.0 and is now implemented in 4.0.0. Restricted tests cannot use external packages, so many real projects need their own test run. The recovery trials ran on one Mac, not on multiple machines as the 4.5 target asks. Reassess overlapping work before assigning new numbers.
 
 | Milestone | Acceptance target |
 |---|---|

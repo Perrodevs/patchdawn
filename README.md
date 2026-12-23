@@ -1,6 +1,6 @@
 # ∞ Continuum Code
 
-**4.4.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**5.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 Continuum is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -104,11 +104,11 @@ Use `/goal new Raise and report the retry limit`. Enter each step, optional rela
 
 Decline to keep the draft. Use `/goal` to find its ID and `/goal show 1` to read it later. Only one plan can be active per project. Acceptance saves that choice. It grants no permissions. Cancellation keeps the plan in the local session database. For an optional local draft use `/goal draft OBJECTIVE`. That single planning call sends only the objective and instructions. Review the draft, set a limit with `/goal budget 1 6` (1–48 calls, default 12), then use `/goal accept 1`.
 
-Reuse a plan with `/goal template`. Built-in outlines cover implementation, research and verification. `/goal template show implement` previews one and `/goal template use implement Limit the retries` creates a draft. Adjust it with `/goal edit 1`. Save your own with `/goal template save 1 my-flow`. Saved templates work in all your projects, so keep private details out of the step text. File paths are never saved.
+Reuse a plan with `/goal template`. Built-in outlines cover implementation, research and verification. The verification outline writes a checklist, since the model never edits test files. `/goal template show implement` previews one and `/goal template use implement Limit the retries` creates a draft. Adjust it with `/goal edit 1`. Save your own with `/goal template save 1 my-flow`. Saved templates work in all your projects, so keep private details out of the step text. File paths are never saved.
 
 Run `/goal next 1` to confirm one ready step. This uses the selected local model in isolated mode. Specify paths to restrict writes. Without paths, the usual project rules apply. Test and apply prompts still require separate approval. Model calls during execution, including retries, count toward the plan limit. Use `/tasks` and `/continue TASK` after an interruption.
 
-To run the remaining steps together, use `/goal auto 1 10` for up to 10 minutes (1–30). Every step needs explicit files and the project needs supported tests. One question covers the listed steps, calls and test runs, including tests the model writes in those files. Changes stay in memory. The run stops at any limit, failed check or action outside the plan. You then review one combined diff and apply or discard the verified steps. Discarded calls still count. A test already running can finish after the time limit.
+To run the remaining steps together, use `/goal auto 1 10` for up to 10 minutes (1–30). Every step needs explicit files and the project needs supported tests. One question covers the listed steps, calls and test runs. The model cannot edit test files, so write the tests that matter before starting. Changes stay in memory. The run stops at any limit, failed check or action outside the plan. You then review one combined diff and apply or discard the verified steps. Discarded calls still count. A test already running can finish after the time limit.
 
 A draft shows conflicts with current project decisions. Acceptance records the relevant decision IDs for each step. Plans never teach memory. If a relevant decision changes, review the stale step, cancel the plan and create a new one. A conflicting step stops before inference. For a verified step, confirm the suggested `/goal link 1 2 3` to associate goal 1, step 2 with decision 3. Each step has one optional link. Undoing that change removes the link. Matching uses explicit statements and topic rules and can miss paraphrases.
 

@@ -1,6 +1,14 @@
-# Continuum Code 4.0.0 for macOS (private development build)
+# Continuum Code 5.0.0 for macOS (private development build)
 
 ## Local changes
+
+- Reuse plans with `/goal template` and adjust a draft with `/goal edit ID`.
+- Run the remaining steps in memory with `/goal auto ID MINUTES`, then review one combined diff.
+- Recover a plan with `/goal retry ID STEP` or a higher `/goal budget ID CALLS`.
+- Save a private review file with `/export goal ID` or `/export diff`.
+- Read offline guides with `/help topics`.
+
+An independent Mac, a physical Linux node, PS4 Slim, connections between machines and third-party MCP servers remain unverified.
 
 Use `/workspace check ID` to inspect project permissions, dependencies, test results and recovery progress. Use `/workspace apply-verified ID` after reviewing the diff to require passing checks on each proposed snapshot. Approvals are per folder. Existing plans without dependency snapshots need to be recreated for this command. The ordinary apply flow is still available. Independent project tests cannot establish compatibility across projects.
 

@@ -12,10 +12,15 @@ USAGE = "/goal template · /goal template show|delete NAME · /goal template use
 LIMIT = 50
 SLOT = "{objective}"
 # Every step edits a file, because an unchanged step has nothing to verify.
+# None asks for tests: the model cannot edit the files that check its work.
 BUILT_IN = {
     "implement": (
         goals.Step("Make the smallest change that achieves this: {objective}"),
-        goals.Step("Add tests that cover this change: {objective}", (), (1,)),
+        goals.Step(
+            "Handle invalid input and limits without changing other behavior: {objective}",
+            (),
+            (1,),
+        ),
     ),
     "research": (
         goals.Step(
@@ -29,9 +34,14 @@ BUILT_IN = {
         ),
     ),
     "verify": (
-        goals.Step("Add tests for the expected behavior of this: {objective}"),
         goals.Step(
-            "Add tests for invalid input and limits of this: {objective}", (), (1,)
+            "Create docs/verification.md with the expected behavior and the existing tests that cover this: {objective}",
+            ("docs/verification.md",),
+        ),
+        goals.Step(
+            "Add the missing test cases and manual checks to docs/verification.md about this: {objective}",
+            ("docs/verification.md",),
+            (1,),
         ),
     ),
 }

@@ -209,9 +209,9 @@ def command(session, value, yes):
     calls = goal["call_limit"] - goal["calls_used"]
     if not yes(
         f"Run steps {', '.join(map(str, queue))} in memory with local model "
-        f"{clean(session.model)}? Up to {minutes} min and {calls} calls. Tests, "
-        "including ones the model writes in the listed files, run in a restricted "
-        "copy. Your files stay unchanged until you review the result."
+        f"{clean(session.model)}? Up to {minutes} min and {calls} calls. Your "
+        "tests run the proposed code in a restricted copy. Your files stay "
+        "unchanged until you review the result."
     ):
         return
     results, reason = _run(session, number, minutes, queue, steps)

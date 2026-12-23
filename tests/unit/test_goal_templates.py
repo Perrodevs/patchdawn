@@ -56,6 +56,11 @@ class Templates(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 0)
         self.assertEqual(list(self.s.root.iterdir()), [])
 
+    def test_built_in_steps_never_ask_the_model_to_edit_tests(self):
+        for steps in goal_templates.BUILT_IN.values():
+            for step in steps:
+                self.assertNotRegex(step.text, r"^(?:Add|Write|Create|Fix) tests")
+
     def test_saved_template_crosses_projects_without_paths(self):
         number = goals.create(
             self.s.store,

@@ -1,5 +1,17 @@
 # Continuum Code changes
 
+## 5.0.0 · Real project trials (local)
+
+- Exercise denial, interruption, bounded automatic runs, rollback and exports with a local model on copies of real Python and Rust code. See EVALUATION.md for results and limits.
+- Keep built-in templates away from test files, which the model cannot edit.
+
+A second Mac, a physical Linux node, PS4 Slim, connections between machines and third-party MCP servers remain unverified.
+
+## 4.5.0 · Longer recovery checks (local)
+
+- Kill real sessions at random moments and check the project, journal and next session with `python3 -m tools.soak --minutes 10`.
+- Remove the hidden `.continuum-` copy left in a project when a process died while writing. Files with other names or contents are kept.
+
 ## 4.4.0 · Offline help and narrow terminals (local)
 
 - Read seven short guides without a connection using `/help topics` and `/help start`. They cover goals, workspaces, recovery, privacy, extensions and accessibility.
