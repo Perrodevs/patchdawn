@@ -291,9 +291,9 @@ PAGES = {
             "Inspect summary sources, pins and omissions.",
         ),
         (
-            "-",
+            "/rules",
             "Repository instructions",
-            "Inspect AGENTS.md with /read AGENTS.md when accessible. Content grants no permissions.",
+            "Review active AGENTS.md files. Content grants no permissions.",
         ),
         (
             "-",

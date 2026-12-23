@@ -22,6 +22,7 @@ from continuum_code.memory.context_window import (
     summarize,
 )
 from continuum_code.terminal import console_view
+from continuum_code.workspace import project_rules
 from continuum_code.workspace.workspace import clean, has_secret, redact
 
 DEFAULT = "qwen/qwen3.5-9b"
@@ -604,8 +605,8 @@ def compact(history, budget):
     return [{"role": "user", "content": note["content"]}]
 
 
-def system_message(context):
-    return RULES + "\nProject excerpts:\n" + context
+def system_message(context, guide=""):
+    return RULES + guide + "\nProject excerpts:\n" + context
 
 
 def _history_message(item, files):
@@ -636,10 +637,10 @@ def joined(task, *notes):
     return "\n\n".join(part.strip("\n") for part in (task, *notes) if part)
 
 
-def messages_for(task, history, context, error, budget=None, *, files=None):
+def messages_for(task, history, context, error, budget=None, *, files=None, guide=""):
     budget = budget or Budget()
     last = joined(task, error)
-    system = system_message(context)
+    system = system_message(context, guide)
     available = budget.capacity - projected([], budget, system, last)
     if available <= 0:
         raise ValueError(
@@ -704,13 +705,12 @@ def approve_cloud(model, messages):
     ).strip().lower() in ("y", "yes", "s", "si", "sí")
 
 
-def excerpts(files, task, error, limits, index=None):
+def excerpts(files, task, error, limits, index=None, guide=""):
     hits = index.focus(files, task) if index else {}
     words = set(re.findall(r"\w+", task.lower()))
 
     def rank(name):
         return (
-            name != "AGENTS.md",
             name.lower() not in task.lower(),
             hits.get(name, (3, 0))[0],
             -len(words.intersection(re.findall(r"\w+", name.lower()))),
@@ -720,23 +720,22 @@ def excerpts(files, task, error, limits, index=None):
     spare = max(
         0,
         limits.capacity
-        - projected([], limits, system_message(""), joined(task, error))
+        - projected([], limits, system_message("", guide), joined(task, error))
         - 300,
     )
     budget = min(limits.capacity // 2, spare, _MAX_EXCERPT)
     background = min(budget, _MAX_BACKGROUND)
     context = ""
     seen = []
-    for name in sorted(files, key=rank):
+    # Instruction files have their own accepted and bounded block.
+    for name in sorted((n for n in files if not project_rules.is_rules(n)), key=rank):
         if budget < 25:
             break
         # Files with no visible link to the request only get a small share.
-        _, unnamed, _, overlap, _ = rank(name)
+        unnamed, _, overlap, _ = rank(name)
         related = not unnamed or overlap < 0 or name in hits
         room = budget if related else min(budget, background)
-        if name == "AGENTS.md":
-            room = min(room, max(100, budget // 4))
-        elif unnamed:
+        if unnamed:
             room = min(room, max(200, budget // 2))
         if room < 25:
             continue
@@ -791,7 +790,40 @@ def _focus(source, task):
     return 1
 
 
-def propose(model, files, history, task, error="", *, decisions=(), index=None):
+def guidance(rules, paths, request, limits):
+    """Accepted rules use at most a quarter of the input and leave room for source."""
+    room = min(
+        limits.capacity // 4,
+        2000,
+        limits.capacity - projected([], limits, system_message(""), request) - 900,
+    )
+    return rules.prompt(paths, room, limits.tokens)
+
+
+def planned_system(files, limits, rules):
+    """Estimate the next system message without asking or printing."""
+    context, seen = excerpts(files, "", "", limits)
+    guide, _, _ = guidance(rules, seen, "", limits)
+    if guide:
+        context, _ = excerpts(files, "", "", limits, guide=guide)
+    return system_message(context, guide)
+
+
+def _reviewed_guidance(rules, paths, request, limits, shown):
+    rules.review(rules.applicable(paths))
+    guide, sent, notes = guidance(rules, paths, request, limits)
+    if sent and not console_view.active():
+        notes.insert(0, "Project rules · " + clean(", ".join(sent)))
+    for note in notes:
+        if note not in shown:
+            print("  " + note)
+            shown.add(note)
+    return guide, sent
+
+
+def propose(
+    model, files, history, task, error="", *, decisions=(), index=None, rules=None
+):
     if isinstance(model, str):
         model = Model(name=model)
     local = model.provider in LOCAL
@@ -801,9 +833,21 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
         history = _external_history(history)
     limits = Budget.for_model(model)
     context, seen = excerpts(files, task, error, limits, index) if local else ("", [])
-    if local and not console_view.active():
-        print("  Local read ·", clean(", ".join(seen)) or "no excerpts")
     missing = ""
+    guide, sent, shown = "", [], set()
+    if local:
+        # Without a store no instruction file counts as accepted.
+        rules = rules or project_rules.Rules(files)
+        if rules.found:
+            hits = index.focus(files, task) if index else {}
+            paths = project_rules.targets({**files, **rules.found}, task, hits, seen)
+            guide, sent = _reviewed_guidance(
+                rules, paths, joined(task, error), limits, shown
+            )
+            if guide:
+                context, seen = excerpts(files, task, error, limits, index, guide)
+        if not console_view.active():
+            print("  Local read ·", clean(", ".join(seen)) or "no excerpts")
     for step in range(2):
         suffix = ""
         if missing:
@@ -817,7 +861,13 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
                 "request now. Set read to an empty string."
             )
         messages = messages_for(
-            task, history, context, joined(error, suffix), limits, files=files
+            task,
+            history,
+            context,
+            joined(error, suffix),
+            limits,
+            files=rules.readable(files, sent) if local else files,
+            guide=guide,
         )
         if local and decisions:
             project_memory.attach(
@@ -879,20 +929,27 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
         requested = result.get("read")
         if not requested:
             result["context"] = context
-            result["context_paths"] = seen
+            result["context_paths"] = [*sent, *seen]
             return result
         if not local:
             raise ValueError(
                 "File not sent. Paste the text you want to share in your next request."
             )
-        shown = requested in files and "\n--- " + requested + "\n" in context
-        if result["edits"] and shown:
+        instructions = project_rules.is_rules(requested)
+        whole = requested in files and f"\n--- {requested}\n" in context
+        if result["edits"] and whole:
             # The model already had the whole file, so nothing is ambiguous.
-            result.update(read="", context=context, context_paths=seen)
+            result.update(read="", context=context, context_paths=[*sent, *seen])
             return result
         if step:
             raise ModelError("read", "The model asked to read again. Task stopped.")
-        if requested not in files:
+        if (
+            instructions
+            and requested in rules.found
+            and requested not in rules.accepted()
+        ):
+            raise ValueError("Instruction file not accepted. Use /rules review.")
+        if requested not in ({**files, **rules.found} if instructions else files):
             print("  ↳ Requested file does not exist. Asking again.")
             missing = clean(requested)[:200]
             continue
@@ -902,26 +959,30 @@ def propose(model, files, history, task, error="", *, decisions=(), index=None):
             print("  ↳ Simultaneous read and edit. Dropping preliminary edit.")
         if not console_view.active():
             print("  Requested read ·", clean(requested))
-        if shown:
-            continue
-        rules = context if seen == ["AGENTS.md"] else ""
-        if "AGENTS.md" in seen and not rules:
-            rules = _excerpt(
-                "AGENTS.md", files["AGENTS.md"], limits.capacity // 10, limits
+        previous = guide
+        if rules.found:
+            paths.add(requested)
+            guide, sent = _reviewed_guidance(
+                rules, paths, joined(task, error), limits, shown
             )
+        if instructions:
+            context, seen = excerpts(files, task, error, limits, index, guide)
+            continue
+        if whole and guide == previous:
+            continue
         room = (
             limits.capacity
-            - projected([], limits, system_message(rules), joined(task, error))
+            - projected([], limits, system_message("", guide), joined(task, error))
             - 300
         )
-        context = rules + _excerpt(
+        context = _excerpt(
             requested,
             files[requested],
             max(100, min(room, _MAX_EXCERPT)),
             limits,
             _focus(files[requested], task),
         )
-        seen = [*(["AGENTS.md"] if rules else []), requested]
+        seen = [requested]
 
 
 def vision_available(model):

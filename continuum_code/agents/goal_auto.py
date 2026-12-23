@@ -14,6 +14,7 @@ from continuum_code.agents import goals
 from continuum_code.core import task_resources
 from continuum_code.memory import project_memory
 from continuum_code.security.exclusions import Exclusions
+from continuum_code.workspace import project_rules
 from continuum_code.workspace.edits import (
     EditError,
     changes,
@@ -76,6 +77,7 @@ def _step(session, pos, step, before, runners, decisions):
             prompt,
             error,
             **({"decisions": decisions} if decisions else {}),
+            rules=project_rules.Rules(tree, session.store),
         )
         if not result.get("edits"):
             raise Stopped("The model proposed no changes.")
@@ -208,6 +210,11 @@ def command(session, value, yes):
     session.reset()
     session.report_masks()
     calls = goal["call_limit"] - goal["calls_used"]
+    if session.interactive:
+        # The run itself never stops to ask.
+        rules = project_rules.Rules(session.files, store, yes)
+        paths = {path for pos in queue for path in steps[pos - 1].paths}
+        rules.review(rules.applicable(paths))
     if not yes(
         f"Run steps {', '.join(map(str, queue))} in memory with local model "
         f"{clean(session.model)}? Up to {minutes} min and {calls} calls. Your "

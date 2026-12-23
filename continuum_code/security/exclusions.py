@@ -12,7 +12,7 @@ def canonical(value):
 
 
 def load_patterns(folder):
-    for filename in (".gitignore", ".continuumignore"):
+    for filename in (".gitignore", ".continuumignore", ".agentignore"):
         path = folder / filename
         try:
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
