@@ -160,7 +160,11 @@ def checkpoint_index(history):
 def active(history):
     """Only one summary is live. Expanded summaries retain their history numbers."""
     index = checkpoint_index(history)
-    recent = [item for item in history[index + 1 :] if not item.get("checkpoint")]
+    recent = [
+        item
+        for item in history[index + 1 :]
+        if not item.get("checkpoint") and not item.get("excluded")
+    ]
     if index < 0:
         return recent
     note = history[index]
@@ -169,7 +173,7 @@ def active(history):
     pins = [
         item
         for n, item in enumerate(history[:index], 1)
-        if item.get("pinned") and n not in full
+        if item.get("pinned") and n not in full and not item.get("excluded")
     ]
     return [note, *pins, *recent]
 
@@ -201,6 +205,8 @@ def summarize(history, limit, cost, *, originals=False):
             failure = item.get("failure", "")
             last_passed = item.get("last_passed")
             failed_at = tested_at = None
+            continue
+        if item.get("excluded"):
             continue
         text = redact(item["content"]).strip()
         update = None

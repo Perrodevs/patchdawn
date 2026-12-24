@@ -49,6 +49,7 @@ CHAT_COMMANDS = frozenset(
         "/copy",
         "/btw",
         "/privacy",
+        "/remember",
     ]
 )
 

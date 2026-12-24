@@ -866,6 +866,8 @@ def _external_history(history):
     for index, item in enumerate(history):
         if item.get("checkpoint") or (index < cutoff and not item.get("pinned")):
             continue
+        if item.get("excluded"):
+            continue
         kind = item.get("kind")
         # Older user messages had no kind. Never forward legacy tool output.
         if kind not in ("request", "reply") and (
@@ -1146,11 +1148,19 @@ def propose(
         and (not profile or profile.base == "Balanced")
         and _conversation_only(task)
     )
-    if chat_only:
+    if chat_only and not (profile and profile.chat):
         # Keep the dialogue, without injecting tool records or mutating the
-        # saved history when compacting this temporary view.
-        history = [
-            item for item in active(history) if item.get("kind") in ("request", "reply")
+        # saved history when compacting this temporary view. A summary can hold
+        # tool records, so bring the pinned requests it covers from the originals.
+        cutoff = max(0, checkpoint_index(history))
+        pins = [
+            i for i in history[:cutoff] if i.get("pinned") and not i.get("excluded")
+        ]
+        kept = {id(item) for item in pins}
+        history = pins + [
+            item
+            for item in active(history)
+            if item.get("kind") in ("request", "reply") and id(item) not in kept
         ]
     context, seen = "", []
     missing = ""

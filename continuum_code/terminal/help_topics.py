@@ -398,6 +398,73 @@ Review and approve each plan.
 
 After a shutdown, start again. It
 goes on from the last saved step.""",
+    "context": """See what the model reads
+
+Open the panel. It lists each part of
+the next message and its size.
+/context
+Read the exact text of one part.
+/context show files
+
+Choose messages. P pins one and X
+leaves it out. The chat keeps all.
+/context messages
+Or type their numbers.
+/context pin 3
+/context exclude 5-8
+/context include 5-8
+
+Leave a file out of chat requests.
+/context exclude data.csv
+
+Shorten a long chat, or undo it.
+/context compact
+/context undo""",
+    "memory": """Keep something about you
+
+Nothing is saved unless you type it.
+/remember I study at night
+See what is saved and its origin.
+/remember
+
+Correct a fact or erase it.
+/remember edit 1 I study early
+/remember forget 1
+
+Each profile has its own facts. Share
+one with every profile, or undo it.
+/remember share 1
+/remember keep 1
+
+Pause it without erasing.
+/remember off
+/remember on
+
+Only a local model receives them.
+Project decisions are separate.
+/memory project""",
+    "map": """Understand a project
+
+See folders, links between files and
+where the program starts.
+/map
+In full screen, walk between files.
+/map browse
+See one file.
+/map src/app.py
+
+Before a change, see what it reaches
+and which tests cover it.
+/map impact src/app.py
+/map impact total
+
+Web addresses and loops.
+/map routes
+/map cycles
+
+A link marked guess comes from a name
+or a shape, not from an exact import.
+Excluded files never appear.""",
     "machines": """Share work between computers
 
 Register the other computer and
@@ -432,6 +499,9 @@ Run your formatter after applying.
 }
 
 ABOUT = {
+    "context": "/context /compact",
+    "memory": "/remember /memory",
+    "map": "/map /index /refs /deps",
     "chats": "/chats /history /resume /rename /new /sessions /favorite /archive /fork",
     "model": "/setup /model /provider /doctor /fit",
     "theme": "/theme /ambient /effects /settings",

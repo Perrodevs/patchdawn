@@ -1,5 +1,13 @@
 # PatchDawn changes
 
+## Unreleased · What it knows and what it reads (local)
+
+- Keep something about you for future chats with `/remember`. Nothing is saved unless you type it. Edit it, forget it or share it between profiles. Only a local model receives it.
+- See each part of the next message with `/context`. Read its exact text, pin a message or leave it out. The chat keeps everything.
+- See what a change can reach with `/map impact`. `/map` shows folders, links, starting points, routes and loops. Guesses are marked and excluded files never appear.
+- Fix pinned messages and summaries that did not reach the model in Companion after `/compact`.
+- Fix the same loss of pinned messages when a Balanced chat is only conversation.
+
 ## 10.2.0 · Your chat library and verified fixes (local)
 
 - Keep favorite chats at hand and archive the rest without deleting them. Use `/favorite` and `/archive`, or Ctrl+F and Ctrl+A inside `/chats`. Repeat to undo.

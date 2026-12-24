@@ -419,6 +419,45 @@ ASKS = {
         memory; Show usage and reserve; uso y reserva; cuanto llevamos usado; usage
         and reserve; how much is used; how many words fit
     """,
+    "/context messages": """
+        quitar un mensaje del contexto; que ignore un mensaje; fijar un mensaje;
+        elegir que mensajes lee el modelo; leave a message out; ignore a message;
+        pin a message; choose which messages the model reads
+    """,
+    "/context ": """
+        que ve el modelo; que esta leyendo el modelo; que le mandas al modelo; what
+        does the model see; what does the model read; what is sent to the model
+    """,
+    "/remember ": """
+        recuerda algo sobre mi; que sepa como me llamo; guardar mis gustos; que se
+        acuerde de mi; que recuerde que soy principiante; recordar mis preferencias
+        en todos los chats; decirle quien soy; remember something about me; know my
+        name; save my preferences; tell it who I am; remember who I am; keep facts
+        about me; que me conozca; get to know me; Save something about you; Guarda
+        algo sobre ti
+    """,
+    "/remember": """
+        que sabe de mi; ver lo que recuerda sobre mi; borrar lo que sabe de mi; what
+        does it know about me; see what it remembers about me; delete what it knows
+        about me
+    """,
+    "/map": """
+        ver la estructura del proyecto; mapa del proyecto; como esta organizado este
+        proyecto; arquitectura del codigo; como se conectan los archivos; por donde
+        empiezo a leer este codigo; project structure; map of the project; how is
+        this project organized; code architecture; how do the files connect; where do
+        I start reading this code; See how files connect; Mira como se conectan los
+        archivos
+    """,
+    "/map impact ": """
+        que se rompe si cambio este archivo; que afecta este cambio; que archivos usan
+        esta funcion; what breaks if I change this file; what does this change
+        affect; impact of a change
+    """,
+    "/map routes": """
+        rutas de mi api; ver los endpoints; que direcciones tiene mi pagina; list my
+        api routes; show the endpoints
+    """,
     "/compact": """
         resumir la conversacion; acortar el chat; el chat esta muy largo; se lleno
         el contexto; summarize the conversation; shorten the chat; chat is too long;
@@ -890,6 +929,9 @@ ASKS = {
 
 # Suggestions that type more than a command name say what that choice does.
 DOES = {
+    "/context messages": "Choose the messages the model reads",
+    "/map impact ": "List what a file or symbol can affect",
+    "/map routes": "List the web addresses found in the code",
     "/sessions favorites": "List your favorite chats",
     "/sessions archived": "List archived chats · /archive brings one back",
     "/sessions projects": "List folders with chats in this profile",

@@ -66,7 +66,14 @@ from continuum_code.integrations.plugins import complete as plugin_complete
 from continuum_code.integrations.plugins import plugin_command
 from continuum_code.integrations.procedures import names as skill_names
 from continuum_code.integrations.procedures import skill_command
-from continuum_code.memory import chat_library, origins, project_memory, rewind
+from continuum_code.memory import (
+    chat_library,
+    context_panel,
+    origins,
+    personal_memory,
+    project_memory,
+    rewind,
+)
 from continuum_code.memory.context_window import (
     Budget,
     active,
@@ -76,7 +83,6 @@ from continuum_code.memory.context_window import (
     percentage,
     projected,
     search_history,
-    show_summary,
 )
 from continuum_code.memory.storage import Store, home
 from continuum_code.models import evaluation, model_fit, model_router
@@ -103,6 +109,7 @@ from continuum_code.workspace import (
     multi_workspace,
     partial,
     project_index,
+    project_map,
     project_rules,
     review_export,
 )
@@ -161,10 +168,12 @@ COMMANDS = {
     "/activity": "Inspect recent roles, permissions, timing and recovery",
     "/resources": "View model budgets, elapsed time and CLI memory",
     "/status": "Show the project, model and pending changes",
-    "/context": "Show usage and reserve · /context summary",
+    "/context": "See what the model reads · /context messages to pin or leave out",
+    "/remember": "Save something about you · /remember I study at night",
     "/compact": "Summarize locally · /compact undo to expand",
     "/memory": "Project decisions, history, scopes, conflicts, search and pins",
     "/permissions": "Approval mode · ask, auto or full project access",
+    "/map": "See how files connect · /map impact FILE before a change",
     "/index": "Refresh the local code index or look up a symbol",
     "/refs": "Find references by name · /refs SYMBOL",
     "/deps": "Show dependencies · /deps [source file]",
@@ -451,6 +460,12 @@ class Session:
             self.files, self.store, yes if self.interactive else None
         )
 
+    def voice(self):
+        """The profile plus the facts you chose to share, for a local model only."""
+        return personal_memory.with_facts(
+            self.profile, self.store, self.model, Budget.for_model(self.model)
+        )
+
     def save_memory(self, history):
         # Publish the new view only after the session revision check succeeds.
         self.store.save(history, self.pending(), memory_only=True)
@@ -459,13 +474,14 @@ class Session:
     def context_status(self, detail=False, manual=False):
         limits = Budget.for_model(self.model)
         local = self.model.provider in LOCAL
-        files = self.files if local else {}
+        files = context_panel.sources(self) if local else {}
+        profile = self.voice()
         if self.profile.chat:
-            system = profile_system(self.profile, True)
+            system = profile_system(profile, True)
         else:
             system = (
                 planned_system(files, limits, project_rules.Rules(files, self.store))
-                + self.profile.instructions
+                + profile.instructions
             )
         fixed = projected([], limits, system)
         try:
@@ -500,6 +516,8 @@ class Session:
             print(
                 f"  Window {limits.window} ({'detected' if limits.detected else 'estimated'}) · response {limits.reserve} · reserve {limits.window - limits.reserve - limits.capacity}"
             )
+            for _, line in context_panel.rows(self):
+                print("  " + line)
             print("  Pre-message estimate. Selected text and files may vary.")
             if self.prompt_tokens is not None:
                 print(
@@ -1220,7 +1238,7 @@ class Session:
     def converse(self, text, *, transient=False):
         nodes.check_selection(self)
         profile = (
-            profiles.Profile("Companion", "Companion") if transient else self.profile
+            profiles.Profile("Companion", "Companion") if transient else self.voice()
         )
         try:
             result = propose(
@@ -1237,6 +1255,7 @@ class Session:
             self.log("user", text, kind="request")
             self.log("assistant", reply, kind="reply")
             self.save()
+            personal_memory.hint(self, text)
 
     def run(self, task, *, read_only=False, repair=None, revise=False):
         if self.profile.chat:
@@ -1339,7 +1358,7 @@ class Session:
                         + json.dumps(sorted(self.pending()))[:1200]
                     )
                 result = None
-                sources = self.files
+                sources = self.files if repair else context_panel.sources(self, task)
                 if repair:
                     if not repair <= self.files.keys():
                         raise ValueError("Authorized page changed. Rerun /web.")
@@ -1358,6 +1377,7 @@ class Session:
                     result = wrapper_repair(sources, self.base, report)
                     if not result and self.verified.get("probe"):
                         result = bounded_repair(self.model, sources, repair, report)
+                voice = self.profile if repair else self.voice()
                 result = result or propose(
                     self.model,
                     sources,
@@ -1365,11 +1385,7 @@ class Session:
                     instruction,
                     error,
                     rules=self.project_rules(),
-                    **(
-                        {"profile": self.profile}
-                        if self.profile.scope or self.profile.preference
-                        else {}
-                    ),
+                    **({"profile": voice} if voice.scope or voice.preference else {}),
                     **({"decisions": decisions} if decisions else {}),
                     **(
                         {"index": self.index}
@@ -2129,9 +2145,11 @@ class Session:
             self.save_memory(history)
             print("  " + notice)
         elif cmd == "/context" and arg:
-            if arg != "summary":
-                raise ValueError("Use /context or /context summary.")
-            show_summary(self.history)
+            context_panel.command(self, arg)
+        elif cmd == "/context" and view.current_composer():
+            context_panel.panel(self)
+        elif cmd == "/remember":
+            personal_memory.command(self, arg, yes, Budget.for_model(self.model))
         elif cmd in ("/context", "/compact"):
             self.context_status(True, cmd == "/compact")
         elif cmd in ("/project", "/proyecto"):
@@ -2184,6 +2202,8 @@ class Session:
             mcp_command(self, arg, yes)
         elif cmd in ("/index", "/refs", "/deps"):
             self.index.show(self, cmd, arg)
+        elif cmd == "/map":
+            project_map.command(self, arg)
         elif cmd == "/files":
             self.report_omissions()
             print(clean("\n".join(self.files)) or "No supported files.")

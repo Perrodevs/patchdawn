@@ -14,7 +14,9 @@ from continuum_code.integrations import open_skills
 from continuum_code.integrations.mcp import mcp_servers
 from continuum_code.memory import (
     chat_library,
+    context_panel,
     origins,
+    personal_memory,
     project_memory,
     rewind,
     session_schema,
@@ -198,6 +200,8 @@ class Store:
         evaluation.ensure_tables(self.db)
         rewind.ensure_tables(self.db)
         chat_library.ensure_tables(self.db)
+        personal_memory.ensure_tables(self.db)
+        context_panel.ensure_tables(self.db)
         origins.ensure_tables(self.db)
         project_rules.ensure_tables(self.db)
         project_tests.ensure_tables(self.db)

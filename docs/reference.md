@@ -154,7 +154,7 @@ commands, external effects or edits outside the agent's file journal.
 | Task | Commands |
 |---|---|
 | Setup | `/setup`, `/doctor`, `/provider`, `/model`, `/status` |
-| Inspect | `/index [symbol]`, `/refs name`, `/deps [path]`, `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
+| Inspect | `/map [file]`, `/map impact file\|symbol`, `/map routes`, `/map cycles`, `/map browse`, `/index [symbol]`, `/refs name`, `/deps [path]`, `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
 | Permissions | `/workspace`, `/permissions`, `/plan` |
 | Diagnostics | `/check`, `/check setup`, `/check show`, `/check fix`, `/check forget`, `/offline [on/off]` |
 | Git | `/git`, `/commit [files]`, `/branch`, `/branch new NAME`, `/branch goal ID`, `/branch copy NAME` |
@@ -167,7 +167,8 @@ commands, external effects or edits outside the agent's file journal.
 | Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal auto ID [MINUTES]`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename [name]`, `/favorite [number]`, `/archive [number]`, `/fork [message]`, `/pause [name]`, `/new` |
-| Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
+| About you | `/remember [text]`, `/remember edit N text`, `/remember forget N`, `/remember share\|keep N`, `/remember on\|off` |
+| Context | `/context`, `/context show part`, `/context messages`, `/context pin\|unpin N`, `/context exclude\|include N, N-M or file`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
 | Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
 | Diagnostics | `/activity`, `/resources`, `/route [role] [reset]` |
 | Origin of each line | `/why FILE`, `/why FILE:LINE`, `/replay [CHAT]` |
@@ -261,6 +262,18 @@ reports/**/customers.txt
 ~~~
 
 Both files use the same syntax and combine with common `.gitignore` patterns. None can re-include what another excludes. Matching is conservative and case-insensitive. Negation does not re-include excluded paths. Changing exclusions leaves past chats intact. If access changes, review `/memory project` and consider `/memory off` before starting a fresh chat.
+
+### Choose what the model reads
+
+In full screen `/context` opens a panel with each part of the next message, from the built-in rules to your chat, and its size. Press Enter to read the exact text, M to choose messages and C to summarize. In `/context messages`, P pins a request and X leaves a message out. Nothing leaves the chat. Leaving out a message covered by a summary opens that summary again, so the next one does not repeat it. `/context exclude FILE` keeps a file out of chat requests in this project. Tests and `/team` still use it. To hide a file from every feature use `.agentignore`.
+
+### What it knows about you
+
+`/remember I study at night` saves a fact of up to 300 letters for the current profile. PatchDawn never saves one on its own. If you write “remember that…” in a chat, it only shows the command. `/remember` lists each fact with its date and chat. `/remember share N` lets every profile use it. Only local models receive facts, and `/btw` never does. They take at most a tenth of the context and 600 tokens, newest first. The database is not encrypted, so do not keep secrets there. Text that looks like a password is refused.
+
+### Map of a project
+
+`/map` reads the current files without running them. It links Python, JavaScript, TypeScript, Go, Rust, HTML and CSS files. A link is certain when an import leads to one exact file. The rest say `guess`. `/map impact` keeps files that import the changed one apart from files that only use the same name, and lists the tests that reach it. Dynamic imports, plugins and configuration can hide uses. Routes are recognized by their shape in Flask, FastAPI, Django, Express and Next.js.
 
 The context meter estimates the next request. `/context` shows the current budget, reserve and latest reported input. Use `/compact` to summarize a long chat locally. Automatic compaction also retains original entries. Review the latest summary with `/context summary`, search the originals locally with `/history search text`, or open a specific entry with `/history 7`. Important details may be omitted from summaries.
 

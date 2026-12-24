@@ -76,6 +76,11 @@ def current():
     return _active
 
 
+def current_composer():
+    """The full-screen console, or None for line mode, editors and small windows."""
+    return _active if _active and not _remote else None
+
+
 def configure(options):
     repaint = accessibility.configure(options)
     if active() and repaint:

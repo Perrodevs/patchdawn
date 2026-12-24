@@ -256,11 +256,21 @@
     out: "  Offline mode · on · tried just now\n    ✓ Connection to an outside address · refused\n    ✓ Datagram to an outside address · refused\n    ✓ Name lookup · refused\n    ✓ Program outside a sandbox · refused\n    Allowed · 127.0.0.1 ports 1234 and 11434", rel: ["privacy", "provider"], chat: 1,
     ask: ["trabajar sin internet; bloquear internet; modo avión; que no use internet; sin conexión", "work without internet; block internet; airplane mode; stop it from using the internet; no connection"]
   });
-  add("session", "look", "context", {
-    title: ["Muestra cuánto cabe todavía en la memoria del chat", "Show how much still fits in the chat’s memory"],
-    about: ["El modelo solo puede leer cierta cantidad de texto a la vez. Aquí ves cuánto llevas usado.", "The model can only read so much text at once. Here you see how much is in use."], use: [["/context", ["Uso actual.", "Current use."]], ["/context summary", ["Resumen guardado del chat.", "Saved summary of the chat."]]],
+  add("session", "keep", "context", {
+    title: ["Mira qué lee el modelo y elige qué dejar fuera", "See what the model reads and choose what to leave out"],
+    about: ["El modelo solo puede leer cierta cantidad de texto a la vez. Aquí ves cuánto llevas usado.", "The model can only read so much text at once. Here you see how much is in use."], use: [["/context", ["Uso actual.", "Current use."]], ["/context summary", ["Resumen guardado del chat.", "Saved summary of the chat."]], ["/context show PARTE", ["El texto exacto de una parte.", "The exact text of one part."], "/context show PART"], ["/context messages", ["Elige mensajes. P fija y X deja fuera.", "Choose messages. P pins and X leaves out."]], ["/context exclude 3-6", ["El modelo deja de leer esos mensajes. El chat los conserva.", "The model stops reading those messages. The chat keeps them."]], ["/context include 3-6", ["Los vuelve a usar.", "Uses them again."]], ["/context pin 3", ["Conserva ese mensaje completo aunque resumas el chat.", "Keeps that message whole even if you summarize the chat."]]],
     out: "  Context used ~16% · ~773 of 4808 input tokens · ~4035 free\n  Window 8192 (detected) · response 3000 · reserve 384\n  Saved summaries 0 · /history keeps the originals", rel: ["compact", "memory", "doctor"], chat: 1,
     ask: ["ventana de contexto; el modelo olvida; cuántos tokens; chat muy largo", "context window; the model forgets; how many tokens; very long chat"]
+  });
+  add("session", "keep", "remember", {
+    title: ["Guarda algo sobre ti para tus próximos chats", "Keep something about you for future chats"],
+    about: ["Nada se guarda solo. Cada dato vive en el perfil donde lo escribiste y solo lo recibe un modelo local.", "Nothing is saved on its own. Each fact lives in the profile where you typed it, and only a local model receives it."],
+    use: [["/remember", ["Lista lo guardado y de qué chat viene.", "Lists what is saved and which chat it came from."]], ["/remember TEXTO", ["Guarda un dato en este perfil.", "Saves a fact in this profile."], "/remember TEXT"], ["/remember edit N TEXTO", ["Lo corrige.", "Corrects it."], "/remember edit N TEXT"], ["/remember forget N", ["Lo borra. Pregunta antes.", "Erases it. Asks first."]], ["/remember share N", ["Lo comparte con todos tus perfiles.", "Shares it with all your profiles."]], ["/remember keep N", ["Vuelve a ser solo de este perfil.", "Only this profile uses it again."]], ["/remember off", ["Pausa sin borrar. `on` lo reactiva.", "Pauses without erasing. `on` resumes."]]],
+    ex: [["/remember Estudio de noche", ["El modelo lo tendrá en cuenta en chats nuevos.", "The model will keep it in mind in new chats."], "/remember I study at night"]],
+    out: "  Saved #1 · only in profile Companion\n  I study at night\n  /remember share 1 for every profile · /remember forget 1",
+    then: ["Tras olvidar un dato, los mensajes nuevos ya no lo incluyen. Las respuestas de chats viejos pueden mencionarlo todavía.", "After you forget a fact, new messages no longer include it. Replies in older chats may still mention it."],
+    err: [["That looks like a password or key. Nothing saved.", ["No guardes contraseñas aquí.", "Do not keep passwords here."]]], rel: ["memory", "context", "privacy"], chat: 1,
+    ask: ["que recuerde algo sobre mí; que sepa mi nombre; olvidar lo que sabe de mí", "remember something about me; know my name; forget what it knows about me"]
   });
   add("session", "keep", "compact", {
     title: ["Resume el chat para liberar espacio", "Summarize the chat to free space"],
@@ -327,6 +337,16 @@
   add("project", "look", "refs", {
     title: ["Busca dónde se usa un nombre", "Find where a name is used"], about: ["Mira esto antes de cambiar una función, para saber qué más podría romperse.", "Check this before changing a function, to know what else might break."], use: [["/refs NOMBRE", ["Nombre exacto.", "Exact name."], "/refs NAME"]], ex: [["/refs total", ["Líneas que llaman a `total`.", "Lines that call `total`."]]],
     out: "  test_store.py:3 · disk · reference · total\n  test_store.py:8 · disk · reference · total\n  test_store.py:11 · disk · reference · total\n  4 matches", err: [CHAT_ONLY], rel: ["index", "deps"], chat: 0, ask: ["quién usa esta función; dónde se usa", "who uses this function; where is it used"]
+  });
+  add("project", "look", "map", {
+    title: ["Mira cómo se conectan los archivos", "See how the files connect"],
+    about: ["Muestra carpetas, puntos de inicio, enlaces y rutas web. Antes de un cambio, dice qué archivos y pruebas puede alcanzar. No ejecuta nada y no lee lo que excluiste.", "Shows folders, starting points, links and web routes. Before a change, it says which files and tests it can reach. It runs nothing and does not read what you excluded."],
+    use: [["/map", ["Vista general.", "Overview."]], ["/map ARCHIVO", ["Qué usa y quién lo usa.", "What it uses and what uses it."], "/map FILE"], ["/map impact ARCHIVO", ["Qué alcanza un cambio. También acepta el nombre de una función.", "What a change reaches. It also accepts a function name."], "/map impact FILE"], ["/map browse", ["Camina de archivo en archivo en pantalla completa.", "Walk from file to file in full screen."]], ["/map routes", ["Direcciones web encontradas.", "Web addresses found."]], ["/map cycles", ["Archivos que se necesitan entre sí.", "Files that need each other."]]],
+    ex: [["/map impact total", ["Archivos y pruebas que usan `total`.", "Files and tests that use `total`."]]],
+    out: "  If you change total\n  Defined in store.py\n  Imports the file and names it\n    test_store.py:3, 8, 11\n  Uses it directly · none found\n  Tests that reach it\n    test_store.py\n  Dynamic imports and configuration can hide other uses.",
+    then: ["Un enlace con `guess` se dedujo por el nombre o la forma del código. Los demás salen de un import exacto.", "A link marked `guess` was deduced from a name or the shape of the code. The others come from an exact import."],
+    err: [["No file or symbol with that name. Try /files or /index.", ["Copia el nombre desde `/files`.", "Copy the name from `/files`."]]], rel: ["deps", "refs", "index"], chat: 0,
+    ask: ["estructura del proyecto; arquitectura; qué se rompe si cambio esto; rutas de mi API", "project structure; architecture; what breaks if I change this; my API routes"]
   });
   add("project", "look", "deps", {
     title: ["Muestra qué archivos dependen de otros", "Show which files depend on others"], about: ["Lista las importaciones que encuentra en el código.", "Lists the imports it finds in the code."], use: [["/deps", ["Todo el proyecto.", "The whole project."]], ["/deps ARCHIVO", ["Un solo archivo.", "A single file."], "/deps FILE"]], out: "  test_store.py:1 · disk · import · unittest\n  test_store.py:3 · disk · import · store\n  2 matches", err: [CHAT_ONLY], rel: ["refs", "index"], chat: 0, ask: ["dependencias; qué importa cada archivo", "dependencies; what each file imports"]
@@ -500,7 +520,7 @@
 
   /* Version described by the guide. Keep recorded examples dated separately. */
   PD.current = "10.2.0";
-  var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2" };
+  var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3" };
 
   PD.byName = {};
   PD.commands.forEach(function (c) { PD.byName[c.name] = c; if (SINCE[c.name]) c.since = SINCE[c.name]; });
