@@ -1,6 +1,8 @@
 # PatchDawn changes
 
-## Unreleased
+## 6.4.0 · Startup updates (local)
+
+- Check for a newer stable GitHub release before project selection. Confirm once to download, verify, replace the installed command and restart. Skip the check in offline mode or with `PATCHDAWN_NO_UPDATE=1`.
 
 - Discard keys typed before an approval question appears, so an early `y` never answers it. This covers the full screen and line interfaces.
 - Keep line breaks, tabs and indentation when you paste text into a message. The draft shows each break as `↵`. Pasted commands still take a single line.

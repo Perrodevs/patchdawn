@@ -1,6 +1,6 @@
 # ∞ PatchDawn
 
-**6.3.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**6.4.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 PatchDawn is an interactive coding assistant for Terminal. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -20,6 +20,8 @@ python3 -I install.py
 export PATH="$HOME/.local/bin:$PATH"
 patchdawn
 ~~~
+
+On startup the installed command checks GitHub for a newer stable release. Press **Y** to download, verify, replace and restart. **Enter** or **N** continues with the current version. Use `PATCHDAWN_NO_UPDATE=1 pd` to skip the check or `/offline on` for persistent offline mode. See [updates and release requirements](UPGRADING.md#startup-updates).
 
 The installer uses the selected Python interpreter and works offline. To make the command available in future zsh windows, add the export line once to your `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter.
 

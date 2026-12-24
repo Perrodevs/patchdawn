@@ -1,6 +1,8 @@
-# PatchDawn 6.3.0 for macOS (private development build)
+# PatchDawn 6.4.0 for macOS (private development build)
 
 ## Local changes
+
+- On launch, accept a stable GitHub update with Y or press Enter to keep your current installation. This first update-capable build needs a one-time install. Automatic checks require a publicly accessible release and ignore private builds.
 
 - Choose 16 new worlds with `/theme`, from two colliding Earths to a pixel aquarium.
 

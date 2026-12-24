@@ -41,6 +41,7 @@ MODULES = (
     "continuum_code/core/task_resources",
     "continuum_code/core/tasks",
     "continuum_code/core/telemetry",
+    "continuum_code/core/updates",
     "continuum_code/core/usage",
     "continuum_code/execution/__init__",
     "continuum_code/execution/compiled_tests",

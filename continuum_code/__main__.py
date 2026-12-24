@@ -140,9 +140,18 @@ def run():
         from continuum_code.workspace.native_index import pin_library
 
         pin_library(original, snapshot)
-        from continuum_code.core.app import main
+        from continuum_code.core.app import main, yes
+        from continuum_code.core.updates import startup
 
-        return main()
+        if not startup(original, snapshot, yes):
+            return main()
+
+    # Close the snapshot lease before replacing this process.
+    try:
+        os.execv(sys.executable, [sys.executable, "-I", str(original)])
+    except (OSError, ValueError):
+        print("Update installed. Open PatchDawn again.", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
