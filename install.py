@@ -104,6 +104,7 @@ MODULES = (
     "continuum_code/terminal/console_view",
     "continuum_code/terminal/discovery",
     "continuum_code/terminal/help_topics",
+    "continuum_code/terminal/phrases",
     "continuum_code/terminal/preferences",
     "continuum_code/terminal/settings",
     "continuum_code/terminal/sky_ui",

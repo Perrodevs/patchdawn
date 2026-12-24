@@ -410,6 +410,34 @@ Run your formatter after applying.
 /hook""",
 }
 
+ABOUT = {
+    "chats": "/chats /history /resume /rename /new /sessions",
+    "model": "/setup /model /provider /doctor /fit",
+    "theme": "/theme /ambient /effects /settings",
+    "accessibility": "/settings_Accessibility",
+    "goals": "/goal",
+    "workspaces": "/workspace",
+    "changes": "/diff /pick /apply /discard /test /check",
+    "recovery": "/undo /rewind /tasks /continue /cancel /rollback /backups",
+    "permissions": "/permissions",
+    "privacy": "/privacy /offline",
+    "extensions": "/skills /skill /plugins /plugin",
+    "origins": "/why /replay",
+    "away": "/away",
+    "machines": "/fleet /nodes",
+    "editor": "/hook /mcp",
+}
+
+
+def about(text):
+    """Name the guide that explains a suggested command, if there is one."""
+    exact, name = text.strip().replace(" ", "_"), text.partition(" ")[0]
+    for wanted in (exact, name):
+        for topic, names in ABOUT.items():
+            if wanted in names.split():
+                return topic
+    return ""
+
 
 def show(topic):
     """Page one topic or list known names without echoing untrusted input."""
