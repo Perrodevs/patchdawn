@@ -12,7 +12,7 @@ from pathlib import Path
 from continuum_code.core import activity
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
-from continuum_code.workspace.workspace import clean, redact, safe_name
+from continuum_code.workspace.workspace import clean, ends, redact, safe_name
 
 JS_TEST = re.compile(
     r"(?:^|/)(?:test|test-[^/]+|[^/]+[.](?:test|spec))[.](?:js|mjs|cjs)$"
@@ -303,7 +303,8 @@ def run_suite(files, runner, project=None):
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
-            out = redact(clean(output.decode(errors="replace")))[-1800:]
+            text = redact(clean(output.decode(errors="replace")))
+            out = text[-1800:]
             if not console_view.active():
                 print(out)
             elif proc.returncode:
@@ -311,4 +312,4 @@ def run_suite(files, runner, project=None):
             pattern = r"(?m)^# pass [1-9]" if js else r"(?m)^Ran [1-9]"
             passed = proc.returncode == 0 and bool(re.search(pattern, out))
             activity.note("tests passed" if passed else "tests failed")
-            return passed, out
+            return passed, out if passed else ends(text, 1800)

@@ -572,6 +572,8 @@ def ask(
                         "messages": messages,
                         "format": schema,
                         "stream": False,
+                        # Reasoning would spend the reply limit before the JSON.
+                        "think": False,
                         "options": {
                             "temperature": 0.6 if vary else 0,
                             "num_predict": reserve,
@@ -1027,6 +1029,35 @@ def _reviewed_guidance(rules, paths, request, limits, shown):
     return guide, sent
 
 
+_AGAIN = {
+    "length": (
+        "Your previous reply was cut off before it ended. Answer again in a more "
+        "compact form. Keep reply to one sentence, copy only the few lines that "
+        "change into before and after, and leave out unchanged code."
+    ),
+    "reply": (
+        "Your previous reply was not valid JSON. Answer again with one JSON object "
+        "that has reply, read and edits, and no text outside it."
+    ),
+}
+
+
+def _ask_again(model, messages, limits, **options):
+    """Ask once more when a local model sends a cut or broken reply."""
+    try:
+        return ask(model, messages, **options)
+    except ModelError as exc:
+        if model.provider not in LOCAL or exc.kind not in _AGAIN:
+            raise
+        retry = [dict(item) for item in messages]
+        retry[-1]["content"] += "\n\n" + _AGAIN[exc.kind]
+        if limits.cost(retry) > limits.capacity:
+            raise
+        reason = "was cut off" if exc.kind == "length" else "could not be read"
+        print(f"  ↳ The reply {reason}. Asking once more…", flush=True)
+        return ask(model, retry, **{**options, "vary": True})
+
+
 def propose(
     model,
     files,
@@ -1119,9 +1150,10 @@ def propose(
             raise PermissionError("Request cancelled. Session preserved.")
         if not console_view.active():
             print("  ◇ Querying", clean(model), "…", flush=True)
-        result = ask(
+        result = _ask_again(
             model,
             messages,
+            limits,
             final_read=bool(step),
             **({"vary": True} if local and error else {}),
             **({"approved_destination": destination} if destination else {}),
@@ -1166,7 +1198,7 @@ def propose(
                 "\nReturn the requested new files now in edits with before empty. No explanation instead of files. Skip launching any browser."
             )
             if limits.cost(retry) <= limits.capacity:
-                result = ask(model, retry, require_creation=True)
+                result = _ask_again(model, retry, limits, require_creation=True)
                 if any(
                     not isinstance(e, dict) or e.get("before") != ""
                     for e in result["edits"]

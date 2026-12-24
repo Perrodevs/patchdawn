@@ -10,7 +10,7 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "6.4.0"
+VERSION = "6.5.0"
 LILAC, BLUE, MUTED = 183, 117, 103
 
 

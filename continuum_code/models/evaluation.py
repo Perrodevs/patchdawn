@@ -14,7 +14,13 @@ from contextlib import redirect_stdout
 
 from continuum_code.core import task_resources, telemetry, usage
 from continuum_code.models.eval_tasks import CHECK, SUITE, TASKS
-from continuum_code.workspace.edits import EditError, changes, failure_note, retry_note
+from continuum_code.workspace.edits import (
+    Attempts,
+    EditError,
+    changes,
+    failure_note,
+    retry_note,
+)
 from continuum_code.workspace.workspace import clean, redact
 
 USAGE = (
@@ -45,7 +51,7 @@ def ensure_tables(db):
         tokens INTEGER, settings TEXT NOT NULL, results TEXT NOT NULL)""")
 
 
-def _attempt(model, tree, task, error):
+def _attempt(model, tree, task, error, tried):
     """Return a changed tree, the kind of failure and feedback for another try.
 
     Without feedback the task ends, as the same reply would end a chat request.
@@ -66,7 +72,8 @@ def _attempt(model, tree, task, error):
     try:
         return changes(tree, reply["edits"]), "", ""
     except EditError as exc:
-        return None, "edit", retry_note(str(exc))
+        note = tried.STALLED if tried.repeated(tree, reply["edits"]) else ""
+        return None, "edit", note + retry_note(str(exc))
     except ValueError:
         return None, "edit", ""
 
@@ -75,9 +82,9 @@ def solve(model, task, attempts):
     """Run one task with the same retries as a chat request."""
     from continuum_code.execution.runner import test
 
-    tree, error, kind = dict(task.files), "", ""
+    tree, error, kind, tried = dict(task.files), "", "", Attempts()
     for attempt in range(1, attempts + 1):
-        changed, kind, error = _attempt(model, tree, task, error)
+        changed, kind, error = _attempt(model, tree, task, error, tried)
         if changed is None:
             if not error:
                 return [kind, attempt]
@@ -87,7 +94,8 @@ def solve(model, task, attempts):
         passed, log = test({**tree, CHECK: task.test()})
         if passed:
             return ["pass", attempt]
-        kind, error = "check", failure_note(redact(clean(log)))
+        note = tried.STALLED if tried.repeated(tree) else ""
+        kind, error = "check", note + failure_note(redact(clean(log)))
     return [kind, attempts]
 
 

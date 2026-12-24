@@ -95,6 +95,7 @@ from continuum_code.workspace import (
     review_export,
 )
 from continuum_code.workspace.edits import (
+    Attempts,
     EditError,
     changes,
     failure_note,
@@ -102,6 +103,7 @@ from continuum_code.workspace.edits import (
 )
 from continuum_code.workspace.workspace import (
     clean,
+    ends,
     has_secret,
     read,
     redact,
@@ -934,7 +936,7 @@ class Session:
                 log += "\n" + report
             if auth and auth.get("checks") and (outcome := self.diagnose()).errors:
                 problems = diagnostics.note(outcome.errors, self.files)
-                log = problems if passed else log[-1100:] + "\n" + problems
+                log = problems if passed else ends(log, 1100) + "\n" + problems
                 passed = False
             log = redact(clean(log))[-2400:]
             if fingerprint(self.current_tree(self.pending())) != before:
@@ -1197,6 +1199,7 @@ class Session:
         approved = bool(repair)
         started = time.monotonic()
         checks = None
+        tried = Attempts()
         attempts = (
             self.verified["runs"] if repair else self.preferences.options["attempts"]
         )
@@ -1333,7 +1336,8 @@ class Session:
                     raise
                 print("  ×", clean(str(exc)).partition("\n")[0])
                 print("  Retrying without writing.")
-                error = retry_note(str(exc))
+                note = tried.STALLED if tried.repeated(self.files, edits) else ""
+                error = note + retry_note(str(exc))
                 continue
             for path in {edit["file"] for edit in edits}:
                 validate(self.root, path, self.base.get(path))
@@ -1457,7 +1461,8 @@ class Session:
                 print(
                     "  Checking the proposal again. Project failures may be unrelated."
                 )
-            error = failure_note(log)
+            note = tried.STALLED if tried.repeated(self.files) else ""
+            error = note + failure_note(log)
         if (
             self.pending()
             and approved

@@ -14,7 +14,7 @@ from pathlib import Path
 from continuum_code.core import activity
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
-from continuum_code.workspace.workspace import clean, redact, safe_name
+from continuum_code.workspace.workspace import clean, ends, redact, safe_name
 
 SANDBOX = "/usr/bin/sandbox-exec"
 CLT = Path("/Library/Developer/CommandLineTools")
@@ -235,7 +235,9 @@ def run(files, suite, project=None):
                     ok = False
             except (ValueError, OSError, subprocess.TimeoutExpired) as error:
                 ok, out = False, redact(clean(error))
-            detail = out[-900:] if ok else "Failed or no effective tests. " + out[-900:]
+            detail = (
+                out[-900:] if ok else "Failed or no effective tests. " + ends(out, 900)
+            )
             line = f"{suite} · {label} · {stage} · {detail}".replace(
                 str(root), "<copy>"
             )

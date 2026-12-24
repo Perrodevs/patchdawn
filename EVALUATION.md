@@ -35,7 +35,7 @@ The wording of the instructions matters as much as the edit format. A draft that
 
 When every message is about the same file, both versions answer in about 0.9 s.
 
-`/test setup` and `/test` ran the complete suites of two private projects offline in a copy. DevPulse passed 53 Vitest tests in 1.3 s and FerruBlox passed 49 Cargo tests in 9.5 s. Size, mode and date of every project file stayed the same. Small projects with jest, pytest and serde passed, failed with a deliberate bug and blocked a package that tried to read files, open connections and start programs. No Mac other than this one was used.
+`/test setup` and `/test` ran the complete suites of two private projects offline in a copy. The TypeScript project passed 53 Vitest tests in 1.3 s and the Rust project passed 49 Cargo tests in 9.5 s. Size, mode and date of every project file stayed the same. Small projects with jest, pytest and serde passed, failed with a deliberate bug and blocked a package that tried to read files, open connections and start programs. No Mac other than this one was used.
 
 ## December 23, 2026 · real projects and interruption trials
 
@@ -43,12 +43,12 @@ Continuum ran on disposable copies with LM Studio and qwen/qwen3.5-9b on one App
 
 | Code | Automatic run of two steps | Calls | Interrupted run | Rollback |
 |---|---|---:|---|---|
-| FerruBlox · one Rust module | Both functions added, 22.9 s | 3 | Unchanged | Restored exactly |
+| Private Rust project · one module | Both functions added, 22.9 s | 3 | Unchanged | Restored exactly |
 | Continuum Code · Python package with 2 test modules | Both functions added, 15.8 s | 2 | Unchanged | Restored exactly |
 | Bundled Python example | Both functions added, 42.3 s | 5 | Unchanged | Restored exactly |
 
 The call count leaves out one call from the interrupted run. Declining the final review left every copy unchanged. Existing tests passed, but they do not cover the new functions, so a passing step is no proof that a new function is right. `/goal next` applied its step in this run. In an earlier run the model returned no changes for the Rust and example projects, and the step stayed unfinished.
 
-DevPulse, FerruBlox, RetroMusic and Continuum Code cannot run their complete test suites in the restricted copy. They need external packages, C++ or access to the system. Since 6.0, `/test setup` covers DevPulse and FerruBlox.
+Three private projects and Continuum Code cannot run their complete test suites in the restricted copy. They need external packages, C++ or access to the system. Since 6.0, `/test setup` covers the TypeScript and Rust projects.
 
 The interruption trial kills a real session at random moments with SIGKILL while a scripted model edits two files. It found a hidden partial copy left in the project after 31 and 82 kills. After the fix, five runs covered 1,018 kills and 15,532 recorded changes with no lost, repeated or partial write. These runs simulate process death, not a power failure.

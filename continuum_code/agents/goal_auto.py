@@ -16,6 +16,7 @@ from continuum_code.memory import project_memory
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.workspace import project_rules
 from continuum_code.workspace.edits import (
+    Attempts,
     EditError,
     changes,
     failure_note,
@@ -63,7 +64,7 @@ def _step(session, pos, step, before, runners, decisions):
     from continuum_code.models.providers import propose
 
     prompt = goals.step_prompt(step)
-    tree, error = before, ""
+    tree, error, tried = before, "", Attempts()
     attempts = session.preferences.options["attempts"]
     for attempt in range(1, attempts + 1):
         left = task_resources.timeout(3600)
@@ -85,7 +86,8 @@ def _step(session, pos, step, before, runners, decisions):
         try:
             proposed = changes(tree, result["edits"])
         except EditError as exc:
-            error = retry_note(str(exc))
+            note = tried.STALLED if tried.repeated(tree, result["edits"]) else ""
+            error = note + retry_note(str(exc))
             continue
         touched = {n for n in proposed if proposed[n] != before.get(n)}
         if touched - set(step.paths):
@@ -131,7 +133,8 @@ def _step(session, pos, step, before, runners, decisions):
         if passed:
             print(f"  ✓ Step {pos} verified in memory · {fingerprint(tree)[3:11]}")
             return Result(pos, prompt, before, tree, tuple(found))
-        error = failure_note(redact(clean(log)))
+        note = tried.STALLED if tried.repeated(tree) else ""
+        error = note + failure_note(redact(clean(log)))
     raise Stopped(f"No passing result after {attempts} attempts.")
 
 
