@@ -447,6 +447,7 @@
       return text.split("\n").map(function (l) {
         if (l.length <= wide) return l;
         if (/─{8,}/.test(l)) return l.replace(/─{8,}/, function (r) { return "─".repeat(Math.max(3, r.length - (l.length - wide))); });
+        if (/^([=-])\1{19,}$/.test(l)) return l.slice(0, wide);
         var two = /^( +\/\S+ +\S.*?\S) {2,}(\/\S+ +.*)$/.exec(l); return two ? two[1] + "\n  " + two[2] : l;
       }).join("\n");
     }

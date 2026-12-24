@@ -48,6 +48,8 @@ class GuideTests(unittest.TestCase):
         self.assertLessEqual(files, set(package_macos.CONTENTS))
         self.assertIn("docs/index.html", package_macos.CONTENTS)
         self.assertNotRegex(page, r'(?:src|href)="(?:https?:)?//')
+        # Safari refuses these on pages opened from a folder.
+        self.assertNotRegex(page, r'crossorigin|type="module"')
         for path in SITE.rglob("*.css"):
             self.assertNotRegex(path.read_text(encoding="utf-8"), r"url\([\"']?http")
         for path in (SITE / "js").glob("*.js"):
