@@ -2308,6 +2308,10 @@ def start_session():
 
 
 def main():
+    if sys.argv[1:] == ["acp"]:
+        from continuum_code.integrations import editor
+
+        return editor.main()
     # A background launcher can leave SIGINT ignored even in a fresh terminal.
     # Both Ctrl+C and the interactive Esc monitor rely on KeyboardInterrupt.
     restore = (

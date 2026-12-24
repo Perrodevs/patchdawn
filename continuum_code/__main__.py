@@ -143,7 +143,8 @@ def run():
         from continuum_code.core.app import main, yes
         from continuum_code.core.updates import startup
 
-        if not startup(original, snapshot, yes):
+        # An editor owns the pipes, so it cannot answer an update question.
+        if sys.argv[1:] == ["acp"] or not startup(original, snapshot, yes):
             return main()
 
     # Close the snapshot lease before replacing this process.
