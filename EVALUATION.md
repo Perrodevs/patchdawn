@@ -26,6 +26,8 @@ The 30 tasks of `/eval` ran on one M5 Pro with 24 GB, an 8,192 token context and
 
 The gain is clear for the weaker model and absent for the stronger one, so the goal of improving two models was not met. Some fixes came from reading failures in these same tasks, so other code may gain less. Edits by line number did worse with the first model and were discarded. One later run of each model with the PatchDawn name gave 26 and 27 of 30.
 
+The wording of the instructions matters as much as the edit format. A draft that put conversation first solved 94 of 120 tasks with qwen/qwen3.5-9b over four runs, and returned no edits in 13 of them. The previous wording solved 54 of 60 and never did that. The version in use answers in the user's language, adds one sentence about conversation and solved 54 of 60. Other models were not measured.
+
 | Three questions about different files after a long chat, qwen/qwen3.5-9b | 5.0 | 6.0 |
 |---|---:|---:|
 | First message | 2.5 s | 2.5 s |
