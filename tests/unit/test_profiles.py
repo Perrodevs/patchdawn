@@ -43,6 +43,7 @@ class ProfileTests(unittest.TestCase):
         self.assertIsNone(s.store.latest_id())
         with self.assertRaises(ValueError):
             s.store.load(first)
+        self.assertEqual(app.multi_workspace.project(s, "home"), self.project)
         s.command("hola")
         self.assertIn(
             "exclusively on software", self.ask.call_args.args[1][0]["content"]

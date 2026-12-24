@@ -60,9 +60,8 @@ def workspace_key(session):
     return session.store.key
 
 
-def _identity(path):
-    info = path.stat()
-    return json.dumps([str(path), info.st_dev, info.st_ino])
+def _identity(path, session):
+    return Store.identity(path, session.store.profile)
 
 
 def _members(session):
@@ -91,22 +90,26 @@ def _members(session):
     return records
 
 
-def _resolve(identity):
+def _resolve(identity, session):
     root = Path(json.loads(identity)[0])
-    if not root.is_dir() or root.resolve() != root or _identity(root) != identity:
+    if (
+        not root.is_dir()
+        or root.resolve() != root
+        or _identity(root, session) != identity
+    ):
         raise ValueError("Workspace folder moved or replaced. Register it again.")
     return root
 
 
 def project(session, alias, *, write=False):
     anchor = workspace_key(session)
-    _resolve(anchor)
+    _resolve(anchor, session)
     record = _members(session).get(alias)
     if not record:
         raise ValueError("Unknown project. See /workspace list.")
     if write and (session.mode == "plan" or record["access"] != "edit"):
         raise ValueError("Workspace edit permission required outside Plan mode.")
-    return _resolve(record["identity"])
+    return _resolve(record["identity"], session)
 
 
 def graph(session):
@@ -172,11 +175,11 @@ def _register(session, arg, yes):
     ):
         raise ValueError("Select a separate project directory.")
     check_sensitive(str(root))
-    identity = _identity(root)
+    identity = _identity(root, session)
     if not yes(f"Attach {root} as {alias} for read access from {clean(session.root)}?"):
         return
     with session.store.exclusive(), session.store.db as db:
-        _resolve(identity)
+        _resolve(identity, session)
         members = _members(session)
         if len(members) >= 16:
             raise ValueError("Limit of 16 projects per workspace.")
@@ -236,7 +239,7 @@ def _configure(session, action, arg, yes):
             getattr(session, "workspace_indices", {}).pop(old["identity"], None)
             getattr(session, "workspace_chats", {}).pop(old["identity"], None)
         else:
-            _resolve(old["identity"])
+            _resolve(old["identity"], session)
             access = choice if action == "access" else old["access"]
             sharing = int(choice == "on") if action == "sharing" else old["sharing"]
             db.execute(
@@ -264,7 +267,7 @@ def _index(session, root):
     if root == session.root:
         return session.index
     indices = session.__dict__.setdefault("workspace_indices", {})
-    key = _identity(root)
+    key = _identity(root, session)
     if key not in indices:
         # A small cache avoids retaining the symbol tables for every project.
         if len(indices) >= 3:
@@ -292,7 +295,7 @@ def _inspect(session, action, arg):
     elif action == "chats":
         rows = session.store.db.execute(
             "SELECT id,updated,pending FROM chats WHERE project=? ORDER BY updated DESC LIMIT 20",
-            (_identity(root),),
+            (_identity(root, session),),
         )
         for row in rows:
             print(f"  {alias}:{row['id']} · {len(json.loads(row['pending']))} pending")
@@ -315,7 +318,7 @@ def _shared_files(session, labels):
     # Resolve the exact registrations that granted sharing, even if another
     # terminal is detaching or reassigning an alias.
     with session.store.exclusive():
-        _resolve(workspace_key(session))
+        _resolve(workspace_key(session), session)
         members = _members(session)
         for label in labels:
             alias, _, path = label.partition(":")
@@ -324,7 +327,7 @@ def _shared_files(session, labels):
                     "Enable /workspace sharing NAME on for each selected project."
                 )
             identity = members[alias]["identity"]
-            text = read(_resolve(identity), path)
+            text = read(_resolve(identity, session), path)
             check_sensitive(text)
             if len(text.encode()) > 4000:
                 raise ValueError("Share files of at most 4000 bytes each.")
@@ -379,7 +382,7 @@ def _chat(session, action, question, yes):
     alias = _focus(session)
     edit = action == "stage"
     root = project(session, alias, write=edit)
-    identity = _identity(root)
+    identity = _identity(root, session)
     chats = session.__dict__.setdefault("workspace_chats", {})
     if action == "new":
         chats.pop(identity, None)
@@ -394,10 +397,10 @@ def _chat(session, action, question, yes):
         return
     if (
         session.model != model
-        or _identity(project(session, alias, write=edit)) != identity
+        or _identity(project(session, alias, write=edit), session) != identity
     ):
         raise ValueError("Workspace changed. Review the task again.")
-    store = Store(root)
+    store = Store(root, profile=session.store.profile)
     with closing(store.db), usage.capture() as calls:
         history, pending = store.load(number) if number else ([], {})
         if pending:
@@ -407,7 +410,7 @@ def _chat(session, action, question, yes):
         files = snapshot(root)
         if (
             store.key != identity
-            or _identity(project(session, alias, write=edit)) != identity
+            or _identity(project(session, alias, write=edit), session) != identity
         ):
             raise ValueError("Workspace folder replaced.")
         decisions, disputed = project_memory.lookup(store, question)
@@ -419,6 +422,11 @@ def _chat(session, action, question, yes):
             history,
             question if edit else "Analyze and reply without editing. " + question,
             decisions=decisions,
+            **(
+                {"profile": session.profile}
+                if session.profile.scope or session.profile.preference
+                else {}
+            ),
             index=_index(session, root),
             rules=project_rules.Rules(
                 files, store, yes if session.interactive else None
@@ -433,7 +441,7 @@ def _chat(session, action, question, yes):
         )
         with session.store.exclusive():
             if _identity(
-                project(session, alias, write=edit)
+                project(session, alias, write=edit), session
             ) != identity or files != snapshot(root):
                 raise ValueError("Workspace project changed. Try again.")
             if edit and answer.get("edits"):
@@ -481,7 +489,11 @@ def workspace_command(session, arg, yes):
         _edge(session, action, rest)
     elif action == "switch":
         root = project(session, rest)
-        session.workspace_focus = (workspace_key(session), rest, _identity(root))
+        session.workspace_focus = (
+            workspace_key(session),
+            rest,
+            _identity(root, session),
+        )
         print(
             f"  /workspace target · {rest} · ordinary chat stays in {clean(session.root)}"
         )

@@ -36,6 +36,7 @@ def trial(folder):
             timeout=90,
             dimensions=(40, 112),
         )
+        child.linesep = "\r"  # Simulate Return. LF inserts a line break.
         child.expect_exact("Project › ")
         child.sendline("2")
         child.expect_exact("Mode › ")

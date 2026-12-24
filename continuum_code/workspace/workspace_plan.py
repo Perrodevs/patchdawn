@@ -116,7 +116,7 @@ def _plan(session, args):
     parts = []
     links = graph(session)
     for alias in _order(links, chats):
-        store = Store(project(session, alias))
+        store = Store(project(session, alias), profile=session.store.profile)
         try:
             history, pending = store.load(chats[alias])
             if not pending:
@@ -217,7 +217,7 @@ def _review(session, number, stores, parts, undo, write, strict=False):
         alias = part["alias"]
         store = stores[alias]
         if (
-            _identity(project(session, alias, write=write)) != store.key
+            _identity(project(session, alias, write=write), session) != store.key
             or store.key != part["project"]
         ):
             raise ValueError("Workspace folder changed. Review the plan.")
@@ -274,7 +274,7 @@ def _check(session, number, parts):
             store.key = members.get(alias, {}).get("identity")
             if store.key != part["project"]:
                 raise ValueError("Folder changed. Review its registration.")
-            store.root = _resolve(store.key)
+            store.root = _resolve(store.key, session)
             if (
                 store.key == session.store.key
                 and part["chat"] != session.store.id
@@ -393,7 +393,10 @@ def _execute(session, number, parts, stores, preview, undo, strict=False):
                 store = stores[alias]
                 store.batch = f"workspace:{number}"
                 for name, old, new, target in preview[alias][1]:
-                    if _identity(project(session, alias, write=True)) != store.key:
+                    if (
+                        _identity(project(session, alias, write=True), session)
+                        != store.key
+                    ):
                         raise ValueError("Workspace membership changed.")
                     try:
                         store._commit(name, old, new, target)
@@ -472,7 +475,9 @@ def command(session, arg, yes):
         stores = {}
         for part in parts:
             alias = part["alias"]
-            store = Store(project(session, alias, write=write))
+            store = Store(
+                project(session, alias, write=write), profile=session.store.profile
+            )
             stack.callback(store.db.close)
             stores[alias] = store
         preview = _review(session, number, stores, parts, undo, write, strict)

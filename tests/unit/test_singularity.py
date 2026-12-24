@@ -56,6 +56,11 @@ class SceneTests(unittest.TestCase):
         for state in ("CANCELLED", "SUCCESS", "ERROR"):
             react.set(state)
             react.step(react.since + 1, DEFAULTS)
+            if state == "ERROR":
+                self.assertEqual(react.state, "ERROR")
+                react.step(react.since + 2.5, DEFAULTS)
+                self.assertEqual(react.state, "ERROR")
+                react.step(react.since + 2.7, DEFAULTS)
             self.assertEqual(react.state, "IDLE")
 
 

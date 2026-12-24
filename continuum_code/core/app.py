@@ -113,9 +113,6 @@ from continuum_code.workspace.workspace import (
 )
 
 COMMANDS = {
-    "/btw": "Ask once without history or files · /btw question",
-    "/copy": "Copy the last saved reply to the clipboard",
-    "/privacy": "Inspect model destinations and local listening addresses",
     "/batch": "Review or undo the latest session batch",
     "/web": "Test a page in a local copy · /web [path.html]",
     "/finder": "Reveal a project file in Finder",
@@ -131,6 +128,9 @@ COMMANDS = {
     "/theme": "Choose one of 21 worlds, with a live preview",
     "/ambient": "Welcome scene and indicator · on or off",
     "/effects": "Reactive lighting · on or off",
+    "/btw": "Ask once without history or files · /btw question",
+    "/copy": "Copy the last saved reply to the clipboard",
+    "/privacy": "Inspect model destinations and local listening addresses",
     "/profile": "AI Profiles · Balanced, Developer, Companion or custom",
     "/settings": "Open settings · Ctrl+G from an empty prompt",
     "/setup": "Choose and remember a local model",

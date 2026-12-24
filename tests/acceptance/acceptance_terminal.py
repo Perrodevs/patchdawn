@@ -39,6 +39,8 @@ with tempfile.TemporaryDirectory(dir=lab) as t:
         dimensions=(66, 126),
     )
 
+    c.linesep = "\r"  # Simulate Return. LF is the Ctrl+J editing shortcut.
+
     def seen(t):
         c.expect_exact(t)
         print(t, flush=True)

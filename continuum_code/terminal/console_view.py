@@ -581,8 +581,8 @@ class Composer:
                 "THINKING": "Thinking",
                 "EXECUTING": "Running tool",
                 "STREAMING": "Writing",
-            }.get(self.engine.react.state, "Working")
-            hint = f"  {phase_label} · {self.label}{requests} · {int(elapsed)} s · Esc to interrupt"
+            }.get(self.engine.react.state, "Preparing")
+            hint = f"  Working · {phase_label} · {self.label}{requests} · {int(elapsed)} s · Esc to interrupt"
             if getattr(s, "task_id", None):
                 hint += " · /pause · /cancel"
         elif self.compact and self.log.maximum:
