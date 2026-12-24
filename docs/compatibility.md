@@ -9,7 +9,7 @@ Every 10.x version follows these rules. The source checkout has a frozen list in
 | Saved data | The database keeps format 3 and its columns. Any 10.x version can open data from another one. New tables may appear. |
 | Settings | The settings file keeps format 10. Options and values are not removed. |
 | Files | `AGENTS.md`, `.gitignore`, `.agentignore`, `.continuumignore`, API 1 plugins and `SKILL.md` folders. |
-| Variables | `CONTINUUM_HOME`, `CONTINUUM_OFFLINE` and `PATCHDAWN_NO_UPDATE`. |
+| Variables | `CONTINUUM_HOME`, `CONTINUUM_OFFLINE` and `PATCHDAWN_NO_UPDATE`. Optional keys for research are `CONTINUUM_RESEARCH_GITHUB`, `CONTINUUM_RESEARCH_BRAVE`, `CONTINUUM_RESEARCH_REDDIT_ID` and `CONTINUUM_RESEARCH_REDDIT_SECRET`. |
 
 ## What may change
 

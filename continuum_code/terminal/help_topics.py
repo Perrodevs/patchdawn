@@ -518,27 +518,39 @@ Read the cards before you trust them.
 A local model wrote them, so erase the
 bad ones.
 /study drop 4""",
-    "research": """Research with several sources
+    "research": """Research with many sources
 
-Ask a question. It is split into parts
-and your library is read first.
-/research Why do bees make honey?
+Quick looks in a few places. Deep
+splits the question and looks again.
+Verify checks up to 3 statements,
+split by a semicolon.
+/research quick Why is the sky blue?
+/research deep Is coffee healthy?
+/research verify Bats are blind
 
-Then you see the exact words and sites
-to contact. Nothing leaves this
-computer unless you say yes. No keeps
-the research in your library. Add your
-own https addresses in the question.
+You see the exact words and sites
+first. Nothing leaves this computer
+unless you say yes. No uses only your
+library.
 
-The report shows a quote for each
-statement, where sources disagree and
-what is still missing. Quotes are
-checked. Conclusions can be wrong.
+The report keeps apart what several
+independent sources agree on, what
+only one says, opinions, hypotheses
+and disagreements. Checked means that
+sources agree, not that it is proven.
+The model can misread a real quote.
 
-It is saved in this profile.
-/research
+Choose where to look, or add your own
+SearXNG search server or forum.
+/research sources
+/research sources off reddit
+/research only=wikipedia TEXT
+
+Read it again, or study what it could
+support.
 /research open 1
-/research remove 1""",
+/study research 1
+/research cache clear""",
     "models": """Choose a model with facts
 
 See speed, results and memory. Each

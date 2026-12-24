@@ -153,3 +153,33 @@ case, a discovery error or an incomplete report cannot demonstrate a fix.
 The result is evidence for those tests only. The project code runs in the
 same process as its tests and can influence their output. A flaky test can
 also change its result. The comparison grants no additional write permission.
+
+## Research statements against sources
+
+On 2026-12-24 two local models compared 29 short statements in Spanish with
+quotes in Spanish or English. A case is right when the program says that the
+quote supports, denies, limits or does not settle the statement. The program
+asks twice and both answers have to agree before it accepts support. Fifteen
+cases were used to choose the wording and fourteen were written afterwards.
+
+| Model in LM Studio | Right | False supports |
+| --- | --- | --- |
+| Qwen3.5 9B, first run | 23 of 29 | 1 |
+| Qwen3.5 9B, second run | 25 of 29 | 0 |
+| Qwen2.5 Coder 7B, one run | 20 of 29 | 4 |
+
+A false support is the worst error, since it can make a statement look
+checked. The usual mistake of both models is to see a denial where the quote
+only limits a date or a condition. The cases are few and simple. They do not
+measure long pages or whole reports.
+
+```sh
+python3 -B -m tests.acceptance.research_judge qwen/qwen3.5-9b
+```
+
+The complete command was also tried with real services on that day:
+Wikipedia, Stack Overflow, GitHub, OpenAlex, Europe PMC, arXiv and Hacker
+News. Quick took about 20 seconds, verify about 35 and deep between 65 and 90.
+Marginalia answered once and then timed out in every run. SearXNG was tested
+only with a small local server that gives the same format. Brave and Reddit
+were tested only with invented replies, because they need an account.

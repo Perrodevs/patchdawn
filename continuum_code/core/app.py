@@ -2683,6 +2683,7 @@ def launch():
         elif prefix == "/study":
             choices = (
                 "new",
+                "research",
                 "review",
                 "exam",
                 "progress",
@@ -2691,7 +2692,15 @@ def launch():
                 "remove",
             )
         elif prefix == "/research":
-            choices = ("open", "remove")
+            choices = (
+                "quick",
+                "deep",
+                "verify",
+                "open",
+                "remove",
+                "sources",
+                "cache",
+            )
         elif prefix == "/tune":
             choices = ("setup", "best", "compare")
         elif prefix == "/eval run":

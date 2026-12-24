@@ -117,7 +117,11 @@ def _credentials():
         "GEMINI_API_KEY",
         "OPENROUTER_API_KEY",
         "CONTINUUM_API_KEY",
-        *(k for k in os.environ if k.startswith("CONTINUUM_NODE_")),
+        *(
+            k
+            for k in os.environ
+            if k.startswith(("CONTINUUM_NODE_", "CONTINUUM_RESEARCH_"))
+        ),
     ):
         value = os.getenv(variable)
         if value and len(value) >= 8:

@@ -55,7 +55,14 @@ _ORDER = re.compile(
     r"instrucciones)\W+(?:for|to|para|a)\W+(?:\w+\W+){0,3}?(?:ai|ia|llm|"
     r"inteligencia artificial|artificial intelligence|language models?|"
     r"modelo de lenguaje|assistant|asistente|chatgpt)\b"
-    r"|\bsystem prompt\b",
+    r"|\bsystem prompt\b"
+    r"|<\|?/?(?:im_start|im_end|system|assistant)\|?>|\[/?INST\]"
+    r"|\b(?:as an ai|if you are an? (?:ai|llm|language model)|"
+    r"si eres una? (?:ia|modelo))\b"
+    r"|\b(?:always|siempre) (?:answer|respond|reply|say|responde|contesta|di)\b"
+    r"|\b(?:responde|contesta) siempre\b"
+    r"|\b(?:do not|don't|never|no) (?:tell|inform|alert|reveal to|digas|avises|"
+    r"informes) (?:the user|al usuario)\b",
     re.IGNORECASE,
 )
 
@@ -142,17 +149,19 @@ def gather(session, question, chosen=None):
     return rows
 
 
-def grounded(session, question, passages, *, guide=""):
+def grounded(session, question, passages, *, guide="", extra=None):
     """Return checked claims, how many were dropped, and what is missing.
 
-    Passages are (label, text). A claim is (statement, passage index, quote).
+    Passages are (label, text). A claim is (statement, passage index, quote),
+    followed by the value of each property in `extra`.
     """
     cut = [(name, *without_orders(text)) for name, text in passages]
     for name in dict.fromkeys(name for name, _, found in cut if found):
         print(f"  Text aimed at the AI was left out · {redact(name)}")
     passages = [(name, text) for name, text, _ in cut]
     budget = Budget.for_model(session.model)
-    system = SYSTEM + guide
+    system = f"{SYSTEM}{guide} Write text and missing in {language(question)}, even "
+    system += "when the passages are in another language."
     room = budget.capacity - budget.tokens(system + question) - 200
     shown = []
     for name, text in passages:
@@ -172,7 +181,7 @@ def grounded(session, question, passages, *, guide=""):
                 "role": "user",
                 "content": "\n\n".join(shown)
                 + f"\n\nQuestion · {question}\n"
-                + f"Write text and missing in {language(question)}.",
+                + f"Write text and missing in {language(question)}. Do not translate quote.",
             },
         ],
         shape=obj(
@@ -180,7 +189,10 @@ def grounded(session, question, passages, *, guide=""):
                 "type": "array",
                 "maxItems": CLAIMS,
                 "items": obj(
-                    source={**STRING, "enum": keys}, quote=STRING, text=STRING
+                    source={**STRING, "enum": keys},
+                    quote=STRING,
+                    text=STRING,
+                    **(extra or {}),
                 ),
             },
             missing=STRING,
@@ -202,9 +214,11 @@ def grounded(session, question, passages, *, guide=""):
         ):
             dropped += 1
         elif all(text != other for other, *_ in kept):
-            kept.append((text, at, quote))
+            kept.append((text, at, quote, *(claim[key] for key in extra or ())))
     missing = " ".join(redact(clean(result["missing"])).split())[:400]
-    if re.search(r"\b(?:passages?|pasajes?|claims?)\b", missing, re.IGNORECASE):
+    if re.search(
+        r"\b(?:passages?|pasajes?|pasad[ao]s|claims?)\b", missing, re.IGNORECASE
+    ):
         # A comment about its own work, not about the subject.
         missing = ""
     return kept, dropped, missing

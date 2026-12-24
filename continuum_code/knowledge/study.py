@@ -10,14 +10,14 @@ import re
 import time
 from collections import Counter
 
-from continuum_code.knowledge import answers, library
+from continuum_code.knowledge import answers, library, research
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import STRING, ask, obj
 from continuum_code.terminal import console_view as view
 from continuum_code.workspace.workspace import clean, redact
 
 USAGE = (
-    "Use /study, /study new [N] [TOPIC], /study review [SET], /study exam [SET], "
+    "Use /study, /study new [N] [TOPIC], /study research N [CARDS], /study review [SET], /study exam [SET], "
     "/study cards SET, /study progress, /study drop CARD or /study remove SET."
 )
 DAY = 86400
@@ -141,6 +141,12 @@ def supported(answer, passage):
     )
 
 
+def _said(row):
+    """What research already checked about a passage, in the reader's language."""
+    said = row["said"] if isinstance(row, dict) else ""
+    return f"\nWhat it means · {said}" if said else ""
+
+
 def write_questions(session, passages, count, language, known):
     """Ask for questions about some passages. Return only the checked ones."""
     keys = [str(n) for n in range(1, len(passages) + 1)]
@@ -152,7 +158,7 @@ def write_questions(session, passages, count, language, known):
             {
                 "role": "user",
                 "content": "\n\n".join(
-                    f"[{key}] {library.label(row)}\n{redact(text)}"
+                    f"[{key}] {library.label(row)}\n{redact(text)}" + _said(row)
                     for key, (row, text) in zip(keys, passages, strict=True)
                 )
                 + (
@@ -191,7 +197,8 @@ def write_questions(session, passages, count, language, known):
         if (
             tidy["question"]
             and answers.quoted(tidy["quote"].strip("\"'“”«» "), redact(text))
-            and supported(tidy["answer"], text)
+            # A checked statement gives the words when the source is in English.
+            and supported(tidy["answer"], text + _said(row))
             # Two equal choices, or a right one marked as wrong, would be unfair.
             and all(choices)
             and len(set(choices)) == 4
@@ -236,6 +243,63 @@ def new(session, value):
     if not texts:
         raise ValueError("There is too little text to ask about.")
     language = answers.language(topic or " ".join(t for _, t in texts)[:4000])
+    make(session, texts, count, language, topic)
+
+
+def from_research(session, value):
+    """Make cards only from what a saved research could support."""
+    answers.require_local(session, "/study research")
+    match = re.fullmatch(r"(\d{1,9})(?:\s+(\d{1,2}))?", value)
+    if not match or not 1 <= int(match[2] or EXAM) <= MOST:
+        raise ValueError(f"Use /study research N [1 to {MOST}]. See /research.")
+    report = json.loads(research.find(session.store, match[1])["report"])
+    if "version" not in report:
+        raise ValueError("That research is from an older version. Repeat it first.")
+    texts, used, alone = [], set(), 0
+    for state in ("checked", "single"):
+        for item in report["statements"]:
+            if item["state"] != state or item["kind"] != "fact":
+                continue
+            proofs = [item] * (item["source"] is not None) + item["support"]
+            for proof in proofs[:2]:
+                source = report["sources"][proof["source"]]
+                if state == "single" and source["level"] == "low":
+                    continue
+                if proof["context"] in used:
+                    continue
+                used.add(proof["context"])
+                alone += state == "single"
+                where = f"{proof['place']} · {source['url'] or 'your library'}"
+                if state == "single":
+                    where += " · only one source"
+                row = {
+                    "title": source["title"],
+                    "place": where,
+                    "document": 0,
+                    "said": item["text"],
+                }
+                texts.append((row, proof["context"]))
+    if not texts:
+        raise ValueError(
+            "That research has no supported facts to study. Disputed statements, "
+            "opinions and weak sources are never used."
+        )
+    if alone:
+        print(
+            f"  {alone} of {len(texts)} texts come from a single source. Cards say so."
+        )
+    make(
+        session,
+        texts,
+        int(match[2] or EXAM),
+        answers.language(report["question"]),
+        report["question"],
+    )
+
+
+def make(session, texts, count, language, topic):
+    """Write, check and save the questions about some passages."""
+    store = session.store
     budget = Budget.for_model(session.model)
     made, dropped, at = [], 0, 0
     # A round that adds nothing is not repeated for ever.
@@ -569,6 +633,8 @@ def command(session, arg, yes):
         print("  /study review · /study exam N · /study new [N] [TOPIC]")
     elif action == "new":
         new(session, value)
+    elif action == "research":
+        from_research(session, value)
     elif action == "review":
         review(session, value)
     elif action == "exam":

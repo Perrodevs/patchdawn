@@ -2,7 +2,7 @@
 
 Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or read the guide in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md). To use the simulator, open `docs/index.html` from an extracted copy of the repository.
 
-**12.0.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
+**12.1.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -168,8 +168,8 @@ commands, external effects or edits outside the agent's file journal.
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename [name]`, `/favorite [number]`, `/archive [number]`, `/fork [message]`, `/pause [name]`, `/new` |
 | Library | `/library add [file]`, `/library ask question`, `/library search words`, `/library use N N\|all`, `/library open N [place]`, `/library cite [N]`, `/library refresh N`, `/library remove N` |
-| Study | `/study`, `/study new [N] [topic]`, `/study review [set]`, `/study exam [set]`, `/study cards set`, `/study progress`, `/study drop card`, `/study remove set` |
-| Research | `/research question`, `/research`, `/research open N`, `/research remove N` |
+| Study | `/study`, `/study new [N] [topic]`, `/study research N [cards]`, `/study review [set]`, `/study exam [set]`, `/study cards set`, `/study progress`, `/study drop card`, `/study remove set` |
+| Research | `/research [quick\|deep\|verify] [only=NAMES] text`, `/research`, `/research open\|remove N`, `/research sources [on\|off NAME]`, `/research sources searxng\|forum URL`, `/research cache [clear]` |
 | About you | `/remember [text]`, `/remember edit N text`, `/remember forget N`, `/remember share\|keep N`, `/remember on\|off` |
 | Context | `/context`, `/context show part`, `/context messages`, `/context pin\|unpin N`, `/context exclude\|include N, N-M or file`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
 | Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
@@ -300,9 +300,44 @@ In full screen `/context` opens a panel with each part of the next message, from
 
 ### Research
 
-`/research QUESTION` splits the question, looks in your library and writes statements with a checked quote and a numbered source. It lists where two sources disagree, which parts have no evidence, and when a single source supports everything. The model decides what counts as a disagreement, so it can miss one or see one that is not there.
+PatchDawn Research Engine looks in several places, compares what they say and keeps the result in your profile. Your local model writes the searches and the statements. The program chooses the places, checks the quotes and decides what may be called checked.
 
-The web is optional and asked each time. Before anything is sent, you see the exact search words for Wikipedia and any `https` address you wrote in the question. Your answer covers only that list. Links found in pages are never followed. Your documents, chats and facts are not sent. Those sites can see your internet address. Offline mode turns this off. Reports stay in the profile until `/research remove N`. A report is also part of its chat, so delete the chat too if you want no copy.
+| Mode | What it does | At most |
+| --- | --- | --- |
+| `/research quick` | One search in up to 4 services. It is also what `/research TEXT` does. | 6 pages, 30 requests |
+| `/research deep` | Splits the question in up to 3 parts, uses up to 6 services and offers a second search for facts with a single source. | 16 pages, 70 requests, plus 6 pages in the second search |
+| `/research verify` | Looks for support and contradiction of up to 3 statements separated by `;`. | 16 pages, 45 requests |
+
+**Permission.** Each search shows the exact words, sites and limits, and asks. A second search asks again. Pages that a search returns are opened within that limit, and links inside them are never followed. Your documents, chats and facts are not sent. If you answer no, or offline mode is on, only your library is used.
+
+**Places.** The subject decides which ones are used. `/research sources` lists them. Turn one off with `off NAME`, or choose with `only=wikipedia,github`.
+
+| Name | What it reads | Needs |
+| --- | --- | --- |
+| `docs` | Python, MDN and the Read the Docs pages of a project you name | |
+| `stackoverflow`, `github` | Answers, and repositories with their issues | A `CONTINUUM_RESEARCH_GITHUB` token is optional and raises the limit |
+| `openalex`, `europepmc`, `arxiv` | Abstracts of papers and preprints, not the full text | |
+| `wikipedia` | In your language and in English | |
+| `hackernews`, `forums` | Discussions. Discourse forums for Python, Rust, Swift, Docker, Kubernetes and Nix, and any you add with `sources forum URL` | |
+| `reddit` | Posts and comments | An approved Reddit app in `CONTINUUM_RESEARCH_REDDIT_ID` and `CONTINUUM_RESEARCH_REDDIT_SECRET`. Reddit refuses programs without one |
+| `marginalia` | Free web search with an index of small sites. It is a shared service and is sometimes slow or down | |
+| `searxng` | The whole web, through a server you run | `/research sources searxng http://127.0.0.1:8888`, with `json` in `search.formats` of its `settings.yml` |
+| `brave` | The whole web | A key in `CONTINUUM_RESEARCH_BRAVE` |
+
+Only one web search is used at a time, in the order SearXNG, Brave, Marginalia. Keys are read from the environment and never saved.
+
+**What the report says.**
+
+- **Checked** needs two or more sources that do not depend on each other, each with its own real quote, and at least one that is not weak. It means that they agree, not that it is proven.
+- **Found in one source**, **Repeated, but only by weak sources** and **Not enough evidence** say what is lacking.
+- **Sources disagree** shows both quotes. **It depends** marks a quote that limits the date, version or conditions.
+- **Opinions** and **Hypotheses** are kept apart and are never checked. Words such as “may” or “I think” in a quote are enough to move a statement there.
+
+**How a source is rated.** Credibility is high, medium or low and comes from facts: the kind of site, votes, an accepted answer, citations or a retraction. There are no percentages. The reasons, the date and how many search words it covers are shown. Old sources are marked in subjects that change. Pages of one publisher, one author, with copied text, or where one cites the other count as one voice. Hidden relations cannot be seen.
+
+**Limits.** A small model can misread a quote, miss a disagreement or choose poor search words. See the measured cases in [EVALUATION.md](../EVALUATION.md). Pages that need JavaScript or an account cannot be read. Use the sources, not only the summary, for health, legal or money decisions.
+
+Replies are kept for 7 days in the local database so repeated searches send less. `/research cache clear` erases them. Reports stay until `/research remove N`. A report is also part of its chat, so delete the chat too if you want no copy. `/study research N` makes cards only from checked facts, and from single sources that are not weak, which the card says. Statements with a disagreement are never used.
 
 ### What it knows about you
 

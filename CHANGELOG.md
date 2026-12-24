@@ -1,5 +1,15 @@
 # PatchDawn changes
 
+## 12.1.0 · Research Engine (local)
+
+- Research in many places with `/research quick` or `deep`. It chooses among documentation, papers, code, forums, Wikipedia and web search.
+- Check a statement with `/research verify`. It shows who supports it, who denies it, or that the evidence is not enough.
+- Checked facts need independent sources with real quotes. Opinions, hypotheses, weak sources and disagreements are kept apart.
+- Add your own SearXNG server or forum with `/research sources`. You still approve the exact words and sites of every search.
+- Make study cards from what a research could support with `/study research`.
+- Repeated searches use a local copy for 7 days, and every run has a limit of requests.
+- Hidden text and orders to the AI in web pages are removed. A page that has them is rated low.
+
 ## 12.0.0 · Study and research (local)
 
 - Study your own documents with `/study`. It makes cards with a real quote, gives hints and brings each card back when it is time.

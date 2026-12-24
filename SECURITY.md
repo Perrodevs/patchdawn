@@ -136,9 +136,17 @@ The earlier command is kept beside the current one. A rollback checks that both 
 
 ## Web research
 
-`/research` contacts the web only after you approve a list of exact search words and addresses. Requests go to Wikipedia over HTTPS, and to `https` addresses you typed yourself. They carry no cookies, credentials or project data. The search words are written by the local model from your question, so read them before you accept. Search words and addresses that look like credentials are refused.
+`/research` contacts the web only after you approve a list of exact search words and sites. It then opens public pages those searches return, within the limit it showed. Links inside pages are not followed. Requests carry no cookies or project data. The local model writes the search words from your question, so read them before you accept. A second search in deep mode also uses words from the public pages it read, never from your documents, and asks again. Words and addresses that look like credentials are refused.
 
-Each name is resolved once and only the checked numeric address is contacted. If any address for that name belongs to a private, local or reserved range, nothing is opened. Certificates are verified. Redirects to another site are refused, and pages are limited to 3 MB of text. Scripts never run. Sentences in a page that give orders to an AI are removed before the model reads it. That stops common tricks and not every one. The model has no tools during research, so a hostile page can at most cause a false statement. A quote proves that a page says something and not that it is true.
+**Connections.** Each name is resolved once and only the checked numeric address is contacted. If any address for that name is private, local or reserved, nothing is opened. Certificates are verified. Redirects to another site are refused. Replies are limited to 3 MB after unpacking, and each run has a limit of requests, up to four at a time and one per site. A site that answers 429 or 503 is left alone for the time it asks.
+
+**Your own server.** Only an address you save with `/research sources searxng` or `forum` may be on your computer or private network, and only that exact address. Without `https` it must be private. Its results cannot lead to other private addresses.
+
+**Keys.** GitHub, Brave and Reddit keys are read from the environment, sent only to the site they belong to, not sent after a redirect to another host name, and hidden from output. The Reddit token is never cached.
+
+**Hostile pages.** Scripts never run. Text that a page hides with common styles is ignored. Sentences that give orders to an AI are removed before the model reads them, and that source is rated low. This stops common tricks and not every one. The model has no tools during research, so a hostile page can at most cause a false statement or a poor search word, which you see before a second search. A quote proves that a page says something and not that it is true.
+
+**What stays here.** Replies are cached for up to 7 days in the unencrypted local database, separated by profile. Offline mode refuses every request.
 
 ## Plugins and MCP
 

@@ -276,7 +276,22 @@ def _pptx(path):
     return sections
 
 
+def _unseen(attrs):
+    """Text a person cannot see is a common place for orders to an AI."""
+    style = re.sub(r"\s", "", (attrs.get("style") or "").lower())
+    return (
+        "hidden" in attrs
+        or attrs.get("aria-hidden") == "true"
+        or re.search(
+            r"display:none|visibility:hidden|opacity:0(?:;|$)|font-size:0(?![.\d])",
+            style,
+        )
+        is not None
+    )
+
+
 class _Page(HTMLParser):
+    VOID = frozenset(("br", "hr", "img", "input", "link", "meta", "wbr", "source"))
     SKIP = frozenset(("script", "style", "noscript", "template", "svg", "head", "nav"))
     BLOCK = frozenset(
         [
@@ -320,9 +335,13 @@ class _Page(HTMLParser):
         self.parts = []
 
     def handle_starttag(self, tag, attrs):
-        if tag in self.SKIP:
+        if self.hidden:
+            # Count equal tags, so the first inner end does not reveal the rest.
+            if tag == self.hidden[-1] and tag != "p":
+                self.hidden.append(tag)
+        elif tag in self.SKIP or (tag not in self.VOID and _unseen(dict(attrs))):
             self.hidden.append(tag)
-        elif not self.hidden:
+        else:
             if re.fullmatch(r"h[1-6]", tag):
                 self.flush()
                 self.title = []
@@ -332,7 +351,9 @@ class _Page(HTMLParser):
     def handle_endtag(self, tag):
         if self.hidden:
             # An unclosed inner tag must not hide the rest of the page.
-            if tag in self.hidden:
+            if tag == self.hidden[-1]:
+                self.hidden.pop()
+            elif tag in self.hidden:
                 del self.hidden[self.hidden.index(tag) :]
             return
         if self.title is not None and re.fullmatch(r"h[1-6]", tag):

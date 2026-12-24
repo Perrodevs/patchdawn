@@ -380,6 +380,22 @@ ASKS = {
         ver mis investigaciones; investigaciones guardadas; see my research; saved
         research; Compare sources on a question; Compara fuentes sobre una pregunta
     """,
+    "/research deep ": """
+        investigar a fondo; investigacion profunda; un informe con muchas fuentes;
+        deep research; research in depth; a report with many sources
+    """,
+    "/research verify ": """
+        verificar una afirmacion; comprobar si algo es verdad; es cierto que; es un
+        mito; fact check; check if something is true; is it true that; is it a myth
+    """,
+    "/research sources": """
+        elegir donde investigar; configurar searxng; usar mi buscador; choose where to
+        research; set up searxng; use my own search engine
+    """,
+    "/study research ": """
+        estudiar una investigacion; tarjetas de una investigacion; study my research;
+        cards from a research
+    """,
     "/research ": """
         investigar un tema; hacer una investigacion; buscar en wikipedia; buscar en
         internet; comparar varias fuentes; investigar con referencias; research a
@@ -1012,6 +1028,10 @@ DOES = {
     "/study review": "Go over the cards that are due",
     "/study exam": "Take a test, or continue a paused one",
     "/study progress": "See what you remember and what comes next",
+    "/research deep ": "Search many places and look again",
+    "/research verify ": "Check a statement against several sources",
+    "/research sources": "Choose where to look, or add your own server",
+    "/study research ": "Make cards from what a research could support",
     "/research ": "Write a question to answer from several sources",
     "/tune setup": "Answer two questions and get a measured suggestion",
     "/eval case add": "Keep a proven fix to test models with it",
