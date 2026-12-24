@@ -10,12 +10,12 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "6.5.0"
+VERSION = "6.5.1"
 # Keep these short, in priority order, when updating CHANGELOG.md.
 HIGHLIGHTS = (
-    "Press C to chat without a project, or P to pick an AI profile.",
-    "Give your banner a new size, style or palette in /settings Banner.",
-    "If a local reply gets cut off, PatchDawn asks the model to retry.",
+    "Find old chats with /chats, even if you never named them.",
+    "Type / to browse or try /tema to find the theme menu.",
+    "Use /help for first steps or /rename to name this chat.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 
@@ -35,8 +35,10 @@ def fit(value, width):
 
 def message_hint(width):
     for text in (
-        "Type a message or / for commands   |   /chats for saved chats",
-        "Type a message   /chats   / commands",
+        "Type a message or / for commands   |   /chats for saved chats   /help to start",
+        "Type a message or / for commands   |   /chats   /help",
+        "Type a message   /chats   /help   / commands",
+        "Type a message   /chats   /help",
         "Type a message   /chats",
     ):
         if len(text) <= width:
@@ -110,9 +112,7 @@ class Terminal:
                 body.extend(lines)
         if not body:
             summary = (
-                "New · C for chat, P for profiles"
-                if width >= 32
-                else "New · C for chat"
+                "New · C for chat, then /chats" if width >= 32 else "New · C for chat"
             )
             return [self.ink(fit(summary, self.width), LILAC)]
 
@@ -242,24 +242,17 @@ class Terminal:
             ("/project", "Switch folder"),
             ("/setup", "Set up model"),
             ("/doctor", "Check connection"),
-            ("/skills", "Show skills"),
-            ("/workspace", "Editing mode"),
-            ("/help", "Show commands"),
-            ("/mcp", "Local tools"),
-            ("/plugins", "Project plugins"),
-            ("/team", "Coordinate agents"),
-            ("/agents", "Local subagents"),
-            ("/test", "Test in a copy"),
-            ("/review", "Second opinion"),
-            ("/parallel", "Parallel editing"),
-            ("/status", "Session and proposals"),
+            ("/profile", "Switch profiles"),
+            ("/theme", "Choose background"),
+            ("/help", "First steps"),
+            ("/help all", "All commands"),
         ]
         if getattr(getattr(session, "profile", None), "chat", False):
             hints = [
                 ("/profile", "AI Profiles"),
                 ("/chats", "Open saved chats"),
                 ("/model", "Choose a model"),
-                ("/help", "Show commands"),
+                ("/help", "First steps"),
             ]
         if self.height < 15:
             print("  " + self.ink(fit("/help   Show commands", self.width - 2), LILAC))

@@ -90,6 +90,7 @@ MODULES = (
     "continuum_code/terminal/__init__",
     "continuum_code/terminal/banner",
     "continuum_code/terminal/console_view",
+    "continuum_code/terminal/discovery",
     "continuum_code/terminal/help_topics",
     "continuum_code/terminal/preferences",
     "continuum_code/terminal/settings",

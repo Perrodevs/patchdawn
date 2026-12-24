@@ -85,7 +85,7 @@ from continuum_code.models.providers import (
 from continuum_code.security import network
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.terminal import console_view as view
-from continuum_code.terminal import help_topics, settings
+from continuum_code.terminal import discovery, help_topics, settings
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import (
@@ -132,7 +132,7 @@ COMMANDS = {
     "/copy": "Copy the last saved reply to the clipboard",
     "/privacy": "Inspect model destinations and local listening addresses",
     "/profile": "AI Profiles · Balanced, Developer, Companion or custom",
-    "/settings": "Open settings · Ctrl+G from an empty prompt",
+    "/settings": "Settings and banner colors · /settings Banner",
     "/setup": "Choose and remember a local model",
     "/monitor": "Inspect measured node activity · /monitor NAME for hardware",
     "/benchmark": "Measure a fixed inference · /benchmark [NODE [MODEL]]",
@@ -152,7 +152,7 @@ COMMANDS = {
     "/refs": "Find references by name · /refs SYMBOL",
     "/deps": "Show dependencies · /deps [source file]",
     "/files": "List available files",
-    "/read": "Include a file in chat · /read path [line]",
+    "/read": "Include a file in chat · see /files for names",
     "/rules": "Show active AGENTS.md rules · /rules PATH · /rules review",
     "/git": "Show Git changes",
     "/fleet": "Queue scoped roles on selected models · /fleet help",
@@ -179,13 +179,13 @@ COMMANDS = {
     "/continue": "Resume a task in isolation · /continue [id]",
     "/cancel": "Stop a task and keep saved work · /cancel [id]",
     "/rollback": "Review and undo one task’s writes · /rollback [id]",
-    "/rename": "Name this chat · Example: /rename Study notes",
+    "/rename": "Give this chat a name · /rename Study notes",
     "/chats": "Open saved chats · Search by title or message",
     "/sessions": "List saved chats with /resume shortcuts",
     "/resume": "Open the latest chat · /chats to choose another",
     "/history": "Messages in this chat · /chats for other chats",
     "/new": "Start a new chat",
-    "/help": "Browse commands · /help chats for a walkthrough",
+    "/help": "Get started · /help chats for a walkthrough",
     "/exit": "Save and exit",
 }
 HELP = "  ".join(COMMANDS)
@@ -1492,6 +1492,54 @@ class Session:
             return {k: v for k, v in COMMANDS.items() if k in profiles.CHAT_COMMANDS}
         return COMMANDS
 
+    def show_commands(self, query="", *, help_request=False):
+        """List only actions that are available here, without interpreting arguments."""
+        commands = self.available_commands()
+        key = query.strip().lower().removeprefix("/")
+        if help_request:
+            if not key:
+                return view.details(discovery.quick_start(not self.profile.chat))
+            if key in ("history", "sessions", "resume", "rename", "new"):
+                key = "chats"
+            if key == "start" and self.profile.chat:
+                return view.details(discovery.quick_start(False))
+            if key in help_topics.TOPICS or key == "topics":
+                return help_topics.show(key)
+        if "/" + key in COMMANDS and "/" + key not in commands:
+            print("  This needs a project. Switch with /profile Balanced.")
+            return
+        width = 0 if view.active() or not sys.stdout.isatty() else Terminal().width
+        if not key or (help_request and key == "all"):
+
+            def catalog():
+                for group, names in discovery.groups(commands):
+                    yield "  " + group
+                    yield from command_lines(((k, commands[k]) for k in names), width)
+                    yield ""
+
+            return view.details(catalog())
+        matches = discovery.matches(commands, key)
+        if not matches:
+            print("  No matching command. Try /help chats or /help all.")
+            return
+        if not help_request:
+            print("  Did you mean one of these? Type the full command to run it.")
+        if "/" + key in matches:
+            matches = ["/" + key]
+        view.details(command_lines(((k, commands[k]) for k in matches), width))
+        if len(matches) == 1 and (example := discovery.EXAMPLES.get(matches[0])):
+            print("  Try " + example)
+
+    def show_chat_status(self):
+        if self.store.id is None:
+            print("  New chat · /chats to open a saved conversation")
+            return
+        print(f"  Session {self.store.id} · /resume {self.store.id} to resume")
+        if title := self.store.title():
+            print("  Name ·", clean(title))
+        else:
+            print("  /rename to give this chat a name")
+
     def switch_profile(self, arg):
         if self.pending():
             raise ValueError(
@@ -1679,6 +1727,17 @@ class Session:
 
     def show_history(self, arg):
         """Keep message indices separate from saved chat IDs."""
+        if arg == "search" and self.interactive:
+            if not self.history:
+                print("  This chat is empty. Try /chats to search saved chats.")
+                return
+            try:
+                query = view.ask("Find words in this chat · Enter to cancel › ").strip()
+            except KeyboardInterrupt:
+                return
+            if query:
+                search_history(self.history, query)
+            return
         if arg.partition(" ")[0] == "search":
             return search_history(self.history, arg.partition(" ")[2])
         if arg:
@@ -1765,6 +1824,16 @@ class Session:
             name == "/settings" and value.strip().casefold() == "profiles"
         ):
             return self.switch_profile(value.strip() if name == "/profile" else "")
+        if name in ("/help", "/") or (
+            name.startswith("/") and name not in COMMANDS and name != "/proyecto"
+        ):
+            try:
+                query = value if name in ("/help", "/") else name
+                return self.show_commands(query, help_request=name == "/help")
+            except KeyboardInterrupt:
+                # Esc closes the help pager without suggesting code recovery.
+                print("  Back to chat.")
+                return
         if self.profile.chat:
             if not line.startswith("/"):
                 return self.converse(line)
@@ -1774,7 +1843,7 @@ class Session:
                 )
         if name == "/btw":
             if not value.strip():
-                raise ValueError("Use /btw followed by a question.")
+                raise ValueError("Ask without saving. Try /btw How do rainbows form?")
             return self.converse(value.strip(), transient=True)
         if name == "/copy":
             return assistant.copy_reply(self.history)
@@ -1797,37 +1866,7 @@ class Session:
             arg = "summary"
         if cmd == "/history" and arg.startswith("buscar "):
             arg = "search " + arg[7:]
-        if cmd == "/help" and arg:
-            topic = arg.lower().removeprefix("/")
-            if topic in ("history", "sessions", "resume", "rename", "new"):
-                topic = "chats"
-            help_topics.show(topic)
-        elif cmd in ("/help", "/") or (
-            cmd not in COMMANDS
-            and cmd != "/proyecto"
-            and any(k.startswith(cmd) for k in COMMANDS)
-        ):
-            prefix = "/" if cmd == "/help" else cmd
-            ui = Terminal()
-            print(ui.rule("◇ Commands", "Tab to complete · / and a prefix to filter"))
-            if prefix == "/":
-                print(
-                    "  /help start · Getting started     /help chats · Find and name chats"
-                )
-            view.details(
-                command_lines(
-                    (
-                        row
-                        for row in self.available_commands().items()
-                        if row[0].startswith(prefix)
-                    ),
-                    # The alternate screen wraps by itself and pipes keep full lines.
-                    0 if view.active() or not sys.stdout.isatty() else ui.width,
-                )
-            )
-            if cmd == "/help":
-                print("  Guides · /help topics")
-        elif cmd in ("/theme", "/ambient", "/effects"):
+        if cmd in ("/theme", "/ambient", "/effects"):
             return settings.shortcut(self, cmd, arg, yes)
         elif cmd == "/settings":
             tab = next(
@@ -1869,6 +1908,7 @@ class Session:
             task_resources.describe(self)
         elif cmd == "/status":
             print("  AI Profile ·", self.profile.name)
+            self.show_chat_status()
             if self.profile.chat:
                 print("  Conversation only · no project access ·", clean(self.model))
                 print("  " + usage.summary(self.store))
@@ -1886,10 +1926,6 @@ class Session:
                 f"  {settings.LABELS.get(self.preferences.options['theme'], self.preferences.options['theme'])} / {settings.diagnostics(view.current())}"
             )
             print("  " + usage.summary(self.store))
-            if self.store.id is not None:
-                print(f"  Session {self.store.id} · /resume {self.store.id} to resume")
-                if title := self.store.title():
-                    print("  Name ·", clean(title))
             for name, (old, _) in self.pending().items():
                 try:
                     validate(self.root, name, old)
@@ -1923,7 +1959,9 @@ class Session:
             if arg in self.files or not sep or not number.isdigit():
                 name, number = arg, "1"
             if name not in self.files or int(number) < 1:
-                raise ValueError("Use /read path [line] with a name from /files.")
+                raise ValueError(
+                    "Choose a name from /files. For example, /read README.md or /read README.md 10."
+                )
             if name in self.masked_files:
                 self.report_masks()
             excerpt = "".join(self.files[name].splitlines(True)[int(number) - 1 :])[
@@ -2092,6 +2130,16 @@ class Session:
         elif cmd == "/rename":
             if not self.history and not self.pending():
                 raise ValueError("Send a message first. Then try /rename Study notes.")
+            if not arg and self.interactive:
+                try:
+                    arg = view.ask(
+                        "Chat name · e.g. Study notes · Enter to cancel › "
+                    ).strip()
+                except KeyboardInterrupt:
+                    arg = ""
+                if not arg:
+                    print("  Chat name unchanged.")
+                    return
             with self.store.exclusive():
                 self.store.save(self.history, self.pending(), title=arg)
             print(f"  Session {self.store.id} · {clean(self.store.title())}")
@@ -2190,7 +2238,11 @@ def start_session():
             elif choice in ("q", "/exit"):
                 return None
             else:
-                note = "Press F to choose a folder."
+                note = (
+                    "Open the same project or press C for Companion. Then use /chats to search."
+                    if choice in ("/chats", "/history", "/resume")
+                    else "Press F to choose a folder. C opens chat without a project."
+                )
                 continue
             view.stage(view.Stage.SESSION_INITIALIZATION)
             if profile is None:
@@ -2296,7 +2348,12 @@ def launch():
                 "cancel",
             )
         elif prefix == "/help":
-            choices = ("topics", *help_topics.TOPICS)
+            choices = (
+                "topics",
+                "all",
+                *help_topics.TOPICS,
+                *(name[1:] for name in s.available_commands()),
+            )
         elif prefix == "/rules":
             choices = ["review", *s.files]
         elif prefix == "/test":

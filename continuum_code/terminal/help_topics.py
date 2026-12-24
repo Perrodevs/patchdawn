@@ -74,7 +74,39 @@ Apply only changes you want to keep.
 /apply
 
 For read-only work, use /plan.
-For all commands, use /help.""",
+For all commands, use /help all.""",
+    "model": """Choose a model
+
+Start LM Studio or Ollama. Load a
+model and start its local server.
+Choose a server and save a model.
+/setup
+
+Change models on this server.
+/model
+Switch providers for this session.
+/provider
+
+See where messages go before
+sending anything.
+/privacy
+Check the current profile and model.
+/status""",
+    "theme": """Change the look
+
+Preview a background and choose it.
+/theme
+Return to the infinity logo.
+/theme Original
+
+Change the size, style and colors
+of the PatchDawn banner.
+/settings Banner
+
+Turn off the animated background.
+/ambient off
+Bring it back.
+/ambient on""",
     "goals": """Run a goal one step at a time
 
 Ask a local model for a draft.

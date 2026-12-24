@@ -29,6 +29,15 @@ def title_key(text):
     return unicodedata.normalize("NFC", " ".join(text.split()).casefold())
 
 
+def search_key(text):
+    """Ignore accents when browsing, keeping title uniqueness and resume exact."""
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFD", title_key(text))
+        if not unicodedata.combining(c)
+    )
+
+
 def session_title(text):
     if not text.isprintable() or len(text) > 80 or has_secret(text):
         raise ValueError(
@@ -216,7 +225,7 @@ class Store:
             page = int(arg)
         elif arg not in ("", "pending"):
             raise ValueError(
-                "Use /sessions [page], /sessions pending or /sessions search text."
+                "Try /sessions 2 for page two, /sessions pending or /chats pizza."
             )
         paged = not query and arg != "pending"
         rows = self.chat_rows(
@@ -239,7 +248,7 @@ class Store:
 
     def chat_rows(self, query="", pending=False, offset=0, limit=None):
         """Return only visible metadata. Close the cursor before waiting for keys."""
-        query = title_key(query)
+        query = search_key(query)
         sql = """SELECT c.id,c.updated,c.history,c.pending,t.title
                FROM chats c LEFT JOIN chat_titles t ON c.id=t.chat AND c.project=t.project
                WHERE c.project=?"""
@@ -273,9 +282,9 @@ class Store:
                 )
                 and m["content"] not in ("Retry after failure", "Reintento tras fallo")
             )
-            if query and query not in title_key(title):
+            if query and query not in search_key(title):
                 match = next(
-                    (text for text in requests if query in title_key(text)), None
+                    (text for text in requests if query in search_key(text)), None
                 )
                 if match is None:
                     continue

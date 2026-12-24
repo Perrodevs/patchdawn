@@ -21,7 +21,7 @@ from functools import lru_cache
 
 from continuum_code.core import activity
 from continuum_code.memory import observations
-from continuum_code.terminal import sky_ui
+from continuum_code.terminal import discovery, sky_ui
 from continuum_code.terminal.terminal_ui import VERSION, fit, message_hint
 from continuum_code.terminal.transcript import (
     MUTED,
@@ -312,6 +312,7 @@ class Composer:
         self.stage = Stage.BOOT
         self.from_welcome = False
         self.notice = ""
+        self.chat_label = ""
         self.full = False
         self.cursor = 3
         self.compact = False
@@ -451,21 +452,25 @@ class Composer:
     def choices(self):
         if self.dismiss or not self.text.startswith("/") or " " in self.text:
             return []
-        if self.text == "/":
-            common = (
-                "/chats",
-                "/history",
-                "/resume",
-                "/new",
-                "/profile",
-                "/theme",
-                "/settings",
-                "/help",
+        return discovery.matches(self.commands, self.text)
+
+    def menu_hint(self, items):
+        if items:
+            selected = items[self.menu % len(items)]
+            verb = "run" if self.text in ("/", selected) else "fill"
+            return (
+                f" {self.menu % len(items) + 1}/{len(items)}  "
+                f"Enter to {verb} · ↑↓ move · Tab fill · Esc close · Name or keyword"
             )
-            return [c for c in common if c in self.commands] + [
-                c for c in self.commands if c not in common
-            ]
-        return [c for c in self.commands if c.startswith(self.text)]
+        if self.dismiss and self.text in self.commands:
+            return " Enter to run · Ctrl+U to clear"
+        if self.text.startswith("/") and not self.dismiss:
+            name, space, _ = self.text.partition(" ")
+            if name not in self.commands and name != "/proyecto":
+                return " No match · Try /help or Ctrl+U to clear"
+            if space and name in discovery.EXAMPLES:
+                return " Try " + discovery.EXAMPLES[name]
+        return ""
 
     @property
     def cosmic(self):
@@ -603,6 +608,8 @@ class Composer:
             hint = f"  PgUp / PgDn · {self.log.offset} lines above latest · Ctrl+End to return"
         if self.dropped and not working:
             hint = f"  Draft limit reached · {self.dropped:,} characters left out"
+        if not working and not count and not self.paste:
+            hint = self.menu_hint(()) or hint
         if not count:
             hint = fit(hint, w)
             seq += (
@@ -646,12 +653,21 @@ class Composer:
         profile = getattr(s, "profile", None)
         if profile and not profile.chat and profile.scope:
             access = profile.name + " / " + access
-        meta = fit(
-            f" {s.root.name}  /  {access}"
-            if self.full
-            else f" {s.model} · {s.root.name} · {access}",
-            max(0, w - len(meter) - 2),
-        )
+        if count:
+            meta = fit(self.menu_hint(items), w - 1)
+            meter = ""
+        else:
+            parts = [] if self.full else [str(s.model)]
+            if not profile or not profile.chat:
+                parts.append(s.root.name)
+            info = " " + " · ".join([*parts, access])
+            room = w - len(meter) - 2
+            if self.chat_label:
+                label = fit(self.chat_label, min(30, max(8, room // 2)))
+                if cells(info) + cells(label) + 3 > room:
+                    info = f" {access}"
+                info += " · " + label
+            meta = fit(info, room)
         seq += (
             at(h + 5)
             + bg
@@ -720,12 +736,14 @@ class Composer:
             and not working
             and not self.paste
         ):
-            self.text = self.choices()[self.menu % len(self.choices())]
+            items = self.choices()
+            selected = items[self.menu % len(items)]
+            # Never turn a typo or a partial name into an action on first Enter.
+            run = k != "\t" and self.text in ("/", selected)
+            self.text = selected
             self.pos = len(self.text)
             self.dismiss = True
-            if k != "\t":
-                return True
-            return
+            return run
         elif k in ("\r", "\n") and not self.paste and not working:
             return True
         elif k == "\x04" and not self.text and not working:
@@ -771,6 +789,12 @@ class Composer:
             welcome(session, commands)
         self.percent = percent
         self.commands = commands
+        # Resolve the title once per prompt, never on animation frames or keystrokes.
+        self.chat_label = ""
+        if session.store.id is not None:
+            self.chat_label = f"#{session.store.id} " + (
+                session.store.title() or "/rename"
+            )
         self.complete = complete
         self.index = len(self.previous)
         self.original = self.text
@@ -1254,11 +1278,13 @@ def details(lines):
                 used += 1
 
 
-def chat_lines(rows, width, selected, query, pending, offset, more):
+def chat_lines(rows, width, selected, query, pending, offset, more, scope=""):
     title = "Pending chats" if pending else "Saved chats"
     page = (
         f" · {offset + 1}–{offset + len(rows)}" + ("+" if more else "") if rows else ""
     )
+    if scope:
+        title += " · " + fit(scope, max(0, width - len(title + page) - 5))
     yield paint(fit("  " + title + page, width), PURPLE)
     prompt = "  Search › "
     # Keep the end of a long filter visible as the user types.
@@ -1300,6 +1326,11 @@ def chat_lines(rows, width, selected, query, pending, offset, more):
 def pick_chat(store, query=""):
     """Inline, read-only picker. Only an explicit Enter returns a session ID."""
     ui = _active
+    scope = ""
+    if ui.session:
+        scope = ui.session.profile.name
+        if not ui.session.profile.chat:
+            scope += " / " + ui.session.root.name
     pending = pasting = False
     selected = offset = 0
     loaded = None
@@ -1326,6 +1357,7 @@ def pick_chat(store, query=""):
                         pending,
                         offset,
                         len(rows) > size,
+                        scope,
                     )
                 )
                 frame(

@@ -1,5 +1,13 @@
 # PatchDawn changes
 
+## 6.5.1 · Find chats and commands
+
+- Start with `/help` for common actions, `/help chats` for a walkthrough or `/help all` for the commands available in this profile.
+- Find commands with English or Spanish keywords. Try `/tema`, `/modelo` or `/nombre`. The menu shows what Enter will do. Exact names like `/skill` and `/plugin` take priority over their plural forms.
+- Type `/chats` and search saved chats by title or words you wrote, even without accents. Check the profile and project at the top of the picker and the active chat in the footer.
+- Run `/history` in an empty chat to see recent conversations or how to start. In an open chat, try `/history 1` for the first message.
+- Enter `/rename` or `/history search` without arguments for a prompt. A blank answer cancels.
+
 ## 6.5.0 · AI Profiles and local model recovery
 
 - Read a short letter with release highlights at every startup. It fits above the project choices and shrinks when space is tight.
