@@ -11,6 +11,12 @@ from continuum_code.worlds.engine.singularity import depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
 VERSION = "6.5.0"
+# Keep these short, in priority order, when updating CHANGELOG.md.
+HIGHLIGHTS = (
+    "Press C to chat without a project, or P to pick an AI profile.",
+    "Give your banner a new size, style or palette in /settings Banner.",
+    "If a local reply gets cut off, PatchDawn asks the model to retry.",
+)
 LILAC, BLUE, MUTED = 183, 117, 103
 
 
@@ -75,10 +81,56 @@ class Terminal:
         print()
         return len(lines) + 1
 
+    def release_letter(self, available):
+        """Show local release highlights without taking a key or a menu row."""
+        if available < 1:
+            return []
+        width = min(self.width, 72)
+        indent = " " * ((self.columns - width) // 2)
+        title = f" What's new in {VERSION} "
+        inner = width - 6
+        body = []
+        if inner >= 32:
+            for paragraph in HIGHLIGHTS:
+                lines = textwrap.wrap(paragraph, inner)
+                # Keep each highlight whole, plus the frame, greeting and signature.
+                if len(body) + len(lines) + 4 > available:
+                    break
+                body.extend(lines)
+        if not body:
+            summary = (
+                "New · C for chat, P for profiles"
+                if width >= 32
+                else "New · C for chat"
+            )
+            return [self.ink(fit(summary, self.width), LILAC)]
+
+        def border(text):
+            return self.ink(text, MUTED)
+
+        def line(text="", color=None):
+            side = border("│")
+            padded = "  " + text.ljust(inner) + "  "
+            return side + (self.ink(padded, color) if color else padded) + side
+
+        space = available - len(body) - 4
+        rows = [
+            border("╭─")
+            + self.ink(title, LILAC)
+            + border("─" * (width - len(title) - 3) + "╮"),
+            line("Hello there,", BLUE),
+        ]
+        if space >= 2:
+            rows.append(line())
+        rows.extend(line(text) for text in body)
+        if space >= 3:
+            rows.append(line())
+        rows.append(line("— The PatchDawn team".rjust(inner), BLUE))
+        rows.append(border("╰" + "─" * (width - 2) + "╯"))
+        return [indent + row for row in rows] + ([""] if space else [])
+
     def picker(self, cwd, favorite=None, note=""):
-        rows = self.banner() + 1
-        print(self.rule("∞  PatchDawn", VERSION))
-        for key, label in [
+        options = [
             ("Enter", favorite.name if favorite else None),
             (
                 "F" if favorite else "Enter",
@@ -88,7 +140,23 @@ class Terminal:
             ("C", "Companion · chat without a project"),
             ("P", "AI Profiles"),
             ("q", "Quit"),
-        ]:
+        ]
+        rows = self.banner()
+        notes = self.note_lines(note)
+        # Reserve the version rule, visible actions, feedback and input prompt.
+        available = (
+            self.height
+            - rows
+            - sum(bool(label) for _, label in options)
+            - len(notes)
+            - 2
+        )
+        letter = self.release_letter(available)
+        for line in letter:
+            print(line)
+        rows += len(letter) + 1
+        print(self.rule("∞  PatchDawn", VERSION))
+        for key, label in options:
             if label:
                 rows += 1
                 print(
@@ -96,12 +164,16 @@ class Terminal:
                     + self.ink(f"[{key}]".ljust(9), BLUE)
                     + fit(label, self.width - 11)
                 )
-        rows += self.note(note)
-        return rows
+        for line in notes:
+            print("  " + line)
+        return rows + len(notes)
+
+    def note_lines(self, text):
+        return textwrap.wrap(text, max(10, self.width - 4))[:3]
 
     def note(self, text):
         """Explain the last answer above the prompt, in at most three lines."""
-        lines = textwrap.wrap(text, max(10, self.width - 4))[:3]
+        lines = self.note_lines(text)
         for line in lines:
             print("  " + line)
         return len(lines)

@@ -7,7 +7,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from continuum_code.terminal.terminal_ui import LOGO, SMALL_LOGO, Terminal, fit
+from continuum_code.terminal.terminal_ui import (
+    HIGHLIGHTS,
+    LOGO,
+    SMALL_LOGO,
+    VERSION,
+    Terminal,
+    fit,
+)
 
 
 class WelcomeTests(unittest.TestCase):
@@ -32,6 +39,54 @@ class WelcomeTests(unittest.TestCase):
             self.assertEqual(ui.prompt("plan"), "/help")
             prompt.assert_called_once_with("  ❯ ")
         return output.getvalue()
+
+    def test_letter_fits_above_choices_and_never_splits_a_highlight(self):
+        for width, height in [(254, 66), (80, 24), (46, 22), (60, 14), (30, 12)]:
+            with (
+                self.subTest(size=(width, height)),
+                patch(
+                    "shutil.get_terminal_size",
+                    return_value=os.terminal_size((width, height)),
+                ),
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                count = Terminal().picker(Path("demo"), Path("recent"))
+                text = output.getvalue()
+                lines = text.splitlines()
+                self.assertEqual(count, len(lines))
+                self.assertLess(count, height)
+                self.assertLess(max(map(len, lines)), width)
+                self.assertIn("recent", text)
+                self.assertIn("[q]", text)
+                self.assertNotIn("\033", text)
+                if height >= 22:
+                    self.assertIn(f"What's new in {VERSION}", text)
+                    self.assertIn("Hello there,", text)
+                    self.assertLess(
+                        text.index("The PatchDawn team"), text.index("[Enter]")
+                    )
+                    body = " ".join(text.replace("│", "").split())
+                    self.assertIn(HIGHLIGHTS[0], body)
+                    if width >= 80:
+                        for item in HIGHLIGHTS:
+                            self.assertIn(item, body)
+                else:
+                    self.assertIn("New · C for chat", text)
+                    self.assertNotIn("╭", text)
+
+    def test_letter_reserves_feedback_and_prompt_rows(self):
+        ui = Terminal()
+        ui.color = False
+        self.assertEqual(ui.release_letter(0), [])
+        for width in (28, 38, 54, 72, 120):
+            ui.width = ui.columns = width
+            for room in range(1, 20):
+                rows = ui.release_letter(room)
+                self.assertLessEqual(len(rows), room)
+                self.assertLessEqual(max(map(len, rows)), width)
+                if "╭" in rows[0]:
+                    self.assertIn("╯", rows[-1] or rows[-2])
+                    self.assertIn("The PatchDawn team", "".join(rows))
 
     def test_patchdawn_headers(self):
         from continuum_code.terminal.sky_ui import header

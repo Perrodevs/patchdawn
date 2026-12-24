@@ -1,7 +1,8 @@
 # PatchDawn changes
 
-## 6.5.0 · Local models that recover
+## 6.5.0 · AI Profiles and local model recovery
 
+- Read a short letter with release highlights at every startup. It fits above the project choices and shrinks when space is tight.
 - Chat without opening a project with C, or choose Balanced, Developer, Companion and custom profiles with P or `/profile`. Each profile has separate chats, optional model selection and a preference you explicitly save.
 - Preview and adjust the wordmark with `/settings Banner`. Project and mode menus redraw during window changes.
 - Use Ctrl+J, @file mentions, `/btw` and `/copy`. Check model destinations with `/privacy` and compare evaluation scores by task category.

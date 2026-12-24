@@ -168,6 +168,17 @@ class StartMenus(unittest.TestCase):
             self.settle(screen, "Mode ›")
         return screen
 
+    def test_letter_on_every_launch_without_an_extra_prompt(self):
+        for _ in range(2):
+            screen = self.reach("Project ›", SMALL)
+            self.assertEqual(screen.text().count("What's new in"), 1)
+            self.window(screen, (60, 14))
+            self.assertIn("New · C for chat", self.settle(screen, "Project ›"))
+            self.window(screen, LARGE)
+            self.assertIn("The PatchDawn team", self.settle(screen, "Project ›"))
+            os.write(screen.fd, b"2\r")
+            self.assertNotIn("What's new in", self.settle(screen, "Mode ›"))
+
     def test_each_menu_matches_one_opened_at_the_final_size(self):
         for prompt in ("Project ›", "Mode ›"):
             with self.subTest(prompt=prompt):
