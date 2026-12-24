@@ -2,6 +2,9 @@
 
 ## What is new
 
+- Chat without opening a project with C, or choose Balanced, Developer, Companion and custom profiles with P or `/profile`. Each profile has separate chats, optional model selection and a preference you explicitly save.
+- Preview and adjust the wordmark with `/settings Banner`. Project and mode menus redraw during window changes.
+- Use Ctrl+J, @file mentions, `/btw` and `/copy`. Check model destinations with `/privacy` and compare evaluation scores by task category.
 - Local models recover from cut replies, failed edits and repeated mistakes instead of ending the task.
 - Measure how consistent a model is with `/eval run --repeat 3`.
 

@@ -2198,7 +2198,16 @@ def launch():
     def complete(prefix, text, index):
         choices = s.available_commands() if not prefix else ()
         if prefix == "/profile":
-            choices = (*profiles.DESCRIPTIONS, "new", "edit", "model", "show", "reset")
+            choices = (
+                *profiles.DESCRIPTIONS,
+                "new",
+                "edit",
+                "model",
+                "show",
+                "reset",
+                "learn",
+                "forget",
+            )
         if prefix in ("/ambient", "/effects"):
             choices = ("on", "off")
         elif prefix == "/theme":
