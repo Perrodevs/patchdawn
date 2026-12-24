@@ -179,7 +179,7 @@ python3 -B -m tests.acceptance.research_judge qwen/qwen3.5-9b
 
 The complete command was also tried with real services on that day:
 Wikipedia, Stack Overflow, GitHub, OpenAlex, Europe PMC, arXiv and Hacker
-News. Quick took about 20 seconds, verify about 35 and deep between 65 and 90.
+News. Quick took 20 to 35 seconds, verify 15 to 35 and deep 65 to 90.
 Marginalia answered once and then timed out in every run. SearXNG was tested
 only with a small local server that gives the same format. Brave and Reddit
 were tested only with invented replies, because they need an account.
