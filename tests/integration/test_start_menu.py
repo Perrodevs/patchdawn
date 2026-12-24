@@ -267,7 +267,7 @@ class StartMenus(unittest.TestCase):
             ("zz", "Press F to choose"),
             ("2", "Mode:"),
             ("", "Message:"),
-            ("/status", "Permissions"),
+            ("/status", "/permissions, ask"),
             ("/nothing-like-this", "No matching command"),
         ):
             os.write(screen.fd, line.encode() + b"\r")

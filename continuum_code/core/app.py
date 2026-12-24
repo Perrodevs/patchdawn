@@ -172,6 +172,7 @@ COMMANDS = {
     "/plan": "Enable read-only mode",
     "/workspace": "Editing permissions · /workspace list for connected projects",
     "/languages": "Detect runtimes and test files without running code",
+    "/container": "Optional Linux container for tests · use IMAGE [-- COMMAND]|off",
     "/test": "Run tests in a restricted copy · /test setup [COMMAND]|show|forget",
     "/check": "Find type and lint errors in a copy · /check setup|show|fix|forget",
     "/offline": "Refuse every outside connection · /offline on|off",
@@ -872,6 +873,7 @@ class Session:
                     self.permission == "auto"
                     and not checks
                     and not project_tests.approved(self.store)
+                    and not project_tests.container.choice(self.store)
                 )
             )
             and scripts == self.check_inputs(self.base)
@@ -2209,6 +2211,8 @@ class Session:
         elif cmd == "/languages":
             self.refresh()
             languages(self.files, self.root)
+        elif cmd == "/container":
+            project_tests.container.command(self, arg, yes)
         elif cmd in ("/test", "/web"):
             self.refresh()
             if cmd == "/test" and arg:
@@ -2403,6 +2407,8 @@ def launch():
             choices = ("new", "goal", "copy")
         elif prefix == "/rules":
             choices = ["review", *s.files]
+        elif prefix == "/container":
+            choices = ("use", "off")
         elif prefix == "/test":
             choices = project_tests.ACTIONS
         elif prefix == "/check":

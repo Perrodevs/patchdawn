@@ -145,6 +145,7 @@ class Store:
         rewind.ensure_tables(self.db)
         project_rules.ensure_tables(self.db)
         project_tests.ensure_tables(self.db)
+        project_tests.container.ensure_tables(self.db)
 
     @contextmanager
     def exclusive(self):

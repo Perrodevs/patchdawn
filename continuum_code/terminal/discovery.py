@@ -10,7 +10,7 @@ GROUPS = {
     "Models": "setup model provider doctor fit eval benchmark",
     "Session": "status permissions privacy offline context compact memory activity resources",
     "Project": "project files read finder git commit branch index refs deps rules languages workspace",
-    "Changes": "plan diff pick test check web review apply discard pause undo backups rewind batch export",
+    "Changes": "plan diff pick test container check web review apply discard pause undo backups rewind batch export",
     "Tasks": "goal tasks continue cancel rollback",
     "Agents and servers": "agents team parallel fleet nodes monitor route router",
     "Extensions": "skills skill plugins plugin mcp",
@@ -50,6 +50,7 @@ KEYWORDS = {
     "/diff": "cambios revisar changes",
     "/pick": "elegir partes trozos hunks parts comment comentar",
     "/test": "pruebas probar tests",
+    "/container": "contenedor maquina virtual aislar docker linux vm isolation",
     "/apply": "aplicar",
     "/undo": "deshacer revertir",
     "/tasks": "tareas",
@@ -80,6 +81,7 @@ EXAMPLES = {
     "/refs": "/refs main",
     "/goal": "/goal new Add a search box",
     "/eval": "/eval show 1",
+    "/container": "/container use python:3.14-slim",
 }
 
 

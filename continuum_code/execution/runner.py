@@ -284,6 +284,37 @@ def test(files, project=None, *, reached=None):
     return all(passed for passed, _ in results), "\n".join(log for _, log in results)
 
 
+def arguments(files, runner, exe, reached=None):
+    """The fixed command of a built-in suite and the secret that marks its report."""
+    if runner != "unittest":
+        return [
+            exe,
+            "--test",
+            "--test-isolation=none",
+            "--test-reporter=tap",
+            *["./" + name for name in discover(files).get(runner, [])],
+        ], None
+    # Unbuffered, so printed text cannot land after the unittest summary.
+    args = [exe, "-I", "-B", "-u", "-c", PYTHON_DISCOVERY]
+    if not reached:
+        return args, None
+    token = "reached-" + secrets.token_hex(16)
+    request = json.dumps([token, reached.wanted])
+    script = PYTHON_REACHED + PYTHON_DISCOVERY.replace(
+        "run(suite)\n", "run(suite)\n_report()\n"
+    )
+    return [*args[:-1], script, request], token
+
+
+def verdict(runner, code, text):
+    """Trust a zero exit status only when at least one test ran."""
+    out = text[-1800:]
+    unittest = r"(?m)^Ran [1-9]"
+    pattern = unittest if runner == "unittest" else r"(?m)^# pass [1-9]"
+    passed = code == 0 and bool(re.search(pattern, out))
+    return passed, out if passed else ends(text, 1800)
+
+
 def run_suite(files, runner, project=None, *, reached=None):
     if not os.access("/usr/bin/sandbox-exec", os.X_OK):
         return False, "No tests ran. This Mac lacks sandbox-exec."
@@ -299,24 +330,9 @@ def run_suite(files, runner, project=None, *, reached=None):
         if not node:
             return False, "Node is not installed."
         exe = os.path.realpath(node)
-        args = [
-            exe,
-            "--test",
-            "--test-isolation=none",
-            "--test-reporter=tap",
-            *["./" + name for name in discover(files).get(runner, [])],
-        ]
     else:
         exe = os.path.realpath(sys.executable)
-        # Unbuffered, so printed text cannot land after the unittest summary.
-        args = [exe, "-I", "-B", "-u", "-c", PYTHON_DISCOVERY]
-        if reached:
-            token = "reached-" + secrets.token_hex(16)
-            request = json.dumps([token, reached.wanted])
-            script = PYTHON_REACHED + PYTHON_DISCOVERY.replace(
-                "run(suite)\n", "run(suite)\n_report()\n"
-            )
-            args[-1:] = [script, request]
+    args, token = arguments(files, runner, exe, reached)
     print("  ›", runner, "· restricted temporary copy", flush=True)
     with tempfile.TemporaryDirectory() as d:
         root = Path(d).resolve()
@@ -389,7 +405,7 @@ def run_suite(files, runner, project=None, *, reached=None):
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
-            if reached:
+            if token:
                 output = reached.take(bytes(output), token)
             text = redact(clean(output.decode(errors="replace")))
             out = text[-1800:]
@@ -397,7 +413,6 @@ def run_suite(files, runner, project=None, *, reached=None):
                 print(out)
             elif proc.returncode:
                 print(out[-350:])
-            pattern = r"(?m)^# pass [1-9]" if js else r"(?m)^Ran [1-9]"
-            passed = proc.returncode == 0 and bool(re.search(pattern, out))
+            passed, log = verdict(runner, proc.returncode, text)
             activity.note("tests passed" if passed else "tests failed")
-            return passed, out if passed else ends(text, 1800)
+            return passed, log

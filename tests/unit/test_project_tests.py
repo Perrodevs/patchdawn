@@ -319,8 +319,10 @@ class Approval(Project):
         plan = project_tests.current(session, session.files)
 
         def verdict(code, text, files=None):
-            return project_tests._verdict(
-                session, files or session.files, plan, code, text
+            number = project_tests.count(plan.kind, text)
+            row = project_tests.approved(session.store)
+            return project_tests.judge(
+                session, files or session.files, row, "test_commands", code, number
             )
 
         self.assertEqual(verdict(1, "  9 passing")[0], False)

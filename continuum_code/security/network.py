@@ -40,6 +40,8 @@ TOOLS = {
     "/usr/sbin/lsof",
     "/bin/ps",
 }
+# Apple's optional container tool, where its installers put it.
+CONTAINERS = ("/usr/local/bin/container", "/opt/homebrew/bin/container")
 _installed = False
 _lock = threading.Lock()
 _setting = threading.local()
@@ -91,12 +93,22 @@ def _isolated(args):
     return "(deny default)" in profile or "(deny network*)" in profile
 
 
+def _contained(args):
+    """Accept a machine only without a network, and questions that stay local."""
+    if args[1:4] == ["run", "--network", "none"]:
+        return args.count("--network") == 1 and "--ssh" not in args
+    local = (["system", "status"], ["image", "inspect"], ["delete", "--force"])
+    return args[1:3] in local or args[1:2] == ["inspect"]
+
+
 def _program(path, args):
     path = os.fsdecode(path)
     args = [os.fsdecode(a) for a in args] if isinstance(args, (list, tuple)) else []
     if path == SANDBOX:
         return _isolated(args)
     # Reveal a file in Finder. Without -R, open could load a web address.
+    if path in CONTAINERS:
+        return _contained(args)
     return path in TOOLS or (path == "/usr/bin/open" and args[1:2] == ["-R"])
 
 

@@ -243,18 +243,24 @@ def command(session, text, yes):
 
 
 def suites(session, files):
+    if row := container.choice(session.store):
+        return [LABEL] if json.loads(row["command"]) else runner.suites(files)
     return [LABEL] if approved(session.store) else runner.suites(files)
 
 
 def scripts(session, files):
     """Tests, plus the configuration that selects them for an approved command."""
     found = runner.scripts(files)
-    if approved(session.store):
+    if approved(session.store) or container.choice(session.store):
         found.update({n: t for n, t in files.items() if CONFIG.search(n)})
     return found
 
 
 def describe_suites(session, files):
+    if container.choice(session.store):
+        row = container.current(session.store)
+        what = container._command_text(row) or runner.describe_suites(files)
+        return f"{what} in container {row['image']} (no network)"
     if not approved(session.store):
         return runner.describe_suites(files)
     plan = current(session, files)
@@ -263,7 +269,8 @@ def describe_suites(session, files):
 
 def window(session, runs):
     """Extra seconds an authorization stays valid while slower suites run."""
-    return runs * LIMIT if approved(session.store) else 0
+    slow = approved(session.store) or container.choice(session.store)
+    return runs * LIMIT if slow else 0
 
 
 # Sandbox ----------------------------------------------------------------------
@@ -600,11 +607,10 @@ def execute(plan, files, limit=LIMIT, label="Test suite"):
         return proc.returncode, redact(clean(text))
 
 
-def _verdict(session, files, plan, code, text):
+def judge(session, files, row, table, code, number):
     """Trust a zero exit status only while the expected tests still run."""
     from continuum_code.agents.team import fingerprint
 
-    number = count(plan.kind, text)
     if code:
         reason = f"exit status {code}"
         return False, reason + (f" · {number} passed" if number is not None else "")
@@ -613,11 +619,11 @@ def _verdict(session, files, plan, code, text):
     noun = "test" if number == 1 else "tests"
     if not number:
         return False, "exit status 0, but no test passed"
-    row, key = approved(session.store), fingerprint(runner.scripts(files))
+    key = fingerprint(runner.scripts(files))
     if files == session.base:
         with session.store.db as db:
             db.execute(
-                "UPDATE test_commands SET tests=?,scripts=? WHERE project=?",
+                f"UPDATE {table} SET tests=?,scripts=? WHERE project=?",
                 (number, key, session.store.key),
             )
     elif row["scripts"] == key and row["tests"] and number < row["tests"]:
@@ -629,7 +635,12 @@ def _verdict(session, files, plan, code, text):
 
 
 def run(session, files, builtin, *, limit=LIMIT):
-    """Use the approved command when there is one, or the built-in runners."""
+    """Use the container or approved command when set, or the built-in runners."""
+    if container.choice(session.store):
+        options = getattr(builtin, "keywords", {})
+        return container.run(
+            session, files, reached=options.get("reached"), limit=limit
+        )
     if not approved(session.store):
         return builtin(files, session.root)
     plan = current(session, files)
@@ -640,7 +651,8 @@ def run(session, files, builtin, *, limit=LIMIT):
         print("  ×", exc)
         activity.note("tests failed")
         return False, f"{LABEL} · {exc}"
-    passed, reason = _verdict(session, files, plan, code, text)
+    row, number = approved(session.store), count(plan.kind, text)
+    passed, reason = judge(session, files, row, "test_commands", code, number)
     summary = f"{LABEL} · {reason}"
     if not console_view.active():
         print(text[-1800:])
@@ -649,3 +661,7 @@ def run(session, files, builtin, *, limit=LIMIT):
     print("  " + summary)
     activity.note("tests passed" if passed else "tests failed")
     return passed, (ends(text, 1700) + "\n" + summary).strip()
+
+
+# This module needs the shared limits above.
+from continuum_code.execution import container
