@@ -1,46 +1,90 @@
-# ∞ PatchDawn
+# ![PatchDawn — Local AI for conversations and code](docs/assets/patchdawn-cover.png)
 
-**8.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+<p align="center">
+  <strong>8.0.0</strong> &nbsp;·&nbsp; macOS &nbsp;·&nbsp; Python 3.12–3.15 &nbsp;·&nbsp; <a href="LICENSE">MIT</a>
+</p>
 
-PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
+<p align="center">
+  <a href="#install-and-start">Install</a> &nbsp; / &nbsp;
+  <a href="#your-first-conversation">First chat</a> &nbsp; / &nbsp;
+  <a href="#try-a-first-change">Coding walkthrough</a> &nbsp; / &nbsp;
+  <a href="#command-guide">Commands</a> &nbsp; / &nbsp;
+  <a href="CHANGELOG.md">What's new</a>
+</p>
 
-Upgrading an existing installation? Read [backup and rollback](UPGRADING.md) before opening a project. Version 3 adds reversible session indexes and keeps the Persistent Universe interface.
+**PatchDawn brings your local models into Terminal.** Ask a question without opening a folder, return to a conversation by searching for a word you remember, or review and test changes to a project before you apply them. Start with LM Studio or Ollama. External providers are optional.
+
+> **New to Terminal? Try the interactive guide in English or Spanish.**
+>
+> Open [docs/index.html](docs/index.html) in your browser from the extracted folder. On GitHub this link shows the source, so download the project first. Switch languages with the globe menu. The guide works offline and includes a simulator that uses sample replies. You can practice without installing Python or running a model.
+
+| I want to… | Start here |
+| --- | --- |
+| Talk through an idea or study | Choose **C** at `Project ›` to open [Companion](#ai-profiles) without a folder. |
+| Reopen a chat I never named | Use [`/chats pizza`](#find-a-chat) with any word you wrote. |
+| Fix a bug and review the result | Choose **F**, open [the example store](examples/store) and select **1 · Isolated**. |
+| Change the way it looks | Try [`/theme Saturn`](#personalize-the-terminal) or `/settings Banner`. |
 
 ## Install and start
 
-Run `patchdawn` or use **`pd`** for short. The installer skips the shortcut if the name is taken. If you have a shell alias or function named `pd`, use `patchdawn`.
+**Already installed?** Read [backup and rollback](UPGRADING.md) before upgrading.
 
-Each launch shows a short letter with [release highlights](CHANGELOG.md) above the project choices. It uses the installed version, works offline and needs no extra keypress. Short windows show a compact summary when space permits.
-
-PatchDawn was previously called Continuum Code. Upgrading a recognized `continuum` installation keeps that command as a shortcut. All names use the same chats, project memories, settings and backups. Keep your existing data directory and `CONTINUUM_*` variables.
-
-Check the SHA-256 digest of the downloaded ZIP against the supplied checksum. Extract the archive, open its folder in Terminal and run the following commands.
+1. Get the macOS ZIP and `SHA256SUMS.txt` from the same [release](https://github.com/Perrodevs/patchdawn/releases). In Terminal, type `cd` followed by a space, drag their folder into the window and press Enter. Run `shasum -a 256 -c SHA256SUMS.txt` and check that the ZIP reports `OK`.
+2. Extract the ZIP. Repeat the `cd` step for the folder that contains `install.py`.
+3. Run these lines one at a time. Check that the first prints a supported Python version.
 
 ~~~sh
 python3 --version
 python3 -I install.py
+python3 -I install.py --check
 export PATH="$HOME/.local/bin:$PATH"
 patchdawn
 ~~~
 
-On startup the installed command checks GitHub for a newer stable release. Press **Y** to download, verify, replace and restart. **Enter** or **N** continues with the current version. Use `PATCHDAWN_NO_UPDATE=1 pd` to skip the check or `/offline on` for persistent offline mode. See [updates and release requirements](UPGRADING.md#startup-updates).
+Use **`pd`** for short. If that name is already taken, use **`patchdawn`**. You can explore commands and run the example tests before choosing a model.
 
-The installer uses the selected Python interpreter and works offline. To make the command available in future zsh windows, add the export line once to your `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter.
+<details>
+<summary>Updates, shortcuts and older installations</summary>
 
-1. Press **C** and Enter to chat without a project, or **P** to pick an AI profile. Press **F** to choose a project in Finder. **2** opens the current folder when eligible. **Enter** opens your last project or the picker.
-2. In a project, press **Enter** for Isolated mode. TON 618 appears after setup. The first message moves the disk to the right and dims it behind the conversation. Select `/theme WR 124` for a star inside a living nebula, `/theme Milky Way` for a drifting star field, `/theme Winter Wonderland` for a snowy valley that follows the time of day, or `/theme Original` for the lavender infinity. Run `/theme` to browse all 21 worlds. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
-3. Start LM Studio at `127.0.0.1:1234` with a JSON-capable chat model such as `qwen/qwen3.5-9b`, or Ollama at `127.0.0.1:11434`. Run `/setup` to remember a local server and model, then check `/status`. In a project, `/doctor` also checks the connection. You can explore commands and run the example tests without a model.
-4. Type `/` and use the arrows to browse. **Enter** runs your selection from the unfiltered list or an exact command. For partial names, keywords and typos, **Enter** fills in the suggestion first. Review it, add arguments if needed, then press **Enter** to run. **Tab** fills without running, **Esc** closes the menu and **Ctrl+U** clears back to the start. During inference Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
+The installer works offline and uses the Python interpreter you selected. To make the launcher available in future zsh windows, add the export line once to `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter. The installer skips `pd` if the name is taken. A shell alias or function can also override it.
 
-Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history` to see messages in the open chat. Try `/history 1` for its first message or `/history search pizza` to find a word. The shell returns on exit. Emulator scrollback and outer window padding depend on your terminal.
+At startup you see a short letter with [release highlights](CHANGELOG.md) above the project choices. It works offline and needs no extra keypress. Short windows show a compact summary when space permits.
+
+On startup the installed command checks GitHub for a newer stable release. Press **Y** to download, verify, replace and restart. **Enter** or **N** keeps the current version. Use `PATCHDAWN_NO_UPDATE=1 pd` to skip the check or `/offline on` for persistent offline mode. See [updates and release requirements](UPGRADING.md#startup-updates).
+
+PatchDawn was previously called Continuum Code. Upgrading a recognized `continuum` installation keeps that command as a shortcut. All names use the same chats, project memories, settings and backups. Keep your existing data directory and `CONTINUUM_*` variables. Version 3 introduced reversible session indexes and kept the Persistent Universe interface.
+
+</details>
+
+## Your first conversation
+
+1. Start LM Studio at `127.0.0.1:1234` with a chat model loaded, or use Ollama at `127.0.0.1:11434` (experimental). For coding, choose a JSON-capable model such as `qwen/qwen3.5-9b`.
+2. At `Project ›`, type **C** and press Enter. Inside the chat, run `/setup`, choose your provider and select the model by number. Check `/status`. In a project, `/doctor` also checks the connection.
+3. Ask **“Which planet has the most visible rings?”** Once the model replies, try these steps in the same chat.
+
+| Type in PatchDawn | What happens |
+| --- | --- |
+| `/rename Saturn` | Give the conversation a title. |
+| `/new` | Start a fresh chat in the same profile. |
+| `/chats planet` | Find the first chat by a word in your question. Select it with the arrows and press Enter. |
+| `/history 1` | Read the first message **inside the open chat**. |
+| `/exit` | Return to your shell. |
+
+Want to work with files? Start `pd` again. Press **P** to choose a coding profile, **F** to choose a project in Finder or **2** to open the current folder when eligible. **Enter** opens your last project or the picker. In a project, press **Enter** for Isolated mode.
 
 ## Find a command
+
+Type `/` and browse with the arrows. **Enter** runs a selection from the unfiltered list or an exact command. For a partial name, keyword or typo, **Enter** fills in the suggestion first. Review it, add arguments if needed, then press **Enter** to run. **Tab** fills without running, **Esc** closes the menu and **Ctrl+U** clears back to the start. During inference, Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
+
+Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history search pizza` to look inside the open chat. Scrollback and outer window padding depend on your terminal.
 
 Open `/help` for first steps, `/help topics` for offline guides or `/help all` for commands grouped by purpose. Try `/help model` to connect a local model, `/help theme` to change the background or `/help chats` to find an old conversation.
 
 The full-screen menu also recognizes common English and Spanish keywords. For example, `/tema` suggests `/theme`, `/modelo` suggests `/model` and `/nombre` suggests `/rename`. In line mode, use `/help tema` to look up the command. Suggestions stay local and only include commands available in your profile.
 
 ## Personalize the terminal
+
+TON 618 appears after project setup. The first message moves the disk to the right and dims it behind the conversation. Try `/theme WR 124` for a star inside a nebula, `/theme Milky Way` for drifting stars, `/theme Winter Wonderland` for a snowy valley or `/theme Original` for the lavender infinity. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
 
 Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift+Tab to switch pages, the arrow keys to move, and Space or Enter to change a setting. Press `/` to search labels. Esc clears the filter or closes the menu. An asterisk marks changes made during the visit. The settings screen shows a live preview on wide terminals. The plain interface uses numbered choices.
 
