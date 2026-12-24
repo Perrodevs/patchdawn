@@ -21,7 +21,10 @@ PROGRAM = "continuum_code/terminal/terminal_ui.py"
 REFERENCE = "docs/reference.md"
 HEADING = re.compile(r"^## (\d+\.\d+\.\d+|Unreleased) · (.+)$", re.MULTILINE)
 NUMBER = re.compile(r'^VERSION = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
-LETTER = re.compile(r"^HIGHLIGHTS = \(\n.*?^\)$", re.MULTILINE | re.DOTALL)
+# A single line of news is written on the same line as the name.
+LETTER = re.compile(
+    r"^HIGHLIGHTS = (?:\(\n.*?^\)|\(\"[^\n]*\",\))$", re.MULTILINE | re.DOTALL
+)
 # The welcome letter shows three lines and has to fit an 80-column window.
 LINES, WIDTH = 3, 72
 

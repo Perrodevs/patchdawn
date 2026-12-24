@@ -11,9 +11,13 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "12.1.1"
+VERSION = "12.2.0"
 # tools/version.py writes both from CHANGELOG.md.
-HIGHLIGHTS = ("A statement is contradicted only if one of its sources is not weak.",)
+HIGHLIGHTS = (
+    "Basic questions now get an answer.",
+    "Type /research alone and it asks what you want to know.",
+    "The answer comes first, with a short note on how far to trust it.",
+)
 LILAC, BLUE, MUTED = 183, 117, 103
 
 

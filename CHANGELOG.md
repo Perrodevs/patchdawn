@@ -1,5 +1,16 @@
 # PatchDawn changes
 
+## 12.2.0 · Easier research (local)
+
+- Basic questions now get an answer. The model points to a sentence and the program copies it, so a badly copied quote no longer loses the answer.
+- Ask in your own words with “search the web for…” or “busca en internet…”. It still asks before it searches.
+- Type `/research` alone and it asks what you want to know.
+- The answer comes first, with a short note on how far to trust it. `/research open N` keeps every quote and rating.
+- Without a clear answer, you see the closest sentences of the sources instead of nothing.
+- The search permission is shorter and still shows the exact words and sites.
+- If a service asks for a pause, it says so. Wikipedia is asked half as often.
+- Answers from `/library ask` use the same check of each sentence.
+
 ## 12.1.1 · Fairer contradictions (local)
 
 - A statement is contradicted only if one of its sources is not weak. Before, two weak pages were enough.

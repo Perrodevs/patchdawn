@@ -177,6 +177,19 @@ measure long pages or whole reports.
 python3 -B -m tests.acceptance.research_judge qwen/qwen3.5-9b
 ```
 
+Twelve easy questions, such as what a black hole is or how many bones the body
+has, were asked to the complete quick mode with Qwen3.5 9B and real services.
+Version 12.1.1 could leave them without an answer, because the model skipped
+words when it copied a quote. Since 12.2.0 the model points to a sentence and the
+program copies it. In the last run 11 of 12 answers had the expected fact, in 14 to
+30 seconds each. The other one failed while Wikipedia asked for a pause, and had
+been right in an earlier run. The same twelve questions were used to adjust the
+program, so this shows that easy questions work and not how often others do.
+
+```sh
+python3 -B -m tests.acceptance.research_basics qwen/qwen3.5-9b
+```
+
 The complete command was also tried with real services on that day:
 Wikipedia, Stack Overflow, GitHub, OpenAlex, Europe PMC, arXiv and Hacker
 News. Quick took 20 to 35 seconds, verify 15 to 35 and deep 65 to 90.

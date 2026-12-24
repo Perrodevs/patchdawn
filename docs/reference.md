@@ -2,7 +2,7 @@
 
 Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or read the guide in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md). To use the simulator, open `docs/index.html` from an extracted copy of the repository.
 
-**12.1.1 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
+**12.2.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -300,7 +300,9 @@ In full screen `/context` opens a panel with each part of the next message, from
 
 ### Research
 
-PatchDawn Research Engine looks in several places, compares what they say and keeps the result in your profile. Your local model writes the searches and the statements. The program chooses the places, checks the quotes and decides what may be called checked.
+PatchDawn Research Engine looks in several places, compares what they say and keeps the result in your profile. You can type `/research` and answer the question, write “busca en internet…” or “search the web for…” in a message, or end a message with `/research`. It always asks before it searches. In a project the message has to name the web, because “busca el error” is about your files.
+
+Your local model writes the searches and the statements, and points to the sentence behind each one. The program chooses the places, copies the quotes from the source and decides what may be called checked.
 
 | Mode | What it does | At most |
 | --- | --- | --- |
@@ -326,7 +328,9 @@ PatchDawn Research Engine looks in several places, compares what they say and ke
 
 Only one web search is used at a time, in the order SearXNG, Brave, Marginalia. Keys are read from the environment and never saved.
 
-**What the report says.**
+**What you see first.** A few statements, each with its source and a short note such as “confirmed by independent sources” or “only one source”, and the addresses. `/research open N` shows every quote, rating and limit described here. If no statement answers the question, you see the closest sentences of the sources, with nothing written by the model.
+
+**What the full report says.**
 
 - **Checked** needs two or more sources that do not depend on each other, each with its own real quote, and at least one that is not weak. A contradiction needs the same. It means that they agree, not that it is proven.
 - **Found in one source**, **Repeated, but only by weak sources** and **Not enough evidence** say what is lacking.

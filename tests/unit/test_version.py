@@ -109,6 +109,12 @@ class Numbers(unittest.TestCase):
                 self.assertEqual(self.texts(root), before)
 
 
+class OneLine(unittest.TestCase):
+    def test_a_letter_with_one_line_is_replaced(self):
+        text = 'A = 1\nHIGHLIGHTS = ("Only one.",)\nEND = 1\n'
+        self.assertEqual(version.LETTER.subn("NEW", text), ("A = 1\nNEW\nEND = 1\n", 1))
+
+
 class ThisCheckout(unittest.TestCase):
     def test_the_program_matches_the_changelog(self):
         changes = (ROOT / version.CHANGES).read_text("utf-8")

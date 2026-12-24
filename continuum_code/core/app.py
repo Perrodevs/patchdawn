@@ -2093,6 +2093,14 @@ class Session:
                 # Esc closes the help pager without suggesting code recovery.
                 print("  Back to chat.")
                 return
+        local = not line.startswith("/") and self.model.provider in LOCAL
+        # "Busca en internet..." and a command at the end mean /research.
+        if local and (text := research.asked(line, self.profile.chat)):
+            print(f"  /research {clean(text)}")
+            try:
+                return research.command(self, text, yes)
+            except research.Declined:
+                print("  Not searched. The model answers without the web.")
         if self.profile.chat:
             if not line.startswith("/"):
                 return self.converse(line)

@@ -89,7 +89,10 @@ def wikipedia(get, search):
                     "generator": "search",
                     "gsrsearch": search.words,
                     "gsrlimit": min(3, search.count),
-                    "prop": "info|revisions",
+                    "prop": "info|revisions|extracts",
+                    "exintro": 1,
+                    "explaintext": 1,
+                    "exlimit": "max",
                     "inprop": "url",
                     "rvprop": "timestamp",
                 }
@@ -97,7 +100,10 @@ def wikipedia(get, search):
         )
     )
     pages = found.get("query", {}).get("pages", [])
-    for item in sorted(pages, key=lambda p: p.get("index", 99)):
+    # One request brings every introduction. Only the best page is read whole, so a
+    # few questions in a row do not make Wikipedia ask for a pause.
+    for at, item in enumerate(sorted(pages, key=lambda p: p.get("index", 99))):
+        intro = str(item.get("extract", "")).strip()
         values = {**base, "prop": "extracts", "explaintext": 1}
         address = host + urlencode({**values, "pageids": int(item["pageid"])})
 
@@ -111,7 +117,9 @@ def wikipedia(get, search):
             "encyclopedia",
             "Wikipedia",
             _day(item.get("revisions", [{}])[0].get("timestamp")),
-            load=load,
+            brief=intro,
+            sections=[("introduction", intro)] if at and intro else [],
+            load=None if at and intro else load,
         )
 
 
@@ -718,6 +726,14 @@ _SIGNS = {
 }
 
 
+# "What is X" is answered by an encyclopedia, even when X is a program.
+BASIC = re.compile(
+    r"\b(?:qu[eé] (?:es|son|significa)|para qu[eé] sirven?|qui[eé]n (?:es|fue)|"
+    r"what (?:is|are|does \S+ mean)|who (?:is|was))\b",
+    re.IGNORECASE,
+)
+
+
 def topics(question, guessed):
     """Clear words in the question come before the guess of the model."""
     seen = [
@@ -725,7 +741,10 @@ def topics(question, guessed):
         for name, signs in _SIGNS.items()
         if re.search(rf"\b(?:{signs})\b", question, re.IGNORECASE)
     ]
-    return (seen or [g for g in guessed if g in TOPICS])[:2] or ["general"]
+    found = (seen or [g for g in guessed if g in TOPICS])[:2] or ["general"]
+    if BASIC.search(question) and "general" not in found:
+        return ["general", found[0]]
+    return found
 
 
 def choose(names, settings, limit):

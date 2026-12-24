@@ -520,6 +520,10 @@ bad ones.
 /study drop 4""",
     "research": """Research with many sources
 
+In a chat you can also write
+"search the web for" and your topic,
+or type /research and answer.
+
 Quick looks in a few places. Deep
 splits the question and looks again.
 Verify checks up to 3 statements,
@@ -533,12 +537,11 @@ first. Nothing leaves this computer
 unless you say yes. No uses only your
 library.
 
-The report keeps apart what several
-independent sources agree on, what
-only one says, opinions, hypotheses
-and disagreements. Checked means that
-sources agree, not that it is proven.
-The model can misread a real quote.
+The answer comes first. A note after
+each line says how far to trust it. A
+check mark means independent sources
+agree, not that it is proven. The
+model can misread a real quote.
 
 Choose where to look, or add your own
 SearXNG search server or forum.
@@ -546,8 +549,8 @@ SearXNG search server or forum.
 /research sources off reddit
 /research only=wikipedia TEXT
 
-Read it again, or study what it could
-support.
+See every quote and rating, or study
+what it could support.
 /research open 1
 /study research 1
 /research cache clear""",
