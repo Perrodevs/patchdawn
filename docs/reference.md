@@ -1,6 +1,6 @@
 # Reference
 
-Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or open the [interactive guide](index.html) in your browser.
+Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or read the guide in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md). To use the simulator, open `docs/index.html` from an extracted copy of the repository.
 
 **10.0.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
 
