@@ -2,7 +2,7 @@
 
 Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or read the guide in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md). To use the simulator, open `docs/index.html` from an extracted copy of the repository.
 
-**10.0.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
+**10.1.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 

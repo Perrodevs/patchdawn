@@ -1,6 +1,6 @@
 # PatchDawn changes
 
-## Unreleased · Say what you want (local)
+## 10.1.0 · Say what you want (local)
 
 - Say it in your own words in `/help`, in English or Spanish. Try `/help find a chat` or `/help cambiar el fondo`. The menu shows up to three actions, what each one does and an example.
 - Type `/help buscar chat de pizza` and get `/chats pizza`. Enter fills in the suggestion and a second Enter runs it. No model is called.
