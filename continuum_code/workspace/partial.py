@@ -1,0 +1,242 @@
+"""Keep or reject parts of a proposal. Nothing here writes to the project."""
+
+import difflib
+from dataclasses import dataclass
+
+from continuum_code.agents.team import CHECK_VERSION, fingerprint, latest_check
+from continuum_code.terminal import console_view
+from continuum_code.workspace.workspace import clean, has_secret, redact
+
+KEYS = "[y] keep  [n] reject  [c] comment  [b] back  [a] keep rest  [d] reject rest"
+MAX_COMMENT = 500
+
+
+@dataclass(frozen=True)
+class Part:
+    """One change. The ranges are line slices of the old and the new text."""
+
+    path: str
+    old: tuple
+    new: tuple
+
+
+def parts(path, before, after):
+    """Changes separated by one or two equal lines stay together."""
+    if before is None:
+        return [Part(path, (0, 0), (0, len(after.splitlines(True))))]
+    old, new = before.splitlines(True), after.splitlines(True)
+    matcher = difflib.SequenceMatcher(None, old, new)
+    return [
+        Part(path, (group[0][1], group[-1][2]), (group[0][3], group[-1][4]))
+        for group in matcher.get_grouped_opcodes(1)
+        for group in [[op for op in group if op[0] != "equal"]]
+        if group
+    ]
+
+
+def select(before, after, changes, kept):
+    """Rebuild the text with only the kept parts. Return None for no file."""
+    if before is None:
+        return after if all(part in kept for part in changes) else None
+    old, new = before.splitlines(True), after.splitlines(True)
+    text, position = [], 0
+    for part in changes:
+        text += old[position : part.old[0]]
+        text += new[slice(*part.new)] if part in kept else old[slice(*part.old)]
+        position = part.old[1]
+    return "".join(text + old[position:])
+
+
+def show(part, before, after, context=3):
+    """The part as a unified diff, numbered like /diff for the whole file."""
+    old, new = (before or "").splitlines(True), after.splitlines(True)
+    first, last = part.old
+    start, end = max(0, first - context), min(len(old), last + context)
+    offset = part.new[0] - first
+
+    def place(line, count):
+        return f"{line + bool(count)},{count}"
+
+    count = end - start + (part.new[1] - part.new[0]) - (last - first)
+    yield f"@@ -{place(start, end - start)} +{place(start + offset, count)} @@"
+    for sign, lines in (
+        (" ", old[start:first]),
+        ("-", old[first:last]),
+        ("+", new[slice(*part.new)]),
+        (" ", old[last:end]),
+    ):
+        for line in lines:
+            yield clean(sign + line.rstrip("\r\n"))
+            if not line.endswith(("\n", "\r")):
+                yield "  ↳ no final newline"
+
+
+def added(before, after):
+    """Numbers of the lines that the new text adds or changes."""
+    return sorted(
+        {
+            number
+            for part in parts("", before, after)
+            for number in range(part.new[0] + 1, part.new[1] + 1)
+        }
+    )
+
+
+def ranges(numbers):
+    """Turn 3, 4, 5, 9 into (3, 5), (9, 9)."""
+    found = []
+    for number in sorted(numbers):
+        if found and number == found[-1][1] + 1:
+            found[-1][1] = number
+        else:
+            found.append([number, number])
+    return [tuple(pair) for pair in found]
+
+
+def places(numbers):
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in ranges(numbers))
+
+
+def status(session):
+    """Say what the tests proved about exactly this proposal, and nothing else."""
+    check = latest_check(session.history)
+    tested = check and check[1]
+    if not tested or tested != fingerprint(session.files):
+        return "Not tested yet · /test runs this exact proposal"
+    if check[0] is not True or not tested.startswith(CHECK_VERSION):
+        return "Tests failed or incomplete for this proposal"
+    entry = _entry(session)
+    names = entry.get("content", "").rpartition(" · ")[2]
+    note = f"Passed for this exact proposal · {clean(names)}"
+    missed = uncovered(session)
+    if missed is None:
+        return note + " · line use not measured"
+    if not missed:
+        return note + " · every new Python line ran"
+    count = sum(map(len, missed.values()))
+    return note + f" · {count} new line{'s' * (count != 1)} never ran"
+
+
+def _entry(session):
+    tested = fingerprint(session.files)
+    return next(
+        (e for e in reversed(session.history) if e.get("tested_snapshot") == tested), {}
+    )
+
+
+def uncovered(session):
+    """New lines that no test ran, or None when nothing was measured."""
+    found = _entry(session).get("uncovered")
+    if not isinstance(found, dict):
+        return None
+    pending = session.pending()
+    return {
+        path: [n for n in numbers if type(n) is int]
+        for path, numbers in found.items()
+        if path in pending and isinstance(numbers, list)
+    }
+
+
+def _comment():
+    while True:
+        text = console_view.ask("  What should change? [Enter to cancel] › ").strip()
+        if len(text) <= MAX_COMMENT and not has_secret(text):
+            return text
+        print(f"  Use up to {MAX_COMMENT} characters without secrets.")
+
+
+def choose(items):
+    """Ask about each part. Nothing changes until every part has an answer."""
+    queue = [
+        part for path, (old, new) in items.items() for part in parts(path, old, new)
+    ]
+    answers = {}
+    position = 0
+    while position < len(queue):
+        part = queue[position]
+        before, after = items[part.path]
+        print(f"  Part {position + 1} of {len(queue)} · {clean(part.path)}")
+        console_view.details(show(part, before, after))
+        if part in answers:
+            print("  Your answer ·", answers[part] or "comment")
+        choice = console_view.ask(f"  {KEYS} › ").strip().lower()
+        if choice in ("y", "yes", "s", "si", "sí", "n", "no"):
+            answers[part] = ("reject" if choice[0] == "n" else "keep", "")
+        elif choice == "c":
+            text = _comment()
+            if not text:
+                continue
+            answers[part] = ("comment", text)
+        elif choice == "b":
+            position = max(0, position - 1)
+            continue
+        elif choice in ("a", "d"):
+            for rest in queue[position:]:
+                answers[rest] = ("keep" if choice == "a" else "reject", "")
+            break
+        else:
+            print("  Type y, n, c, b, a or d. Esc cancels and keeps the proposal.")
+            continue
+        position += 1
+    return queue, answers
+
+
+def request(items, comments, result):
+    """Describe the commented parts using their position in the revised files."""
+    text = (
+        "Revise the pending changes. The files already contain them. "
+        "Change only what these review comments ask for and keep everything else."
+    )
+    for part, comment in comments:
+        lines = items[part.path][1].splitlines(True)[slice(*part.new)]
+        snippet = "".join(lines)[:800]
+        where = result[part.path].find(snippet) if snippet else -1
+        line = result[part.path].count("\n", 0, where) + 1 if where >= 0 else None
+        text += f"\n\nFile {part.path}" + (f", near line {line}" if line else "")
+        if snippet:
+            text += "\nCurrent text (data):\n" + snippet
+        else:
+            text += "\nThis part removes lines."
+        text += "\nComment: " + comment
+    return text
+
+
+def command(session, name, yes):
+    items = session.review(name)
+    if not items:
+        print("  No pending proposals.")
+        return
+    before = fingerprint(session.files)
+    print("  " + status(session))
+    queue, answers = choose(items)
+    kept = {part for part in queue if answers[part][0] != "reject"}
+    comments = [(p, answers[p][1]) for p in queue if answers[p][0] == "comment"]
+    rejected = len(queue) - len(kept)
+    if not rejected and not comments:
+        print("  Every part kept. Proposal unchanged · /test or /apply")
+        return
+    print(
+        f"  Keep {len(kept) - len(comments)} · reject {rejected} · comment {len(comments)}"
+    )
+    result = {
+        path: select(old, new, [p for p in queue if p.path == path], kept)
+        for path, (old, new) in items.items()
+    }
+    if rejected and not yes("Drop the rejected parts from this proposal?"):
+        print("  Proposal unchanged.")
+        return
+    if fingerprint(session.files) != before:
+        raise ValueError("Proposal changed during review. Start /pick again.")
+    if rejected:
+        session.reshape(result, f"Kept {len(kept)} of {len(queue)} parts")
+    if not session.pending():
+        return
+    if comments and yes(
+        "Ask " + redact(clean(session.model)) + " to revise the commented parts?"
+    ):
+        return session.run(request(items, comments, result), revise=True)
+    if comments:
+        print("  Commented parts are still in the proposal.")
+    if rejected and session.mode != "plan":
+        # A selection is a new proposal. Earlier results never carry over.
+        session.resume_proposal()

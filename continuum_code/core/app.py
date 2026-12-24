@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import ast
 import difflib
+import functools
 import json
 import os
 import re
@@ -12,7 +13,6 @@ import textwrap
 import time
 import uuid
 from collections import deque
-from functools import partial
 from pathlib import Path
 
 from continuum_code.agents import goals
@@ -36,7 +36,12 @@ from continuum_code.core import (
 )
 from continuum_code.core.onboarding import doctor, preferred_model, remember_model
 from continuum_code.execution import diagnostics, project_tests
-from continuum_code.execution.runner import languages, test
+from continuum_code.execution.runner import (
+    Reached,
+    is_python_test,
+    languages,
+    test,
+)
 from continuum_code.execution.web_assets import (
     missing_assets,
     normalize_links,
@@ -89,7 +94,9 @@ from continuum_code.terminal import discovery, help_topics, settings
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import (
+    git_work,
     multi_workspace,
+    partial,
     project_index,
     project_rules,
     review_export,
@@ -160,6 +167,8 @@ COMMANDS = {
     "/nodes": "Register, inspect or connect inference servers · /nodes help",
     "/model": "Choose a model from the current provider",
     "/provider": "Switch providers",
+    "/commit": "Save files to Git after you review them · optionally name files",
+    "/branch": "Git branches · /branch new NAME|goal ID|copy NAME",
     "/plan": "Enable read-only mode",
     "/workspace": "Editing permissions · /workspace list for connected projects",
     "/languages": "Detect runtimes and test files without running code",
@@ -167,6 +176,7 @@ COMMANDS = {
     "/check": "Find type and lint errors in a copy · /check setup|show|fix|forget",
     "/offline": "Refuse every outside connection · /offline on|off",
     "/diff": "Review proposals · optionally specify a file",
+    "/pick": "Keep, reject or comment on each part · optionally specify a file",
     "/apply": "Apply proposals · optionally specify a file",
     "/discard": "Discard proposals · optionally specify a file",
     "/rewind": "Preview or restore a turn · /rewind N chat|files|both · /rewind undo",
@@ -298,48 +308,13 @@ def pick_model(provider, *, exclude=None, notes=None):
 
 
 def git_status(root):
-    git = Path("/opt/homebrew/bin/git")
-    if not git.is_file():
-        git = Path("/usr/bin/git")
-    profile = (
-        "(version 1)(allow default)(deny network*)(deny file-write*)"
-        '(allow file-write* (literal "/dev/null"))'
-        "(deny process-fork)(deny process-exec)(allow process-exec (literal "
-        + json.dumps(str(git.resolve()))
-        + "))"
-    )
-    result = subprocess.run(
-        [
-            "/usr/bin/sandbox-exec",
-            "-p",
-            profile,
-            str(git.resolve()),
-            "--no-optional-locks",
-            "-c",
-            "core.fsmonitor=false",
-            "-c",
-            "core.untrackedCache=false",
-            "status",
-            "--short",
-            "--branch",
-            "--ignore-submodules=all",
-        ],
-        cwd=root,
-        env={
-            "PATH": "/usr/bin:/bin",
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": "/dev/null",
-            "GIT_TERMINAL_PROMPT": "0",
-        },
-        capture_output=True,
-        timeout=5,
-        check=False,
-    )
-    print(
-        redact(clean(result.stdout.decode(errors="replace")))[:5000]
-        if result.returncode == 0
-        else "Git unavailable in this project."
-    )
+    try:
+        text = git_work.git(
+            root, "status", "--short", "--branch", "--ignore-submodules=all"
+        )
+        print(redact(clean(text))[:5000])
+    except (git_work.GitError, OSError):
+        print("Git unavailable in this project.")
 
 
 class Session:
@@ -591,7 +566,7 @@ class Session:
 
     def diff(self, name=""):
         items = self.review(name)
-        found = self.problems()
+        found = [*self.problems(), *self.unreached()]
         view.details(
             line
             for path, (old, new) in items.items()
@@ -605,7 +580,45 @@ class Session:
                 print("  ▲", clean(redact(finding.text())))
         if not items:
             print("  No pending proposals.")
+        elif latest_check(self.history):
+            print("  " + partial.status(self))
         return bool(items)
+
+    def reshape(self, result, note):
+        """Replace pending texts with a selection. None drops a new file."""
+        for path, text in result.items():
+            old = self.base.get(path)
+            if text is None or text == old:
+                text = old
+            if text is None:
+                self.files.pop(path, None)
+                self.base.pop(path, None)
+            else:
+                self.files[path] = text
+        self.verified = None
+        # An explicit empty check hides the result of the earlier proposal.
+        self.log("assistant", note, pending_test=None, tested_snapshot=None)
+        self.save(step="proposal" if self.pending() else "discarded")
+        print("  ✓ " + note)
+        if not self.pending():
+            self.reset()
+
+    def unreached(self):
+        """New lines that ran in no test, shown next to them in /diff."""
+        return [
+            diagnostics.Finding(
+                "tests",
+                path,
+                first,
+                1,
+                "",
+                f"no test ran line{'' if first == last else 's'} "
+                + partial.places(range(first, last + 1)),
+                False,
+            )
+            for path, numbers in (partial.uncovered(self) or {}).items()
+            for first, last in partial.ranges(numbers)
+        ]
 
     def problems(self):
         """New problems, only while they describe the current proposal."""
@@ -910,8 +923,18 @@ class Session:
             if standalone and not self.standalone_site(page):
                 self.verified = None
                 raise ValueError("Page scope changed. Please authorize again.")
+            reached = Reached(
+                {
+                    path: partial.added(old, new)
+                    for path, (old, new) in self.pending().items()
+                    if path.endswith(".py") and not is_python_test(path)
+                }
+            )
             if not standalone and (project_tests.suites(self, self.files) or not page):
-                passed, log = project_tests.run(self, self.files, test)
+                run = (
+                    functools.partial(test, reached=reached) if reached.wanted else test
+                )
+                passed, log = project_tests.run(self, self.files, run)
             else:
                 passed, log = True, ""
             if page:
@@ -967,6 +990,13 @@ class Session:
                 self.history[-1].update(
                     pending_test=passed, tested_snapshot=before, web_page=page
                 )
+                if reached.missed is not None:
+                    self.history[-1]["uncovered"] = reached.missed
+                    if passed and any(reached.missed.values()):
+                        print("  New lines that no test ran · /diff to see them")
+                        for path, numbers in reached.missed.items():
+                            if numbers:
+                                print(f"    {clean(path)} · {partial.places(numbers)}")
             self.save(step="verified" if passed else "failed")
             view.event("SUCCESS" if passed else "ERROR", "Verification")
             return passed, log
@@ -1132,27 +1162,31 @@ class Session:
             self.log("assistant", reply, kind="reply")
             self.save()
 
-    def run(self, task, *, read_only=False, repair=None):
+    def run(self, task, *, read_only=False, repair=None, revise=False):
         if self.profile.chat:
             return self.converse(task)
         read_only = read_only or self.mode == "plan"
-        task_id = self.task_id or (tasks.proposal_id(self.history) if repair else None)
+        task_id = self.task_id or (
+            tasks.proposal_id(self.history) if repair or revise else None
+        )
         if goals.linked(self.store, task_id):
             if self.model.provider not in LOCAL or self.mode == "plan":
                 raise ValueError("Goal steps require local editing in isolated mode.")
             self.mode = "isolated"
             with goals.metered(self.store, task_id):
-                return self._run(task, read_only=read_only, repair=repair)
+                return self._run(
+                    task, read_only=read_only, repair=repair, revise=revise
+                )
         with model_router.routed(self, task, repair):
             if self.task_id is None and not self.pending() and not repair:
                 with tasks.execute(self, task, read_only):
                     return self._run(task, read_only=read_only)
-            return self._run(task, read_only=read_only, repair=repair)
+            return self._run(task, read_only=read_only, repair=repair, revise=revise)
 
-    def _run(self, task, *, read_only=False, repair=None):
+    def _run(self, task, *, read_only=False, repair=None, revise=False):
         nodes.check_selection(self)
         resumed = bool(repair and self.pending())
-        if self.pending() and not read_only and not repair:
+        if self.pending() and not read_only and not repair and not revise:
             raise ValueError(
                 "Check /diff and use /pause, /apply or /discard before another task."
             )
@@ -1358,7 +1392,9 @@ class Session:
                 )
                 if extra:
                     print(
-                        "  A project check failed. It may be unrelated to this request."
+                        "  The revision also changes other files."
+                        if revise and not error
+                        else "  A project check failed. It may be unrelated to this request."
                     )
                     for name in extra:
                         show_diff(name, self.files.get(name), proposed[name])
@@ -1586,6 +1622,9 @@ class Session:
             return
         if self.undo and not yes("Undo history stays in this folder. Switch?"):
             return
+        self.open_project(selected)
+
+    def open_project(self, selected):
         other = Session(selected, profile=self.profile)
         if self.model.provider in LOCAL:
             other.model = self.model
@@ -1953,6 +1992,10 @@ class Session:
             print(clean("\n".join(self.files)) or "No supported files.")
         elif cmd == "/git":
             git_status(self.root)
+        elif cmd == "/commit":
+            git_work.commit(self, arg, yes)
+        elif cmd == "/branch":
+            git_work.branch(self, arg, yes, self.open_project)
         elif cmd == "/read":
             self.refresh()
             name, sep, number = arg.rpartition(" ")
@@ -2042,7 +2085,7 @@ class Session:
             print(" ", evaluation.advice(self.store))
             selected = pick_model(
                 "LM Studio" if choice == "1" else "Ollama",
-                notes=partial(evaluation.notes, self.store),
+                notes=functools.partial(evaluation.notes, self.store),
             )
             if selected:
                 remember_model(selected)
@@ -2086,6 +2129,8 @@ class Session:
             diagnostics.command(self, arg, yes)
         elif cmd == "/diff":
             self.diff(arg)
+        elif cmd == "/pick":
+            partial.command(self, arg, yes)
         elif cmd == "/discard":
             self.verified = None
             items = self.review(arg)
@@ -2354,6 +2399,8 @@ def launch():
                 *help_topics.TOPICS,
                 *(name[1:] for name in s.available_commands()),
             )
+        elif prefix == "/branch":
+            choices = ("new", "goal", "copy")
         elif prefix == "/rules":
             choices = ["review", *s.files]
         elif prefix == "/test":
@@ -2370,7 +2417,7 @@ def launch():
             choices = ("--repeat",)
         elif prefix == "/export":
             choices = ("goal", "diff")
-        elif prefix == "/export diff":
+        elif prefix in ("/export diff", "/pick"):
             choices = s.pending()
         elif prefix == "/goal template":
             choices = ("show", "use", "save", "delete")

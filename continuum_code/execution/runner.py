@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import secrets
 import select
 import shutil
 import subprocess
@@ -69,6 +70,76 @@ def describe_suites(files):
                 }[suite]
             )
     return " and ".join(labels)
+
+
+class Reached:
+    """New lines to look for while the tests run, and the ones no test ran."""
+
+    def __init__(self, wanted=None):
+        self.wanted = {path: lines for path, lines in (wanted or {}).items() if lines}
+        self.missed = None
+
+    def take(self, output, token):
+        """Remove the report from the output. Accept only lines asked about."""
+        head, found, rest = output.rpartition(b"\n" + token.encode() + b" ")
+        if not found:
+            return output
+        line, _, tail = rest.partition(b"\n")
+        try:
+            report = json.loads(line)
+            self.missed = {
+                path: sorted(set(lines).intersection(report[path]))
+                for path, lines in self.wanted.items()
+            }
+        except (ValueError, TypeError, KeyError, RecursionError):
+            self.missed = None
+        return head + b"\n" + tail
+
+
+# Line events come from the interpreter, so a tested program pays almost nothing.
+# The tests share this process and could forge the report. It never decides
+# whether they passed.
+PYTHON_REACHED = """
+def _reached():
+    import json
+    import os
+    import sys
+    from pathlib import Path
+
+    token, wanted = json.loads(sys.argv.pop())
+    write, root = os.write, Path.cwd()
+    paths = {str(root / name): name for name in wanted}
+    hits = {name: set() for name in wanted}
+    watch = sys.monitoring
+
+    def line(code, number):
+        name = paths.get(code.co_filename)
+        if name is not None:
+            hits[name].add(number)
+        return watch.DISABLE
+
+    def lines(code):
+        yield from (n for _, _, n in code.co_lines() if n)
+        for item in code.co_consts:
+            if hasattr(item, "co_lines"):
+                yield from lines(item)
+
+    def report():
+        missed = {}
+        for path, name in paths.items():
+            source = Path(path).read_bytes()
+            known = set(lines(compile(source, path, "exec", dont_inherit=True)))
+            missed[name] = sorted(known.intersection(wanted[name]) - hits[name])
+        write(1, ("\\n" + token + " " + json.dumps(missed) + "\\n").encode())
+
+    watch.use_tool_id(watch.COVERAGE_ID, "patchdawn")
+    watch.register_callback(watch.COVERAGE_ID, watch.events.LINE, line)
+    watch.set_events(watch.COVERAGE_ID, watch.events.LINE)
+    return report
+
+
+_report = _reached()
+"""
 
 
 # Executed only by the isolated interpreter inside the existing sandbox.
@@ -197,15 +268,23 @@ def _stopped(reason):
     return False, "FAILED · " + reason + " Check for an endless loop or prints."
 
 
-def test(files, project=None):
+def test(files, project=None, *, reached=None):
     runners = suites(files)
     if not runners:
         return False, "No supported tests."
-    results = [run_suite(files, runner, project) for runner in runners]
+    results = [
+        run_suite(
+            files,
+            runner,
+            project,
+            **({"reached": reached} if reached and runner == "unittest" else {}),
+        )
+        for runner in runners
+    ]
     return all(passed for passed, _ in results), "\n".join(log for _, log in results)
 
 
-def run_suite(files, runner, project=None):
+def run_suite(files, runner, project=None, *, reached=None):
     if not os.access("/usr/bin/sandbox-exec", os.X_OK):
         return False, "No tests ran. This Mac lacks sandbox-exec."
     if runner in ("rust", "go"):
@@ -231,6 +310,13 @@ def run_suite(files, runner, project=None):
         exe = os.path.realpath(sys.executable)
         # Unbuffered, so printed text cannot land after the unittest summary.
         args = [exe, "-I", "-B", "-u", "-c", PYTHON_DISCOVERY]
+        if reached:
+            token = "reached-" + secrets.token_hex(16)
+            request = json.dumps([token, reached.wanted])
+            script = PYTHON_REACHED + PYTHON_DISCOVERY.replace(
+                "run(suite)\n", "run(suite)\n_report()\n"
+            )
+            args[-1:] = [script, request]
     print("  ›", runner, "· restricted temporary copy", flush=True)
     with tempfile.TemporaryDirectory() as d:
         root = Path(d).resolve()
@@ -303,6 +389,8 @@ def run_suite(files, runner, project=None):
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
+            if reached:
+                output = reached.take(bytes(output), token)
             text = redact(clean(output.decode(errors="replace")))
             out = text[-1800:]
             if not console_view.active():
