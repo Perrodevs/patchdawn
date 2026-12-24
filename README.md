@@ -417,7 +417,7 @@ Every step is tested in a copy and saved locally before the next one starts. Aft
 
 PatchDawn runs on Linux 5.12 or later with Python 3.12 through 3.15 and unprivileged user namespaces. Tests run in a private view of the system without a network, your home folder or other programs. If the system cannot provide that, PatchDawn says so and does not run them. The startup updater and `/finder` are for macOS. On Linux, update with `install.py`.
 
-The test suite ran on Debian 13 on ARM in a virtual machine. Other distributions, x86-64 and a physical Linux computer have not been tried.
+The test suite ran on Debian 13 and Alpine 3.25 on ARM in virtual machines. Neither had Git, Node or Rust, so the tests that need them were skipped. Other distributions, x86-64 and a physical Linux computer have not been tried.
 
 ## Skills and extensions
 

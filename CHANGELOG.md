@@ -4,6 +4,7 @@
 
 - Return to the version you had before with `patchdawn rollback`, even if the new one cannot start. Run it again to undo.
 - Print the installed version with `patchdawn --version`.
+- Use `CONTINUUM_HOME` even when the account has no home folder.
 - Keep commands, settings and saved data compatible throughout series 10. Tests fail if an entry of [the promise](docs/compatibility.md) disappears.
 
 ## 9.3.0 · Black box (local)

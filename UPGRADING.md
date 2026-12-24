@@ -30,7 +30,7 @@ Retired and superseded values live in separate local tables. Existing chat JSON 
 
 ## Compatibility
 
-The target is an interactive macOS or Linux terminal with Python 3.12–3.15. The local checks use Apple Silicon. They cover a fresh home, a disposable workspace, a real PTY and the bundled MCP demo. The suite also ran on Debian 13 on ARM in a virtual machine. These checks do not establish compatibility with a second Mac, Intel, Windows, other Linux distributions, every terminal emulator or third-party MCP servers. Chrome and Playwright are optional. See README.md for setup, reduced motion and plain input.
+The target is an interactive macOS or Linux terminal with Python 3.12–3.15. The local checks use Apple Silicon. They cover a fresh home, a disposable workspace, a real PTY and the bundled MCP demo. The suite also ran on Debian 13 and Alpine 3.25 on ARM in virtual machines without Git, Node or Rust, so the tests that need them were skipped. These checks do not establish compatibility with a second Mac, Intel, Windows, other Linux distributions, every terminal emulator or third-party MCP servers. Chrome and Playwright are optional. See README.md for setup, reduced motion and plain input.
 
 ## Switching from Continuum Code
 

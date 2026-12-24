@@ -19,9 +19,10 @@ INDEXES = {
 
 def location():
     """Say where the data folder is or would be, without creating it."""
-    return Path(
-        os.environ.get("CONTINUUM_HOME", Path.home() / ".local/share/continuum-code")
-    ).expanduser()
+    chosen = os.environ.get("CONTINUUM_HOME")
+    if chosen is None:
+        return Path.home() / ".local/share/continuum-code"
+    return Path(chosen).expanduser()
 
 
 def home():

@@ -205,7 +205,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** funcionan cinco servidores conocidos y uno malicioso queda contenido.
 
-### 8.3 · Linux · escrita, falta otra distribución y una máquina física
+### 8.3 · Linux · escrita, pasa en Debian y Alpine, falta una máquina física
 
 - La misma consola y los mismos permisos, con el aislamiento propio de Linux.
 - Si el sistema no puede aislar las pruebas, PatchDawn lo dice y no las ejecuta.

@@ -13,7 +13,7 @@
 ## Not yet confirmed
 
 - No editor has been tried with `patchdawn acp`. Its messages follow the official schema.
-- Linux was tested on Debian 13 on ARM in a virtual machine. Other distributions, x86-64 and a physical computer are pending.
+- Linux was tested on Debian 13 and Alpine 3.25 on ARM in virtual machines, without Git, Node or Rust. Other distributions, x86-64 and a physical computer are pending.
 - Sharing between computers was tested with several servers on one Mac, not with separate machines.
 - `/away` was tested with short queues and forced shutdowns, not for a whole night.
 - Nobody has completed a full change with VoiceOver.
