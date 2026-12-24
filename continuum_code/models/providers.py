@@ -5,6 +5,7 @@ import json
 import os
 import re
 import time
+import unicodedata
 import urllib.parse
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -355,15 +356,30 @@ _LEAVE_PROJECT = re.compile(
 )
 
 
-# "Don't mention the code, just fix calc.py" is work. When in doubt the turn
-# takes the normal path, which also answers general questions.
+# After leaving the project aside, only a clear wish to talk is conversation.
+# Anything else takes the normal path, which also answers general questions.
+_TALK = re.compile(
+    r"(?:(?:y|mejor|solo|and|just|instead)[ ,]+)?"
+    r"(?:cuenta(?:me|nos)|habla(?:me|nos)|hablemos|platica(?:me)?|platiquemos|dime|explicame"
+    r"|que (?:opinas|piensas|sabes|es|son)|me siento|estoy|quiero (?:hablar|platicar)"
+    r"|tell me|talk|let['’]s talk|explain|what (?:is|are|do you)|i feel|i am|i['’]m)\b",
+    re.IGNORECASE,
+)
+# "Tell me a joke and fix calc.py" is still work. Text arrives without accents.
 _WORK = re.compile(
     r"[`/\\]|\w\.[a-z]\w{0,7}\b"
     r"|\b(?:fix|edit|chang|updat|creat|add|mak|build|writ|remov|delet|renam|refactor"
-    r"|implement|run|test|generat|arregl|corr[ei]|cambi|actualiz|cre[aeé]|agreg|añad"
-    r"|haz|hac|constru|escrib|borr|elimin|renombr|ejecut|prueb|gener)",
+    r"|implement|run|test|generat|replac|improv|mov|put|set|translat|optimi[zs]"
+    r"|arregl|corr[ei]|cambi|actualiz|cre[ae]|agreg|anad|haz|hac|constru|escrib|borr"
+    r"|elimin|renombr|ejecut|prueb|gener|quit|mejor|pon|reemplaz|muev|traduc)",
     re.IGNORECASE,
 )
+
+
+def _plain(text):
+    return "".join(
+        c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)
+    )
 
 
 def _conversation_only(task):
@@ -371,7 +387,10 @@ def _conversation_only(task):
     if _GREETING.fullmatch(text):
         return True
     leave = _LEAVE_PROJECT.match(text)
-    return bool(leave and not _WORK.search(text, leave.end()))
+    if not leave:
+        return False
+    rest = _plain(text[leave.end() :]).lstrip(" \t\r\n.,;:!?¿¡")
+    return not rest or bool(_TALK.match(rest) and not _WORK.search(rest))
 
 
 CREATE_REQUEST = re.compile(

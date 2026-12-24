@@ -82,6 +82,9 @@ class Conversation(unittest.TestCase):
             "how are you?",
             QUESTION,
             "Don't talk about the project, tell me about music.",
+            "No me hables del código",
+            "No hablemos del código. ¿Qué opinas del amor?",
+            "No hablemos del proyecto, me siento triste",
         ):
             with self.subTest(task=task):
                 rules = Mock()
@@ -122,6 +125,18 @@ class Conversation(unittest.TestCase):
             "Don't talk about the project\nCreate a list of ideas",
             "No me hables del código, solo arregla la suma",
             "No hablemos del proyecto, crea una página",
+            "No hablemos del código, arréglalo",
+            "No hablemos del código, corrígelo",
+            "No hablemos del código, cámbialo a suma",
+            "No hablemos del código, añádele un título",
+            "No hablemos del código, mejora la suma",
+            "No hablemos del código, ponle modo oscuro",
+            "Don't mention the code, replace the minus with plus",
+            "No hablemos del código, cuéntame un chiste y arréglalo",
+            "Don't talk about the code, tell me a joke and replace the title",
+            # An unlisted verb is still work, because the turn is not clearly chat.
+            "No hablemos del código, reordena la lista",
+            "Don't mention the code, invert the sign",
         ):
             with self.subTest(task=task):
                 result = providers.propose(
