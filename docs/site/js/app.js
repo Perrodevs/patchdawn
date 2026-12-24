@@ -51,7 +51,7 @@
   }
   function link(path, label, here, area) { return '<li><a href="' + PD.href(path) + '"' + (here ? ' aria-current="page"' : "") + (!area && PD.isDone(path) ? ' class="seen"' : "") + ">" + "<span>" + label + "</span></a></li>"; }
   function foot() {
-    $(".foot").innerHTML = "<div><p>" + t(["Esta guía funciona sin internet. No usa cookies, analíticas ni rastreadores. Tu progreso se guarda solo en este navegador.", "This guide works offline. It uses no cookies, analytics or trackers. Your progress is stored only in this browser."]) + '</p><a href="' + PD.href("versions/published") + '">' + t(["Describe la versión 10.0.0", "Describes version 10.0.0"]) + '</a><a href="../README.md">README</a><a href="../LICENSE">' + t(["Licencia MIT", "MIT License"]) + "</a></div>";
+    $(".foot").innerHTML = "<div><p>" + t(["Esta guía funciona sin internet. No usa cookies, analíticas ni rastreadores. Tu progreso se guarda solo en este navegador.", "This guide works offline. It uses no cookies, analytics or trackers. Your progress is stored only in this browser."]) + '</p><a href="' + PD.href("versions/published") + '">' + t(["Describe la versión 10.0.0", "Describes version 10.0.0"]) + '</a><a href="' + PD.docHref("../README.md") + '">README</a><a href="' + PD.docHref("../LICENSE") + '">' + t(["Licencia MIT", "MIT License"]) + "</a></div>";
   }
 
   PD.render = function () {

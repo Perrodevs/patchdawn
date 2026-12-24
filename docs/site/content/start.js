@@ -111,7 +111,7 @@ Si el número es menor que 3.12 o aparece un error, instala Python desde [python
 
 ## 2. Descarga y comprueba el archivo {#check}
 
-En la [página de versiones](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) descarga \`PatchDawn-10.0.0-macOS.zip\` y \`SHA256SUMS.txt\`. Déjalos en la misma carpeta. Si el repositorio es privado, inicia sesión con una cuenta que tenga acceso.
+En la [página de versiones](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) descarga \`PatchDawn-10.0.0-macOS.zip\` y \`SHA256SUMS.txt\`. Déjalos en la misma carpeta.
 
 En la Terminal escribe \`cd\` y un espacio, arrastra esa carpeta a la ventana y pulsa [[Enter]]. Así le dices a la Terminal dónde trabajar.
 
@@ -159,7 +159,7 @@ Cuando veas \`Project ›\`, está instalado. Sigue con [conectar un modelo](sta
 
 Descarga la versión nueva y repite los pasos 2 y 3. Tus chats y ajustes se conservan.
 
-En Mac, PatchDawn también pregunta a GitHub al abrirse. [[Y]] instala la versión nueva y [[Enter]] la deja para después. Mientras el repositorio sea privado, ese aviso no aparece.
+En Mac, PatchDawn también pregunta a GitHub al abrirse. [[Y]] instala la versión nueva y [[Enter]] la deja para después.
 
 Desde la 10.0.0 puedes volver a la versión anterior con un comando de la Terminal.
 
@@ -199,7 +199,7 @@ If the number is lower than 3.12 or you see an error, install Python from [pytho
 
 ## 2. Download and check the file {#check}
 
-On the [releases page](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) download \`PatchDawn-10.0.0-macOS.zip\` and \`SHA256SUMS.txt\`. Keep both in the same folder. If the repository is private, sign in with an account that has access.
+On the [releases page](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) download \`PatchDawn-10.0.0-macOS.zip\` and \`SHA256SUMS.txt\`. Keep both in the same folder.
 
 In Terminal type \`cd\` and a space, drag that folder into the window and press [[Enter]]. That tells Terminal where to work.
 
@@ -247,7 +247,7 @@ When you see \`Project ›\`, it is installed. Continue with [connecting a model
 
 Download the new version and repeat steps 2 and 3. Your chats and settings stay.
 
-On a Mac, PatchDawn also asks GitHub when it opens. [[Y]] installs the new version and [[Enter]] leaves it for later. While the repository is private, that notice does not appear.
+On a Mac, PatchDawn also asks GitHub when it opens. [[Y]] installs the new version and [[Enter]] leaves it for later.
 
 From 10.0.0 you can return to the previous version with a Terminal command.
 
