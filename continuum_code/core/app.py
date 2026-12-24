@@ -207,7 +207,7 @@ COMMANDS = {
     "/resume": "Open the latest chat · /chats to choose another",
     "/history": "Messages in this chat · /chats for other chats",
     "/new": "Start a new chat",
-    "/help": "Get started · /help chats for a walkthrough",
+    "/help": "Get started · Say what you want · /help find a chat",
     "/exit": "Save and exit",
 }
 HELP = "  ".join(COMMANDS)
@@ -1568,7 +1568,7 @@ class Session:
             if key in help_topics.TOPICS or key == "topics":
                 return help_topics.show(key)
         if "/" + key in COMMANDS and "/" + key not in commands:
-            print("  This needs a project. Switch with /profile Balanced.")
+            print("  " + discovery.NEEDS_PROJECT)
             return
         width = 0 if view.active() or not sys.stdout.isatty() else Terminal().width
         if not key or (help_request and key == "all"):
@@ -1580,17 +1580,53 @@ class Session:
                     yield ""
 
             return view.details(catalog())
-        matches = discovery.matches(commands, key)
+        matches = discovery.matches(commands, query, subject=help_request)
         if not matches:
-            print("  No matching command. Try /help chats or /help all.")
+            if discovery.elsewhere(commands, query):
+                print("  " + discovery.NEEDS_PROJECT)
+            else:
+                print(
+                    "  No matching command. Try other words, /help chats or /help all."
+                )
+                if " " in query.strip() and "/" not in query.strip().lstrip("/"):
+                    print("  " + discovery.ASK_MODEL)
             return
-        if not help_request:
+        spoken = " " in query.strip() or " " in matches[0]
+        if spoken or not help_request:
             print("  Did you mean one of these? Type the full command to run it.")
         if "/" + key in matches:
             matches = ["/" + key]
-        view.details(command_lines(((k, commands[k]) for k in matches), width))
-        if len(matches) == 1 and (example := discovery.EXAMPLES.get(matches[0])):
+        if spoken:
+            view.details(self.suggestions(commands, matches, width))
+            if discovery.unsure(query):
+                print("  " + discovery.ASK_MODEL)
+            return
+        view.details(
+            command_lines(
+                ((k, discovery.describe(commands, k)) for k in matches), width
+            )
+        )
+        if len(matches) == 1 and (example := discovery.example(matches[0])):
             print("  Try " + example)
+
+    @staticmethod
+    def suggestions(commands, matches, width):
+        """Say what each suggestion does, with one line ready to copy."""
+        for text in matches:
+            yield "  " + text.strip()
+            about = [discovery.describe(commands, text)]
+            if (example := discovery.example(text)) != text.strip() and example:
+                about.append("Example  " + example)
+            for line in about:
+                yield from textwrap.wrap(
+                    line,
+                    width or 10**6,
+                    initial_indent="    ",
+                    subsequent_indent="    ",
+                )
+        topic = help_topics.about(matches[0])
+        if topic:
+            yield "  More · /help " + topic
 
     def show_chat_status(self):
         if self.store.id is None:
@@ -1736,6 +1772,39 @@ class Session:
                 f"  Session paused · {len(items)} pending · /resume {number} · New isolated chat"
             )
 
+    def browse_chats(self, query):
+        """Search one profile and project. Another profile takes a deliberate step."""
+        if not view.active():
+            place = "Profile " + clean(self.profile.name)
+            if not self.profile.chat:
+                place += " · Project " + clean(self.root.name)
+            print("  Saved chats · " + place)
+            lines = self.store.session_lines("search " + query if query else "")
+            view.details(lines)
+            if query and lines[0].startswith("  No matching"):
+                print("  This looks in titles and your own messages, not in replies.")
+                print("  /profile switches profiles. Each one keeps its own chats.")
+            return
+        switched = False
+        while True:
+            found = view.pick_chat(self.store, query)
+            if found is None:
+                # The picker covered the welcome of the profile just opened.
+                return self.welcome(choose=False) if switched else None
+            if isinstance(found, view.OtherProfile):
+                here = self.store.key
+                self.switch_profile("")
+                if self.store.key == here:
+                    return
+                query, switched = found.query, True
+                continue
+            if found == self.store.id:
+                print(
+                    "  You are already in this chat. Use /history to read its messages."
+                )
+                return
+            return self.resume(str(found))
+
     def resume(self, arg):
         if self.pending():
             raise ValueError("Use /pause to keep pending proposals before resuming.")
@@ -1784,6 +1853,8 @@ class Session:
             print("  /memory · project decisions, sources, omissions and pins")
         if title := self.store.title():
             print("  Name ·", clean(title))
+        elif self.history:
+            print("  This chat has no name · /rename makes it easier to find")
         self.last_result()
         if self.store.last_batch():
             self.batch()
@@ -1894,7 +1965,7 @@ class Session:
             name.startswith("/") and name not in COMMANDS and name != "/proyecto"
         ):
             try:
-                query = value if name in ("/help", "/") else name
+                query = value if name in ("/help", "/") else line
                 return self.show_commands(query, help_request=name == "/help")
             except KeyboardInterrupt:
                 # Esc closes the help pager without suggesting code recovery.
@@ -2216,17 +2287,7 @@ class Session:
                 self.store.save(self.history, self.pending(), title=arg)
             print(f"  Session {self.store.id} · {clean(self.store.title())}")
         elif cmd == "/chats":
-            if view.active():
-                number = view.pick_chat(self.store, arg)
-                if number is not None:
-                    if number == self.store.id:
-                        print(
-                            "  You are already in this chat. Use /history to read its messages."
-                        )
-                    else:
-                        self.resume(str(number))
-            else:
-                view.details(self.store.session_lines("search " + arg if arg else ""))
+            self.browse_chats(arg)
         elif cmd == "/sessions":
             view.details(self.store.session_lines(arg))
         elif cmd == "/resume":

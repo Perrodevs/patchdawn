@@ -351,6 +351,7 @@ class Composer:
         self.previous = []
         self.menu = 0
         self.dismiss = False
+        self.filled = None
         self.paste = False
         self.size = None
         self.mark = None
@@ -503,24 +504,34 @@ class Composer:
         )
 
     def choices(self):
-        if self.dismiss or not self.text.startswith("/") or " " in self.text:
+        if self.dismiss or not self.text.startswith("/"):
             return []
-        return discovery.matches(self.commands, self.text)
+        return discovery.choices(self.commands, self.text)
 
     def menu_hint(self, items):
         if items:
             selected = items[self.menu % len(items)]
             verb = "run" if self.text in ("/", selected) else "fill"
-            return (
-                f" {self.menu % len(items) + 1}/{len(items)}  "
-                f"Enter to {verb} · ↑↓ move · Tab fill · Esc close · Name or keyword"
-            )
-        if self.dismiss and self.text in self.commands:
+            place = f" {self.menu % len(items) + 1}/{len(items)}  Enter to {verb}"
+            if " " in self.text:
+                example = discovery.example(selected)
+                shown = f" · Example {example}" if example not in ("", selected) else ""
+                return place + shown + " · ↑↓ move · Esc close"
+            return place + " · ↑↓ move · Tab fill · Esc close · Or say what you want"
+        if self.dismiss and (
+            self.text in self.commands
+            or self.text == self.filled
+            and not self.text.endswith(" ")
+        ):
             return " Enter to run · Ctrl+U to clear"
-        if self.text.startswith("/") and not self.dismiss:
-            name, space, _ = self.text.partition(" ")
-            if name not in self.commands and name != "/proyecto":
-                return " No match · Try /help or Ctrl+U to clear"
+        waiting = self.text == self.filled and self.text.endswith(" ")
+        if self.text.startswith("/") and (waiting or not self.dismiss):
+            name, space, rest = self.text.partition(" ")
+            asks = name == "/help" and " " in rest.strip()
+            if asks or name not in self.commands and name != "/proyecto":
+                if discovery.elsewhere(self.commands, rest if asks else self.text):
+                    return " " + discovery.NEEDS_PROJECT
+                return " No match · Try other words, /help or Ctrl+U to clear"
             if space and name in discovery.EXAMPLES:
                 return " Try " + discovery.EXAMPLES[name]
         return ""
@@ -673,8 +684,10 @@ class Composer:
                 + sky_ui.tint(hint + " " * (w - cells(hint)), "cab1ef", mode)
                 + "\033[0m"
             )
+        gap = max([13, *map(len, items)]) + 2 if items else 0
         for i, item in enumerate(items[start : start + count]):
-            label = fit(item.ljust(15) + self.commands[item], w - 2)
+            label = item.ljust(gap) + discovery.describe(self.commands, item)
+            label = fit(label, w - 2)
             selected = start + i == self.menu
             seq += (
                 at(h + 2 - count + i)
@@ -803,7 +816,7 @@ class Composer:
             selected = items[self.menu % len(items)]
             # Never turn a typo or a partial name into an action on first Enter.
             run = k != "\t" and self.text in ("/", selected)
-            self.text = selected
+            self.text = self.filled = selected
             self.pos = len(self.text)
             self.dismiss = True
             return run
@@ -1348,7 +1361,27 @@ def details(lines):
                 used += 1
 
 
-def chat_lines(rows, width, selected, query, pending, offset, more, scope=""):
+class OtherProfile:
+    """The person asked to look for the same words in a profile they will choose."""
+
+    def __init__(self, query):
+        self.query = query
+
+
+def empty_choices(query, pending):
+    """What to do when nothing matches. Nothing here looks inside other profiles."""
+    if query:
+        yield "clear", "Clear the search and show every chat here"
+    if pending:
+        yield "all", "Include chats without pending changes"
+    if not query and not pending:
+        yield "close", "Go back and write a message to start a chat"
+    yield "profile", "Choose another profile to look in"
+
+
+def chat_lines(
+    rows, width, selected, query, pending, offset, more, scope="", options=()
+):
     title = "Pending chats" if pending else "Saved chats"
     page = (
         f" · {offset + 1}–{offset + len(rows)}" + ("+" if more else "") if rows else ""
@@ -1365,12 +1398,23 @@ def chat_lines(rows, width, selected, query, pending, offset, more, scope=""):
     yield fit(prompt + visible_query + "▏" + tip, width)
     if not rows:
         if query:
-            message = "No matches · Ctrl+U clears search"
+            message = "No matches" + (
+                " in titles or your own messages here"
+                if options
+                else " · Ctrl+U clears search"
+            )
         elif pending:
-            message = "No pending chats · Tab shows all"
+            message = "No pending chats" + ("" if options else " · Tab shows all")
         else:
-            message = "No saved chats here · Esc to start a chat"
+            message = "No saved chats here" + (
+                "" if options else " · Esc to start a chat"
+            )
         yield paint(fit("  " + message, width), GRAY)
+        for i, (_, text) in enumerate(options):
+            line = fit(("› " if selected == i else "  ") + text, width)
+            if selected == i:
+                line = paint(line + " " * (width - cells(line)), BLUE)
+            yield line
     for i, row in enumerate(rows):
         prefix = ("› " if selected == i else "  ") + f"#{row.number} "
         if width >= 64:
@@ -1386,21 +1430,29 @@ def chat_lines(rows, width, selected, query, pending, offset, more, scope=""):
     hint = "↑↓ select · Enter open · Esc close · Tab " + (
         "all" if pending else "pending"
     )
-    if query and width >= 70:
+    if options:
+        hint = "↑↓ select · Enter choose · Esc close"
+    elif query and width >= 70:
         hint += " · Ctrl+U clear"
     yield paint(
         fit("  " + (hint if width >= 55 else "↑↓  Enter  Esc  Tab filter"), width), GRAY
     )
 
 
+def chat_scope(session, width):
+    """Name the profile and project whose chats are listed."""
+    if not session:
+        return ""
+    profile, wide = session.profile, width >= 64
+    scope = ("Profile " if wide else "") + profile.name
+    if not profile.chat:
+        scope += (" · Project " if wide else " / ") + session.root.name
+    return scope
+
+
 def pick_chat(store, query=""):
     """Inline, read-only picker. Only an explicit Enter returns a session ID."""
     ui = _active
-    scope = ""
-    if ui.session:
-        scope = ui.session.profile.name
-        if not ui.session.profile.chat:
-            scope += " / " + ui.session.root.name
     pending = pasting = False
     selected = offset = 0
     loaded = None
@@ -1417,7 +1469,10 @@ def pick_chat(store, query=""):
                     rows = store.chat_rows(query, pending, offset, size + 1)
                     loaded = target
                 visible = rows[:size]
-                selected = max(0, min(selected, len(visible) - 1))
+                options = [] if visible else list(empty_choices(query, pending))
+                if len(options) >= size:
+                    options = []
+                selected = max(0, min(selected, len(visible or options) - 1))
                 lines = list(
                     chat_lines(
                         visible,
@@ -1427,7 +1482,8 @@ def pick_chat(store, query=""):
                         pending,
                         offset,
                         len(rows) > size,
-                        scope,
+                        chat_scope(ui.session, ui.width),
+                        options,
                     )
                 )
                 frame(
@@ -1455,6 +1511,15 @@ def pick_chat(store, query=""):
                     continue
                 elif k in ("\r", "\n") and visible:
                     return visible[selected].number
+                elif k in ("\r", "\n") and options:
+                    choice = options[selected][0]
+                    if choice == "close":
+                        return None
+                    if choice == "profile":
+                        return OtherProfile(query)
+                    query = "" if choice == "clear" else query
+                    pending = pending and choice != "all"
+                    selected = offset = 0
                 elif k in ("\x7f", "\b", "\x15", "\t"):
                     if k == "\t":
                         pending = not pending
@@ -1462,7 +1527,7 @@ def pick_chat(store, query=""):
                         query = "" if k == "\x15" else query[:-1]
                     selected = offset = 0
                 elif k in ("\033[B", "\033[6~"):
-                    if selected + 1 < len(visible) and k == "\033[B":
+                    if selected + 1 < len(visible or options) and k == "\033[B":
                         selected += 1
                     elif len(rows) > size:
                         offset += size

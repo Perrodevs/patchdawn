@@ -1,5 +1,12 @@
 # PatchDawn changes
 
+## Unreleased · Say what you want (local)
+
+- Say it in your own words in `/help`, in English or Spanish. Try `/help find a chat` or `/help cambiar el fondo`. The menu shows up to three actions, what each one does and an example.
+- Keep the word you remember. `/help buscar chat de pizza` offers `/chats pizza`. Enter fills in the suggestion and a second Enter runs it. No model is called.
+- See the active profile and project while you look for a chat. If nothing matches, clear the search or choose another profile on purpose. Profiles never mix.
+- Open a chat without a name and PatchDawn points to `/rename`.
+
 ## 10.0.0 · Compatibility and rollback (local)
 
 - Return to the version you had before with `patchdawn rollback`, even if the new one cannot start. Run it again to undo.
