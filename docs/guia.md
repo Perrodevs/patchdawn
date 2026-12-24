@@ -29,9 +29,11 @@ Si acabas de abrir el simulador, verás **`/resume 1`**. Escribe ese comando y l
 | Ponerle nombre al chat abierto | `/rename Astronomía` |
 | Volver a ese chat después | `/resume Astronomía` |
 
+Desde la 10.2.0, la aplicación instalada también tiene `/favorite` para marcar el chat abierto, `/archive` para ocultarlo sin borrarlo y `/fork` para seguir en una copia. Repite `/favorite` o `/archive` para deshacer.
+
 ## Si olvidaste el comando
 
-En PatchDawn 10.1.0, escribe `/help buscar chat de Saturno`. En pantalla completa, el primer **Enter** coloca `/chats Saturno` en la línea para que lo revises. El segundo **Enter** busca. Elige un chat con las flechas y ábrelo con **Enter**. Si no tiene nombre, verás una pista para usar `/rename`.
+En PatchDawn 10.1.0 o posterior, escribe `/help buscar chat de Saturno`. En pantalla completa, el primer **Enter** coloca `/chats Saturno` en la línea para que lo revises. El segundo **Enter** busca. Elige un chat con las flechas y ábrelo con **Enter**. Si no tiene nombre, verás una pista para usar `/rename`.
 
 La ayuda reconoce frases en español e inglés sin llamar al modelo. Prueba también `/help cambiar el fondo`. En modo de línea, escribe tú el comando sugerido.
 
@@ -42,6 +44,7 @@ En la aplicación, revisa el perfil y el proyecto que aparecen encima de la list
 - Elige **Clear the search** o pulsa **Ctrl+U** para borrar el filtro. Tus chats se conservan.
 - Elige **Choose another profile to look in** y selecciona un perfil para repetir la búsqueda allí. Los resultados de cada perfil se mantienen separados.
 - Si estabas en otro proyecto, vuelve a abrir su carpeta con `/project`.
+- Un chat archivado sale de la lista y de la búsqueda. Pulsa **Tab** en `/chats` hasta ver los archivados.
 
 ## Prueba la primera misión
 

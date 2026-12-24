@@ -4,6 +4,12 @@
   var A = PD.article;
   PD.releases = [
     /* version, release that carries it or "public", title, changes */
+    ["10.2.0", "public", ["Tu biblioteca de chats y arreglos verificados", "Your chat library and verified fixes"], [
+      ["Marca chats con `/favorite` y oculta los que ya no uses con `/archive`. Nada se borra y ambos se deshacen repitiendo el comando.", "Mark chats with `/favorite` and hide the ones you no longer use with `/archive`. Nothing is deleted, and repeating the command undoes it."],
+      ["Prueba otra idea en una copia de la conversación con `/fork`. El chat original queda igual.", "Try another idea in a copy of the conversation with `/fork`. The original chat stays the same."],
+      ["Encuentra chats por fecha, modelo o proyecto con `/sessions week`, `/sessions model qwen` o `/sessions projects`.", "Find chats by date, model or project with `/sessions week`, `/sessions model qwen` or `/sessions projects`."],
+      ["`/test` puede decirte qué prueba de Python fallaba antes del cambio y pasa después. Solo funciona con unittest.", "`/test` can tell you which Python test failed before the change and passed after it. It only works with unittest."]
+    ]],
     ["10.1.0", "public", ["Dilo con tus palabras", "Say what you want"], [
       ["Prueba `/help buscar chat de pizza`. Verás `/chats pizza` entre las sugerencias. La ayuda entiende frases en español e inglés sin llamar a un modelo.", "Try `/help find a chat about pizza`. Look for `/chats pizza` in the suggestions. Help understands English and Spanish phrases without calling a model."],
       ["`/chats` muestra el perfil y el proyecto cuando lo hay. Si no hay coincidencias, puedes limpiar el filtro o elegir otro perfil para buscar allí las mismas palabras.", "`/chats` shows the profile and project when applicable. If nothing matches, clear the filter or choose another profile to search there for the same words."],
@@ -97,11 +103,11 @@ Las funciones pendientes aún no tienen fecha y pueden cambiar.
 
 **Hoy** puedes [buscar una acción con tus palabras](commands/help) y revisar un ejemplo antes de ejecutarla. Prueba \`/help cambiar el fondo\`.
 
-**Falta** poder marcar chats favoritos y archivar los que ya no uses.
+También puedes [marcar chats favoritos](commands/favorite) y [archivar los que ya no uses](commands/archive). **Falta** comprobarlo con personas que empiezan de cero.
 
 ## 2. Que los modelos locales fallen menos {#quality}
 
-**Hoy** se reparan errores de formato, se prueba cada propuesta y se mide con 30 tareas. **Falta** resolver las que más fallan y distinguir unas pruebas que pasan de unas que de verdad demuestran el arreglo.
+**Hoy** se reparan errores de formato, se prueba cada propuesta y se mide con 30 tareas. Con pruebas de Python unittest, [\`/test\`](commands/test) distingue las que solo pasan de las que demuestran el arreglo. **Falta** resolver las tareas que más fallan y llevar esa comparación a otros lenguajes.
 
 ## 3. Que sirva todos los días {#daily}
 
@@ -123,11 +129,11 @@ Future features have no release date and may change.
 
 **Today** you can [describe an action in your own words](commands/help) and review an example before running it. Try \`/help change the background\`.
 
-**Still to come** are favorite chats and a way to archive older conversations.
+You can also [mark favorite chats](commands/favorite) and [archive older ones](commands/archive). **Still to come** is trying it with people who are starting from zero.
 
 ## 2. Make local models fail less {#quality}
 
-**Today** format errors are repaired, every proposal is tested and quality is measured with 30 tasks. **Missing** is solving the ones that fail most, and telling tests that pass from tests that really prove the fix.
+**Today** format errors are repaired, every proposal is tested and quality is measured with 30 tasks. With Python unittest tests, [\`/test\`](commands/test) tells tests that merely pass from tests that demonstrate the fix. **Missing** is solving the tasks that fail most and bringing that comparison to other languages.
 
 ## 3. Make it useful every day {#daily}
 

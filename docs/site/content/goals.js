@@ -521,6 +521,7 @@ Busca palabras del título o de tus mensajes. Una palabra que solo usó el model
 1. **Estás en otro perfil.** Una charla de Companion no aparece en Balanced. Compruébalo con \`/status\` y cambia con \`/profile\`.
 2. **Abriste otra carpeta.** Usa \`/project\` y elige la de entonces. Si moviste o renombraste la carpeta, PatchDawn la ve como nueva.
 3. **Usaste \`/btw\`.** Esas preguntas no se guardan.
+4. **Está archivado.** Pulsa [[Tab]] en \`/chats\` hasta ver los archivados. Con [[Ctrl+A]] lo recuperas.
 
 ## Quieres un mensaje, no un chat {#message}
 
@@ -558,6 +559,7 @@ Search looks through titles and your own messages. A word that appears only in a
 1. **You are in another profile.** A Companion chat does not appear in Balanced. Check with \`/status\` and switch with \`/profile\`.
 2. **You opened another folder.** Use \`/project\` and choose the original one. If you moved or renamed the folder, PatchDawn sees it as new.
 3. **You used \`/btw\`.** Those questions are not saved.
+4. **It is archived.** Press [[Tab]] in \`/chats\` until you see archived chats. [[Ctrl+A]] brings it back.
 
 ## You want a message, not a chat {#message}
 
