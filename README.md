@@ -1,6 +1,6 @@
 # ∞ PatchDawn
 
-**6.5.1 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**8.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -153,8 +153,10 @@ commands, external effects or edits outside the agent's file journal.
 | Inspect | `/index [symbol]`, `/refs name`, `/deps [path]`, `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
 | Permissions | `/workspace`, `/permissions`, `/plan` |
 | Diagnostics | `/check`, `/check setup`, `/check show`, `/check fix`, `/check forget`, `/offline [on/off]` |
+| Git | `/git`, `/commit [files]`, `/branch`, `/branch new NAME`, `/branch goal ID`, `/branch copy NAME` |
+| Optional container | `/container`, `/container use IMAGE [-- COMMAND]`, `/container off` |
 | Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
-| Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
+| Review and recover | `/diff [file]`, `/pick [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
 | Project rules | `/rules`, `/rules PATH`, `/rules review` |
 | Model choice and measurements | `/fit [GB]`, `/eval run [MODEL] [--repeat N]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |
@@ -165,7 +167,7 @@ commands, external effects or edits outside the agent's file journal.
 | Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
 | Diagnostics | `/activity`, `/resources`, `/route [role] [reset]` |
 | Agents | `/fleet`, `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
-| Extensions | `/skills`, `/skill`, `/plugins`, `/plugin`, `/mcp` |
+| Extensions | `/skills`, `/skill NAME [task]`, `/skill show NAME [file]`, `/skill run NAME SCRIPT`, `/plugins`, `/plugin`, `/mcp` |
 | Session | `/help`, `/help topics`, `/help all`, `/exit` |
 
 ## Resume a conversation
@@ -353,7 +355,34 @@ Use `/parallel fileA | goalA | fileB | goalB` for two local edits. Each gets a s
 
 Use `/agents run file` for two read-only roles on disk, `/agents pending file` for a proposal, or `/agents review file` and `/agents tests file` for individual roles. Append a goal after a vertical bar. Use `/agents last` or `/agents clear` to manage the in-memory report. The independent `/review` command excludes the recorded implementation model when available.
 
+## Review changes in parts
+
+`/pick` walks through a proposal piece by piece. Keep a part with Y, reject it with N or write a comment with C for the model to correct it. Run `/test` again afterwards, because a partial selection never counts as verified. After Python's built-in tests, `/diff` also lists new lines that no test reached.
+
+## Commits and branches
+
+`/commit` proposes the files and a message, shows the diff and waits for your confirmation. Files you had already staged, or other unsaved work, stay as they were. `/branch new NAME` starts a branch and `/branch copy NAME` opens a separate folder for a second task. PatchDawn never pushes, rewrites history, deletes branches or skips your Git hooks. A hook can run its own programs, and you see it before confirming.
+
+## Tests in a container
+
+If you have installed Apple's [container](https://github.com/apple/container) tool, `/container use IMAGE` runs this project's tests in a small Linux virtual machine without a network. Without a command it uses the built-in Python or Node runner. Otherwise add your own, such as `/container use my-image -- pytest -q`.
+
+PatchDawn never installs the tool, starts its service or downloads images. Prepare them yourself with `container system start` and `container image pull`. The image must already hold the language and packages your tests need. An approval covers one exact image. If the container is not available, nothing runs. `/check` still uses the macOS sandbox. This feature has been tested with a stand-in for Apple's tool and not yet with a real container.
+
+## Accessibility
+
+Open `/settings Accessibility`.
+
+- **Interface colors.** Light uses dark text on pale paper. World scenes need Dark.
+- **Status colors.** Color-safe replaces red and green with orange and blue. Every status also has a word.
+- **Screen reader text.** Prints plain lines without drawings or redraws. Auto turns it on when VoiceOver is running. It takes effect the next time you open `pd`.
+- **Vim keys.** Esc enters normal mode in the message box and I returns to typing.
+- **macOS alerts.** Tells you when a task of 10 seconds or more finishes or needs an answer while another app is in front. It never includes your content. macOS may ask you to allow notifications from Script Editor.
+
 ## Skills and extensions
+
+- Use skills in the open `SKILL.md` format from `.agents/skills`, `.claude/skills` or `.github/skills` in the project, or from the first two in your home folder. `/skills` lists them. The first `/skill NAME task` shows the instructions, every file and the tools requested, then asks for approval. Any change asks again. Add another file of the skill with `+FILE`, as in `/skill NAME +references/style.md task`.
+- A skill cannot grant itself anything. Its edits always wait for your review, and direct or full access goes back to ask. The model never runs its scripts. `/skill run NAME scripts/file.py` shows the script and asks each time, then runs it offline in a temporary copy.
 
 - Try `/skill review store.py`, `/skill tests`, `/skill explain` or `/skill fix description`. Use `/skill add name`, `/skill show name` and `/skill remove name` for personal instructions. They are shared across your local projects. Older personal skills that share an English built-in name appear under `personal:name`.
 - Use `/plugin check [name]` to inspect installed API 1 snapshots, enablement and permissions without executing anything. Manifest changes during approval or a file or model switch invalidate the operation.

@@ -11,12 +11,12 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "6.5.1"
+VERSION = "8.0.0"
 # Keep these short, in priority order, when updating CHANGELOG.md.
 HIGHLIGHTS = (
-    "Find old chats with /chats, even if you never named them.",
-    "Type / to browse or try /tema to find the theme menu.",
-    "Use /help for first steps or /rename to name this chat.",
+    "Keep only the parts you like with /pick, then save them with /commit.",
+    "Use skills made for other tools. You review each one in /skills.",
+    "Light colors, Vim keys and alerts are in /settings Accessibility.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 

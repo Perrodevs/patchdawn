@@ -57,6 +57,12 @@ These limits remain.
 - There is no limit on memory or disk use, only on time and output. Test code can print a false summary or exit early. A passing result is evidence, not proof.
 - sandbox-exec is deprecated by Apple and is not a virtual machine. Do not approve a project you believe is hostile.
 
+### Optional container
+
+`/container use IMAGE` replaces the macOS sandbox for one project's tests with a Linux virtual machine from Apple's `container` tool. The machine has no network, no capabilities, a read-only system, 2 processors and 2 GB of memory. The only shared folder is a temporary copy of the project's text files, which the tests can change. Your environment variables do not enter it. The image is identified by its SHA-256 digest and checked again before each run. PatchDawn asks the tool to delete the machine afterwards and warns if it cannot confirm that after an interrupted run. A failure to start never falls back to the other method.
+
+These options follow Apple's documentation and source code for version 1.8.0. They have not been confirmed with a real container.
+
 ### Browser
 
 The browser uses a disposable Chrome profile, browser sandbox and intercepted requests. Scripts may read other supported resources in the same copy. Select the smallest appropriate folder, review exclusions and install only trusted Chrome and Playwright builds. Screenshots can be sensitive. Visual inspection is available only with a compatible local model. Treat tool output, page instructions and visual assessments as untrusted data.
@@ -85,6 +91,18 @@ On restart or resume, recovery compares an interrupted target to its original an
 - **Parallel editing** uses two processes, one complete file and goal each. The parent materializes separate owner-only temporary folders and validates both candidates before showing the joint preview. Workers use the same OS account. These copies isolate proposed edits and do not sandbox arbitrary programs. Cleanup runs after success, errors and ordinary cancellation. A forced process kill can leave temporary files. Each can propose one replacement with a requested maximum of 1,200 output tokens. Both share a 90-second wait. Line-level conflict checks cannot prove behavioral compatibility. Inspect the combined diff and run tests.
 - **Second opinion** sends proposed lines and up to two neighboring lines on each side. This can include a whole new file. The recorded provider/model pair is excluded when known. Distinct names may refer to the same model. Older edits and plugins may lack author metadata. Option E selects an external reviewer and requires credentials and confirmation of the preview. Failure or cancellation keeps the proposal.
 - **Read-only subagents** require confirmation for each analysis, including in Local mode. The client checks paths, exclusions, content and local model availability before dispatch. No tools, writes, tests or conversation history are provided. Their reports and independent reviews remain in memory and may appear in terminal or provider logs. Cancelling or timing out stops the client from proceeding. An already submitted request may still run on the server.
+
+## Open skills
+
+Everything in a `SKILL.md` folder is treated as text from a stranger. Listing skills reads their files and sends nothing. Before the first use you see the instructions, all file names, requested tools, scripts and mentioned sites. The approval covers the SHA-256 of every file, its name and its executable bit, for that one folder. A project cannot replace a skill you approved at home.
+
+Links, special files, more than 200 files or 2 MB, credentials and hidden characters in `SKILL.md` are refused. A skill cannot grant tools or permissions. Using one ends direct and full access for the chat, and its edits need your confirmation. Its scripts run only with `/skill run`, after another confirmation, without a network and in a temporary copy that includes the project's text files. Their output is shown to you and never sent to a model.
+
+An approved skill still influences the model, and later messages in the same chat can include its text. Review its proposals carefully before granting direct access again. Hidden-character checks cannot find misleading instructions written in plain sight.
+
+## Git
+
+`/commit` and `/branch` run the system Git without a network. Hooks, filters and signing programs from your configuration can run during a commit, with your permission. They are listed before you confirm. PatchDawn never skips them.
 
 ## Plugins and MCP
 

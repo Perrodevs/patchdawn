@@ -1,18 +1,20 @@
-# PatchDawn 6.5.1 for macOS
+# PatchDawn 8.0.0 for macOS
 
-## Find your way around
+## Review and save only what you want
 
-Open `pd`, press **C** and Enter to chat, or open a project. Run `/help` for a short introduction. To see all the commands for your profile, use `/help all`.
+- **Choose parts of a change.** `/pick` lets you keep, reject or comment on each part. Test the selection again before applying it. `/diff` shows which new Python lines no test reached.
+- **Commit with permission.** `/commit` proposes files and a message, and you confirm. `/branch` creates branches or a separate working folder. Nothing is pushed or deleted.
+- **Bring your skills.** `/skills` finds skills in the open `SKILL.md` format. You review each one before its first use and after any change. Their scripts never run without asking.
+- **Make it comfortable.** `/settings Accessibility` has light colors, color-safe statuses, screen reader text, Vim keys and macOS alerts.
+- **Use a container if you want one.** With Apple's `container` tool installed, `/container use IMAGE` runs tests in a small Linux machine without a network.
 
-- **Find an old conversation.** Open `/chats` and type a few words you wrote. Accents are optional. Use the arrows and Enter to open it, Ctrl+U to clear the filter or Esc to go back. Each profile and project keeps separate chats.
-- **Know where you are.** The footer shows the saved chat number and its title or a hint to use `/rename`. Type `/rename` and enter a name. Leave it blank to cancel.
-- **Read messages.** Try `/history 1` or type `/history search` and answer the prompt. In a new chat, `/history` shows recent chats or how to get started.
-- **Discover commands.** Type `/` to browse or try a keyword like `/tema` or `/modelo`. Enter fills a suggestion before running it. Review it and press Enter again. Exact names such as `/skill` and `/plugin` now select the correct command.
-- **Explore offline.** Try `/help chats`, `/help theme` or `/help model`. These guides work without a model.
+## Not yet confirmed
+
+The container option was tested with a stand-in, because Apple's tool was not installed on the test Mac. Screen reader text was checked in a terminal, but nobody has completed a full change with VoiceOver yet.
 
 ## Install or upgrade
 
-This update keeps the existing data format. See [upgrade and rollback instructions](UPGRADING.md) and [earlier changes](CHANGELOG.md).
+Your chats and settings stay in place. If you change an Accessibility option, version 6.5.1 and earlier cannot read that settings file. See [upgrade and rollback instructions](UPGRADING.md) and [earlier changes](CHANGELOG.md).
 
 Close older sessions, back up your project and local session data, verify the ZIP checksum and extract the archive. From its folder run the following commands with Python 3.12 through 3.15.
 

@@ -350,8 +350,7 @@ def describe(package):
     lines += [f"  Header    {k}: {v}" for k, v in fields.items() if k not in known]
     if scripts:
         lines.append(
-            f"  Scripts   {len(scripts)} · never run by the model, only by you with "
-            "/skill run"
+            f"  Scripts   {len(scripts)} · only you can run one, with /skill run"
         )
     if COMMENT.search(text):
         lines.append("  ▲ Has comments that web pages hide. They are shown below.")
@@ -367,8 +366,9 @@ def describe(package):
     lines += ["  │ " + line for line in package.body.split("\n")]
     lines += [
         "",
-        "  A skill is text written by someone else. It cannot change permissions, read",
-        "  other files or connect. Its edits always wait for your review.",
+        "  A skill is text written by someone else. It cannot change",
+        "  permissions, read other files or connect. Its edits always wait",
+        "  for your review.",
     ]
     return [clean(redact(line)) for line in lines]
 
@@ -532,8 +532,8 @@ def run_script(session, found, name, arguments, yes):
         "",
         "  Runs   " + shlex.join(plan.argv),
         f"  In     a temporary copy of the project, for up to {SCRIPT_LIMIT} seconds",
-        "  Can't  connect, read the rest of your Mac or change the project",
-        "  Its output is shown to you and not sent to a model. Its files are deleted.",
+        "  Can't  connect, read your other files or change the project",
+        "  Its output is shown to you and not sent to a model.",
     ]
     if count := hidden(source):
         lines.append(f"  ▲ The script has {count} hidden character(s), removed above.")

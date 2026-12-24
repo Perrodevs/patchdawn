@@ -165,6 +165,25 @@ the files and approve each folder.
 
 Checks apply per project. Test how
 the two projects work together too.""",
+    "changes": """Review and save changes
+
+Read the proposal first.
+/diff
+
+Keep, reject or comment on each part.
+Test the selection again afterwards.
+/pick
+/test
+/apply
+
+Commit files you choose. You confirm
+the files and message first.
+/commit
+
+Work on a branch or in a second
+folder. Nothing is pushed.
+/branch new search-box
+/branch copy search-box""",
     "recovery": """Recover work after interruption
 
 Inspect saved chats and tasks first.
@@ -277,8 +296,24 @@ Check tools on the current server.
 /mcp disconnect
 
 For reusable instructions, see
-/skills""",
+/skills
+
+Skills from other tools need your
+review before their first use.
+/skill show NAME
+/skill NAME your task
+
+Their scripts ask every time.
+/skill run NAME scripts/file.py""",
     "accessibility": """Reading and keyboard controls
+
+Choose light colors, color-safe
+statuses, screen reader text, Vim
+keys or macOS alerts.
+/settings Accessibility
+
+Screen reader text follows VoiceOver.
+Changes apply when you reopen pd.
 
 For line input without color, run
 this in your shell before startup.

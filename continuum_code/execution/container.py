@@ -151,12 +151,12 @@ def use(session, text, yes):
         "  Command   " + (shlex.join(argv) or "the built-in test runner"),
         f"  Limits    {CPUS} processors, {MEMORY} memory, {LIMIT // 60} minutes",
         "",
-        "  Each run gets its own Linux virtual machine without a network. It sees",
-        "  one temporary copy of the project's text files and nothing else on this",
-        "  Mac. The machine is deleted at the end.",
+        "  Each run gets its own Linux virtual machine without a network.",
+        "  It sees a temporary copy of the project's text files and nothing",
+        "  else on this Mac. The machine is deleted at the end.",
         "",
-        "  The image must already contain the language and its packages. Programs",
-        "  built for macOS do not work inside it.",
+        "  The image must already contain the language and its packages.",
+        "  Programs built for macOS do not work inside it.",
     ]
     console_view.details([clean(redact(line)) for line in lines])
     if not yes("Run this project's tests in this container? Each task still asks."):

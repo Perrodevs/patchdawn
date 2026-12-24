@@ -1,5 +1,32 @@
 # PatchDawn changes
 
+## 8.0.0 · Open skills (local)
+
+- Use `SKILL.md` skills written for other tools, from the project or your home folder. `/skills` lists them and `/skill show NAME` displays everything inside.
+- Approve one exact version. Any change to any file asks for another review.
+- Keep control of what a skill does. Requested tools are displayed and never granted, edits wait for review, and links, hidden characters and oversized folders are refused.
+- Run an included script only with `/skill run`, after a separate confirmation, offline and in a temporary copy.
+
+## 7.3.0 · Accessibility (local)
+
+- Choose light colors, color-safe status colors, screen reader text, Vim keys and macOS alerts under `/settings Accessibility`.
+- Follow VoiceOver automatically with plain lines, without drawings or redrawn text.
+
+## 7.2.0 · Git with permission (local)
+
+- Commit chosen files with `/commit` after reviewing the diff and message. Other staged or unsaved work stays as it was, and your hooks always run.
+- Create branches with `/branch new`, one for a saved plan with `/branch goal`, or a separate working folder with `/branch copy`. Nothing is pushed, rewritten or deleted.
+
+## 7.1.0 · Review in parts (local)
+
+- Keep, reject or comment on each part of a proposal with `/pick`. A partial selection must be tested again before it counts as verified.
+- See in `/diff` which suites passed and which new Python lines no test reached.
+
+## 7.0.0 · Optional container (local)
+
+- Run a project's tests in Apple's `container` tool with `/container use IMAGE`, without a network and with a read-only system. PatchDawn never installs it, downloads images or falls back to another method.
+- Checked with a stand-in for Apple's tool. A run with the real one is still pending.
+
 ## 6.5.1 · Find chats and commands
 
 - Start with `/help` for common actions, `/help chats` for a walkthrough or `/help all` for the commands available in this profile.

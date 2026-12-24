@@ -134,7 +134,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 ## 7.x · Que revisar sea fácil
 
-### 7.0 · Contenedor opcional
+### 7.0 · Contenedor opcional · escrita, falta probarla con la herramienta real
 
 - Usa la herramienta `container` de Apple si está instalada. Cada contenedor corre en una máquina virtual ligera [13].
 - Es opcional. PatchDawn nunca la instala por su cuenta.
@@ -143,7 +143,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** las mismas pruebas de seguridad pasan con los dos métodos.
 
-### 7.1 · Revisión por partes
+### 7.1 · Revisión por partes · hecha
 
 - Aceptas o rechazas cada trozo del diff y puedes dejar un comentario para que lo corrija.
 - Si eliges solo una parte, las pruebas se repiten con esa selección.
@@ -153,7 +153,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** una selección parcial nunca aparece como verificada sin volver a probarla.
 
-### 7.2 · Git con permiso
+### 7.2 · Git con permiso · hecha
 
 - `/commit` propone archivos y mensaje, y tú confirmas.
 - Cada plan puede trabajar en su propia rama o copia de trabajo.
@@ -163,7 +163,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** tus cambios sin guardar quedan intactos en todas las pruebas.
 
-### 7.3 · Para todos
+### 7.3 · Para todos · escrita, falta probarla con VoiceOver y decidir el español
 
 - Modo para lector de pantalla, sin dibujos ni texto que se reescribe.
 - Tema claro, colores para daltonismo y teclas de Vim opcionales.
@@ -176,7 +176,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 ## 8.x · Que se conecte con lo demás
 
-### 8.0 · Skills abiertas
+### 8.0 · Skills abiertas · hecha
 
 - Lee el formato `SKILL.md`, que ya usan varias herramientas [22].
 - Antes de activar una skill ves su contenido, sus archivos y lo que pide.
