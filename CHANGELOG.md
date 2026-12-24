@@ -3,9 +3,10 @@
 ## Unreleased · Say what you want (local)
 
 - Say it in your own words in `/help`, in English or Spanish. Try `/help find a chat` or `/help cambiar el fondo`. The menu shows up to three actions, what each one does and an example.
-- Keep the word you remember. `/help buscar chat de pizza` offers `/chats pizza`. Enter fills in the suggestion and a second Enter runs it. No model is called.
+- Type `/help buscar chat de pizza` and get `/chats pizza`. Enter fills in the suggestion and a second Enter runs it. No model is called.
 - See the active profile and project while you look for a chat. If nothing matches, clear the search or choose another profile on purpose. Profiles never mix.
 - Open a chat without a name and PatchDawn points to `/rename`.
+- Search saved chats with less work. Messages without your words are skipped early, and the results stay the same.
 
 ## 10.0.0 · Compatibility and rollback (local)
 

@@ -12,7 +12,7 @@ from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
 VERSION = "10.0.0"
-# Keep these short, in priority order, when updating CHANGELOG.md.
+# tools/version.py writes both from CHANGELOG.md.
 HIGHLIGHTS = (
     "Ask /why FILE to see the message, tests and approval behind each line.",
     "Leave plans running with /away. Nothing is applied until you review.",

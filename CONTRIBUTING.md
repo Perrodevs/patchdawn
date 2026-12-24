@@ -19,6 +19,10 @@ For all language adapter checks, place Node with native TypeScript support, the 
 - Compare team and solo behavior using acceptance_team.py with modes team, solo, pair, pair-local and scale. Scale uses 1,200 synthetic files and 48 test files. Check baseline failures, post-change results, unaffected files, history, cancellation, conflicts and undo. Report model variability separately from reproducible failures.
 - Use `python3 package_macos.py` to build the allowlisted archive. Verify the checksum, compare a clean rebuild, test a separate Mac and record skipped checks and limitations before distribution. Preserve rollback copies and review changes for private data.
 
+## Version number
+
+Describe your change under `## Unreleased · Title (local)` at the top of [Changes](CHANGELOG.md). Start fixes with "Fix". After merging into `main`, run `python3 -m tools.version --apply` and commit. It raises the last number for fixes and the middle one for anything new, then updates the welcome letter and the reference. A test fails if `main` keeps program changes without a new number. Lines that start with "Breaking" need a decision about the next series. The tool never tags or publishes. Links to the published version change when it is released.
+
 ## Terminal verification
 
 - `python3 -m tools.benchmark_singularity` measures incremental frame time and output volume in memory. Append a path to a trusted local PatchDawn executable to time it in a PTY with the optional pexpect test dependency.

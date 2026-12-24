@@ -33,7 +33,11 @@ class GuideTests(unittest.TestCase):
             if re.search(r"\bchat: 1\b", entry)
         }
         self.assertEqual(chat, set(profiles.CHAT_COMMANDS) & set(COMMANDS))
-        self.assertIn(f'PD.current = "{VERSION}"', text)
+        # The guide describes the published version, which main may be ahead of.
+        shown = re.search(r'PD\.current = "(\d+\.\d+\.\d+)"', text)[1]
+        self.assertLessEqual(
+            [int(n) for n in shown.split(".")], [int(n) for n in VERSION.split(".")]
+        )
 
     def test_every_file_is_packaged_and_nothing_is_loaded_from_outside(self):
         page = (DOCS / "index.html").read_text(encoding="utf-8")
