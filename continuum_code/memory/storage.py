@@ -40,6 +40,34 @@ def search_key(text):
     )
 
 
+def _requests(history, query):
+    # Redaction replaces spans with [REDACTED]. Only an ordinary query
+    # missing from the original can safely skip the expensive redaction.
+    prefilter = (
+        query and query not in "redacted" and "[" not in query and "]" not in query
+    )
+    for m in json.loads(history):
+        if m["role"] != "user" or m.get("checkpoint"):
+            continue
+        kind = m.get("kind")
+        if kind not in (None, "request", "goal_request"):
+            continue
+        text = m["content"]
+        if not kind and text.startswith(
+            ("Excerpt from ", "Snippets read", "Fragmento de ", "Fragmentos leídos")
+        ):
+            continue
+        if text in ("Retry after failure", "Reintento tras fallo"):
+            continue
+        if prefilter and query not in search_key(
+            text if text.isprintable() else clean(text)
+        ):
+            continue
+        visible = " ".join(clean(redact(text)).split())
+        if not query or query in search_key(visible):
+            yield visible
+
+
 def session_title(text):
     if not text.isprintable() or len(text) > 80 or has_secret(text):
         raise ValueError(
@@ -273,34 +301,13 @@ class Store:
         results = []
         for row in self.db.execute(sql, args):
             title = row["title"] or ""
-            requests = (
-                " ".join(clean(redact(m["content"])).split())
-                for m in json.loads(row["history"])
-                if m["role"] == "user"
-                and not m.get("checkpoint")
-                and m.get("kind") in (None, "request", "goal_request")
-                and (
-                    m.get("kind")
-                    or not m["content"].startswith(
-                        (
-                            "Excerpt from ",
-                            "Snippets read",
-                            "Fragmento de ",
-                            "Fragmentos leídos",
-                        )
-                    )
-                )
-                and m["content"] not in ("Retry after failure", "Reintento tras fallo")
-            )
             if query and query not in search_key(title):
-                match = next(
-                    (text for text in requests if query in search_key(text)), None
-                )
+                match = next(_requests(row["history"], query), None)
                 if match is None:
                     continue
                 label = (title + " · " if title else "") + match
             else:
-                label = title or next(requests, "Untitled")
+                label = title or next(_requests(row["history"], ""), "Untitled")
             when = time.strftime("%d/%m %H:%M", time.localtime(row["updated"]))
             count = len(json.loads(row["pending"]))
             if offset:
