@@ -1,5 +1,11 @@
 # PatchDawn changes
 
+## Unreleased · Verified fixes (local)
+
+- See which Python test failed before a change and passed after it. With your permission, `/test` compares the original and the proposal in separate restricted copies. A suite that already passed cannot demonstrate a fix.
+- Follow each retry in `/eval show`. See when a change applied but gave the wrong result and when an edit could not be applied.
+- Local models get different retry guidance for failing tests and rejected edits.
+
 ## 10.1.0 · Say what you want (local)
 
 - Say it in your own words in `/help`, in English or Spanish. Try `/help find a chat` or `/help cambiar el fondo`. The menu shows up to three actions, what each one does and an example.

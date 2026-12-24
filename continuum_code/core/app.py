@@ -880,17 +880,24 @@ class Session:
             )
             and scripts == self.check_inputs(self.base)
         )
+        compare = (
+            not page
+            and bool(self.pending())
+            and project_tests.comparable(self, self.base, self.files)
+        )
+        scope = (
+            f"in a restricted copy per run (original once, proposals up to {runs} times)"
+            if compare
+            else f"in a restricted copy up to {runs} times"
+        )
         if automatic:
-            print(
-                f"  {self.permission} · {label} · restricted copy · up to {runs} runs"
-            )
-        elif not yes(
-            f"Run {label} in a restricted copy up to {runs} times for this task?"
-        ):
+            print(f"  {self.permission} · {label} · {scope}")
+        elif not yes(f"Run {label} {scope} for this task?"):
             print("  Verification pending. Use /test or /web.")
             return False
         self.verified = {
             "tests": fingerprint(scripts),
+            "compare": compare,
             "standalone": standalone,
             "checks": bool(checks),
             "repair": repair,
@@ -906,6 +913,8 @@ class Session:
         return True
 
     def check(self):
+        from continuum_code.execution.runner import fix_evidence
+
         auth = self.verified
         while True:
             self.refresh()
@@ -927,16 +936,48 @@ class Session:
             if standalone and not self.standalone_site(page):
                 self.verified = None
                 raise ValueError("Page scope changed. Please authorize again.")
+            baseline = None
+            if auth and auth.get("compare") and self.pending():
+                # One original per authorization. Never reuse its evidence for
+                # a different tree, even if the test filenames are unchanged.
+                source = fingerprint(self.base)
+                if "original" not in auth and project_tests.comparable(
+                    self, self.base, self.files
+                ):
+                    print("  Before · original in a restricted copy")
+                    auth["original"] = source
+                    auth["baseline"] = project_tests.baseline(self)
+                    if (
+                        self.verified is not auth
+                        or self.model != auth["model"]
+                        or not project_tests.comparable(self, self.base, self.files)
+                    ):
+                        self.verified = None
+                        raise ValueError(
+                            "Test settings changed. Please authorize again."
+                        )
+                    if fingerprint(self.current_tree(self.pending())) != before:
+                        print("  Project updated · previous test invalidated.")
+                        continue
+                    if time.monotonic() >= auth["deadline"]:
+                        self.verified = None
+                        raise ValueError("Verification limit reached. Run /test again.")
+                if auth.get("original") == source:
+                    baseline = auth.get("baseline")
+                    print("  After · proposal in a restricted copy")
             reached = Reached(
                 {
                     path: partial.added(old, new)
                     for path, (old, new) in self.pending().items()
                     if path.endswith(".py") and not is_python_test(path)
-                }
+                },
+                compare=bool(baseline),
             )
             if not standalone and (project_tests.suites(self, self.files) or not page):
                 run = (
-                    functools.partial(test, reached=reached) if reached.wanted else test
+                    functools.partial(test, reached=reached)
+                    if reached.wanted or baseline
+                    else test
                 )
                 passed, log = project_tests.run(self, self.files, run)
             else:
@@ -976,6 +1017,10 @@ class Session:
                 if passed
                 else "  × Verification failed or incomplete"
             )
+            evidence = ""
+            if self.pending() and not page:
+                evidence = fix_evidence(baseline, reached, passed)
+                print("  " + evidence)
             self.log(
                 "assistant",
                 ("OK" if passed else "FAILED")
@@ -987,7 +1032,8 @@ class Session:
                         + (["checks"] if auth and auth.get("checks") else [])
                     )
                     or "verification"
-                ),
+                )
+                + (" · " + evidence if evidence else ""),
                 test_result=passed,
             )
             if self.pending():

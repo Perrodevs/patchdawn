@@ -139,6 +139,41 @@ class Evaluation(unittest.TestCase):
         self.assertEqual(json.loads(self.rows()[0]["results"])[name], ["pass", 2])
         self.assertIn("failed its check", self.sent[2])
 
+    def test_rejected_retry_does_not_hide_the_wrong_result(self):
+        self.run_eval()
+        task = SHORT[0]
+        bad = {
+            "file": "app.py",
+            "before": "return items // size + 1",
+            "after": "return 12345",
+        }
+        rejected = dict(bad, before="no such fragment")
+        replies = iter([bad, rejected, rejected])
+        self.broken[task.name] = lambda: {
+            "reply": "local only",
+            "edits": [next(replies)],
+        }
+        self.run_eval()
+        row = self.rows()[-1]
+        self.assertEqual(json.loads(row["results"])[task.name], ["edit", 3])
+        self.assertEqual(
+            json.loads(row["settings"])["attempt_history"][task.name],
+            ["check", "edit", "edit"],
+        )
+        self.assertNotIn("12345", row["settings"])
+        self.assertNotIn("local only", row["settings"])
+        self.assertNotIn("Trace the failing input", self.sent[len(SHORT)])
+        self.assertIn("Trace the failing input", self.sent[len(SHORT) + 1])
+        self.assertIn("smaller unique", self.sent[len(SHORT) + 2])
+        self.out.truncate(0)
+        self.out.seek(0)
+        self.s.command("/eval show " + str(row["id"]))
+        self.assertIn(
+            "wrong result → edit did not apply → edit did not apply",
+            self.out.getvalue(),
+        )
+        self.assertNotIn("Context or attempts differ", self.out.getvalue())
+
     def test_server_failure_or_interrupt_saves_nothing(self):
         for error in (
             ValueError("Could not connect to LM Studio."),

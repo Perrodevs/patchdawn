@@ -78,20 +78,25 @@ def _attempt(model, tree, task, error, tried):
         return None, "edit", ""
 
 
-def solve(model, task, attempts):
+def solve(model, task, attempts, *, trace=None):
     """Run one task with the same retries as a chat request."""
     from continuum_code.execution.runner import test
 
     tree, error, kind, tried = dict(task.files), "", "", Attempts()
+    check = task.test()
+    if trace is None:
+        trace = []
     for attempt in range(1, attempts + 1):
         changed, kind, error = _attempt(model, tree, task, error, tried)
         if changed is None:
+            trace.append(kind)
             if not error:
                 return [kind, attempt]
             continue
         tree = changed
         # The check wins over any file of that name written by the model.
-        passed, log = test({**tree, CHECK: task.test()})
+        passed, log = test({**tree, CHECK: check})
+        trace.append("pass" if passed else "check")
         if passed:
             return ["pass", attempt]
         note = tried.STALLED if tried.repeated(tree) else ""
@@ -112,7 +117,7 @@ def run(session, model, tasks=TASKS):
         started=time.monotonic(),
     )
     token = task_resources.current.set(meter)
-    results = {}
+    results, traces = {}, {}
     try:
         # Keep these requests out of the current chat's token totals.
         with usage.capture() as entries:
@@ -120,7 +125,10 @@ def run(session, model, tasks=TASKS):
                 started = time.monotonic()
                 try:
                     with redirect_stdout(io.StringIO()):
-                        state, used = solve(model, task, attempts)
+                        trace = []
+                        state, used = solve(model, task, attempts, trace=trace)
+                        if len(trace) > 1:
+                            traces[task.name] = trace
                 except ValueError as exc:
                     if _BUDGET not in str(exc):
                         raise
@@ -143,6 +151,10 @@ def run(session, model, tasks=TASKS):
     counts = [sum(e[:2]) for e in entries if None not in e[:2]]
     tokens = sum(counts) if len(counts) == len(entries) else None
     settings = {"window": Budget.for_model(model).window, "attempts": attempts}
+    # Older readers still see [final outcome, try count] for every task.
+    # Only fixed labels are saved here, never generated code or test logs.
+    if traces:
+        settings["attempt_history"] = traces
     return results, time.monotonic() - meter.started, len(entries), tokens, settings
 
 
@@ -225,7 +237,9 @@ def difference(old, new):
     if old["version"] != new["version"]:
         yield f"  PatchDawn {old['version']} → {new['version']}"
     if old["settings"] != new["settings"]:
-        yield "  Context or attempts differ. The comparison is not like for like."
+        a, b = (json.loads(row["settings"]) for row in (old, new))
+        if any(a.get(key) != b.get(key) for key in ("window", "attempts")):
+            yield "  Context or attempts differ. The comparison is not like for like."
     if old["suite"] == SUITE:
         for kind in sorted({task.kind for task in TASKS}):
             names = [
@@ -284,6 +298,9 @@ def describe(store, row):
             failed.setdefault(state, []).append(name)
     for state, names in failed.items():
         yield f"  × {REASONS[state]} · " + ", ".join(names)
+    for name, trace in settings.get("attempt_history", {}).items():
+        labels = ("passed" if state == "pass" else REASONS[state] for state in trace)
+        yield f"  {name} · " + " → ".join(labels)
     if previous := _previous(store, row):
         yield from difference(previous, row)
 

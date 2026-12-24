@@ -74,27 +74,65 @@ def describe_suites(files):
 
 
 class Reached:
-    """New lines to look for while the tests run, and the ones no test ran."""
+    """Optional line coverage and per-test evidence from a restricted copy."""
 
-    def __init__(self, wanted=None):
+    def __init__(self, wanted=None, *, compare=False):
+        self.compare = compare
+        self.cases = None
         self.wanted = {path: lines for path, lines in (wanted or {}).items() if lines}
         self.missed = None
 
     def take(self, output, token):
-        """Remove the report from the output. Accept only lines asked about."""
+        """Strip the bounded report. Incomplete or duplicate cases prove nothing."""
+        self.cases = self.missed = None
         head, found, rest = output.rpartition(b"\n" + token.encode() + b" ")
         if not found:
             return output
         line, _, tail = rest.partition(b"\n")
         try:
             report = json.loads(line)
+            if self.compare:
+                report, rows = report
+                if (
+                    isinstance(rows, list)
+                    and 0 < len(rows) <= 2000
+                    and all(
+                        isinstance(pair, list)
+                        and len(pair) == 2
+                        and isinstance(pair[0], str)
+                        and 0 < len(pair[0]) <= 300
+                        and pair[1] in ("pass", "fail")
+                        for pair in rows
+                    )
+                    and len(dict(rows)) == len(rows)
+                ):
+                    self.cases = dict(rows)
             self.missed = {
                 path: sorted(set(lines).intersection(report[path]))
                 for path, lines in self.wanted.items()
             }
         except (ValueError, TypeError, KeyError, RecursionError):
-            self.missed = None
+            self.cases = self.missed = None
         return head + b"\n" + tail
+
+
+def fix_evidence(before, after, passed):
+    """Only an unchanged set of completed cases can demonstrate a fix."""
+    unknown = "Fix not demonstrated"
+    if not passed:
+        return unknown + " · proposal failed or incomplete"
+    if not before or not before.cases or not after or not after.cases:
+        return unknown + " · no comparable before and after results"
+    if before.cases.keys() != after.cases.keys():
+        return unknown + " · different tests ran"
+    if "fail" in after.cases.values():
+        return unknown + " · inconsistent results"
+    fixed = sorted(name for name, state in before.cases.items() if state == "fail")
+    if not fixed:
+        return unknown + " · tests already passed before the change"
+    label = redact(clean(fixed[0]))[:150]
+    others = f" and {len(fixed) - 1} more" if len(fixed) > 1 else ""
+    return f"Fix verified · {label}{others} failed before and passed after"
 
 
 # Line events come from the interpreter, so a tested program pays almost nothing.
@@ -105,9 +143,45 @@ def _reached():
     import json
     import os
     import sys
+    import unittest
     from pathlib import Path
 
-    token, wanted = json.loads(sys.argv.pop())
+    token, wanted, compare = json.loads(sys.argv.pop())
+    cases = []
+
+    class Observed(unittest.TextTestResult):
+        def record(self, test, state, err=None):
+            # Require the actual test method, not a loader or setUp failure.
+            if len(cases) >= 2000:
+                return
+            cls = type(test)
+            name = getattr(test, "_testMethodName", "")
+            method = getattr(cls, name, None)
+            code = getattr(method, "__code__", None)
+            if not code or Path(code.co_filename) not in expected:
+                return
+            if err:
+                frame = err[2]
+                while frame and frame.tb_frame.f_code is not code:
+                    frame = frame.tb_next
+                if not frame:
+                    return
+            label = f"{cls.__module__}.{cls.__qualname__}.{name}"
+            if len(label) <= 300:
+                cases.append((label, state))
+
+        def addSuccess(self, test):
+            super().addSuccess(test)
+            self.record(test, "pass")
+
+        def addFailure(self, test, err):
+            super().addFailure(test, err)
+            self.record(test, "fail", err)
+
+        def addError(self, test, err):
+            super().addError(test, err)
+            self.record(test, "fail", err)
+
     write, root = os.write, Path.cwd()
     paths = {str(root / name): name for name in wanted}
     hits = {name: set() for name in wanted}
@@ -125,21 +199,29 @@ def _reached():
             if hasattr(item, "co_lines"):
                 yield from lines(item)
 
-    def report():
+    def report(result, complete):
         missed = {}
         for path, name in paths.items():
             source = Path(path).read_bytes()
             known = set(lines(compile(source, path, "exec", dont_inherit=True)))
             missed[name] = sorted(known.intersection(wanted[name]) - hits[name])
-        write(1, ("\\n" + token + " " + json.dumps(missed) + "\\n").encode())
+        data = missed
+        if compare:
+            failed = sum(state == "fail" for name, state in cases)
+            valid = (complete and len(cases) == result.testsRun and not result.skipped
+                     and failed == len(result.failures) + len(result.errors)
+                     and not result.expectedFailures and not result.unexpectedSuccesses)
+            data = [missed, cases if valid and len(json.dumps(cases)) <= 160000 else None]
+        write(1, ("\\n" + token + " " + json.dumps(data) + "\\n").encode())
 
-    watch.use_tool_id(watch.COVERAGE_ID, "patchdawn")
-    watch.register_callback(watch.COVERAGE_ID, watch.events.LINE, line)
-    watch.set_events(watch.COVERAGE_ID, watch.events.LINE)
-    return report
+    if wanted:
+        watch.use_tool_id(watch.COVERAGE_ID, "patchdawn")
+        watch.register_callback(watch.COVERAGE_ID, watch.events.LINE, line)
+        watch.set_events(watch.COVERAGE_ID, watch.events.LINE)
+    return report, Observed if compare else None
 
 
-_report = _reached()
+_report, _result_class = _reached()
 """
 
 
@@ -208,8 +290,10 @@ for start in sorted(starts):
     finally:
         sys.path[:] = previous
 
-result = unittest.TextTestRunner().run(suite)
+result = unittest.TextTestRunner(resultclass=globals().get("_result_class")).run(suite)
 missing = expected - visited
+if "_report" in globals():
+    _report(result, not missing and not empty)
 for paths, reason in ((missing, "not loaded"), (empty, "without unittest cases")):
     if paths:
         print("Incomplete discovery. Files", reason, len(paths))
@@ -300,10 +384,8 @@ def arguments(files, runner, exe, reached=None):
     if not reached:
         return args, None
     token = "reached-" + secrets.token_hex(16)
-    request = json.dumps([token, reached.wanted])
-    script = PYTHON_REACHED + PYTHON_DISCOVERY.replace(
-        "run(suite)\n", "run(suite)\n_report()\n"
-    )
+    request = json.dumps([token, reached.wanted, reached.compare])
+    script = PYTHON_REACHED + PYTHON_DISCOVERY
     return [*args[:-1], script, request], token
 
 
@@ -421,5 +503,9 @@ def run_suite(files, runner, project=None, *, reached=None):
             elif proc.returncode:
                 print(out[-350:])
             passed, log = verdict(runner, proc.returncode, text)
+            if token and reached.cases:
+                failed = "fail" in reached.cases.values()
+                if proc.returncode != int(failed) or passed == failed:
+                    reached.cases = None
             activity.note("tests passed" if passed else "tests failed")
             return passed, log

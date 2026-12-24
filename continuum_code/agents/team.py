@@ -1,6 +1,7 @@
 """Coordinate independent local calls. Only the CLI can stage a change or run suites."""
 
 import ast
+import functools
 import hashlib
 import json
 import time
@@ -19,7 +20,7 @@ from continuum_code.agents.subagents import (
 from continuum_code.core import activity, task_resources
 from continuum_code.core import tasks as journal
 from continuum_code.execution import project_tests
-from continuum_code.execution.runner import test
+from continuum_code.execution.runner import Reached, fix_evidence, test
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import LOCAL, ask, models, usable_model
 from continuum_code.security.exclusions import Exclusions
@@ -423,6 +424,10 @@ class Team:
         if not confirm(question):
             self.record("Tests declined · change unverified", step="proposal")
             return
+        baseline = None
+        compare = not self.baseline_done and project_tests.comparable(
+            self.session, self.base, {**self.base, **self.proposed}
+        )
         for label, files in (
             ("Before", self.base),
             ("Proposal", {**self.base, **self.proposed}),
@@ -431,12 +436,19 @@ class Team:
                 continue
             self.guard(project=True)
             print(f"  {label} · {names}", flush=True)
-            passed, _ = project_tests.run(self.session, files, test)
+            report = Reached(compare=True) if compare else None
+            run = functools.partial(test, reached=report) if report else test
+            passed, _ = project_tests.run(self.session, files, run)
             self.guard(project=True)
             self.baseline_done = True
             outcome = "passed" if passed else "failed or incomplete"
+            detail = ""
+            if label == "Before":
+                baseline = report
+            else:
+                detail = "\n" + fix_evidence(baseline, report, passed)
             self.record(
-                f"{label} · {outcome} · {names}",
+                f"{label} · {outcome} · {names}" + detail,
                 verified=passed if label == "Proposal" else None,
                 step=("verified" if passed else "failed")
                 if label == "Proposal"

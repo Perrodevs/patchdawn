@@ -257,6 +257,23 @@ def scripts(session, files):
     return found
 
 
+def comparable(session, before, after):
+    """Only the built-in Python runner reports individual case outcomes."""
+    return (
+        not approved(session.store)
+        and not container.choice(session.store)
+        and runner.suites(before) == runner.suites(after) == ["unittest"]
+        and runner.scripts(before) == runner.scripts(after)
+    )
+
+
+def baseline(session):
+    """Run only the authorized built-in suite, without sending its log to a model."""
+    result = runner.Reached(compare=True)
+    runner.test(session.base, session.root, reached=result)
+    return result
+
+
 def describe_suites(session, files):
     if container.choice(session.store):
         row = container.current(session.store)
