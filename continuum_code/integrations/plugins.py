@@ -4,9 +4,9 @@ import json
 import os
 import re
 import stat
-import subprocess
 from pathlib import Path
 
+from continuum_code.core import desktop
 from continuum_code.integrations.procedures import NAME
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import LOCAL, ask
@@ -142,29 +142,22 @@ def parse(raw):
     return doc
 
 
+PICK = """
+activate
+try
+    return POSIX path of (choose file with prompt "Choose a PatchDawn JSON plugin" of type {"public.json"})
+on error number -128
+    return ""
+end try
+"""
+
+
 def select_manifest():
-    result = subprocess.run(
-        [
-            "/usr/bin/osascript",
-            "-e",
-            """
-        activate
-        try
-            return POSIX path of (choose file with prompt "Choose a PatchDawn JSON plugin" of type {"public.json"})
-        on error number -128
-            return ""
-        end try
-        """,
-        ],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        check=False,
+    return desktop.pick(
+        "Plugin file",
+        PICK,
+        "Could not open Finder. Use /plugin install with an absolute path.",
     )
-    if result.returncode:
-        raise ValueError(
-            "Could not open Finder. Use /plugin install with an absolute path."
-        )
-    return os.fsdecode(result.stdout.removesuffix(b"\n"))
 
 
 def manifest(path):

@@ -163,7 +163,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** tus cambios sin guardar quedan intactos en todas las pruebas.
 
-### 7.3 · Para todos · escrita, falta probarla con VoiceOver y decidir el español
+### 7.3 · Para todos · escrita, sin probar con VoiceOver por decisión de Pollito, falta decidir el español
 
 - Modo para lector de pantalla, sin dibujos ni texto que se reescribe.
 - Tema claro, colores para daltonismo y teclas de Vim opcionales.
@@ -187,7 +187,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** un grupo de skills maliciosas de prueba no consigue permisos, archivos ni red.
 
-### 8.1 · En tu editor
+### 8.1 · En tu editor · escrita, falta probarla en dos editores
 
 - PatchDawn habla ACP, el protocolo para usar un agente dentro de editores como Zed, JetBrains y Neovim [24].
 - Los permisos y el diff siguen siendo los de PatchDawn.
@@ -196,7 +196,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** el mismo cambio funciona en dos editores y rechazar allí tiene el mismo efecto que en la terminal.
 
-### 8.2 · Conexiones y automatismos
+### 8.2 · Conexiones y automatismos · escrita, falta probar cinco servidores conocidos
 
 - Se retoman los servidores MCP de terceros, uno por uno y con permisos mínimos.
 - Reglas propias, por ejemplo «al aplicar, ejecuta el formateador». Ves el comando exacto antes de activarlo.
@@ -205,7 +205,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** funcionan cinco servidores conocidos y uno malicioso queda contenido.
 
-### 8.3 · Linux
+### 8.3 · Linux · escrita, pasa en Debian y Alpine, falta una máquina física
 
 - La misma consola y los mismos permisos, con el aislamiento propio de Linux.
 - Si el sistema no puede aislar las pruebas, PatchDawn lo dice y no las ejecuta.
@@ -216,7 +216,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 ## 9.x · Que te ayude a largo plazo
 
-### 9.0 · Aprender
+### 9.0 · Aprender · escrita, falta probarla con principiantes
 
 - `/explain` explica un cambio con palabras sencillas y enlaza cada idea con su línea.
 - Modo pistas: te guía y deja que tú escribas.
@@ -226,7 +226,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** cinco principiantes explican un cambio mejor que sin este modo.
 
-### 9.1 · Trabajo largo
+### 9.1 · Trabajo largo · escrita, falta una noche completa
 
 - Una cola de planes con límites de tiempo, llamadas y energía.
 - Al volver ves un resumen de lo terminado, lo detenido y lo que necesita tu decisión.
@@ -236,7 +236,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** una noche completa de trabajo termina sin escrituras sin aprobar y se puede reanudar tras apagar la Mac.
 
-### 9.2 · Varios equipos
+### 9.2 · Varios equipos · escrita, falta probarla entre máquinas distintas
 
 - Reparte tareas entre tu Mac, otra Mac y un nodo Linux.
 - Cada equipo tiene su permiso y ves qué datos recibe.
@@ -244,7 +244,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** desconectar un equipo a mitad del trabajo no pierde ni duplica nada.
 
-### 9.3 · Caja negra
+### 9.3 · Caja negra · hecha
 
 - `/why ARCHIVO` muestra el mensaje, la decisión, las pruebas y la aprobación detrás de cada cambio.
 - Repite una sesión paso a paso, siempre en local.
@@ -253,7 +253,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 **Está lista cuando** cada línea escrita por PatchDawn tiene un origen y el registro no guarda credenciales.
 
-## 10.0 · Estable
+## 10.0 · Estable · escrita, falta la firma, la revisión externa y las 20 personas
 
 No añade funciones grandes. Es la promesa de que otras personas pueden usarlo.
 

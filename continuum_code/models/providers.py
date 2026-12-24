@@ -431,6 +431,8 @@ def ask(
     draft_plan=False,
     edit_path=None,
     line_keys=(),
+    explain_lines=(),
+    quiz=False,
     vary=False,
 ):
     schema = SCHEMA
@@ -452,6 +454,19 @@ def ask(
                     },
                 ),
             }
+        )
+    elif explain_lines:
+        if model.provider not in LOCAL:
+            raise ValueError("Explanations require a local model.")
+        schema = obj(
+            summary=STRING,
+            ideas={
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 6,
+                "items": obj(line={**STRING, "enum": list(explain_lines)}, text=STRING),
+            },
+            **({"question": STRING, "answer": STRING} if quiz else {}),
         )
     elif line_keys:
         if model.provider not in LOCAL:
@@ -657,6 +672,21 @@ def ask(
         if draft_plan:
             if not isinstance(res, dict) or set(res) != {"steps"}:
                 raise ValueError("Invalid plan response.")
+            return res
+        if explain_lines:
+            words = ("summary", *(("question", "answer") if quiz else ()))
+            if (
+                not isinstance(res, dict)
+                or any(not isinstance(res.get(k), str) for k in words)
+                or not isinstance(res.get("ideas"), list)
+                or any(
+                    not isinstance(idea, dict)
+                    or not isinstance(idea.get("line"), str)
+                    or not isinstance(idea.get("text"), str)
+                    for idea in res["ideas"]
+                )
+            ):
+                raise ValueError("Invalid explanation. Try again.")
             return res
         if line_keys:
             if not isinstance(res, dict) or not all(

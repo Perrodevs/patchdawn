@@ -8,6 +8,7 @@ import shutil
 import signal
 import struct
 import subprocess
+import sys
 import tempfile
 import termios
 import time
@@ -160,10 +161,10 @@ class LiveUpgrade(unittest.TestCase):
 
     @property
     def runtime(self):
-        return (
-            self.binary.parents[2]
-            / "Library/Application Support/Continuum Code/Runtime"
-        )
+        place = "Library/Application Support/Continuum Code/Runtime"
+        if sys.platform != "darwin":
+            place = ".local/state/patchdawn/runtime"
+        return self.binary.parents[2] / place
 
     def test_window_close_releases_snapshot(self):
         install.install(self.binary)

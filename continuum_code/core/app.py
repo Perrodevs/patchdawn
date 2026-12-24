@@ -15,7 +15,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-from continuum_code.agents import goals
+from continuum_code.agents import away, goals
 from continuum_code.agents.parallel_edits import parallel_command
 from continuum_code.agents.review import review_command
 from continuum_code.agents.subagents import ACTIONS as AGENT_ACTIONS
@@ -29,6 +29,7 @@ from continuum_code.agents.team import (
 from continuum_code.core import (
     activity,
     assistant,
+    desktop,
     profiles,
     task_resources,
     tasks,
@@ -57,6 +58,7 @@ from continuum_code.execution.web_check import (
     wrapper_repair,
 )
 from continuum_code.integrations import open_skills
+from continuum_code.integrations.mcp import mcp_servers
 from continuum_code.integrations.mcp.mcp_client import Client
 from continuum_code.integrations.mcp.mcp_commands import ACTIONS, mcp_command
 from continuum_code.integrations.nodes import nodes
@@ -64,7 +66,7 @@ from continuum_code.integrations.plugins import complete as plugin_complete
 from continuum_code.integrations.plugins import plugin_command
 from continuum_code.integrations.procedures import names as skill_names
 from continuum_code.integrations.procedures import skill_command
-from continuum_code.memory import project_memory, rewind
+from continuum_code.memory import origins, project_memory, rewind
 from continuum_code.memory.context_window import (
     Budget,
     active,
@@ -96,6 +98,8 @@ from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import (
     git_work,
+    hooks,
+    learn,
     multi_workspace,
     partial,
     project_index,
@@ -130,7 +134,12 @@ COMMANDS = {
     "/agents": "Review code and design tests with local subagents",
     "/plugins": "List project plugins",
     "/plugin": "Install and use local extensions · /plugin demo",
-    "/mcp": "Connect local tools · /mcp demo",
+    "/mcp": "Connect tools · /mcp add|start|servers|remove · /mcp demo",
+    "/why": "See the message, tests and approval behind each line · /why FILE[:LINE]",
+    "/replay": "Replay a saved chat step by step · /replay [CHAT]",
+    "/explain": "Explain a change line by line · /explain quiz [file]",
+    "/hints": "Get hints and write the code yourself · on|off",
+    "/hook": "Run your own command after applying · add COMMAND {files}|run|remove N",
     "/skills": "List your skills and the SKILL.md files found",
     "/skill": "Use a skill · /skill review [file] · show|add|remove|run",
     "/theme": "Choose one of 21 worlds, with a live preview",
@@ -186,6 +195,7 @@ COMMANDS = {
     "/backups": "List reversible changes in this project",
     "/pause": "Save pending changes and start a chat · /pause [name]",
     "/goal": "Plan and run one step · /goal new|draft|template|edit|show|budget|accept|next|auto|verify|retry|link|cancel",
+    "/away": "Run several plans while you are away · add PLAN|start [HOURS]|review",
     "/export": "Save a private review file · /export goal ID · /export diff [file]",
     "/tasks": "List tasks and checkpoints · /tasks [page]",
     "/continue": "Resume a task in isolation · /continue [id]",
@@ -245,19 +255,9 @@ def yes(question):
 
 
 def choose_project():
-    result = subprocess.run(
-        ["/usr/bin/osascript", "-e", PICK_PROJECT],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        check=False,
+    path = desktop.pick(
+        "Project folder", PICK_PROJECT, "Could not open the macOS folder picker."
     )
-    if result.returncode:
-        raise ValueError(
-            "Could not open the macOS folder picker. "
-            + os.fsdecode(result.stderr).strip()
-        )
-    # Strip only osascript's line ending. Spaces are valid in a folder name.
-    path = os.fsdecode(result.stdout.removesuffix(b"\n"))
     if not path:
         return None
     if not Path(path).is_absolute():
@@ -331,6 +331,7 @@ class Session:
                 raise ValueError("Unsafe chat directory.")
         self.task_id = None
         self.task_action = None
+        self.hinting = False
         self.mcp = Client()
         self.verified = None
         self.agent_report = None
@@ -1046,8 +1047,22 @@ class Session:
                 raise ValueError(
                     "Project changed during confirmation. Check /diff and rerun /test."
                 )
-            self.apply(name, expected=expected)
+            if not automatic:
+                warning = (question or prompt).split("Apply")[0].strip()
+                approval = "You approved this change"
+                if warning:
+                    approval += " after this warning: " + warning
+            elif self.mode == "direct":
+                approval = "Applied by direct mode, which you chose"
+            else:
+                approval = "You approved the whole plan"
+            self.store.approval = approval
+            try:
+                self.apply(name, expected=expected)
+            finally:
+                self.store.approval = ""
             self.verified = None
+            hooks.after_apply(self, list(items), yes)
             view.event("SUCCESS", "Changes applied")
         else:
             print("  Original unchanged · /diff, /apply or /discard [file]")
@@ -1169,7 +1184,8 @@ class Session:
         if self.profile.chat:
             return self.converse(task)
         open_skills.restrict(self, task)
-        read_only = read_only or self.mode == "plan"
+        self.hinting = not repair and not revise and learn.hints(self.store)
+        read_only = read_only or self.mode == "plan" or self.hinting
         task_id = self.task_id or (
             tasks.proposal_id(self.history) if repair or revise else None
         )
@@ -1249,7 +1265,11 @@ class Session:
             previous = len(self.history)
             try:
                 instruction = (
-                    "Analyze and reply without editing. " if read_only else ""
+                    learn.GUIDE
+                    if self.hinting
+                    else "Analyze and reply without editing. "
+                    if read_only
+                    else ""
                 ) + task
                 if not read_only and self.current_tree(self.pending()) != self.files:
                     self.refresh()
@@ -1327,6 +1347,8 @@ class Session:
                     kind="context",
                 )
             result["reply"] = redact(clean(result["reply"]))
+            if self.hinting:
+                result["reply"] = learn.withhold(result["reply"])
             with view.output_stream():
                 if view.active():
                     label = view.paint("Message · ", view.GRAY)
@@ -1844,8 +1866,9 @@ class Session:
         if not name:
             raise ValueError("Provide a relative path with /finder file.")
         read(self.root, name)
-        if yes("Reveal " + clean(name) + " in Finder without running it?"):
-            subprocess.run(["/usr/bin/open", "-R", str(self.root / name)], check=True)
+        place = "Finder" if desktop.MAC else "the file manager"
+        if yes(f"Reveal {clean(name)} in {place} without running it?"):
+            desktop.reveal(self.root / name)
 
     def command(self, line):
         action = line.partition(" ")[0]
@@ -2213,6 +2236,18 @@ class Session:
         elif cmd == "/languages":
             self.refresh()
             languages(self.files, self.root)
+        elif cmd == "/away":
+            away.command(self, arg, yes)
+        elif cmd == "/why":
+            view.details(origins.why(self.store, arg))
+        elif cmd == "/replay":
+            origins.replay(self, arg, diff_lines)
+        elif cmd == "/explain":
+            learn.explain(self, arg)
+        elif cmd == "/hints":
+            learn.hints_command(self, arg)
+        elif cmd == "/hook":
+            hooks.command(self, arg, yes)
         elif cmd == "/container":
             project_tests.container.command(self, arg, yes)
         elif cmd in ("/test", "/web"):
@@ -2308,6 +2343,10 @@ def start_session():
 
 
 def main():
+    if sys.argv[1:] == ["acp"]:
+        from continuum_code.integrations import editor
+
+        return editor.main()
     # A background launcher can leave SIGINT ignored even in a fresh terminal.
     # Both Ctrl+C and the interactive Esc monitor rely on KeyboardInterrupt.
     restore = (
@@ -2409,6 +2448,14 @@ def launch():
             choices = ("new", "goal", "copy")
         elif prefix == "/rules":
             choices = ["review", *s.files]
+        elif prefix == "/away":
+            choices = ("add", "start", "review", "remove")
+        elif prefix == "/hints":
+            choices = ("on", "off")
+        elif prefix == "/explain":
+            choices = ("quiz", *s.pending())
+        elif prefix == "/hook":
+            choices = ("add", "run", "on", "off", "remove")
         elif prefix == "/container":
             choices = ("use", "off")
         elif prefix == "/test":
@@ -2463,6 +2510,8 @@ def launch():
                 choices = plugin_complete(s.store, prefix)
         elif prefix == "/mcp":
             choices = ACTIONS
+        elif prefix in ("/mcp start", "/mcp remove"):
+            choices = mcp_servers.names(s.store)
         elif prefix in ("/mcp call", "/mcp file", "/mcp show"):
             choices = s.mcp.tools
         elif prefix in ("/skill", "/skills"):

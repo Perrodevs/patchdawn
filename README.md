@@ -1,90 +1,46 @@
-# ![PatchDawn — Local AI for conversations and code](docs/assets/patchdawn-cover.png)
+# ∞ PatchDawn
 
-<p align="center">
-  <strong>8.0.0</strong> &nbsp;·&nbsp; macOS &nbsp;·&nbsp; Python 3.12–3.15 &nbsp;·&nbsp; <a href="LICENSE">MIT</a>
-</p>
+**10.0.0 · macOS and Linux · Python 3.12–3.15 · [MIT](LICENSE)**
 
-<p align="center">
-  <a href="#install-and-start">Install</a> &nbsp; / &nbsp;
-  <a href="#your-first-conversation">First chat</a> &nbsp; / &nbsp;
-  <a href="#try-a-first-change">Coding walkthrough</a> &nbsp; / &nbsp;
-  <a href="#command-guide">Commands</a> &nbsp; / &nbsp;
-  <a href="CHANGELOG.md">What's new</a>
-</p>
+PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
-**PatchDawn brings your local models into Terminal.** Ask a question without opening a folder, return to a conversation by searching for a word you remember, or review and test changes to a project before you apply them. Start with LM Studio or Ollama. External providers are optional.
-
-> **New to Terminal? Try the interactive guide in English or Spanish.**
->
-> Open [docs/index.html](docs/index.html) in your browser from the extracted folder. On GitHub this link shows the source, so download the project first. Switch languages with the globe menu. The guide works offline and includes a simulator that uses sample replies. You can practice without installing Python or running a model.
-
-| I want to… | Start here |
-| --- | --- |
-| Talk through an idea or study | Choose **C** at `Project ›` to open [Companion](#ai-profiles) without a folder. |
-| Reopen a chat I never named | Use [`/chats pizza`](#find-a-chat) with any word you wrote. |
-| Fix a bug and review the result | Choose **F**, open [the example store](examples/store) and select **1 · Isolated**. |
-| Change the way it looks | Try [`/theme Saturn`](#personalize-the-terminal) or `/settings Banner`. |
+Upgrading an existing installation? Read [backup and rollback](UPGRADING.md) before opening a project. Version 3 adds reversible session indexes and keeps the Persistent Universe interface.
 
 ## Install and start
 
-**Already installed?** Read [backup and rollback](UPGRADING.md) before upgrading.
+Run `patchdawn` or use **`pd`** for short. The installer skips the shortcut if the name is taken. If you have a shell alias or function named `pd`, use `patchdawn`.
 
-1. Get the macOS ZIP and `SHA256SUMS.txt` from the same [release](https://github.com/Perrodevs/patchdawn/releases). In Terminal, type `cd` followed by a space, drag their folder into the window and press Enter. Run `shasum -a 256 -c SHA256SUMS.txt` and check that the ZIP reports `OK`.
-2. Extract the ZIP. Repeat the `cd` step for the folder that contains `install.py`.
-3. Run these lines one at a time. Check that the first prints a supported Python version.
+Each launch shows a short letter with [release highlights](CHANGELOG.md) above the project choices. It uses the installed version, works offline and needs no extra keypress. Short windows show a compact summary when space permits.
+
+PatchDawn was previously called Continuum Code. Upgrading a recognized `continuum` installation keeps that command as a shortcut. All names use the same chats, project memories, settings and backups. Keep your existing data directory and `CONTINUUM_*` variables.
+
+Check the SHA-256 digest of the downloaded ZIP against the supplied checksum. Extract the archive, open its folder in Terminal and run the following commands.
 
 ~~~sh
 python3 --version
 python3 -I install.py
-python3 -I install.py --check
 export PATH="$HOME/.local/bin:$PATH"
 patchdawn
 ~~~
 
-Use **`pd`** for short. If that name is already taken, use **`patchdawn`**. You can explore commands and run the example tests before choosing a model.
+On startup the installed command checks GitHub for a newer stable release. Press **Y** to download, verify, replace and restart. **Enter** or **N** continues with the current version. Use `PATCHDAWN_NO_UPDATE=1 pd` to skip the check or `/offline on` for persistent offline mode. See [updates and release requirements](UPGRADING.md#startup-updates).
 
-<details>
-<summary>Updates, shortcuts and older installations</summary>
+The installer uses the selected Python interpreter and works offline. To make the command available in future zsh windows, add the export line once to your `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter.
 
-The installer works offline and uses the Python interpreter you selected. To make the launcher available in future zsh windows, add the export line once to `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter. The installer skips `pd` if the name is taken. A shell alias or function can also override it.
+1. Press **C** and Enter to chat without a project, or **P** to pick an AI profile. Press **F** to choose a project in Finder. **2** opens the current folder when eligible. **Enter** opens your last project or the picker.
+2. In a project, press **Enter** for Isolated mode. TON 618 appears after setup. The first message moves the disk to the right and dims it behind the conversation. Select `/theme WR 124` for a star inside a living nebula, `/theme Milky Way` for a drifting star field, `/theme Winter Wonderland` for a snowy valley that follows the time of day, or `/theme Original` for the lavender infinity. Run `/theme` to browse all 21 worlds. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
+3. Start LM Studio at `127.0.0.1:1234` with a JSON-capable chat model such as `qwen/qwen3.5-9b`, or Ollama at `127.0.0.1:11434`. Run `/setup` to remember a local server and model, then check `/status`. In a project, `/doctor` also checks the connection. You can explore commands and run the example tests without a model.
+4. Type `/` and use the arrows to browse. **Enter** runs your selection from the unfiltered list or an exact command. For partial names, keywords and typos, **Enter** fills in the suggestion first. Review it, add arguments if needed, then press **Enter** to run. **Tab** fills without running, **Esc** closes the menu and **Ctrl+U** clears back to the start. During inference Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
 
-At startup you see a short letter with [release highlights](CHANGELOG.md) above the project choices. It works offline and needs no extra keypress. Short windows show a compact summary when space permits.
-
-On startup the installed command checks GitHub for a newer stable release. Press **Y** to download, verify, replace and restart. **Enter** or **N** keeps the current version. Use `PATCHDAWN_NO_UPDATE=1 pd` to skip the check or `/offline on` for persistent offline mode. See [updates and release requirements](UPGRADING.md#startup-updates).
-
-PatchDawn was previously called Continuum Code. Upgrading a recognized `continuum` installation keeps that command as a shortcut. All names use the same chats, project memories, settings and backups. Keep your existing data directory and `CONTINUUM_*` variables. Version 3 introduced reversible session indexes and kept the Persistent Universe interface.
-
-</details>
-
-## Your first conversation
-
-1. Start LM Studio at `127.0.0.1:1234` with a chat model loaded, or use Ollama at `127.0.0.1:11434` (experimental). For coding, choose a JSON-capable model such as `qwen/qwen3.5-9b`.
-2. At `Project ›`, type **C** and press Enter. Inside the chat, run `/setup`, choose your provider and select the model by number. Check `/status`. In a project, `/doctor` also checks the connection.
-3. Ask **“Which planet has the most visible rings?”** Once the model replies, try these steps in the same chat.
-
-| Type in PatchDawn | What happens |
-| --- | --- |
-| `/rename Saturn` | Give the conversation a title. |
-| `/new` | Start a fresh chat in the same profile. |
-| `/chats planet` | Find the first chat by a word in your question. Select it with the arrows and press Enter. |
-| `/history 1` | Read the first message **inside the open chat**. |
-| `/exit` | Return to your shell. |
-
-Want to work with files? Start `pd` again. Press **P** to choose a coding profile, **F** to choose a project in Finder or **2** to open the current folder when eligible. **Enter** opens your last project or the picker. In a project, press **Enter** for Isolated mode.
+Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history` to see messages in the open chat. Try `/history 1` for its first message or `/history search pizza` to find a word. The shell returns on exit. Emulator scrollback and outer window padding depend on your terminal.
 
 ## Find a command
-
-Type `/` and browse with the arrows. **Enter** runs a selection from the unfiltered list or an exact command. For a partial name, keyword or typo, **Enter** fills in the suggestion first. Review it, add arguments if needed, then press **Enter** to run. **Tab** fills without running, **Esc** closes the menu and **Ctrl+U** clears back to the start. During inference, Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
-
-Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history search pizza` to look inside the open chat. Scrollback and outer window padding depend on your terminal.
 
 Open `/help` for first steps, `/help topics` for offline guides or `/help all` for commands grouped by purpose. Try `/help model` to connect a local model, `/help theme` to change the background or `/help chats` to find an old conversation.
 
 The full-screen menu also recognizes common English and Spanish keywords. For example, `/tema` suggests `/theme`, `/modelo` suggests `/model` and `/nombre` suggests `/rename`. In line mode, use `/help tema` to look up the command. Suggestions stay local and only include commands available in your profile.
 
 ## Personalize the terminal
-
-TON 618 appears after project setup. The first message moves the disk to the right and dims it behind the conversation. Try `/theme WR 124` for a star inside a nebula, `/theme Milky Way` for drifting stars, `/theme Winter Wonderland` for a snowy valley or `/theme Original` for the lavender infinity. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
 
 Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift+Tab to switch pages, the arrow keys to move, and Space or Enter to change a setting. Press `/` to search labels. Esc clears the filter or closes the menu. An asterisk marks changes made during the visit. The settings screen shows a live preview on wide terminals. The plain interface uses numbered choices.
 
@@ -210,6 +166,11 @@ commands, external effects or edits outside the agent's file journal.
 | Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
 | Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
 | Diagnostics | `/activity`, `/resources`, `/route [role] [reset]` |
+| Origin of each line | `/why FILE`, `/why FILE:LINE`, `/replay [CHAT]` |
+| Learn | `/explain [FILE]`, `/explain quiz [FILE]`, `/hints on`, `/hints off` |
+| Unattended plans | `/away`, `/away add PLAN`, `/away start [HOURS] [calls=N] [battery=N]`, `/away review`, `/away remove PLAN` |
+| Several computers | `/fleet allow FOLDER`, `/fleet machines`, `/fleet share`, `/fleet data [MACHINE]`, `/fleet deny MACHINE` |
+| Your own commands | `/hook`, `/hook add COMMAND {files}`, `/hook run`, `/hook on N`, `/hook off N`, `/hook remove N` |
 | Agents | `/fleet`, `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
 | Extensions | `/skills`, `/skill NAME [task]`, `/skill show NAME [file]`, `/skill run NAME SCRIPT`, `/plugins`, `/plugin`, `/mcp` |
 | Session | `/help`, `/help topics`, `/help all`, `/exit` |
@@ -423,6 +384,41 @@ Open `/settings Accessibility`.
 - **Vim keys.** Esc enters normal mode in the message box and I returns to typing.
 - **macOS alerts.** Tells you when a task of 10 seconds or more finishes or needs an answer while another app is in front. It never includes your content. macOS may ask you to allow notifications from Script Editor.
 
+## Where each line came from
+
+`/why FILE` groups the lines of a file by the change that wrote them. For each change it shows your message, the plan step and project decisions, the model, the tests that ran and how you approved it. `/why FILE:LINE` answers for one line. Lines you wrote yourself, or that another program wrote, are marked as such. `/replay` walks through a saved chat one step at a time. Both only read what is already on this computer. Nothing runs again.
+
+## Understand a change
+
+`/explain` explains the pending or last change of a file, one new line at a time. A line that is not part of the change is never explained as if it were. `/explain quiz` adds one optional question without a score. With `/hints on`, PatchDawn guides you and cannot propose edits in this project. The explanations come from your model and can be wrong.
+
+## Leave plans running
+
+1. Write plans with `/goal draft` or `/goal new`, and give every step its files.
+2. Queue them with `/away add PLAN`.
+3. Run `/away start 8 calls=200 battery=30`. You approve the list once. The queue pauses after 8 hours, 200 model calls or at 30% battery.
+4. When you return, `/away` lists what finished, what stopped and why. `/away review` shows each diff and asks before writing anything.
+
+Every step is tested in a copy and saved locally before the next one starts. After a shutdown, `/away start` goes on from the last saved step. If the project changed meanwhile, affected plans run again. On a Mac the queue prevents idle sleep. Closing the lid of a laptop still pauses it.
+
+## Share work between computers
+
+`/fleet share` hands queued jobs to several computers at once. Each one needs its own permission for named files or folders. See [scoped agent queues](docs/fleet.md#several-computers).
+
+## Use it inside an editor
+
+`patchdawn acp` speaks the [Agent Client Protocol](https://agentclientprotocol.com). Add it to an editor that supports custom ACP agents, with the full path from `which patchdawn` as the command and `acp` as its argument. Every edit and test still asks in the editor. Direct and full access are not available there. The messages were checked against the official schema, but no editor has been tried yet.
+
+## Run your own command after applying
+
+`/hook add ruff format {files}` shows the exact command and asks before saving it. After you apply a change, it runs offline in a copy. If it changes something, you see the diff and decide. `/hook off N` pauses it.
+
+## Linux
+
+PatchDawn runs on Linux 5.12 or later with Python 3.12 through 3.15 and unprivileged user namespaces. Tests run in a private view of the system without a network, your home folder or other programs. If the system cannot provide that, PatchDawn says so and does not run them. The startup updater and `/finder` are for macOS. On Linux, update with `install.py`.
+
+The test suite ran on Debian 13 and Alpine 3.25 on ARM in virtual machines. Neither had Git, Node or Rust, so the tests that need them were skipped. Other distributions, x86-64 and a physical Linux computer have not been tried.
+
 ## Skills and extensions
 
 - Use skills in the open `SKILL.md` format from `.agents/skills`, `.claude/skills` or `.github/skills` in the project, or from the first two in your home folder. `/skills` lists them. The first `/skill NAME task` shows the instructions, every file and the tools requested, then asks for approval. Any change asks again. Add another file of the skill with `+FILE`, as in `/skill NAME +references/style.md task`.
@@ -432,6 +428,7 @@ Open `/settings Accessibility`.
 - Use `/plugin check [name]` to inspect installed API 1 snapshots, enablement and permissions without executing anything. Manifest changes during approval or a file or model switch invalidate the operation.
 - Run `/plugin demo`, inspect `/plugin show quality`, then authorize `/plugin enable quality`. Use `/plugin run quality search file` to find TODO, FIXME or HACK. The translate command proposes replacing TODO: with TO DO: and review requests a local review. Use `/plugin disable quality` or `/plugin remove quality`. Choose [notes.json](examples/plugins/notes.json) with `/plugin install` for a checklist example.
 - `/mcp list` reports the negotiated protocol and tool permissions. The client accepts 2025-11-25, 2025-06-18 and 2025-03-26. Calls require explicit read-only annotations, a compatible object input schema and approval. Supported inputs include typed properties, required keys, scalar enums, nested objects and homogeneous arrays. Unsupported constraints block the tool. Results must be text. Malformed replies or catalog changes disconnect the server.
+- Add an installed third-party server with `/mcp add NAME [--read FOLDER] [--write FOLDER] [--network] [--env NAME] -- COMMAND`. It starts with no access beyond what you list, and an update of its code asks again. Launchers that download code, such as npx and uvx, are refused. Use `/mcp servers`, `/mcp start NAME` and `/mcp remove NAME`.
 - MCP is experimental. Use `/mcp demo`, `/mcp show symbols` and `/mcp file symbols store.py` to inspect a file. The save tool is intentionally blocked. Use `/mcp call name {}` for JSON arguments and `/mcp ask question` for a separate local query about the result. Use `/mcp disconnect` to forget it. Only use `/mcp connect` with a trusted standalone Python server.
 
 ## Troubleshooting and maintenance
@@ -442,7 +439,7 @@ If a proposed edit does not match your file, PatchDawn repairs only clear slips:
 
 External providers require explicit selection, a credential and confirmation before sending. Supported environment variables are `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and `OPENROUTER_API_KEY`. For a compatible service use a full HTTPS chat endpoint in `CONTINUUM_API_URL` and a key in `CONTINUUM_API_KEY`. Review cost and destination before accepting.
 
-Close existing sessions and back up your projects and `~/.local/share/continuum-code/` before updating. Run `python3 -I install.py` from the new folder. Verify it with `python3 -I install.py --check` using the same Python interpreter. To remove the command, run `python3 -I install.py --remove`. Both operations preserve sessions and backups.
+Close existing sessions and back up your projects and `~/.local/share/continuum-code/` before updating. Run `python3 -I install.py` from the new folder. Verify it with `python3 -I install.py --check` using the same Python interpreter. To return to the version you had before, run `patchdawn rollback`. To remove the command, run `python3 -I install.py --remove`. All of them preserve sessions and backups. Series 10 keeps [these promises about commands and data](docs/compatibility.md).
 
 [Changes](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 

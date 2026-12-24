@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from continuum_code.core import activity
+from continuum_code.security import sandbox
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, ends, redact, safe_name
@@ -316,8 +317,8 @@ def verdict(runner, code, text):
 
 
 def run_suite(files, runner, project=None, *, reached=None):
-    if not os.access("/usr/bin/sandbox-exec", os.X_OK):
-        return False, "No tests ran. This Mac lacks sandbox-exec."
+    if found := sandbox.problem():
+        return False, "No tests ran. " + found
     if runner in ("rust", "go"):
         from continuum_code.execution import compiled_tests
 
@@ -373,11 +374,17 @@ def run_suite(files, runner, project=None, *, reached=None):
             + ")"
             + PRIVATE_PROCESSES
         )
+        command, env = sandbox.wrap(
+            profile,
+            args,
+            {"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
+            read=paths[:4],
+        )
         with (
             subprocess.Popen(
-                ["/usr/bin/sandbox-exec", "-p", profile, *args],
+                command,
                 cwd=root,
-                env={"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
+                env=env,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,

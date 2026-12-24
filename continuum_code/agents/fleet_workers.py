@@ -73,6 +73,32 @@ def _receive(pipe, meter, record):
     return result
 
 
+def _launch(stack, request, output, meter):
+    """Start one isolated worker. The stack owns everything it needs."""
+    job, model, messages, path = request
+    ctx = multiprocessing.get_context("spawn")
+    directory = stack.enter_context(
+        tempfile.TemporaryDirectory(prefix="continuum-fleet-")
+    )
+    receive, send = ctx.Pipe(duplex=False)
+    stack.enter_context(receive)
+    record = stack.enter_context(observations.request(model))
+    slot = meter.worker_slot() if meter else None
+    with send:
+        child = ctx.Process(
+            target=_worker,
+            args=(send, directory, model, messages, path, output, slot),
+        )
+        stack.callback(_reap, child)
+        # Avoid interruption between spawning and recording the PID.
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+        try:
+            child.start()
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+    return receive, (job, record)
+
+
 def run(requests):
     """Yield (job_id, result) as requests finish. Close on early exit."""
     if not 1 <= len(requests) <= 2 or len({r[0] for r in requests}) != len(requests):
@@ -86,34 +112,14 @@ def run(requests):
     output = task_resources.reserve(len(requests), 1200)
     end = time.monotonic() + task_resources.timeout(SECONDS)
     size = 1 if meter and meter.workers == 1 else 2
-    ctx = multiprocessing.get_context("spawn")
     for start in range(0, len(requests), size):
         with ExitStack() as stack:
             pending = {}
-            for job, model, messages, path in requests[start : start + size]:
+            for request in requests[start : start + size]:
                 if time.monotonic() >= end:
                     raise ValueError(TIMEOUT)
-                directory = stack.enter_context(
-                    tempfile.TemporaryDirectory(prefix="continuum-fleet-")
-                )
-                receive, send = ctx.Pipe(duplex=False)
-                pending[stack.enter_context(receive)] = (
-                    job,
-                    stack.enter_context(observations.request(model)),
-                )
-                slot = meter.worker_slot() if meter else None
-                with send:
-                    child = ctx.Process(
-                        target=_worker,
-                        args=(send, directory, model, messages, path, output, slot),
-                    )
-                    stack.callback(_reap, child)
-                    # Avoid interruption between spawning and recording the PID.
-                    previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
-                    try:
-                        child.start()
-                    finally:
-                        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+                pipe, entry = _launch(stack, request, output, meter)
+                pending[pipe] = entry
             while pending:
                 left = end - time.monotonic()
                 if left <= 0 or not (ready := wait(pending, timeout=left)):
@@ -121,3 +127,49 @@ def run(requests):
                 for pipe in ready:
                     job, record = pending.pop(pipe)
                     yield job, _receive(pipe, meter, record)
+
+
+def stream(pull):
+    """Yield (job_id, result) and call pull() for more whenever a machine is free.
+
+    One slow or silent machine never holds back the others. Its worker ends before
+    its job can go anywhere else, so a late answer cannot arrive twice.
+    """
+    meter = task_resources.current.get()
+    pending = {}
+    stop = None
+    try:
+        while True:
+            for request in () if stop else pull():
+                try:
+                    output = task_resources.reserve(1, 1200)
+                    node = request[1].node
+                    seconds = max(SECONDS, node.timeout) if node else SECONDS
+                    end = time.monotonic() + task_resources.timeout(seconds)
+                except ValueError as exc:
+                    # A spent limit starts nothing new. Work under way may finish.
+                    stop = exc
+                    break
+                with ExitStack() as stack:
+                    pipe, entry = _launch(stack, request, output, meter)
+                    pending[pipe] = (*entry, end, stack.pop_all())
+            if not pending:
+                break
+            left = min(end for *_, end, _ in pending.values()) - time.monotonic()
+            ready = wait(list(pending), timeout=max(0, left))
+            now = time.monotonic()
+            late = [p for p, (*_, end, _) in pending.items() if end <= now]
+            for pipe in ready or late:
+                job, record, _, stack = pending.pop(pipe)
+                with stack:
+                    if ready:
+                        result = _receive(pipe, meter, record)
+                    else:
+                        result = {"error": "The machine did not answer in time."}
+                        record(result)
+                yield job, result
+    finally:
+        for *_, stack in pending.values():
+            stack.close()
+    if stop:
+        raise stop

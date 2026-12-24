@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from continuum_code.core import desktop
 from continuum_code.execution import (
     compiled_tests,
     dependencies,
@@ -22,9 +23,10 @@ from continuum_code.security import network
 
 ROOT = Path(__file__).parents[2]
 SETUP = """
-import http.client, os, socket, subprocess, sys, threading
+import http.client, os, shutil, socket, subprocess, sys, threading
 from continuum_code.security import network
 from continuum_code.security.network import OfflineError
+TRUE = shutil.which("true", path="/usr/bin:/bin")
 def refused(action):
     try: action()
     except OfflineError: return True
@@ -78,14 +80,14 @@ ways = {
  "hostname": lambda: socket.gethostbyname("example.invalid"),
  "https": lambda: http.client.HTTPSConnection("example.invalid").request("GET", "/"),
  "listen": lambda: socket.create_server(("0.0.0.0", 0)),
- "program": lambda: subprocess.run(["/usr/bin/true"]),
- "spawn": lambda: subprocess.run(["/usr/bin/true"], close_fds=False),
+ "program": lambda: subprocess.run([TRUE]),
+ "spawn": lambda: subprocess.run([TRUE], close_fds=False),
  "system": lambda: os.system("true"),
- "exec": lambda: os.execv("/usr/bin/true", ["true"]),
+ "exec": lambda: os.execv(TRUE, ["true"]),
  "browser": lambda: subprocess.run(["/usr/bin/open", "https://example.invalid"]),
- "sandbox": lambda: subprocess.run([network.SANDBOX, "-p", "(version 1)(allow default)", "/usr/bin/true"]),
- "allowed": lambda: subprocess.run([network.SANDBOX, "-p", "(version 1)(deny default)(allow network-outbound)", "/usr/bin/true"]),
- "file": lambda: subprocess.run([network.SANDBOX, "-f", "/tmp/none", "/usr/bin/true"]),
+ "sandbox": lambda: subprocess.run([network.SANDBOX, "-p", "(version 1)(allow default)", TRUE]),
+ "allowed": lambda: subprocess.run([network.SANDBOX, "-p", "(version 1)(deny default)(allow network-outbound)", TRUE]),
+ "file": lambda: subprocess.run([network.SANDBOX, "-f", "/tmp/none", TRUE]),
 }
 print([name for name, way in ways.items() if not refused(way)])
 seen = []
@@ -110,7 +112,7 @@ print(c.getresponse().read())
     def test_a_running_window_follows_the_setting(self):
         out = self.python("""
 network._write(); network.active()
-way = lambda: subprocess.run(["/usr/bin/true"], check=True)
+way = lambda: subprocess.run([TRUE], check=True)
 print(refused(way)); (network.home() / "offline").unlink()
 way(); print(network.active()); network._write(); print(refused(way))
 """)
@@ -121,7 +123,7 @@ way(); print(network.active()); network._write(); print(refused(way))
         out = self.python("""
 from unittest.mock import patch
 from continuum_code.core import app
-way = lambda: subprocess.run(["/usr/bin/true"], check=True)
+way = lambda: subprocess.run([TRUE], check=True)
 def session():
     way(); print(network._enabled())
     change = "from continuum_code.security import network; network._write()"
@@ -143,9 +145,9 @@ with (
     def test_doctor_reports_real_attempts(self):
         (self.home / "offline").touch()
         out = "\n".join(self.python("print(*network.report(), sep='\\n')"))
-        self.assertEqual(out.count("· refused"), 5, out)
+        self.assertEqual(out.count("· refused"), 5 if desktop.MAC else 4, out)
         self.assertNotIn("×", out)
-        self.assertIn("✓ macOS lists 0 open connection(s), none outside", out)
+        self.assertIn(f"✓ {desktop.NAME} lists 0 open connection(s), none outside", out)
 
     def test_doctor_shows_a_hole(self):
         out = "\n".join(
@@ -157,7 +159,7 @@ with (
             )
         )
         self.assertIn("× Connection to an outside address · NOT refused", out)
-        self.assertIn("× macOS lists 1 other connection(s)", out)
+        self.assertIn(f"× {desktop.NAME} lists 1 other connection(s)", out)
 
     def test_reading_the_setting_creates_nothing(self):
         missing = self.home / "none"

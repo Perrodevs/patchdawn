@@ -3,20 +3,38 @@
 import json
 import os
 import stat
-import subprocess
 from pathlib import Path
 
+from continuum_code.core import desktop
+from continuum_code.integrations.mcp import mcp_servers
 from continuum_code.integrations.mcp.mcp_client import (
     SUPPORTED,
     demo_source,
     parse_json,
+    readable,
 )
 from continuum_code.models.providers import LOCAL, propose
 from continuum_code.workspace.workspace import clean, has_secret, read, redact
 
-ACTIONS = ("demo", "connect", "list", "show", "call", "file", "ask", "disconnect")
+ACTIONS = (
+    "add",
+    "start",
+    "servers",
+    "remove",
+    "demo",
+    "connect",
+    "list",
+    "show",
+    "call",
+    "file",
+    "ask",
+    "disconnect",
+)
 HELP = """  /mcp demo                Try the bundled Python analyzer
   /mcp connect             Choose a trusted Python server in Finder
+  /mcp add NAME -- COMMAND Allow an installed server with chosen limits
+  /mcp start NAME          Connect a server you added
+  /mcp servers             List added servers and their limits
   /mcp show name           Inspect tool parameters
   /mcp call name {}        Send JSON arguments
   /mcp file name path      Send a file from disk as text
@@ -33,15 +51,7 @@ def choose_server():
         return ""
     end try
     """
-    result = subprocess.run(
-        ["/usr/bin/osascript", "-e", script],
-        capture_output=True,
-        stdin=subprocess.DEVNULL,
-        check=False,
-    )
-    if result.returncode:
-        raise ValueError("Could not open server picker.")
-    return os.fsdecode(result.stdout.removesuffix(b"\n"))
+    return desktop.pick("MCP server file", script, "Could not open server picker.")
 
 
 def server_code(path):
@@ -72,7 +82,9 @@ def show(client, name=""):
     print(
         "  MCP ·",
         redact(clean(client.source)),
-        "· stdio · read-only ·",
+        "· stdio · limits set by you ·"
+        if client.third_party
+        else "· stdio · read-only ·",
         client.protocol,
     )
     if name and name not in client.tools:
@@ -82,7 +94,11 @@ def show(client, name=""):
             continue
         try:
             client.allowed(key)
-            permission = "read-only · approval required"
+            permission = (
+                "read-only · approval required"
+                if readable(tool)
+                else "may change things · approval required"
+            )
         except ValueError:
             permission = "blocked · incompatible inputs or permissions"
         detail = " ".join(clean(tool.get("description", "")).split())
@@ -131,6 +147,19 @@ def mcp_command(session, arg, yes):
         show(client, rest if action == "show" else "")
         if not action:
             print(HELP)
+    elif action == "add":
+        mcp_servers.add(session, rest, yes)
+    elif action == "remove":
+        mcp_servers.remove(session, rest, yes)
+    elif action == "servers":
+        rows = list(mcp_servers.listing(session.store))
+        for row in rows or ["No servers added. " + mcp_servers.USAGE]:
+            print("  " + clean(redact(row)))
+    elif action == "start":
+        if not yes(f"Start {clean(rest)} with the limits you approved?"):
+            return
+        mcp_servers.start(session, rest)
+        show(client)
     elif action == "disconnect":
         client.close()
         print("  MCP disconnected.")
@@ -143,7 +172,7 @@ def mcp_command(session, arg, yes):
                 return
             origin, code = selected, server_code(Path(selected))
         print("  MCP source ·", origin)
-        print("  A copy of the script will run under experimental macOS restrictions.")
+        print("  A copy of the script will run under experimental system restrictions.")
         print("  No direct project access, writes or network. Use only trusted code.")
         if not yes("Start the local server and list its tools?"):
             return
@@ -176,7 +205,8 @@ def mcp_command(session, arg, yes):
         ):
             raise ValueError("MCP blocked a possible secret or control character.")
         client.check_arguments(name, args)
-        print(f"  {redact(clean(client.source))} · {name} · read · {preview}")
+        effect = "read" if readable(client.tools[name]) else "may change things"
+        print(f"  {redact(clean(client.source))} · {name} · {effect} · {preview}")
         if not yes("Send this data to the local server once?"):
             return
         if action == "file":

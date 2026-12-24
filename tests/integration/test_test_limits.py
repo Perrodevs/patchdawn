@@ -36,6 +36,7 @@ class Limits(unittest.TestCase):
         self.assertFalse(passed)
         self.assertIn("1 MiB", log)
 
+    @unittest.skipUnless(sys.platform == "darwin", "macOS call")
     def test_code_under_test_cannot_read_other_processes(self):
         probe = (
             "import ctypes\n"

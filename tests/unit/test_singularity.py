@@ -1,5 +1,6 @@
 import os
 import re
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -66,9 +67,10 @@ class SceneTests(unittest.TestCase):
 
 class IntegrationTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(
-            patch.dict(os.environ, {"TERM": "xterm-256color"}, clear=True)
-        )
+        # Never read the preferences of whoever runs the tests.
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        values = {"TERM": "xterm-256color", "CONTINUUM_HOME": folder}
+        self.enterContext(patch.dict(os.environ, values, clear=True))
 
     def test_terminals_and_low_bandwidth(self):
         for program, level in [

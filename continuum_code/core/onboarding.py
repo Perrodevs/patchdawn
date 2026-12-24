@@ -6,11 +6,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+from continuum_code.core import desktop
 from continuum_code.execution.runner import node_executable
 from continuum_code.memory.context_window import Budget
 from continuum_code.memory.storage import home
 from continuum_code.models.providers import LOCAL, Model, models, request, usable_model
-from continuum_code.security import network
+from continuum_code.security import network, sandbox
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean
 
@@ -91,9 +92,9 @@ def doctor(session):
     )
     print(
         "  Tests ·",
-        "sandbox-exec available"
-        if os.access("/usr/bin/sandbox-exec", os.X_OK)
-        else "sandbox-exec missing, execution disabled",
+        found + " Execution disabled"
+        if (found := sandbox.problem())
+        else "isolation available on " + desktop.NAME,
     )
     print(
         "  JavaScript ·",

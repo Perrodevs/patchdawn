@@ -51,7 +51,7 @@ def _reap(root, original):
                         folder.rmdir()
                     continue
                 if "continuum" not in names or not all(
-                    re.fullmatch(r"continuum(?:-index-[a-f0-9]{64}\.dylib)?", n)
+                    re.fullmatch(r"continuum(?:-index-[a-f0-9]{64}\.(?:dylib|so))?", n)
                     and stat.S_ISREG(
                         os.stat(n, dir_fd=fd, follow_symlinks=False).st_mode
                     )
@@ -91,10 +91,14 @@ def _reap(root, original):
 def _hangup(signum, frame):
     # After its window closes, every write to the terminal fails. Those errors
     # would replace this exit during cleanup and send the chat loop spinning.
-    # isatty stays true for a closed window on macOS. An empty write does not.
+    # A closed window still counts as a terminal on macOS, but not on Linux. An
+    # empty write fails on macOS and succeeds on Linux.
     try:
         os.write(1, b"")
+        closed = not os.isatty(1)
     except OSError:
+        closed = True
+    if closed:
         null = os.open(os.devnull, os.O_WRONLY)
         os.dup2(null, 1)
         os.dup2(null, 2)
@@ -104,7 +108,10 @@ def _hangup(signum, frame):
 
 @contextmanager
 def _runtime(original):
-    root = Path.home() / "Library/Application Support/Continuum Code/Runtime"
+    place = "Library/Application Support/Continuum Code/Runtime"
+    if sys.platform != "darwin":
+        place = ".local/state/patchdawn/runtime"
+    root = Path.home() / place
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not _private(root) or root.parent.is_symlink():
         raise SystemExit("PatchDawn needs a private Runtime directory (0700).")
@@ -124,6 +131,16 @@ def _runtime(original):
 
 
 def run():
+    # Before any other import, so it also works when a new version is broken.
+    if sys.argv[1:] == ["rollback"]:
+        from continuum_code.core.previous import command
+
+        return command()
+    if sys.argv[1:] in (["--version"], ["-V"]):
+        from continuum_code.terminal.terminal_ui import VERSION
+
+        print("PatchDawn", VERSION)
+        return 0
     archive = getattr(getattr(__spec__, "loader", None), "archive", None)
     if not archive:
         from continuum_code.core.app import main
@@ -143,7 +160,8 @@ def run():
         from continuum_code.core.app import main, yes
         from continuum_code.core.updates import startup
 
-        if not startup(original, snapshot, yes):
+        # An editor owns the pipes, so it cannot answer an update question.
+        if sys.argv[1:] == ["acp"] or not startup(original, snapshot, yes):
             return main()
 
     # Close the snapshot lease before replacing this process.

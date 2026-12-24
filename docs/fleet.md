@@ -22,3 +22,15 @@ Use the IDs printed by your queue. Dependencies must already exist in the same p
 * Developer and documentation each propose one replacement in an existing file. Only one writer may hold a path. Cancel a conflicting job before changing its goal. For a dependent reader of the same file the proposed copy is used. Direct dependencies contribute brief reports. Check these when authorizing transfers between servers.
 * Confirm every prompt in each batch. Ctrl+C stops the workers. After a disconnect, /fleet retry attempts failed and queued jobs, with fresh approval. Already completed results are retained. /fleet cancel ID cancels that job and its unstaged dependents.
 * /fleet stage previews up to eight edits, rechecks the original files and saves a pending proposal in this chat. Even in direct mode you must use /apply. /discard clears the proposal and /undo reverses applied edits. If the source changed, review the new file and requeue. Reports, goals, assignments and proposed content persist in the local project database. Removing a node does not erase its past jobs.
+
+## Several computers
+
+1. Register the other computer's model server with `/nodes add` and select it with `/nodes connect NAME`. See [nodes](nodes.md) and [Linux inference nodes](linux-node.md).
+2. Run `/fleet allow src` to let it receive jobs about that folder. Repeat with a local model selected to include this computer. Up to four can take part.
+3. Add jobs as usual, then run `/fleet share`. It lists what each computer may take and asks once.
+
+A free computer takes the next job whose files it may read, so a slow one does not delay the rest. A job that depends on others also carries short reports about their files, so the computer needs permission for those too. If a computer stops answering, its job returns to the queue and another one can take it. After two failures in a row it is set aside until the next run. If PatchDawn itself closes, `/fleet share` continues with the unfinished jobs. Each result is saved once.
+
+Use `/fleet machines` to see permissions, `/fleet data [MACHINE]` to see which files each one received, and `/fleet deny MACHINE` to remove a permission. Registering a server again under the same name needs a new permission.
+
+This was tested with several servers on one Mac that disconnected, went silent or came back. Separate computers and a PS4 Slim have not been tried.

@@ -96,7 +96,9 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_no_sandbox_no_execution(self):
         with (
-            patch("continuum_code.execution.runner.os.access", return_value=False),
+            patch(
+                "continuum_code.execution.runner.sandbox.problem", return_value="No."
+            ),
             patch("continuum_code.execution.runner.subprocess.Popen") as spawn,
         ):
             self.assertFalse(test({"tests/test_envio.py": PASS})[0])

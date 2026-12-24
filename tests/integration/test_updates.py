@@ -41,6 +41,7 @@ def release_for(blob, version=package_macos.VERSION):
     return updates.Release(version, hashlib.sha256(blob).hexdigest(), len(blob))
 
 
+@unittest.skipUnless(sys.platform == "darwin", "The updater is for macOS")
 class UpdateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

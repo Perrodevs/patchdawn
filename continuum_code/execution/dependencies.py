@@ -69,7 +69,8 @@ URL_LOGIN = re.compile(r"://[^/\s:@]*:[^\s@/]+@")
 SHELL_SYNTAX = re.compile(r"[|&;<>()$`*?\[\]{}~!#\\\n]")
 ASSIGNMENT = re.compile(r"([A-Z_][A-Z0-9_]*)=(.*)", re.DOTALL)
 ALIAS = re.compile(r"(?:npm|pnpm|yarn)(?: run)? ([\w:.-]+)")
-MACH_O = (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
+# Programs of macOS and Linux.
+MACH_O = (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\x7fELF")
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 SHELL = ("/bin/sh", "/bin/bash", "/usr/bin/env")
 # Enough for common scripts and for the launchers that pnpm writes. None of

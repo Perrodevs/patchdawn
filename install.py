@@ -1,7 +1,8 @@
-"""Build or install the interactive macOS zipapp. No network or pip required."""
+"""Build or install the interactive zipapp on macOS or Linux. No network or pip required."""
 
 import fcntl
 import hashlib
+import importlib.util
 import io
 import os
 import re
@@ -25,8 +26,10 @@ MODULES = (
     "continuum_code/__main__",
     "continuum_code/agents/__init__",
     "continuum_code/agents/fleet",
+    "continuum_code/agents/fleet_machines",
     "continuum_code/agents/fleet_queue",
     "continuum_code/agents/fleet_workers",
+    "continuum_code/agents/away",
     "continuum_code/agents/goal_auto",
     "continuum_code/agents/goal_templates",
     "continuum_code/agents/goals",
@@ -39,6 +42,7 @@ MODULES = (
     "continuum_code/core/app",
     "continuum_code/core/assistant",
     "continuum_code/core/onboarding",
+    "continuum_code/core/previous",
     "continuum_code/core/profiles",
     "continuum_code/core/task_resources",
     "continuum_code/core/tasks",
@@ -60,6 +64,7 @@ MODULES = (
     "continuum_code/integrations/mcp/mcp_commands",
     "continuum_code/integrations/mcp/mcp_demo",
     "continuum_code/integrations/mcp/mcp_schema",
+    "continuum_code/integrations/mcp/mcp_servers",
     "continuum_code/integrations/nodes/__init__",
     "continuum_code/integrations/nodes/infrastructure",
     "continuum_code/integrations/nodes/node_agent",
@@ -68,11 +73,13 @@ MODULES = (
     "continuum_code/integrations/nodes/node_transport",
     "continuum_code/integrations/nodes/nodes",
     "continuum_code/integrations/plugins",
+    "continuum_code/integrations/editor",
     "continuum_code/integrations/open_skills",
     "continuum_code/integrations/procedures",
     "continuum_code/memory/__init__",
     "continuum_code/memory/context_window",
     "continuum_code/memory/observations",
+    "continuum_code/memory/origins",
     "continuum_code/memory/project_memory",
     "continuum_code/memory/rewind",
     "continuum_code/memory/semantic_memory",
@@ -88,6 +95,8 @@ MODULES = (
     "continuum_code/security/__init__",
     "continuum_code/security/exclusions",
     "continuum_code/security/network",
+    "continuum_code/core/desktop",
+    "continuum_code/security/linux_sandbox",
     "continuum_code/security/sandbox",
     "continuum_code/terminal/__init__",
     "continuum_code/terminal/accessibility",
@@ -103,6 +112,8 @@ MODULES = (
     "continuum_code/workspace/__init__",
     "continuum_code/workspace/edits",
     "continuum_code/workspace/git_work",
+    "continuum_code/workspace/hooks",
+    "continuum_code/workspace/learn",
     "continuum_code/workspace/multi_workspace",
     NATIVE_MODULE,
     "continuum_code/workspace/partial",
@@ -137,6 +148,18 @@ MODULES = (
 MARKER = b"PatchDawn local CLI"
 PREVIOUS_MARKER = b"Continuum Code local CLI"
 PINNED = b"session-snapshot-v1"
+
+
+def _previous():
+    # Isolated mode leaves this folder out of the import path.
+    path = SOURCE / "continuum_code/core/previous.py"
+    spec = importlib.util.spec_from_file_location("patchdawn_previous", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+previous_command = _previous()
 
 
 def payload(digest=""):
@@ -209,8 +232,11 @@ def _native(path):
     return ""
 
 
+SUFFIX = ".dylib" if sys.platform == "darwin" else ".so"
+
+
 def library(path, digest):
-    return path.with_name(f"continuum-index-{digest}.dylib")
+    return path.with_name(f"continuum-index-{digest}{SUFFIX}")
 
 
 def intact(lib, digest):
@@ -231,7 +257,7 @@ def compile_index(temp, compiler="rustc"):
     source = SOURCE / RUST_SOURCE
     if source.resolve() != source or not source.is_file():
         raise ValueError("Missing or linked Rust source.")
-    output = temp.with_suffix(".dylib")
+    output = temp.with_suffix(SUFFIX)
     subprocess.run(
         [
             compiler,
@@ -365,7 +391,11 @@ def install(path, remove=False, *, native=False):
     old = _native(previous if migrate else path)
 
     def retire():
-        if old and intact(library(path, old), old):
+        if (
+            old
+            and intact(library(path, old), old)
+            and not previous_command.used(path, library(path, old))
+        ):
             library(path, old).unlink(missing_ok=True)
 
     if remove:
@@ -378,6 +408,7 @@ def install(path, remove=False, *, native=False):
                     before = identity(link)
                     if before and link.is_symlink() and os.readlink(link) == shortcut:
                         shortcuts[link] = before
+            previous_command.forget(path)
             path.unlink(missing_ok=True)
             for link, before in shortcuts.items():
                 if identity(link) == before:
@@ -421,6 +452,7 @@ def install(path, remove=False, *, native=False):
                             path.unlink()
                         raise
                 else:
+                    previous_command.keep(path, temp)
                     os.replace(temp, path)
         except BaseException:
             # Never remove a reused library or a concurrent replacement.
@@ -439,10 +471,20 @@ def install(path, remove=False, *, native=False):
 
 
 if __name__ == "__main__":
-    if sys.platform != "darwin" or sys.version_info < (3, 12):
-        raise SystemExit("Requires macOS and Python 3.12 or later.")
-    if sys.argv[1:] not in ([], ["--remove"], ["--check"], ["--native"]):
-        raise SystemExit("Use python3 -I install.py [--native | --check | --remove]")
+    if sys.platform not in ("darwin", "linux") or sys.version_info < (3, 12):
+        raise SystemExit("Requires macOS or Linux and Python 3.12 or later.")
+    if sys.argv[1:] not in (
+        [],
+        ["--remove"],
+        ["--check"],
+        ["--native"],
+        ["--rollback"],
+    ):
+        raise SystemExit(
+            "Use python3 -I install.py [--native | --check | --rollback | --remove]"
+        )
+    if "--rollback" in sys.argv:
+        raise SystemExit(previous_command.command())
     target = Path.home() / ".local/bin/patchdawn"
     try:
         if "--check" in sys.argv:

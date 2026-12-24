@@ -33,6 +33,8 @@ CONTENTS = (
     "docs/fleet.md",
     "docs/node-agent.md",
     "docs/linux-node.md",
+    "docs/compatibility.md",
+    "docs/security-review.md",
     "README.md",
     "ROADMAP.md",
     "UPGRADING.md",

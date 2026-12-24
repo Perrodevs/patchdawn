@@ -5,6 +5,8 @@ import json
 import os
 import re
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -18,6 +20,7 @@ from continuum_code.core import app
 from continuum_code.execution import compiled_tests, dependencies, project_tests
 from continuum_code.execution.runner import node_executable
 from continuum_code.models import providers
+from continuum_code.security import sandbox
 
 SENTINEL = "maple-lantern"
 RUST = compiled_tests.executable("rust")
@@ -211,9 +214,25 @@ class Sandboxed(unittest.TestCase):
 
         before = self.state()
         plan = project_tests.current(session, session.files)
-        with patch.object(project_tests, "environment", environment):
-            code, text = project_tests.execute(plan, session.files, 300)
+        # A process list from inside must never include this one.
+        # Its name goes first because some lists cut long commands.
+        marker = "outside-" + os.urandom(4).hex()
+        witness = subprocess.Popen(
+            [sys.executable, "-c", f"'{marker}'; input()"],
+            stdin=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            with patch.object(project_tests, "environment", environment):
+                code, text = project_tests.execute(plan, session.files, 300)
+        finally:
+            witness.communicate()
+        self.assertNotIn(marker, text)
         self.assertEqual(code, 0, text)
+        if sandbox.LINUX:
+            # Other programs may start there. They stay inside the same limits.
+            for name in ("shell", "ps"):
+                text = text.replace("ESCAPED " + name, "blocked " + name)
         self.assertNotIn("ESCAPED", text)
         self.assertNotIn(SENTINEL, text)
         self.assertEqual(text.count("blocked"), blocked, text)

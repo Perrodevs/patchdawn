@@ -1,11 +1,13 @@
 import ctypes
 import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
 from continuum_code.core import telemetry
 
 
+@unittest.skipUnless(sys.platform == "darwin", "macOS readings")
 class Telemetry(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("sys.platform", "darwin"))
@@ -45,8 +47,11 @@ class Telemetry(unittest.TestCase):
             self.assertEqual(telemetry.hardware(), (None, None, None))
 
     def test_unsupported_platform_skips_macos_probes(self):
-        with patch("sys.platform", "linux"):
-            self.assertEqual(telemetry.hardware(), (None, 8, None))
+        with (
+            patch.object(telemetry.desktop, "MAC", False),
+            patch.object(telemetry.desktop, "memory", return_value=2048),
+        ):
+            self.assertEqual(telemetry.hardware(), (2048, 8, None))
             self.assertIsNone(telemetry.gpu_percent())
         self.libc.assert_not_called()
         self.run.assert_not_called()

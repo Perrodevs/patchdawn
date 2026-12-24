@@ -15,12 +15,28 @@ from continuum_code.models import model_router, providers
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, read, redact, snapshot, validate
 
-ACTIONS = ("list", "add", "run", "retry", "cancel", "show", "stage", "help")
+ACTIONS = (
+    "list",
+    "add",
+    "run",
+    "retry",
+    "cancel",
+    "show",
+    "stage",
+    "machines",
+    "allow",
+    "deny",
+    "share",
+    "data",
+    "help",
+)
 HELP = """  /fleet add ROLE | FILE | GOAL [| DEPENDENCY_IDS separated by commas]
   Uses the selected model. Choose a different /model or /nodes connect between assignments.
   Roles · architect, planner, developer, reviewer, tester, security, documentation
   /fleet list · /fleet show ID · /fleet run · /fleet retry · /fleet cancel ID
-  /fleet stage · preview completed edits · /diff · /test · /apply"""
+  /fleet stage · preview completed edits · /diff · /test · /apply
+  Several computers · /fleet allow FOLDER lets the selected model's machine read it
+  /fleet machines · /fleet share · /fleet data [MACHINE] · /fleet deny MACHINE"""
 PURPOSE = {
     "architect": "Explain design constraints and tradeoffs.",
     "planner": "Plan small, verifiable implementation steps.",
@@ -208,7 +224,7 @@ def execute(session, retry, yes, changes):
         # A denial anywhere in the batch must also skip model discovery.
         for _, request in batch.values():
             _preflight(session, request)
-        active = set()
+        active = {}
         try:
             with store.exclusive():
                 store.check_revision()
@@ -217,7 +233,10 @@ def execute(session, retry, yes, changes):
                         raise ValueError("Assignment changed. Approval expired.")
                 for job in ready:
                     queue.start(store, job.id)
-                    active.add(job.id)
+                    active[job.id] = None
+            for job in ready:
+                paths = {job.path, *(by_id[d].path for d in job.deps)}
+                active[job.id] = queue.sent(store, job, batch[job.id][1][2], paths)
             names = ", ".join(f"{j.role}@{j.model.provider}" for j in ready)
             activity.role(names)
             requests = [pair[1] for pair in batch.values()]
@@ -235,10 +254,13 @@ def execute(session, retry, yes, changes):
                         print(
                             f"  #{number} failed · {redact(clean(exc))[:200]} · /fleet retry"
                         )
-                    active.remove(number)
+                    silent = "error" in result
+                    outcome = "no answer" if silent else "answered"
+                    queue.received(store, active.pop(number), outcome)
         finally:
-            for number in active:
+            for number, row in active.items():
                 queue.fail(store, number)
+                queue.received(store, row, "interrupted")
         remaining.difference_update(batch)
     print("  Check /fleet list and /fleet stage. Originals unchanged.")
 
@@ -296,6 +318,20 @@ def command(session, arg, yes, changes, show_diff):
             return _add(session, text)
         if action in ("run", "retry") and not text:
             return execute(session, action == "retry", yes, changes)
+        if action in ("machines", "allow", "deny", "share", "data"):
+            from continuum_code.agents import fleet_machines
+
+            if action == "allow":
+                return fleet_machines.allow(session, text, yes)
+            if action == "deny" and text:
+                return fleet_machines.deny(session, text)
+            if action == "data":
+                return fleet_machines.data(session, text)
+            if action == "machines" and not text:
+                return fleet_machines.machines(session)
+            if action == "share" and not text:
+                return fleet_machines.share(session, yes, changes)
+            raise ValueError(HELP)
         jobs = queue.jobs(session.store)
         if action == "stage" and not text:
             return stage(session, jobs, yes, changes, show_diff)

@@ -52,3 +52,26 @@ The call count leaves out one call from the interrupted run. Declining the final
 Three private projects and Continuum Code cannot run their complete test suites in the restricted copy. They need external packages, C++ or access to the system. Since 6.0, `/test setup` covers the TypeScript and Rust projects.
 
 The interruption trial kills a real session at random moments with SIGKILL while a scripted model edits two files. It found a hidden partial copy left in the project after 31 and 82 kills. After the fix, five runs covered 1,018 kills and 15,532 recorded changes with no lost, repeated or partial write. These runs simulate process death, not a power failure.
+
+## December 24, 2026 · 10.0.0
+
+The 30 tasks of `/eval` ran three times per model with `/eval run --repeat 3` in LM Studio, on the same Mac and with three attempts per task. Test suites were running on the Mac during part of the measurement, so the times are not comparable with other runs.
+
+| Model | Solved | Range of 30 | Previous measurement, before 6.5 |
+|---|---:|---:|---:|
+| qwen/qwen3.5-9b | 83 of 90 | 27–28 | 86 of 90 |
+| qwen2.5-coder-7b-instruct | 76 of 90 | 25–26 | 77 of 90 |
+
+Neither model improved. The small drops do not establish a regression with three runs.
+
+| Task | qwen3.5-9b | qwen2.5-coder-7b |
+|---|---:|---:|
+| calculator | 0 of 3 | 0 of 3 |
+| build-order | 1 of 3 | 0 of 3 |
+| quoted-fields | 2 of 3 | 0 of 3 |
+| two-files | 2 of 3 | 3 of 3 |
+| extract | 3 of 3 | 1 of 3 |
+| signature-change | 3 of 3 | 1 of 3 |
+| locate-message | 3 of 3 | 2 of 3 |
+
+Every other task passed in all six runs. The first model failed with five wrong results and two edits that did not apply. The second had seven of each. Only two models on one Mac were measured, and the tasks are small, so these numbers do not predict results on a real project.

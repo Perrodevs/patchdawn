@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -15,6 +16,7 @@ from continuum_code.core import app
 from continuum_code.workspace import git_work
 
 
+@unittest.skipUnless(shutil.which("git"), "Git unavailable")
 class GitWork(unittest.TestCase):
     def setUp(self):
         base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()

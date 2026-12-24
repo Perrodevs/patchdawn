@@ -15,7 +15,7 @@ import termios
 import threading
 import time
 import tty
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stdout, suppress
 from enum import Enum, auto
 from functools import lru_cache
 
@@ -58,6 +58,7 @@ def stage(value):
 
 
 CLEAR = "\033[r\033[H\033[2J"
+_remote = None
 _active = None
 _output = threading.RLock()
 PURPLE = "38;5;183"
@@ -157,7 +158,15 @@ def at(row, column=1):
     return f"\033[{row};{column}H"
 
 
+def remote(front):
+    """Send questions and long reviews to an editor instead of a terminal."""
+    global _remote
+    _remote = front
+
+
 def line_input(question):
+    if _remote:
+        return _remote.ask(question, False)
     return input(accessibility.question(question))
 
 
@@ -235,7 +244,9 @@ def keys():
         termios.tcflush(fd, termios.TCIFLUSH)
         raise
     finally:
-        termios.tcsetattr(fd, termios.TCSANOW, previous)
+        # On Linux a closed window has no settings left to restore.
+        with suppress(termios.error):
+            termios.tcsetattr(fd, termios.TCSANOW, previous)
         emit("\033[?1006l\033[?1000l\033[?2004l")
 
 
@@ -918,6 +929,8 @@ def output_stream():
 def ask(question, *, approval=False, pager=False):
     """Cbreak input keeps the question pinned while the user reviews the log."""
     ui = _active
+    if _remote:
+        return _remote.ask(question, approval)
     if not ui or not ui.compact:
         if approval and sys.stdin.isatty():
             discard_input(sys.stdin.fileno())
@@ -1313,6 +1326,8 @@ def welcome(session, commands, hints=True):
 
 def details(lines):
     """Page long reviews in the alternate screen, including very wide lines."""
+    if _remote:
+        return _remote.details(lines)
     if not active():
         with accessibility.exact():
             for line in lines:

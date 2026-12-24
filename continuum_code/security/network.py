@@ -13,7 +13,9 @@ import sys
 import threading
 from contextlib import suppress
 
+from continuum_code.core import desktop
 from continuum_code.memory.session_schema import home, location
+from continuum_code.security import sandbox
 
 # LM Studio and Ollama. Any other port on this Mac could lead elsewhere, for
 # example through an SSH tunnel.
@@ -31,10 +33,12 @@ CONNECTIONS = {"socket.connect", "socket.sendto", "socket.sendmsg", "socket.bind
 PROGRAMS = {"subprocess.Popen", "os.posix_spawn"}
 SHELLS = {"os.system", "os.exec", "os.spawn"}
 EVENTS = LOOKUPS | CONNECTIONS | PROGRAMS | SHELLS
-SANDBOX = "/usr/bin/sandbox-exec"
+SANDBOX = sandbox.EXEC
 # macOS tools the app starts itself, with fixed arguments and no connections.
 TOOLS = {
+    "/usr/bin/caffeinate",
     "/usr/bin/lsappinfo",
+    "/usr/bin/pmset",
     "/usr/bin/osascript",
     "/usr/sbin/ioreg",
     "/usr/sbin/lsof",
@@ -51,7 +55,7 @@ _setting = threading.local()
 
 
 class OfflineError(ValueError):
-    """Refused before anything left this Mac."""
+    """Refused before anything left this computer."""
 
 
 def _enabled():
@@ -109,6 +113,13 @@ def _program(path, args):
     args = [os.fsdecode(a) for a in args] if isinstance(args, (list, tuple)) else []
     if path == SANDBOX:
         return _isolated(args)
+    if sandbox.isolated(args):
+        return True
+    if path in (desktop.NOTIFY, *(command[0] for command in desktop.COPY)):
+        return True
+    if path == desktop.REVEAL:
+        # A local folder only. A web address would open the browser.
+        return len(args) == 2 and os.path.isabs(args[1])
     # Reveal a file in Finder. Without -R, open could load a web address.
     if path in CONTAINERS:
         return _contained(args)
@@ -158,7 +169,11 @@ def require(name):
 
 
 def _open_connections():
-    """Ask macOS, not this program, which connections this process has open."""
+    """Ask the system, not this program, which connections this process has open."""
+    if not desktop.MAC:
+        names = desktop.connections()
+        allowed = tuple(f"->127.0.0.1:{port}" for port in PORTS)
+        return names, [name for name in names if not name.endswith(allowed)]
     result = subprocess.run(
         ["/usr/sbin/lsof", "-nP", "-p", str(os.getpid()), "-Fftn"],
         stdin=subprocess.DEVNULL,
@@ -211,15 +226,16 @@ def checks():
         "Program outside a sandbox",
         _refused(lambda: subprocess.run(["/usr/bin/true"], check=False)),
     )
-    yield (
-        "Sandbox that allows connections",
-        _refused(
-            lambda: subprocess.run(
-                [SANDBOX, "-p", "(version 1)(allow default)", "/usr/bin/true"],
-                check=False,
-            )
-        ),
-    )
+    if desktop.MAC:
+        yield (
+            "Sandbox that allows connections",
+            _refused(
+                lambda: subprocess.run(
+                    [SANDBOX, "-p", "(version 1)(allow default)", "/usr/bin/true"],
+                    check=False,
+                )
+            ),
+        )
 
 
 def report():
@@ -234,12 +250,12 @@ def report():
     try:
         names, outside = _open_connections()
     except (OSError, ValueError, subprocess.SubprocessError):
-        yield "  · macOS could not list the open connections"
+        yield f"  · {desktop.NAME} could not list the open connections"
     else:
         yield (
-            f"  × macOS lists {len(outside)} other connection(s) from PatchDawn"
+            f"  × {desktop.NAME} lists {len(outside)} other connection(s) from PatchDawn"
             if outside
-            else f"  ✓ macOS lists {len(names)} open connection(s), none outside"
+            else f"  ✓ {desktop.NAME} lists {len(names)} open connection(s), none outside"
         )
     yield "  Allowed · 127.0.0.1 ports " + " and ".join(map(str, PORTS))
     yield "  Tests, checks and MCP tools run in a sandbox without connections."

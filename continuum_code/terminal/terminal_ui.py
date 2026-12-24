@@ -11,12 +11,12 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "8.0.0"
+VERSION = "10.0.0"
 # Keep these short, in priority order, when updating CHANGELOG.md.
 HIGHLIGHTS = (
-    "Keep only the parts you like with /pick, then save them with /commit.",
-    "Use skills made for other tools. You review each one in /skills.",
-    "Light colors, Vim keys and alerts are in /settings Accessibility.",
+    "Ask /why FILE to see the message, tests and approval behind each line.",
+    "Leave plans running with /away. Nothing is applied until you review.",
+    "Learn from a change with /explain, or write it yourself with /hints.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 

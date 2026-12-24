@@ -341,6 +341,73 @@ In line mode, enter a setting number.
 Use n or p for the next or previous
 page. Press Enter to go back.
 /settings""",
+    "origins": """Where a line came from
+
+See the message, tests and approval
+behind each line of a file.
+/why src/app.py
+Ask about a single line.
+/why src/app.py:12
+
+Walk through a saved chat. Nothing
+runs again.
+/replay
+
+Explain a change in simple words.
+/explain
+/explain quiz
+
+Write the code yourself with hints.
+/hints on""",
+    "away": """Leave plans running
+
+Give every step of a plan its files.
+/goal draft Add a search box
+Add the plan to the queue.
+/away add 1
+
+Set hours, model calls and battery.
+/away start 8 calls=200 battery=30
+
+Nothing is applied while you are
+away. See what finished or stopped.
+/away
+Review and approve each plan.
+/away review
+
+After a shutdown, start again. It
+goes on from the last saved step.""",
+    "machines": """Share work between computers
+
+Register the other computer and
+select its model.
+/nodes help
+/nodes connect NAME
+
+Let it receive jobs about a folder.
+/fleet allow src
+Add jobs and share them.
+/fleet add reviewer | FILE | GOAL
+/fleet share
+
+See what each computer received.
+/fleet data
+Take a permission back.
+/fleet deny NAME""",
+    "editor": """Editors, servers and hooks
+
+Add PatchDawn to an editor with ACP
+support. Use this command there.
+patchdawn acp
+
+Add an installed MCP server and only
+the access it needs.
+/mcp add NAME --read docs -- COMMAND
+/mcp servers
+
+Run your formatter after applying.
+/hook add ruff format {files}
+/hook""",
 }
 
 

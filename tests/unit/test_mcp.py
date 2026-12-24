@@ -127,8 +127,8 @@ class MCPTests(unittest.TestCase):
     def test_sandbox_required(self):
         with (
             patch(
-                "continuum_code.integrations.mcp.mcp_client.os.access",
-                return_value=False,
+                "continuum_code.integrations.mcp.mcp_client.sandbox.problem",
+                return_value="This Mac lacks sandbox-exec.",
             ),
             patch(
                 "continuum_code.integrations.mcp.mcp_client.subprocess.Popen"
@@ -146,7 +146,7 @@ assert 'CONTINUUM_HOME' not in os.environ
 for action in (lambda: open({str(self.file)!r}, 'rb'), lambda: open('new','wb'), lambda: socket.socket().bind(('127.0.0.1',0))):
     try:
         action()
-    except PermissionError:
+    except OSError:
         continue
     raise AssertionError('Acceso inesperado')
 """

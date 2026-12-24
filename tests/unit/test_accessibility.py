@@ -123,7 +123,10 @@ class Reader(unittest.TestCase):
 
     def test_auto_follows_voiceover(self):
         for listed, expected in ((b"login\nVoiceOver\n", True), (b"zsh\n", False)):
-            with patch.object(a11y.subprocess, "run") as run:
+            with (
+                patch("continuum_code.core.desktop.MAC", True),
+                patch.object(a11y.subprocess, "run") as run,
+            ):
                 run.return_value.stdout = listed
                 self.assertEqual(a11y.start_reader({"reader": "auto"}), expected)
                 self.assertTrue(a11y.start_reader({"reader": "on"}))
@@ -145,6 +148,7 @@ class Alerts(unittest.TestCase):
             return done
 
         with (
+            patch("continuum_code.core.desktop.MAC", True),
             patch.object(a11y.subprocess, "run", side_effect=run),
             patch.object(a11y.time, "monotonic", side_effect=lambda: clock[0]),
             patch.dict(os.environ, __CFBundleIdentifier="com.apple.Terminal"),

@@ -12,12 +12,13 @@ import time
 from pathlib import Path
 
 from continuum_code.core import activity
+from continuum_code.security import sandbox
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, ends, redact, safe_name
 
-SANDBOX = "/usr/bin/sandbox-exec"
 CLT = Path("/Library/Developer/CommandLineTools")
+TARGET = "unknown-linux-gnu" if sandbox.LINUX else "apple-darwin"
 TIMEOUT = 60
 LIMIT = 1024 * 1024
 
@@ -34,7 +35,7 @@ def executable(suite, project=None):
     if suite == "rust" and arch:
         paths.insert(
             0,
-            Path.home() / ".rustup/toolchains" / f"stable-{arch}-apple-darwin" / "bin",
+            Path.home() / ".rustup/toolchains" / f"stable-{arch}-{TARGET}" / "bin",
         )
     paths.extend(Path(p) for p in os.get_exec_path() if os.path.isabs(p))
     for directory in paths:
@@ -99,9 +100,15 @@ def _profile(root, exe, scratch=None, suite=None):
     )
 
 
-def _invoke(args, profile, cwd, env, deadline):
+def _invoke(args, limits, cwd, env, deadline):
+    root, exe, *build = limits
+    grants = {"read": [root, exe]}
+    if build:
+        # The compiler's own folder. The copy stays readable and only build is not.
+        grants = {"read": [root, Path(exe).parent.parent], "write": build[:1]}
+    command, env = sandbox.wrap(_profile(*limits), args, env, **grants)
     with subprocess.Popen(
-        [SANDBOX, "-p", profile, *args],
+        command,
         cwd=cwd,
         env=env,
         stdin=subprocess.DEVNULL,
@@ -135,9 +142,12 @@ def _invoke(args, profile, cwd, env, deadline):
 
 
 def _commands(suite, files, source, scratch, exe):
-    env = {"TMPDIR": str(scratch), "HOME": str(scratch), "PATH": str(CLT / "usr/bin")}
+    tools = Path("/usr/bin") if sandbox.LINUX else CLT / "usr/bin"
+    linker = tools / ("cc" if sandbox.LINUX else "clang")
+    env = {"TMPDIR": str(scratch), "HOME": str(scratch), "PATH": str(tools)}
     if suite == "rust":
-        env["SDKROOT"] = str(CLT / "SDKs/MacOSX.sdk")
+        if not sandbox.LINUX:
+            env["SDKROOT"] = str(CLT / "SDKs/MacOSX.sdk")
         for name, text in sorted(files.items()):
             if name.endswith(".rs") and ("#[test]" in text or "#[cfg(test)]" in text):
                 yield (
@@ -151,7 +161,7 @@ def _commands(suite, files, source, scratch, exe):
                         "--crate-name",
                         "continuum_test",
                         "-C",
-                        "linker=" + str(CLT / "usr/bin/clang"),
+                        "linker=" + str(linker),
                         "./" + name,
                     ],
                 )
@@ -180,9 +190,11 @@ def run(files, suite, project=None):
     exe = executable(suite, project)
     if not exe:
         return False, f"{suite} compiler unavailable. Check /doctor."
-    if not os.access(SANDBOX, os.X_OK):
-        return False, "No tests ran. This Mac lacks sandbox-exec."
-    if suite == "rust" and not (CLT / "usr/bin/clang").is_file():
+    if found := sandbox.problem():
+        return False, "No tests ran. " + found
+    if suite == "rust" and sandbox.LINUX and not Path("/usr/bin/cc").is_file():
+        return False, "Rust requires a C compiler in /usr/bin/cc."
+    if suite == "rust" and not sandbox.LINUX and not (CLT / "usr/bin/clang").is_file():
         return False, "Rust requires the installed Apple Command Line Tools."
     with (
         tempfile.TemporaryDirectory(prefix="continuum-build-") as d,
@@ -211,7 +223,7 @@ def run(files, suite, project=None):
             try:
                 ok, out = _invoke(
                     [*args, "-o", str(binary)],
-                    _profile(root, exe, scratch, suite),
+                    (root, exe, scratch, suite),
                     cwd,
                     env,
                     deadline,
@@ -222,9 +234,7 @@ def run(files, suite, project=None):
                         str(binary),
                         "--test-threads=1" if suite == "rust" else "-test.v",
                     ]
-                    ok, out = _invoke(
-                        args, _profile(root, binary), cwd, {"PATH": ""}, deadline
-                    )
+                    ok, out = _invoke(args, (root, binary), cwd, {"PATH": ""}, deadline)
                     pattern = (
                         r"^test result: ok\. [1-9]"
                         if suite == "rust"

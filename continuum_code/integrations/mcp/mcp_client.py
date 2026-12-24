@@ -11,15 +11,22 @@ import tempfile
 import time
 from pathlib import Path
 
-from continuum_code.integrations.mcp.mcp_schema import check_schema, validate
+from continuum_code.integrations.mcp.mcp_schema import (
+    _check_json,
+    check_schema,
+    validate,
+)
+from continuum_code.security import sandbox
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean, redact
 
 PROTOCOL = "2025-11-25"
-SUPPORTED = (PROTOCOL, "2025-06-18", "2025-03-26")
+SUPPORTED = (PROTOCOL, "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_FRAME = 256 * 1024
 TIMEOUT = 8
+# Large packages and calls to a website take longer.
+THIRD_PARTY = 45
 NAME = re.compile(r"[a-zA-Z0-9_.-]{1,128}")
 
 
@@ -47,9 +54,8 @@ def demo_source():
 
 
 def start(root):
-    sandbox = "/usr/bin/sandbox-exec"
-    if not os.access(sandbox, os.X_OK):
-        raise ValueError("MCP requires sandbox-exec on macOS.")
+    if found := sandbox.problem():
+        raise ValueError("MCP needs isolation. " + found)
     exe = os.path.realpath(sys.executable)
     runtime = os.path.realpath(sys.base_prefix)
     paths = [
@@ -78,10 +84,16 @@ def start(root):
         "resource.setrlimit(resource.RLIMIT_CPU,(15,15));"
         "runpy.run_path('server.py',run_name='__main__')"
     )
+    command, env = sandbox.wrap(
+        profile,
+        [exe, "-I", "-B", "-S", "-c", bootstrap],
+        {"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
+        read=(root, runtime),
+    )
     return subprocess.Popen(
-        [sandbox, "-p", profile, exe, "-I", "-B", "-S", "-c", bootstrap],
+        command,
         cwd=root,
-        env={"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
+        env=env,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
@@ -101,7 +113,9 @@ def readable(tool):
 
 class Client:
     def __init__(self):
-        self.proc = self.directory = None
+        self.proc = self.directory = self.stop = None
+        self.third_party = False
+        self.timeout = TIMEOUT
         self.tools = {}
         self.source = self.protocol = ""
         self.buffer = bytearray()
@@ -111,6 +125,8 @@ class Client:
         self.tools.clear()
         self.last = None
         self.source = self.protocol = ""
+        self.third_party = False
+        self.timeout = TIMEOUT
         self.buffer.clear()
         if self.proc is not None:
             proc, self.proc = self.proc, None
@@ -120,6 +136,10 @@ class Client:
             except subprocess.TimeoutExpired:
                 pass
             finally:
+                stop, self.stop = self.stop, None
+                if stop:
+                    # It may have started other programs. End all of them.
+                    stop()
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
@@ -135,46 +155,62 @@ class Client:
             root = Path(self.directory.name).resolve()
             (root / "server.py").write_bytes(code)
             self.proc = start(root)
-            os.set_blocking(self.proc.stdin.fileno(), False)
-            self.buffer = bytearray()
-            self.counter = 0
-            self.source = source
-            info = self.rpc(
-                "initialize",
-                {
-                    "protocolVersion": PROTOCOL,
-                    "capabilities": {},
-                    "clientInfo": {"name": "patchdawn", "version": VERSION},
-                },
-            )
-            caps = info.get("capabilities")
-            if (
-                info.get("protocolVersion") not in SUPPORTED
-                or not isinstance(caps, dict)
-                or not isinstance(caps.get("tools"), dict)
-            ):
-                raise ValueError("Unsupported MCP version or missing tools.")
-            self.protocol = info["protocolVersion"]
-            self.send(
-                {"method": "notifications/initialized"}, time.monotonic() + TIMEOUT
-            )
-            page = self.rpc("tools/list", {})
-            tools = page.get("tools")
-            if not isinstance(tools, list) or len(tools) > 64 or page.get("nextCursor"):
-                raise ValueError("Only one page of up to 64 MCP tools is supported.")
-            for tool in tools:
-                name = tool.get("name") if isinstance(tool, dict) else None
-                if (
-                    not isinstance(name, str)
-                    or not NAME.fullmatch(name)
-                    or name in self.tools
-                    or not isinstance(tool.get("inputSchema"), dict)
-                ):
-                    raise ValueError("Invalid or duplicate MCP tool.")
-                self.tools[name] = tool
+            self.handshake(source)
         except BaseException:
             self.close()
             raise
+
+    def open(self, name, directory, launch):
+        """Connect an installed server that the user approved with its limits."""
+        self.close()
+        self.directory = directory
+        try:
+            self.proc, self.stop = launch()
+            self.third_party = True
+            self.timeout = THIRD_PARTY
+            self.handshake(name)
+        except BaseException:
+            self.close()
+            raise
+
+    def handshake(self, source):
+        os.set_blocking(self.proc.stdin.fileno(), False)
+        self.buffer = bytearray()
+        self.counter = 0
+        self.source = source
+        info = self.rpc(
+            "initialize",
+            {
+                "protocolVersion": PROTOCOL,
+                "capabilities": {},
+                "clientInfo": {"name": "patchdawn", "version": VERSION},
+            },
+        )
+        caps = info.get("capabilities")
+        if (
+            info.get("protocolVersion") not in SUPPORTED
+            or not isinstance(caps, dict)
+            or not isinstance(caps.get("tools"), dict)
+        ):
+            raise ValueError("Unsupported MCP version or missing tools.")
+        self.protocol = info["protocolVersion"]
+        self.send(
+            {"method": "notifications/initialized"}, time.monotonic() + self.timeout
+        )
+        page = self.rpc("tools/list", {})
+        tools = page.get("tools")
+        if not isinstance(tools, list) or len(tools) > 64 or page.get("nextCursor"):
+            raise ValueError("Only one page of up to 64 MCP tools is supported.")
+        for tool in tools:
+            name = tool.get("name") if isinstance(tool, dict) else None
+            if (
+                not isinstance(name, str)
+                or not NAME.fullmatch(name)
+                or name in self.tools
+                or not isinstance(tool.get("inputSchema"), dict)
+            ):
+                raise ValueError("Invalid or duplicate MCP tool.")
+            self.tools[name] = tool
 
     def send(self, message, deadline):
         data = (
@@ -206,7 +242,7 @@ class Client:
         return parse_json(line.decode("utf-8"))
 
     def rpc(self, method, params):
-        deadline = time.monotonic() + TIMEOUT
+        deadline = time.monotonic() + self.timeout
         self.counter += 1
         self.send({"id": self.counter, "method": method, "params": params}, deadline)
         for _ in range(32):
@@ -236,6 +272,9 @@ class Client:
     def allowed(self, name):
         if name not in self.tools:
             raise ValueError("Unknown tool. See /mcp.")
+        if self.third_party:
+            # Its limits are enforced by the sandbox, and each call is reviewed.
+            return
         if not readable(self.tools[name]):
             raise ValueError("Blocked · MCP only supports declared read-only tools.")
 
@@ -243,6 +282,15 @@ class Client:
 
     def check_arguments(self, name, args):
         self.allowed(name)
+        if self.third_party:
+            # Servers use rules this subset does not know and check them themselves.
+            _check_json(args, 12)
+            fields = self.tools[name]["inputSchema"].get("required", [])
+            if isinstance(fields, list) and (
+                lost := [f for f in fields if f not in args]
+            ):
+                raise ValueError("Missing arguments · " + ", ".join(map(str, lost)))
+            return
         validate(self.tools[name]["inputSchema"], args)
 
     def call(self, name, args):
