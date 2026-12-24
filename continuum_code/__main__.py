@@ -51,7 +51,7 @@ def _reap(root, original):
                         folder.rmdir()
                     continue
                 if "continuum" not in names or not all(
-                    re.fullmatch(r"continuum(?:-index-[a-f0-9]{64}\.dylib)?", n)
+                    re.fullmatch(r"continuum(?:-index-[a-f0-9]{64}\.(?:dylib|so))?", n)
                     and stat.S_ISREG(
                         os.stat(n, dir_fd=fd, follow_symlinks=False).st_mode
                     )
@@ -131,6 +131,16 @@ def _runtime(original):
 
 
 def run():
+    # Before any other import, so it also works when a new version is broken.
+    if sys.argv[1:] == ["rollback"]:
+        from continuum_code.core.previous import command
+
+        return command()
+    if sys.argv[1:] in (["--version"], ["-V"]):
+        from continuum_code.terminal.terminal_ui import VERSION
+
+        print("PatchDawn", VERSION)
+        return 0
     archive = getattr(getattr(__spec__, "loader", None), "archive", None)
     if not archive:
         from continuum_code.core.app import main

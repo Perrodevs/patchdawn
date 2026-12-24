@@ -2,6 +2,7 @@
 
 import fcntl
 import hashlib
+import importlib.util
 import io
 import os
 import re
@@ -41,6 +42,7 @@ MODULES = (
     "continuum_code/core/app",
     "continuum_code/core/assistant",
     "continuum_code/core/onboarding",
+    "continuum_code/core/previous",
     "continuum_code/core/profiles",
     "continuum_code/core/task_resources",
     "continuum_code/core/tasks",
@@ -146,6 +148,18 @@ MODULES = (
 MARKER = b"PatchDawn local CLI"
 PREVIOUS_MARKER = b"Continuum Code local CLI"
 PINNED = b"session-snapshot-v1"
+
+
+def _previous():
+    # Isolated mode leaves this folder out of the import path.
+    path = SOURCE / "continuum_code/core/previous.py"
+    spec = importlib.util.spec_from_file_location("patchdawn_previous", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+previous_command = _previous()
 
 
 def payload(digest=""):
@@ -377,7 +391,11 @@ def install(path, remove=False, *, native=False):
     old = _native(previous if migrate else path)
 
     def retire():
-        if old and intact(library(path, old), old):
+        if (
+            old
+            and intact(library(path, old), old)
+            and not previous_command.used(path, library(path, old))
+        ):
             library(path, old).unlink(missing_ok=True)
 
     if remove:
@@ -390,6 +408,7 @@ def install(path, remove=False, *, native=False):
                     before = identity(link)
                     if before and link.is_symlink() and os.readlink(link) == shortcut:
                         shortcuts[link] = before
+            previous_command.forget(path)
             path.unlink(missing_ok=True)
             for link, before in shortcuts.items():
                 if identity(link) == before:
@@ -433,6 +452,7 @@ def install(path, remove=False, *, native=False):
                             path.unlink()
                         raise
                 else:
+                    previous_command.keep(path, temp)
                     os.replace(temp, path)
         except BaseException:
             # Never remove a reused library or a concurrent replacement.
@@ -453,8 +473,18 @@ def install(path, remove=False, *, native=False):
 if __name__ == "__main__":
     if sys.platform not in ("darwin", "linux") or sys.version_info < (3, 12):
         raise SystemExit("Requires macOS or Linux and Python 3.12 or later.")
-    if sys.argv[1:] not in ([], ["--remove"], ["--check"], ["--native"]):
-        raise SystemExit("Use python3 -I install.py [--native | --check | --remove]")
+    if sys.argv[1:] not in (
+        [],
+        ["--remove"],
+        ["--check"],
+        ["--native"],
+        ["--rollback"],
+    ):
+        raise SystemExit(
+            "Use python3 -I install.py [--native | --check | --rollback | --remove]"
+        )
+    if "--rollback" in sys.argv:
+        raise SystemExit(previous_command.command())
     target = Path.home() / ".local/bin/patchdawn"
     try:
         if "--check" in sys.argv:

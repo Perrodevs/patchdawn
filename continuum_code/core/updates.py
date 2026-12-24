@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from continuum_code.core import previous
 from continuum_code.security import network
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace import native_index
@@ -270,6 +271,7 @@ def _install(target, identity, release):
                     staged.unlink()
                 if native_index._verified_bytes(lib, digest) is None:
                     raise ValueError("Unsafe native index.")
+            previous.keep(target, binary)
             os.replace(binary, target)
         except BaseException:
             if created and binary.exists() and os.path.samestat(lib.lstat(), created):
@@ -278,10 +280,13 @@ def _install(target, identity, release):
         finally:
             os.close(fd)
         if old and old != digest:
-            previous = target.with_name(f"continuum-index-{old}.dylib")
+            unused = target.with_name(f"continuum-index-{old}.dylib")
             with suppress(OSError):
-                if native_index._verified_bytes(previous, old) is not None:
-                    previous.unlink()
+                if (
+                    not previous.used(target, unused)
+                    and native_index._verified_bytes(unused, old) is not None
+                ):
+                    unused.unlink()
 
 
 def startup(target, snapshot, confirm):
