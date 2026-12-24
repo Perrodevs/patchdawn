@@ -40,6 +40,8 @@ Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / 
 
 Open `/help` for first steps, `/help topics` for offline guides or `/help all` for commands grouped by purpose. Try `/help model` to connect a local model, `/help theme` to change the background or `/help chats` to find an old conversation.
 
+You can also say what you want in English or Spanish. `/help find a chat` and `/help cambiar el fondo` show up to three actions, what each one does and an example. In the full-screen menu, **Enter** fills in the suggestion and a second **Enter** runs it. No model is called. Words you remember go with the suggestion, so `/help buscar chat de pizza` offers `/chats pizza`.
+
 The full-screen menu also recognizes common English and Spanish keywords. For example, `/tema` suggests `/theme`, `/modelo` suggests `/model` and `/nombre` suggests `/rename`. In line mode, use `/help tema` to look up the command. Suggestions stay local and only include commands available in your profile.
 
 ## Personalize the terminal
@@ -183,7 +185,7 @@ commands, external effects or edits outside the agent's file journal.
 
 Type `/chats` to browse saved chats for this profile and project. In Companion, you only need the same profile. Unnamed chats show a preview of your first message. Search by title or a few words you wrote, even if you never named the chat. For example, try `/chats pizza`. The picker shows your profile and, when applicable, the project. Search ignores accents. Type `/rename` and answer the prompt, or use `/rename Pizza ideas` in an open conversation. Press Enter with a blank name to cancel. Use `/status` to check which chat is open. Run `/help chats` for a short walkthrough.
 
-Press Ctrl+U to clear a search, press Tab for pending changes, use arrows or Page Up and Page Down to navigate, then Enter to resume. Esc keeps the current conversation. In simple mode use `/sessions` and `/resume`. Titles must be unique in the project. Numeric names are reserved for IDs.
+Press Ctrl+U to clear a search, press Tab for pending changes, use arrows or Page Up and Page Down to navigate, then Enter to resume. If nothing matches, choose between clearing the search and opening another profile. Each profile keeps its own chats. Esc keeps the current conversation. In simple mode use `/sessions` and `/resume`. Titles must be unique in the project. Numeric names are reserved for IDs.
 
 ### Save a plan for this project
 
