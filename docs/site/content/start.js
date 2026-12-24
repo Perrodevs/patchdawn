@@ -48,7 +48,7 @@ Hay tres piezas y conviene distinguirlas, porque casi todos los problemas del pr
 
 ## Qué no hace {#not}
 
-- **No navega por internet.** Un modelo local responde con lo que aprendió al entrenarse. Puede estar desactualizado o equivocarse.
+- **No navega por internet por su cuenta.** En un chat, el modelo responde con lo que aprendió al entrenarse. Puede estar desactualizado o equivocarse. Solo [\`/research\`](commands/research) busca en la web, y pide permiso cada vez.
 - **No cambia tus archivos a escondidas.** En el modo recomendado, nada se escribe sin tu confirmación.
 - **No descarga modelos.** Eso lo haces tú, una vez, desde LM Studio u Ollama.
 
@@ -76,7 +76,7 @@ There are three pieces. Telling them apart helps, because most early problems co
 
 ## What it does not do {#not}
 
-- **It does not browse the internet.** A local model answers with what it learned in training. It can be out of date or wrong.
+- **It does not browse the internet on its own.** In a chat, the model answers with what it learned in training. It can be out of date or wrong. Only [\`/research\`](commands/research) searches the web, and it asks permission each time.
 - **It does not change your files behind your back.** In the recommended mode nothing is written without your confirmation.
 - **It does not download models.** You do that once, from LM Studio or Ollama.
 
@@ -85,10 +85,104 @@ Start with the [first Academy mission](academy/open). You practise here, in a si
 :::
 `]);
 
+  A("start", "needs", ["Qué necesitas", "What you need"],
+    ["Dos cosas obligatorias y lo que añade cada función opcional.", "Two required things, and what each optional feature adds."],
+    [`
+Para conversar, estudiar y programar bastan **dos cosas** en una Mac o una computadora con Linux. Windows no es compatible.
+
+## Obligatorio {#required}
+
+| Instala | Para qué | Dónde |
+| --- | --- | --- |
+| **Python 3.12 a 3.15** | Hace funcionar PatchDawn. No hay que instalar paquetes de Python. | [python.org](https://www.python.org/downloads/) |
+| **LM Studio u Ollama**, con un modelo de chat descargado | El modelo escribe las respuestas. PatchDawn no trae ninguno. | [LM Studio](https://lmstudio.ai/) u [Ollama](https://ollama.com/) |
+
+El modelo es lo que más ocupa, normalmente varios GB de disco y de memoria. Mira [cuál cabe en tu computadora](models/choose) antes de descargarlo. LM Studio y Ollama son gratuitos.
+
+En Linux hace falta el núcleo 5.12 o posterior. Las pruebas de código también necesitan *user namespaces* sin privilegios. Si faltan, PatchDawn lo dice y no las ejecuta.
+
+## Opcional {#optional}
+
+Instala solo lo de la función que quieras usar. Sin eso, el resto sigue funcionando.
+
+| Si quieres | Necesitas |
+| --- | --- |
+| Guardar cambios con \`/git\`, \`/commit\` y \`/branch\` | Git |
+| Probar JavaScript o TypeScript | Node.js |
+| Probar Go | Go |
+| Probar Rust | Rust y, en Mac, las herramientas de línea de comandos de Apple |
+| Usar pytest, Jest u otro sistema de pruebas | Ese programa, instalado en tu proyecto |
+| Revisar páginas con \`/web\` | Google Chrome y Playwright. [Cómo se instala](doc:reference.md#optional-browser-verification), en inglés |
+| Probar en una máquina Linux aislada con \`/container\` | Una Mac con la herramienta [container](https://github.com/apple/container) de Apple y una imagen |
+| Leer PDF con \`/library\` en Linux | El paquete \`poppler-utils\`. En Mac no hace falta nada |
+| Buscar recuerdos por significado con \`/memory semantic\` | El modelo \`text-embedding-nomic-embed-text-v1.5\` en LM Studio |
+| Contar tokens con el módulo nativo | Rust, y añadir \`--native\` al instalar |
+
+## Para investigar en la web {#research}
+
+[\`/research\`](commands/research) necesita internet y tu permiso en cada búsqueda. Sin instalar nada más consulta Wikipedia, documentación, artículos científicos, Stack Overflow, GitHub y foros.
+
+| Si quieres | Necesitas |
+| --- | --- |
+| Buscar en toda la web | Tu propio servidor [SearXNG](https://docs.searxng.org/) o una clave de Brave Search |
+| Leer Reddit | Una app aprobada por Reddit |
+| Hacer más consultas a GitHub | Un token de GitHub |
+
+También incluye Marginalia, un buscador gratuito que no pide nada. En nuestras pruebas casi siempre tardó demasiado, así que no cuentes con él. Las claves se explican en la [referencia](doc:reference.md#research), en inglés.
+
+Cuando tengas lo obligatorio, sigue con [Instalar PatchDawn](start/install).
+`, `
+To chat, study and write code you need just **two things** on a Mac or a Linux computer. Windows is not supported.
+
+## Required {#required}
+
+| Install | What it is for | Where |
+| --- | --- | --- |
+| **Python 3.12 to 3.15** | Runs PatchDawn. No Python packages to install. | [python.org](https://www.python.org/downloads/) |
+| **LM Studio or Ollama**, with a chat model downloaded | The model writes the replies. PatchDawn does not include one. | [LM Studio](https://lmstudio.ai/) or [Ollama](https://ollama.com/) |
+
+The model takes the most room, usually several GB of disk and memory. See [which one fits your computer](models/choose) before you download it. LM Studio and Ollama are free.
+
+Linux needs kernel 5.12 or later. Code tests also need unprivileged user namespaces. Without them, PatchDawn says so and does not run the tests.
+
+## Optional {#optional}
+
+Install only what your chosen feature needs. Everything else works without it.
+
+| If you want to | You need |
+| --- | --- |
+| Save changes with \`/git\`, \`/commit\` and \`/branch\` | Git |
+| Test JavaScript or TypeScript | Node.js |
+| Test Go | Go |
+| Test Rust | Rust and, on a Mac, Apple’s Command Line Tools |
+| Use pytest, Jest or another test runner | That program, installed in your project |
+| Check pages with \`/web\` | Google Chrome and Playwright. [How to install it](doc:reference.md#optional-browser-verification) |
+| Test in an isolated Linux machine with \`/container\` | A Mac with Apple’s [container](https://github.com/apple/container) tool and an image |
+| Read PDF files with \`/library\` on Linux | The \`poppler-utils\` package. A Mac needs nothing |
+| Search memories by meaning with \`/memory semantic\` | The \`text-embedding-nomic-embed-text-v1.5\` model in LM Studio |
+| Count tokens with the native module | Rust, and \`--native\` when you install |
+
+## To research on the web {#research}
+
+[\`/research\`](commands/research) needs the internet and your permission for every search. With nothing else installed it reads Wikipedia, documentation, scientific papers, Stack Overflow, GitHub and forums.
+
+| If you want to | You need |
+| --- | --- |
+| Search the whole web | Your own [SearXNG](https://docs.searxng.org/) server or a Brave Search key |
+| Read Reddit | An app approved by Reddit |
+| Make more requests to GitHub | A GitHub token |
+
+It also includes Marginalia, a free search that asks for nothing. In our tests it almost always took too long, so do not count on it. The keys are explained in the [reference](doc:reference.md#research).
+
+Once you have the required part, continue with [Install PatchDawn](start/install).
+`]);
+
   A("start", "install", ["Instalar PatchDawn", "Install PatchDawn"],
     ["Comprueba el archivo, ejecuta el instalador y abre el programa.", "Check the file, run the installer and open the program."],
     [`
-Necesitas una Mac o una computadora con Linux y Python entre 3.12 y 3.15. Windows no es compatible. No hace falta saber programar.
+Necesitas una Mac o una computadora con Linux, **Python entre 3.12 y 3.15** y un modelo en **LM Studio u Ollama**, que conectarás en el siguiente paso. Windows no es compatible. No hace falta saber programar.
+
+Git, Node, Chrome o SearXNG son opcionales. Mira [qué necesita cada función](start/needs).
 
 :::note Qué versión vas a instalar
 La **${PD.current}**, que es la publicada y la que describe esta guía. Sirve para Mac y Linux con el mismo ZIP. Si ya tienes una anterior, mira [qué le falta](versions/published).
@@ -176,7 +270,9 @@ python3 -I install.py --remove
 
 Esto quita el comando. Tus conversaciones siguen en \`~/.local/share/continuum-code\`. El nombre viene de cuando el programa se llamaba Continuum Code.
 `, `
-You need a Mac or a Linux computer with Python between 3.12 and 3.15. Windows is not supported. No programming knowledge required.
+You need a Mac or a Linux computer, **Python between 3.12 and 3.15** and a model in **LM Studio or Ollama**, which you will connect in the next step. Windows is not supported. No programming knowledge required.
+
+Git, Node, Chrome and SearXNG are optional. See [what each feature needs](start/needs).
 
 :::note Which version you will install
 **${PD.current}**, the published version and the one this guide describes. The same ZIP works on Mac and Linux. If you already have an older one, see [what it lacks](versions/published).

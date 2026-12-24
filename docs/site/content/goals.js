@@ -83,7 +83,14 @@ También puedes armarlo en [el creador de perfiles](customize/profiles), que te 
 
 ## 2. Dale tu temario {#topics}
 
-Pega tus apuntes en el mensaje. Usa [[Ctrl+J]] si quieres bajar de línea sin enviar.
+Si tus apuntes están en un archivo, [\`/study\`](commands/study) crea tarjetas y exámenes con citas reales de ese documento.
+
+\`\`\`pd
+/library add
+/study new
+\`\`\`
+
+También puedes pegarlos en el mensaje. Usa [[Ctrl+J]] si quieres bajar de línea sin enviar.
 
 \`\`\`text Mensaje de ejemplo
 Estos son mis apuntes de cinemática: …
@@ -130,7 +137,14 @@ You can also build it in [the profile creator](customize/profiles), which prepar
 
 ## 2. Give it your syllabus {#topics}
 
-Paste your notes into the message. Use [[Ctrl+J]] for a new line without sending.
+If your notes are in a file, [\`/study\`](commands/study) makes cards and exams with real quotes from that document.
+
+\`\`\`pd
+/library add
+/study new
+\`\`\`
+
+You can also paste them into the message. Use [[Ctrl+J]] for a new line without sending.
 
 \`\`\`text Example message
 These are my kinematics notes: …
@@ -163,9 +177,19 @@ PatchDawn guides you and you write the code.
 `]);
 
   A("goals", "research", ["Investigar un tema", "Research a topic"],
-    ["Usa el modelo para ordenar ideas y preguntas, no como fuente.", "Use the model to organize ideas and questions, not as a source."],
+    ["Compara fuentes con citas y usa el modelo para ordenar ideas, no como fuente.", "Compare sources with quotes, and use the model to organize ideas, not as a source."],
     [`
-PatchDawn no busca en internet. Eso cambia cómo conviene investigar con él. Tú traes las fuentes y el modelo ayuda a entenderlas.
+## Deja que busque y compare {#engine}
+
+\`\`\`pd
+/research deep ¿Por qué desaparecen las abejas?
+\`\`\`
+
+[\`/research\`](commands/research) busca en varios lugares y separa lo que confirman fuentes independientes de lo que dice una sola, las opiniones y los desacuerdos. Antes de cada búsqueda ves las palabras y los sitios exactos. Para comprobar una frase, usa \`/research verify\`.
+
+No necesitas instalar nada más. Para buscar en toda la web hace falta [un servidor SearXNG o una clave](start/needs#research).
+
+Un chat normal no busca en internet. Si prefieres traer tú las fuentes, sigue estos pasos.
 
 ## 1. Empieza por las preguntas {#questions}
 
@@ -194,7 +218,17 @@ Usa solo el texto de abajo. Resume qué afirma, qué prueba presenta y qué no d
 
 Trabaja un tema por chat y nómbralos con \`/rename\`. \`/history search\` encuentra una palabra dentro del chat y \`/copy\` lleva la última respuesta a tu documento.
 `, `
-PatchDawn does not search the internet. That changes how to research with it. You bring the sources and the model helps you understand them.
+## Let it search and compare {#engine}
+
+\`\`\`pd
+/research deep Why are bees disappearing?
+\`\`\`
+
+[\`/research\`](commands/research) looks in several places and keeps what independent sources confirm apart from what only one says, opinions and disagreements. Before each search you see the exact words and sites. To check a statement, use \`/research verify\`.
+
+You need nothing else installed. Searching the whole web takes [a SearXNG server or a key](start/needs#research).
+
+An ordinary chat does not search the internet. If you prefer to bring the sources yourself, follow these steps.
 
 ## 1. Start with questions {#questions}
 

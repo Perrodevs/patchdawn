@@ -52,7 +52,9 @@ Entra en **Academia → Abre PatchDawn**. Con `pwd` ves en qué carpeta estás, 
 
 ## Conecta tu modelo
 
-1. En macOS o Linux, con Python 3.12 a 3.15, [descarga el instalador y sigue los comandos del README](../README.md#start-a-conversation).
+Necesitas dos cosas: Python 3.12 a 3.15, y LM Studio u Ollama con un modelo descargado. Git, Node, Chrome, SearXNG y otros programas son opcionales. Mira [qué necesita cada función](https://perrodevs.github.io/patchdawn/#/es/start/needs).
+
+1. En macOS o Linux, [descarga el instalador y sigue los comandos del README](../README.md#start-a-conversation).
 2. Carga un modelo en Ollama o activa el servidor local de LM Studio con un modelo cargado.
 3. En la Terminal de tu computadora escribe `patchdawn`, presiona **C** y **Enter**. Con `/setup` elige servidor y modelo. Comprueba la conexión con `/status`.
 

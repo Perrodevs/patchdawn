@@ -188,6 +188,7 @@ Una guía honesta también dice qué falta.
 - **Varias computadoras.** \`/fleet share\` se probó con varios servidores en una sola Mac.
 - **Una noche completa.** \`/away\` se probó con colas cortas y cierres forzados.
 - **Linux.** Debian 13 y Alpine 3.25 en ARM, dentro de máquinas virtuales. No en equipos con x86-64 ni en otras distribuciones.
+- **Investigación.** Brave y Reddit solo se probaron con respuestas inventadas. Los modelos pequeños a veces leen mal una cita.
 - **Personas principiantes.** Nadie ajeno al proyecto ha seguido estas lecciones todavía.
 
 El detalle técnico está en [SECURITY.md](doc:../SECURITY.md) y en la [auditoría interna](doc:security-review.md), ambos en inglés.
@@ -200,6 +201,7 @@ An honest guide also says what is missing.
 - **Several computers.** \`/fleet share\` was tested with several servers on one Mac.
 - **A whole night.** \`/away\` was tested with short queues and forced shutdowns.
 - **Linux.** Debian 13 and Alpine 3.25 on ARM, inside virtual machines. Not on x86-64 machines or other distributions.
+- **Research.** Brave and Reddit were tested only with invented replies. Small models sometimes misread a quote.
 - **Beginners.** Nobody outside the project has followed these lessons yet.
 
 The technical detail is in [SECURITY.md](doc:../SECURITY.md) and the [internal audit](doc:security-review.md).

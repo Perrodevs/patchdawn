@@ -559,7 +559,7 @@
   });
 
   /* Version described by the guide. Keep recorded examples dated separately. */
-  PD.current = "10.2.0";
+  PD.current = "12.1.1";
   var SINCE = { study: "12.0", research: "12.0", container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3", tune: "11.0", library: "11.5" };
 
   PD.byName = {};

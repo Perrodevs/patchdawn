@@ -1,7 +1,8 @@
 /* How people ask for a page, in both languages. Used only by the search. */
 PD.asks = {
   "start/what": "qué es patchdawn; para qué sirve; qué puede hacer; no sé nada de programación; what is patchdawn; what is it for; what can it do; never used a terminal; es gratis; cuánto cuesta; is it free; how much does it cost",
-  "start/install": "instalar; descargar el programa; cómo lo instalo; desinstalar; actualizar; empezar; install; download the program; uninstall; update; get started; volver a la versión anterior; requisitos; funciona en windows; go back to the previous version; requirements; does it work on windows; system requirements",
+  "start/install": "instalar; descargar el programa; cómo lo instalo; desinstalar; actualizar; empezar; install; download the program; uninstall; update; get started; volver a la versión anterior; funciona en windows; go back to the previous version; does it work on windows",
+  "start/needs": "qué necesito; qué tengo que instalar; qué hay que descargar; requisitos; programas necesarios; necesito python; necesito git; necesito node; instalar searxng; necesito docker; what do i need; what do i have to install; requirements; what to download; do i need python; do i need git; install searxng; system requirements; dependencies; dependencias",
   "start/connect": "conectar lm studio; conectar ollama; configurar el modelo; poner un modelo; connect lm studio; connect ollama; set up the model; first model",
   "start/chat": "primer chat; hacer una pregunta; atajos de teclado; teclas; saltar de línea; first chat; ask a question; keyboard shortcuts; keys; new line; pegar varias líneas; paste several lines; escribir un mensaje largo; write a long message",
   "start/project": "primer proyecto; practicar; corregir un ejemplo; abrir una carpeta; first project; practice; fix an example; open a folder",

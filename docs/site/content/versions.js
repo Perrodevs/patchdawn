@@ -4,6 +4,25 @@
   var A = PD.article;
   PD.releases = [
     /* version, release that carries it or "public", title, changes */
+    ["12.1.1", "public", ["Investiga con varias fuentes", "Research with many sources"], [
+      ["`/research quick`, `deep` y `verify` buscan en documentación, artículos científicos, foros y Wikipedia. Cada búsqueda muestra antes las palabras y sitios exactos.", "`/research quick`, `deep` and `verify` search documentation, papers, forums and Wikipedia. Each search first shows the exact words and sites."],
+      ["Separa lo que confirman fuentes independientes de opiniones, hipótesis y desacuerdos. Si falta evidencia, lo dice.", "It keeps what independent sources confirm apart from opinions, hypotheses and disagreements. If evidence is lacking, it says so."],
+      ["Añade tu servidor SearXNG o un foro con `/research sources`.", "Add your SearXNG server or a forum with `/research sources`."]
+    ]],
+    ["12.0", "12.1.1", ["Estudio", "Study"], [
+      ["`/study` crea tarjetas y exámenes de tus documentos y te recuerda cuándo repasar.", "`/study` makes cards and exams from your documents and tells you when to review."]
+    ]],
+    ["11.5", "12.1.1", ["Biblioteca", "Library"], [
+      ["`/library` responde sobre tus PDF, Word, diapositivas y notas con citas que sí están en el documento.", "`/library` answers about your PDF, Word, slides and notes with quotes that really are in the document."]
+    ]],
+    ["11.0", "12.1.1", ["Elige con datos", "Choose with data"], [
+      ["`/tune` muestra la velocidad y calidad medidas de cada modelo en tu computadora.", "`/tune` shows the measured speed and quality of each model on your computer."],
+      ["`/eval case add` convierte un arreglo comprobado en una prueba tuya.", "`/eval case add` turns a proven fix into your own test."]
+    ]],
+    ["10.3", "12.1.1", ["Lo que sabe y lo que lee", "What it knows and what it reads"], [
+      ["`/remember` guarda algo sobre ti solo si lo escribes.", "`/remember` keeps something about you only if you type it."],
+      ["`/context` muestra cada parte del siguiente mensaje y `/map` dibuja tu proyecto.", "`/context` shows each part of the next message and `/map` draws your project."]
+    ]],
     ["10.2.0", "public", ["Tu biblioteca de chats y arreglos verificados", "Your chat library and verified fixes"], [
       ["Marca chats con `/favorite` y oculta los que ya no uses con `/archive`. Nada se borra y ambos se deshacen repitiendo el comando.", "Mark chats with `/favorite` and hide the ones you no longer use with `/archive`. Nothing is deleted, and repeating the command undoes it."],
       ["Prueba otra idea en una copia de la conversación con `/fork`. El chat original queda igual.", "Try another idea in a copy of the conversation with `/fork`. The original chat stays the same."],
@@ -111,7 +130,7 @@ También puedes [marcar chats favoritos](commands/favorite) y [archivar los que 
 
 ## 3. Que sirva todos los días {#daily}
 
-**Hoy** se puede conversar, crear un tutor y programar. **Falta** poder elegir un documento y preguntar con referencias a la página, y un tutor con pistas dentro de Companion.
+**Hoy** se puede conversar, programar, [preguntar a tus documentos](commands/library), [estudiar con tarjetas](commands/study) e [investigar con citas](commands/research). **Falta** comprobar durante semanas de uso real que las citas y los repasos ayudan.
 
 ## Además, antes de recomendarlo a cualquiera {#proof}
 
@@ -137,7 +156,7 @@ You can also [mark favorite chats](commands/favorite) and [archive older ones](c
 
 ## 3. Make it useful every day {#daily}
 
-**Today** you can chat, create a tutor and write code. **Missing** is choosing a document and asking with page references, and a tutor with hints inside Companion.
+**Today** you can chat, write code, [ask your documents](commands/library), [study with cards](commands/study) and [research with quotes](commands/research). **Missing** is confirming over weeks of real use that the quotes and reviews help.
 
 ## Also, before recommending it to anyone {#proof}
 

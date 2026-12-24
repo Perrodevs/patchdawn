@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v10.2.0">Download 10.2.0</a></strong>　·　
+  <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v12.1.1">Download 12.1.1</a></strong>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/en/terminal">Try the simulator</a>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/en">English guide</a>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/es" lang="es">Guía en español</a>
@@ -17,14 +17,45 @@
 
 ## Start a conversation
 
-You need **macOS or [Linux](docs/reference.md#linux)**, **Python 3.12–3.15** and a chat model. Load one in [LM Studio](https://lmstudio.ai/) and start its local server, or use [Ollama](https://ollama.com/).
+### What you need
 
-Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v10.2.0/PatchDawn-10.2.0-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v10.2.0/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
+You need **macOS or [Linux](docs/reference.md#linux)** and two things. Windows is not supported.
+
+| Required | Why |
+| --- | --- |
+| [**Python 3.12–3.15**](https://www.python.org/downloads/) | It runs PatchDawn. There are no Python packages to install. |
+| [**LM Studio**](https://lmstudio.ai/) with its local server on, or [**Ollama**](https://ollama.com/) | It runs the chat model you download, usually several GB. PatchDawn does not include one. See [which model fits](https://perrodevs.github.io/patchdawn/#/en/models/choose). |
+
+<details>
+<summary><strong>Optional programs, only for some features</strong></summary>
+
+| If you want to | You need |
+| --- | --- |
+| Use `/git`, `/commit` and `/branch` | Git |
+| Test JavaScript or TypeScript | Node.js |
+| Test Go | Go |
+| Test Rust | Rust and, on a Mac, Apple’s Command Line Tools |
+| Use pytest, Jest or another test runner | That program, installed in your project |
+| Check pages with `/web` | Google Chrome and [Playwright](docs/reference.md#optional-browser-verification) |
+| Test in a small Linux machine with `/container` | A Mac with Apple’s [container](https://github.com/apple/container) tool and an image |
+| Read PDF files with `/library` on Linux | The `poppler-utils` package. A Mac needs nothing |
+| Search memories by meaning with `/memory semantic` | The `text-embedding-nomic-embed-text-v1.5` model in LM Studio |
+| Search the whole web with `/research` | Your own [SearXNG](https://docs.searxng.org/) server or a Brave Search key |
+| Read Reddit with `/research` | An app approved by Reddit |
+| Use the native token counter | Rust, and `--native` when you install |
+
+Without these, `/research` still reads Wikipedia, documentation, papers, Stack Overflow, GitHub and forums. See [how to set up its sources](docs/reference.md#research).
+
+</details>
+
+### Install
+
+Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v12.1.1/PatchDawn-12.1.1-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v12.1.1/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt &&
-unzip PatchDawn-10.2.0-macOS.zip &&
-cd PatchDawn-10.2.0 &&
+unzip PatchDawn-12.1.1-macOS.zip &&
+cd PatchDawn-12.1.1 &&
 python3 -I install.py &&
 python3 -I install.py --check
 ```
@@ -65,6 +96,9 @@ Run **`/test`** to check all three tests in a temporary copy. Ask **`/explain`**
 | Keep just part of a proposal | `/pick` |
 | Undo the last change to a file | `/undo store.py` |
 | Create a tutor with its own instructions | `/profile new` |
+| Ask your own documents, with quotes | `/library add` |
+| Make study cards and exams | `/study new` |
+| Research and compare sources | `/research deep Is coffee healthy?` |
 | Find a command while you work | Type `/` or [browse the command reference](https://perrodevs.github.io/patchdawn/#/en/commands) |
 
 ## Pick a world
@@ -87,7 +121,7 @@ On macOS the app checks GitHub for updates at startup. Run `PATCHDAWN_NO_UPDATE=
 
 On one Mac, across 30 coding tasks repeated three times, Qwen3.5 9B solved 83 of 90 attempts and Qwen2.5 Coder 7B solved 76. Both missed one task on every attempt. Read the [method and failures](EVALUATION.md), or run `/eval` with your model.
 
-[Release notes](https://github.com/Perrodevs/patchdawn/releases/tag/v10.2.0) cover platform limits, unsigned downloads and features still awaiting real-world testing.
+[Release notes](https://github.com/Perrodevs/patchdawn/releases/tag/v12.1.1) cover platform limits, unsigned downloads and features still awaiting real-world testing.
 
 </details>
 
