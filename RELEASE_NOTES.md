@@ -1,37 +1,33 @@
-# PatchDawn 10.0.0 for macOS and Linux
+# PatchDawn 10.1.0 for macOS and Linux
 
-## Know where every line came from
+## Find a chat without remembering its name
 
-- **Ask why.** `/why FILE` shows the message, plan, tests and approval behind each line. `/replay` walks through a saved chat.
-- **Go back.** `patchdawn rollback` returns to the version you had before.
-- **Leave work running.** `/away` runs a queue of plans with limits on hours, calls and battery. Nothing is applied until you review it.
-- **Learn.** `/explain` goes through a change line by line. `/hints on` guides you while you write the code.
-- **Use several computers.** `/fleet share` gives jobs to your other computers, each with its own permission.
-- **Connect more.** `patchdawn acp` works with editors, `/mcp add` limits third-party servers and `/hook` runs your formatter after applying.
-- **Linux.** The same console and permissions, with isolation from the Linux kernel.
+Remember asking about Saturn? Type `/help find a chat about Saturn` or `/help buscar chat de Saturno`. In the full-screen menu, select the suggestion with the arrow keys. Press **Enter** once to fill in `/chats Saturn` or `/chats Saturno`. Review the words, then press **Enter** again to search.
 
-## Not yet confirmed
-
-- No editor has been tried with `patchdawn acp`. Its messages follow the official schema.
-- Linux was tested on Debian 13 and Alpine 3.25 on ARM in virtual machines, without Git, Node or Rust. Other distributions, x86-64 and a physical computer are pending.
-- Sharing between computers was tested with several servers on one Mac, not with separate machines.
-- `/away` was tested with short queues and forced shutdowns, not for a whole night.
-- Nobody has completed a full change with VoiceOver.
-- This version has no publisher signature and no outside security review.
+- **Ask for an action in English or Spanish.** Try `/help change the background` or `/help cambiar el fondo`. PatchDawn suggests up to three commands, each with a description and an example. It works offline without calling a model. In line mode, type the suggested command yourself.
+- **See where you’re searching.** `/chats` shows the active profile and, when applicable, the project. A search checks titles and your own messages. If nothing matches, clear the search or choose another profile to try the same words there. Each profile keeps its own conversations.
+- **Keep track of unnamed chats.** After reopening one, use `/rename Saturn notes` to give it a title. Search now skips messages it can rule out early, preserving matches and their order.
 
 ## Install or upgrade
 
-Your chats and settings stay in place. If you change an Accessibility option, version 6.5.1 and earlier cannot read that settings file. Those versions also ignore the new tables. See [upgrade and rollback instructions](UPGRADING.md) and [earlier changes](CHANGELOG.md).
-
-Close older sessions, back up your project and local session data, verify the ZIP checksum and extract the archive. From its folder run the following commands with Python 3.12 through 3.15.
+Back up your projects and session data, then close other PatchDawn sessions. On macOS, if the installed app offers this update, press **Y** to accept or **Enter** to defer. For a manual install on either platform, download `PatchDawn-10.1.0-macOS.zip` and `SHA256SUMS.txt` from this release into one folder. Both platforms use the same ZIP. With Python 3.12–3.15, run these commands from that folder.
 
 ~~~sh
-python3 -I install.py
+shasum -a 256 -c SHA256SUMS.txt &&
+unzip PatchDawn-10.1.0-macOS.zip &&
+cd PatchDawn-10.1.0 &&
+python3 -I install.py &&
 python3 -I install.py --check
-export PATH="$HOME/.local/bin:$PATH"
-patchdawn
 ~~~
 
-Press F for Finder and Enter for Isolated mode. Use /setup and /doctor to configure your local model. Type /chats to reopen a conversation. Existing messages and personal instructions keep their original language.
+On Linux, use `sha256sum -c SHA256SUMS.txt` if `shasum` is unavailable. Open a new terminal and run `patchdawn --version`. Expect `PatchDawn 10.1.0`. If necessary, run `export PATH="$HOME/.local/bin:$PATH"` first.
 
-Review SECURITY.md before testing projects or connecting extensions. External providers are optional. Browser checks require Chrome and a separate Playwright environment. Screenshot review depends on local vision support. MCP is experimental. Bundled server checks do not establish compatibility with third-party servers.
+Run `patchdawn` to start. Press **C** and **Enter** to chat without a project. Use `/setup` to connect a model. To return to a previous installation when one was saved, close PatchDawn and run `patchdawn rollback` in Terminal. See [upgrade and rollback](https://github.com/Perrodevs/patchdawn/blob/v10.1.0/UPGRADING.md) before returning to an older series.
+
+## What still needs testing
+
+- Phrase matching uses local rules. Unusual wording can miss the intended command. Try fewer words or `/help all`. Testing with first-time users and a complete VoiceOver workflow is still pending.
+- Earlier Linux checks covered Debian 13 and Alpine 3.25 in ARM virtual machines. This release still needs Linux validation, including physical machines and x86-64.
+- ACP still needs a real editor test. MCP remains experimental. Compatibility with third-party servers is unconfirmed.
+- Fleet tests used multiple servers on one Mac. Separate computers and an overnight `/away` run remain untested.
+- The download has no publisher signature. SHA-256 checks file integrity. An independent security review is still pending. Read the [security boundaries](https://github.com/Perrodevs/patchdawn/blob/v10.1.0/SECURITY.md) before connecting tools.

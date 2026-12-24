@@ -91,7 +91,7 @@ Start with the [first Academy mission](academy/open). You practise here, in a si
 Necesitas una Mac o una computadora con Linux y Python entre 3.12 y 3.15. Windows no es compatible. No hace falta saber programar.
 
 :::note Qué versión vas a instalar
-La **10.0.0**, que es la publicada y la que describe esta guía. Sirve para Mac y Linux con el mismo ZIP. Si ya tienes una anterior, mira [qué le falta](versions/published).
+La **${PD.current}**, que es la publicada y la que describe esta guía. Sirve para Mac y Linux con el mismo ZIP. Si ya tienes una anterior, mira [qué le falta](versions/published).
 :::
 
 ## 1. Abre la Terminal {#terminal}
@@ -111,7 +111,7 @@ Si el número es menor que 3.12 o aparece un error, instala Python desde [python
 
 ## 2. Descarga y comprueba el archivo {#check}
 
-En la [página de versiones](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) descarga \`PatchDawn-10.0.0-macOS.zip\` y \`SHA256SUMS.txt\`. Déjalos en la misma carpeta.
+En la [página de versiones](https://github.com/Perrodevs/patchdawn/releases/tag/v${PD.current}) descarga \`PatchDawn-${PD.current}-macOS.zip\` y \`SHA256SUMS.txt\`. Déjalos en la misma carpeta.
 
 En la Terminal escribe \`cd\` y un espacio, arrastra esa carpeta a la ventana y pulsa [[Enter]]. Así le dices a la Terminal dónde trabajar.
 
@@ -143,8 +143,8 @@ La primera línea le dice a la Terminal dónde buscar el programa. Vale solo par
 
 Si \`pd\` abre otra cosa, usa el nombre completo, \`patchdawn\`.
 
-\`\`\`real
-∞  PatchDawn ───────────────────────────────── 10.0.0
+\`\`\`out
+∞  PatchDawn ───────────────────────────────── ${PD.current}
   [Enter]  Choose project in Finder
   [C]      Companion · chat without a project
   [P]      AI Profiles
@@ -179,7 +179,7 @@ Esto quita el comando. Tus conversaciones siguen en \`~/.local/share/continuum-c
 You need a Mac or a Linux computer with Python between 3.12 and 3.15. Windows is not supported. No programming knowledge required.
 
 :::note Which version you will install
-**10.0.0**, the published version and the one this guide describes. The same ZIP works on Mac and Linux. If you already have an older one, see [what it lacks](versions/published).
+**${PD.current}**, the published version and the one this guide describes. The same ZIP works on Mac and Linux. If you already have an older one, see [what it lacks](versions/published).
 :::
 
 ## 1. Open Terminal {#terminal}
@@ -199,7 +199,7 @@ If the number is lower than 3.12 or you see an error, install Python from [pytho
 
 ## 2. Download and check the file {#check}
 
-On the [releases page](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) download \`PatchDawn-10.0.0-macOS.zip\` and \`SHA256SUMS.txt\`. Keep both in the same folder.
+On the [releases page](https://github.com/Perrodevs/patchdawn/releases/tag/v${PD.current}) download \`PatchDawn-${PD.current}-macOS.zip\` and \`SHA256SUMS.txt\`. Keep both in the same folder.
 
 In Terminal type \`cd\` and a space, drag that folder into the window and press [[Enter]]. That tells Terminal where to work.
 
@@ -231,8 +231,8 @@ The first line tells Terminal where to look for the program. It only lasts for t
 
 If \`pd\` opens something else, use the full name, \`patchdawn\`.
 
-\`\`\`real
-∞  PatchDawn ───────────────────────────────── 10.0.0
+\`\`\`out
+∞  PatchDawn ───────────────────────────────── ${PD.current}
   [Enter]  Choose project in Finder
   [C]      Companion · chat without a project
   [P]      AI Profiles

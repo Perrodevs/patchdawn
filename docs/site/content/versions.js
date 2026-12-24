@@ -4,6 +4,11 @@
   var A = PD.article;
   PD.releases = [
     /* version, release that carries it or "public", title, changes */
+    ["10.1.0", "public", ["Dilo con tus palabras", "Say what you want"], [
+      ["Prueba `/help buscar chat de pizza`. Verás `/chats pizza` entre las sugerencias. La ayuda entiende frases en español e inglés sin llamar a un modelo.", "Try `/help find a chat about pizza`. Look for `/chats pizza` in the suggestions. Help understands English and Spanish phrases without calling a model."],
+      ["`/chats` muestra el perfil y el proyecto cuando lo hay. Si no hay coincidencias, puedes limpiar el filtro o elegir otro perfil para buscar allí las mismas palabras.", "`/chats` shows the profile and project when applicable. If nothing matches, clear the filter or choose another profile to search there for the same words."],
+      ["La búsqueda descarta antes los mensajes que no coinciden y conserva el orden de los resultados. Al abrir un chat sin nombre, verás una pista para usar `/rename`.", "Search skips unrelated messages earlier while keeping results in order. Open an unnamed chat to see a hint about `/rename`."]
+    ]],
     ["10.0.0", "public", ["Compatibilidad y regreso", "Compatibility and rollback"], [["Vuelve a la versión anterior con `patchdawn rollback`, aunque la nueva no abra.", "Return to the previous version with `patchdawn rollback`, even if the new one cannot start."], ["Los comandos, ajustes y datos guardados se mantienen compatibles en toda la serie 10.", "Commands, settings and saved data stay compatible throughout series 10."]]],
     ["9.3", "10.0.0", ["Caja negra", "Black box"], [["`/why` muestra el mensaje, el modelo, las pruebas y la aprobación detrás de cada línea.", "`/why` shows the message, model, tests and approval behind every line."], ["`/replay` repasa un chat paso a paso.", "`/replay` steps through a saved chat."]]],
     ["9.2", "10.0.0", ["Varias computadoras", "Several computers"], [["`/fleet share` reparte trabajos con permiso para archivos concretos.", "`/fleet share` hands out jobs with permission for named files."]]],
@@ -24,7 +29,7 @@
   A("versions", "published", ["Publicada y por venir", "Published and to come"],
     ["Qué versión se descarga hoy y qué le falta a una anterior.", "Which version you download today and what an older one lacks."],
     [`
-La versión publicada más reciente es la **10.0.0**, del 24 de diciembre de 2026. Es la que describe esta guía. Está en la [página de versiones](https://github.com/Perrodevs/patchdawn/releases) de GitHub.
+Esta guía describe [PatchDawn ${PD.current}](https://github.com/Perrodevs/patchdawn/releases/tag/v${PD.current}). Prueba \`/help buscar chat de pizza\` para [recuperar una conversación](goals/recover).
 
 Para instalarla, sigue la [guía de instalación](start/install). Puedes descargar el ZIP y comprobarlo sin iniciar sesión en GitHub.
 
@@ -46,7 +51,7 @@ La pantalla de inicio muestra el número a la derecha del nombre. Desde la 10.0.
 patchdawn --version
 \`\`\`
 `, `
-The latest published version is **10.0.0**, from 24 December 2026. It is the one this guide describes. Find it on the GitHub [releases page](https://github.com/Perrodevs/patchdawn/releases).
+This guide covers [PatchDawn ${PD.current}](https://github.com/Perrodevs/patchdawn/releases/tag/v${PD.current}). Try \`/help find a chat about pizza\` to [recover a conversation](goals/recover).
 
 Follow the [installation guide](start/install) to download and verify the ZIP. You can do both without signing in to GitHub.
 
@@ -70,7 +75,7 @@ patchdawn --version
 `]);
 
   A("versions", "history", ["Qué cambió en cada una", "What changed in each"],
-    ["De la 10.0.0 hacia atrás. Las intermedias no se publicaron por separado.", "From 10.0.0 back. The ones in between were not published separately."],
+    ["Desde la " + PD.current + " hacia atrás. Algunas mejoras se publicaron juntas.", "From " + PD.current + " back. Some changes shipped together."],
     [`
 {{releases}}
 
@@ -82,19 +87,17 @@ The full record, with every earlier version, is in [CHANGELOG.md](doc:../CHANGEL
 `]);
 
   A("versions", "next", ["Qué sigue", "What comes next"],
-    ["Tres objetivos aprobados. Nada de esta página existe todavía.", "Three approved goals. Nothing on this page exists yet."],
+    ["Tres objetivos y lo que aún falta para cada uno.", "Three goals and the work remaining for each."],
     [`
-:::warn Planes, no promesas
-Lo de abajo no está programado. No hay fechas y puede cambiar.
+:::warn En desarrollo
+Las funciones pendientes aún no tienen fecha y pueden cambiar.
 :::
 
 ## 1. Que sea facilísimo {#easy}
 
-**Hoy** hay ayuda sin internet, menú con sugerencias y esta guía. **Falta** encontrar una acción escribiendo una frase completa dentro del programa. En la 10.0.0, \`/help buscar chat\` no encuentra nada.
+**Hoy** puedes [buscar una acción con tus palabras](commands/help) y revisar un ejemplo antes de ejecutarla. Prueba \`/help cambiar el fondo\`.
 
-- Buscar acciones con frases en español e inglés.
-- Ver un ejemplo concreto antes de ejecutar.
-- Marcar chats favoritos y archivar los que ya no uses.
+**Falta** poder marcar chats favoritos y archivar los que ya no uses.
 
 ## 2. Que los modelos locales fallen menos {#quality}
 
@@ -112,17 +115,15 @@ Lo de abajo no está programado. No hay fechas y puede cambiar.
 
 El detalle técnico está en [ROADMAP.md](doc:../ROADMAP.md), en inglés.
 `, `
-:::warn Plans, not promises
-Nothing below has been built. There are no dates and it may change.
+:::warn Looking ahead
+Future features have no release date and may change.
 :::
 
 ## 1. Make it extremely easy {#easy}
 
-**Today** there is offline help, a menu with suggestions and this guide. **Missing** is finding an action by typing a whole phrase inside the program. In 10.0.0, \`/help find a chat\` finds nothing.
+**Today** you can [describe an action in your own words](commands/help) and review an example before running it. Try \`/help change the background\`.
 
-- Search for actions with phrases in Spanish and English.
-- See a concrete example before running.
-- Mark favorite chats and archive the ones you no longer use.
+**Still to come** are favorite chats and a way to archive older conversations.
 
 ## 2. Make local models fail less {#quality}
 

@@ -510,11 +510,13 @@ If PatchDawn wrote the file, \`/why store.py\` shows the message, model and test
   /resume 1 · 24/12 01:41 · Saturn · Which planet has the most visible rings? Answer in one sentence.
 \`\`\`
 
-En pantalla completa eliges con las flechas y [[Enter]].
+¿Olvidaste el comando? Escribe \`/help buscar chat de pizza\`. En pantalla completa, selecciona \`/chats pizza\` con las flechas. Presiona [[Enter]] para revisar el comando y otra vez para buscar. Elige un resultado con las flechas y ábrelo con [[Enter]]. Si el chat no tiene título, dale uno con \`/rename Recetas\`.
 
 ## No aparece {#missing}
 
-Los chats se guardan por **perfil** y por **carpeta**. Casi siempre la causa es una de estas.
+Revisa el perfil y la carpeta encima de los resultados. Si ves \`No matches\`, elige **Clear the search** o pulsa [[Ctrl+U]] para quitar el filtro. Con **Choose another profile to look in** puedes seleccionar otro perfil y buscar allí las mismas palabras. Cada perfil conserva sus propios chats.
+
+Busca palabras del título o de tus mensajes. Una palabra que solo usó el modelo no aparece en la búsqueda. Si aún falta el chat, revisa estos puntos.
 
 1. **Estás en otro perfil.** Una charla de Companion no aparece en Balanced. Compruébalo con \`/status\` y cambia con \`/profile\`.
 2. **Abriste otra carpeta.** Usa \`/project\` y elige la de entonces. Si moviste o renombraste la carpeta, PatchDawn la ve como nueva.
@@ -545,11 +547,13 @@ Si había una tarea en curso, \`/tasks\` la muestra y \`/continue\` la retoma de
   /resume 1 · 24/12 01:41 · Saturn · Which planet has the most visible rings? Answer in one sentence.
 \`\`\`
 
-In full screen you choose with the arrows and [[Enter]].
+Forgot the command? Type \`/help find a chat about pizza\`. In full screen, select \`/chats pizza\` with the arrows. Press [[Enter]] to review the command and again to search. Use the arrows and [[Enter]] to open a result. If the chat has no title, give it one with \`/rename Recipes\`.
 
 ## It is not there {#missing}
 
-Chats are saved per **profile** and per **folder**. The cause is almost always one of these.
+Check the profile and folder above the results. If you see \`No matches\`, select **Clear the search** or press [[Ctrl+U]] to remove the filter. Select **Choose another profile to look in** to pick another profile and search there for the same words. Each profile keeps its own chats.
+
+Search looks through titles and your own messages. A word that appears only in a model reply won’t match. If the chat is still missing, check the following.
 
 1. **You are in another profile.** A Companion chat does not appear in Balanced. Check with \`/status\` and switch with \`/profile\`.
 2. **You opened another folder.** Use \`/project\` and choose the original one. If you moved or renamed the folder, PatchDawn sees it as new.

@@ -45,7 +45,7 @@ PatchDawn reaches the app that runs the model through an address on your compute
 
   fix("not-found", ["El comando no se reconoce", "The command is not recognized"],
     ["Escribes pd o un comando con / y no pasa lo que esperabas.", "You type pd or a / command and it does not do what you expected."],
-    ["zsh: command not found: pd", "zsh: command not found: patchdawn", "zsh: no such file or directory: /chats", "No matching command. Try /help chats or /help all.", "Did you mean one of these? Type the full command to run it.", "Requires macOS or Linux and Python 3.12 or later."],
+    ["zsh: command not found: pd", "zsh: command not found: patchdawn", "zsh: no such file or directory: /chats", "No matching command. Try other words, /help chats or /help all.", "No matching command. Try /help chats or /help all.", "Did you mean one of these? Type the full command to run it.", "Requires macOS or Linux and Python 3.12 or later."],
     [`
 ## La Terminal dice «command not found» {#path}
 
@@ -68,7 +68,7 @@ Escribiste un comando de PatchDawn en la Terminal. Los que empiezan con \`/\` so
 
 ## PatchDawn dice «No matching command» {#typo}
 
-Ese nombre no existe. Escribe \`/\` y recorre el menú, o [búscalo aquí](commands) por lo que quieres lograr. El menú también entiende algunas palabras en español, como \`/tema\` o \`/modelo\`.
+Escribe una frase corta como \`/help cambiar el fondo\`. Si no ves la acción que buscas, prueba \`/help all\` o [consulta la lista](commands). Para preguntarle algo al modelo, escribe el mensaje sin la diagonal inicial.
 
 ## \`pd\` abre otro programa {#other}
 
@@ -99,7 +99,7 @@ You typed a PatchDawn command in Terminal. Anything starting with \`/\` only wor
 
 ## PatchDawn says “No matching command” {#typo}
 
-That name does not exist. Type \`/\` and browse the menu, or [search here](commands) by what you want to achieve.
+Try a short phrase like \`/help change the background\`. If the action is missing, type \`/help all\` or [browse the list](commands). To ask the model a question, send a message without a leading slash.
 
 ## \`pd\` opens another program {#other}
 
@@ -112,9 +112,9 @@ It needs Python 3.12 or later. Install it from [python.org](https://www.python.o
 
   fix("lost-chat", ["No encuentro mi chat", "I cannot find my chat"],
     ["La lista está vacía o falta una conversación.", "The list is empty or a conversation is missing."],
-    ["Session not found here. Use /chats to choose a saved chat.", "Chat not found. Use /chats to search by title or words you wrote.", "This chat has no messages yet. Use /chats to open a saved chat."],
+    ["No matches in titles or your own messages here", "No matching sessions", "No saved chats here", "Session not found here. Use /chats to choose a saved chat.", "Chat not found. Use /chats to search by title or words you wrote.", "This chat has no messages yet. Use /chats to open a saved chat."],
     [`
-Tu chat casi seguro existe. Lo más común es que estés mirando en otro lugar, porque se guardan por **perfil** y por **carpeta**.
+En \`/chats\`, revisa el perfil y el proyecto que se muestran arriba. Si ves \`No matches\`, pulsa [[Ctrl+U]] para borrar el filtro o elige **Choose another profile to look in** para buscar las mismas palabras en otro perfil. Si la lista dice \`Pending chats\`, pulsa [[Tab]] para ver también los chats sin cambios pendientes.
 
 1. \`/status\` te dice dónde estás. En la primera línea verás el perfil.
 2. Si la charla fue sin proyecto, cambia con \`/profile Companion\`.
@@ -129,7 +129,7 @@ Tu chat casi seguro existe. Lo más común es que estés mirando en otro lugar, 
 
 La guía [Recuperar un chat anterior](goals/recover) tiene más caminos.
 `, `
-Your chat almost certainly exists. Usually you are looking in the wrong place, because they are saved per **profile** and per **folder**.
+In \`/chats\`, check the profile and project at the top. If you see \`No matches\`, press [[Ctrl+U]] to clear the filter or select **Choose another profile to look in** to repeat the search in another profile. If the heading says \`Pending chats\`, press [[Tab]] to include chats without pending changes.
 
 1. \`/status\` tells you where you are. The first line shows the profile.
 2. If you were chatting without a project, switch with \`/profile Companion\`.

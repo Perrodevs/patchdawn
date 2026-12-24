@@ -6,11 +6,7 @@ Prueba cómo recuperar un chat al que nunca le pusiste nombre. Para practicar so
 
 ## Simulador
 
-1. [Descarga el ZIP del proyecto](https://github.com/Perrodevs/patchdawn/archive/refs/heads/main.zip). El instalador de la versión 10.0.0 se descarga por separado y no incluye la guía.
-2. Descomprime toda la carpeta. Dentro de ella, abre **docs → index.html** en tu navegador. Conserva los demás archivos en su lugar para que carguen las lecciones y las animaciones.
-3. Elige **ES** arriba y entra en **Terminal simulada**. En el celular, abre primero el menú.
-
-Si ya tienes el repositorio en tu Mac, entra a la carpeta del proyecto desde Terminal y ejecuta `open docs/index.html`.
+[Abre la terminal simulada](https://perrodevs.github.io/patchdawn/#/es/terminal). Puedes practicar sin instalar PatchDawn. Para probarla sin conexión, [descarga el ZIP del proyecto](https://github.com/Perrodevs/patchdawn/archive/refs/heads/main.zip), descomprímelo y abre **docs → index.html**. Conserva la carpeta completa. Elige **ES** y luego **Terminal simulada**.
 
 ## Recupera un chat sin nombre
 
@@ -33,7 +29,19 @@ Si acabas de abrir el simulador, verás **`/resume 1`**. Escribe ese comando y l
 | Ponerle nombre al chat abierto | `/rename Astronomía` |
 | Volver a ese chat después | `/resume Astronomía` |
 
-En la aplicación instalada, elige un resultado con las flechas y presiona **Enter**. Si la lista está vacía, limpia la búsqueda con **Ctrl+U** y revisa que estés en el mismo perfil y proyecto.
+## Si olvidaste el comando
+
+En PatchDawn 10.1.0, escribe `/help buscar chat de Saturno`. En pantalla completa, el primer **Enter** coloca `/chats Saturno` en la línea para que lo revises. El segundo **Enter** busca. Elige un chat con las flechas y ábrelo con **Enter**. Si no tiene nombre, verás una pista para usar `/rename`.
+
+La ayuda reconoce frases en español e inglés sin llamar al modelo. Prueba también `/help cambiar el fondo`. En modo de línea, escribe tú el comando sugerido.
+
+## Si no aparece tu chat
+
+En la aplicación, revisa el perfil y el proyecto que aparecen encima de la lista. Si usas Companion, solo verás el perfil. La búsqueda revisa títulos y tus mensajes. Si «Saturno» solo aparece en una respuesta del modelo, prueba una palabra que hayas escrito tú.
+
+- Elige **Clear the search** o pulsa **Ctrl+U** para borrar el filtro. Tus chats se conservan.
+- Elige **Choose another profile to look in** y selecciona un perfil para repetir la búsqueda allí. Los resultados de cada perfil se mantienen separados.
+- Si estabas en otro proyecto, vuelve a abrir su carpeta con `/project`.
 
 ## Prueba la primera misión
 

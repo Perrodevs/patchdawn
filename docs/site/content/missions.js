@@ -75,10 +75,10 @@
         { text: ["Pide los primeros pasos", "Ask for the first steps"], how: ["La ayuda corta muestra lo que más se usa.", "The short help shows what is used most."], clue: "/help", ok: cmd("help") },
         { text: ["Escribe un comando en español", "Type a command that does not exist"], how: ["`/tema` no existe. Mira qué contesta.", "`/tema` does not exist. Look at the reply."], clue: "/tema", ok: did(function (d) { return d.cmd && !PD.byName[d.cmd]; }) },
         { text: ["Cambia el fondo a Neon City", "Change the background to Neon City"], how: ["Basta el comienzo del nombre. El fondo aparece detrás de esta terminal.", "The start of the name is enough. The background appears behind this terminal."], clue: "/theme neon", ok: did(function (d) { return d.theme === "Neon City"; }) },
-        { text: ["Muestra todos los comandos", "Show every command"], how: ["La ayuda acepta una palabra más.", "Help accepts one more word."], clue: "/help all", ok: cmd("help", /^all$/) }
+        { text: ["Muestra todos los comandos", "Show every command"], how: ["Usa `all` después de `/help` para ver los comandos por tema.", "Add `all` after `/help` to list commands by topic."], clue: "/help all", ok: cmd("help", /^all$/) }
       ],
       quiz: { q: ["Escribes solo `/` en tu Terminal. ¿Qué ocurre?", "You type just `/` in your Terminal. What happens?"], a: [["Se abre un menú con los comandos", "A menu with the commands opens"], ["Sale del programa", "The program closes"], ["Le pregunta al modelo", "It asks the model"]], right: 0, why: ["El menú se filtra mientras escribes. Las flechas eligen y [[Tab]] completa. Aquí también funciona.", "The menu filters as you type. Arrows choose and [[Tab]] completes. It works here too."] },
-      real: ["Escribe `/` en PatchDawn y recorre la lista con las flechas hasta encontrar algo que no conocías.", "Type `/` in PatchDawn and move through the list with the arrows until you find something new."] },
+      real: ["Escribe `/help cambiar el fondo` en PatchDawn. Pulsa Enter para revisar `/theme` y otra vez para abrir la galería.", "Type `/help change the background` in PatchDawn. Press Enter to review `/theme` and again to open the gallery."] },
 
     { id: "return", level: 0, min: 2, title: ["Sal y vuelve", "Leave and come back"],
       summary: ["Cierra el programa y continúa en el mismo punto.", "Close the program and continue where you were."],

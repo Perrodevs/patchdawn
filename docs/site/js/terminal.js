@@ -58,10 +58,10 @@
   P.shell = function (line) {
     var s = this, w = line.split(/\s+/), c = w[0]; s.did.push({ shell: line });
     if (/^(pd|patchdawn)$/.test(c)) {
-      if (w[1] === "--version") return s.out("PatchDawn 10.0.0");
+      if (w[1] === "--version") return s.out("PatchDawn " + PD.current);
       if (w[1]) return s.note(["Aquí solo puedes usar «pd» y «pd --version».", "Here you can only use “pd” and “pd --version”."]);
       s.place = "picker"; s.out(LOGO, "logo");
-      return s.out("\n∞  PatchDawn ───────────────────────────────── 10.0.0\n  [Enter]  Choose project in Finder\n" + (s.dir !== "~" ? "  [2]      Use " + s.dir.split("/").pop() + "\n" : "") + "  [C]      Companion · chat without a project\n  [P]      AI Profiles\n  [q]      Quit");
+      return s.out("\n∞  PatchDawn ───────────────────────────────── " + PD.current + "\n  [Enter]  Choose project in Finder\n" + (s.dir !== "~" ? "  [2]      Use " + s.dir.split("/").pop() + "\n" : "") + "  [C]      Companion · chat without a project\n  [P]      AI Profiles\n  [q]      Quit");
     }
     if (c === "pwd") return s.out("/Users/you" + s.dir.slice(1));
     if (c === "ls") return s.out(s.dir === "~" ? "Desktop     Documents   Downloads   store" : Object.keys(s.files).join("   "));
@@ -95,7 +95,7 @@
   };
   P.welcome = function () {
     var s = this, chat = s.chatOnly();
-    s.out("\n∞  PatchDawn ──────────────────────────── LM Studio · 10.0.0\n  Project    " + (chat ? "Companion" : s.project) + "\n  Model      " + s.model + "\n  Contents   " + (chat ? 0 : Object.keys(s.files).length) + " text files\n\n" + (chat ? "  /profile   AI Profiles        /chats     Open saved chats\n  /model     Choose a model     /help      First steps" : "  /chats     Open saved chats   /history   Read this chat\n  /setup     Set up model       /doctor    Check connection\n  /theme     Choose background  /help      First steps") + (s.saved().length ? "\n  /resume    Resume the last session · /chats to browse" : ""));
+    s.out("\n∞  PatchDawn ──────────────────────────── LM Studio · " + PD.current + "\n  Project    " + (chat ? "Companion" : s.project) + "\n  Model      " + s.model + "\n  Contents   " + (chat ? 0 : Object.keys(s.files).length) + " text files\n\n" + (chat ? "  /profile   AI Profiles        /chats     Open saved chats\n  /model     Choose a model     /help      First steps" : "  /chats     Open saved chats   /history   Read this chat\n  /setup     Set up model       /doctor    Check connection\n  /theme     Choose background  /help      First steps") + (s.saved().length ? "\n  /resume    Resume the last session · /chats to browse" : ""));
   };
   P.modes = function (then) {
     var s = this;
@@ -112,7 +112,7 @@
     if (!c) {
       var near = name && PD.find(name, { type: "command", limit: 1 })[0];
       if (near && near.score > 12) return s.out("  Did you mean one of these? Type the full command to run it.\n  " + near.title.padEnd(14) + near.command.title[1]);
-      return s.out("  No matching command. Try /help chats or /help all.");
+      return s.out("  No matching command. Try other words, /help chats or /help all.");
     }
     if (s.chatOnly() && !c.chat) return s.bad("Chat only · Switch to Balanced or Developer with /profile to use project tools.");
     if (DO[name]) return DO[name](s, arg);
@@ -229,7 +229,7 @@
   P.open = function (chat) {
     var s = this; s.chat = chat; s.did.push({ opened: chat.id, name: chat.name }); s.welcome();
     var last = chat.log.filter(function (l) { return l[0] === "assistant"; }).slice(-1)[0];
-    s.out("  Session " + chat.id + " · " + chat.log.length + " entries · /history" + (chat.name ? "\n  Name · " + chat.name : "") + (last ? "\n  Last result · " + last[1] : ""));
+    s.out("  Session " + chat.id + " · " + chat.log.length + " entries · /history" + (chat.name ? "\n  Name · " + chat.name : "\n  This chat has no name · /rename makes it easier to find") + (last ? "\n  Last result · " + last[1] : ""));
   };
   P.list = function (chats) { var s = this; return chats.slice().reverse().map(function (c) { var first = c.log.find(function (l) { return l[0] === "user"; }); return (s.chat === c ? "› " : "  ") + "/resume " + c.id + (c.when ? " · " + c.when : "") + " · " + (c.name || "Untitled") + (first ? " · " + first[1].slice(0, 74) : ""); }).join("\n"); };
   P.showGoal = function (g) {
@@ -238,10 +238,23 @@
   };
   function plain(text) { return String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 
+  // Practice the guide's examples locally. Only the CLI has the full phrase matcher.
+  function practiceHelp(phrase) {
+    var chat = /^(?:buscar (?:un )?chat(?: de (.+))?|find (?:a )?chat(?: about (.+))?)$/i.exec(phrase.trim());
+    if (chat) return "/chats" + (chat[1] || chat[2] ? " " + (chat[1] || chat[2]) : "");
+    if (/^(?:cambiar (?:el )?fondo|change (?:the )?background)$/i.test(phrase.trim())) return "/theme";
+    return "";
+  }
+
   var DO = {
     help: function (s, a) {
       if (a === "all") return s.out(Object.keys(PD.groups).map(function (g) { var some = PD.commands.filter(function (c) { return c.group === g && (c.chat || !s.chatOnly()); }); return some.length ? "\n  " + PD.groups[g][1] + "\n" + some.map(function (c) { return "    /" + c.name.padEnd(13) + c.title[1]; }).join("\n") : ""; }).filter(Boolean).join("\n"));
       if (a === "chats") return s.out("Find an old chat\n  1. Run /chats.\n  2. Type a word you remember writing.\n  3. Choose with the arrows and press Enter.\n  Name the open chat with /rename Study notes.");
+      if (a) {
+        var suggestion = practiceHelp(a);
+        if (suggestion) return s.out("  " + suggestion);
+        return s.note(["Aquí puedes probar /help buscar chat de pizza o /help cambiar el fondo. La aplicación instalada reconoce más frases.", "Try /help find a chat about pizza or /help change the background here. The installed app recognizes more phrases."]);
+      }
       s.out("Getting started · type a message or / for commands\n  /chats     Find chats by words you wrote\n  /history   Read this chat\n  /new       Start another chat\n  /rename    Give this chat a name\n  /setup     Connect LM Studio or Ollama\n  /theme     Preview backgrounds\n" + (s.chatOnly() ? "" : "  /files     See project files\n  /diff      Review suggested edits\n") + "  /profile   Switch profiles\n  /exit      Save and quit\n\n  /help chats   Find and name chats\n  /help all     All commands");
     },
     status: function (s) {
@@ -259,11 +272,17 @@
       });
     },
     model: function (s) { s.out("  1  " + MODELS[0] + "\n  2  " + MODELS[1]); s.ask("Model [Enter to cancel] ›", function (b) { if (MODELS[b - 1]) { s.model = MODELS[b - 1]; s.did.push({ model: s.model }); s.out("  Active model · LM Studio " + s.model); } }); },
-    doctor: function (s) { s.out("  LM Studio · visible listeners on loopback only\n  PatchDawn 10.0.0 · Python 3.14.0\n  Project · store · " + Object.keys(s.files).length + " files · " + s.mode + "\n  Folder · writable\n  Tests · isolation available on macOS\n  Offline mode · " + (s.offline ? "on · tried just now" : "off · /offline on refuses every outside connection") + "\n" + (s.server ? "  ✓ Model available · " + s.model + "\n  Context · 8192 tokens loaded · the model allows 262144" : "  × Current model unavailable. Load a model and run /setup.")); },
+    doctor: function (s) { s.out("  LM Studio · visible listeners on loopback only\n  PatchDawn " + PD.current + " · Python 3.14.0\n  Project · store · " + Object.keys(s.files).length + " files · " + s.mode + "\n  Folder · writable\n  Tests · isolation available on macOS\n  Offline mode · " + (s.offline ? "on · tried just now" : "off · /offline on refuses every outside connection") + "\n" + (s.server ? "  ✓ Model available · " + s.model + "\n  Context · 8192 tokens loaded · the model allows 262144" : "  × Current model unavailable. Load a model and run /setup.")); },
     chats: function (s, a) {
-      var all = s.saved(); if (!all.length) return s.out("  No saved chats here yet.");
+      var all = s.saved();
+      s.out("  Profile " + s.profile + (s.chatOnly() ? "" : " · Project " + s.project));
+      if (!all.length && !a) return s.out("  No saved chats here yet. Send a message or switch with /profile.");
       if (a) all = all.filter(function (c) { return plain(c.name + " " + c.log.filter(function (l) { return l[0] === "user"; }).map(function (l) { return l[1]; }).join(" ")).indexOf(plain(a)) >= 0; });
-      s.did.push({ found: all.length, word: a }); if (!all.length) return s.out("  No chats match. Try another word or /chats.");
+      s.did.push({ found: all.length, word: a });
+      if (!all.length) {
+        s.out("  No matches in titles or your own messages here.");
+        return s.note(["En el simulador usa /chats para quitar el filtro o cambia con /profile y repite la búsqueda.", "In the simulator, use /chats to clear the filter or switch with /profile and repeat the search."]);
+      }
       s.out(s.list(all)); s.note(["En tu Mac es una lista con flechas. Aquí abre uno con /resume y su número.", "On your Mac this is a list you move through with arrows. Here open one with /resume and its number."]);
     },
     sessions: function (s) { var all = s.saved(); s.out(all.length ? s.list(all) : "  No saved chats here yet."); },
@@ -469,16 +488,26 @@
     function suggest() {
       var v = input.value, m = /^\/([a-z]*)$/.exec(v); items = []; at = -1;
       if (sim.place === "app" && !sim.q && m) { var q = m[1], ok = PD.commands.filter(function (c) { return c.chat || !sim.chatOnly(); }); items = ok.filter(function (c) { return c.name.indexOf(q) === 0; }); if (!items.length && q.length > 2) items = PD.find(q, { type: "command", limit: 4 }).map(function (d) { return d.command; }).filter(function (c) { return ok.indexOf(c) >= 0; }); }
+      var phrase = sim.place === "app" && !sim.q && /^\/help\s+(.+)$/i.exec(v);
+      var fillText = phrase && practiceHelp(phrase[1]);
+      if (fillText) {
+        var cmd = PD.byName[fillText.split(" ")[0].slice(1)];
+        if (cmd.chat || !sim.chatOnly()) items = [{ name: fillText.slice(1), title: cmd.title, preview: true }];
+      }
       menu.hidden = !items.length; input.setAttribute("aria-expanded", !!items.length); input.removeAttribute("aria-activedescendant");
-      menu.innerHTML = items.map(function (c, i) { return '<div role="option" id="tty-o' + i + '" data-i="' + i + '" aria-selected="false"><b>/' + c.name + "</b><span>" + esc(t(c.title)) + "</span></div>"; }).join("");
+      menu.innerHTML = items.map(function (c, i) { return '<div role="option" id="tty-o' + i + '" data-i="' + i + '" aria-selected="false"><b>/' + esc(c.name) + "</b><span>" + esc(t(c.title)) + "</span></div>"; }).join("");
     }
     function move(n) { at = (n + items.length) % items.length; Array.from(menu.children).forEach(function (o, i) { o.setAttribute("aria-selected", i === at); if (i === at) o.scrollIntoView({ block: "nearest" }); }); input.setAttribute("aria-activedescendant", "tty-o" + at); }
-    function fill(i) { input.value = "/" + items[i].name + " "; suggest(); input.focus(); }
+    function fill(i) {
+      var item = items[i];
+      input.value = "/" + item.name + (item.preview ? "" : " ");
+      suggest(); input.focus();
+    }
     function send(text) {
       var w = out.querySelector(".waiting"); if (w) w.remove();
       sim.run(text); input.value = ""; back = -1; suggest(); sync(); if (options.after) options.after(sim);
     }
-    function restart(quiet) { out.innerHTML = ""; wide = 0; sim = new PD.Sim(print); if (options.start) options.start(sim); sync(); if (!quiet) { input.focus(); PD.say(t(["Terminal reiniciada", "Terminal restarted"])); if (options.after) options.after(sim); } }
+    function restart(quiet) { out.innerHTML = ""; wide = 0; sim = new PD.Sim(print); if (options.start) options.start(sim); input.value = ""; back = -1; suggest(); sync(); if (!quiet) { input.focus(); PD.say(t(["Terminal reiniciada", "Terminal restarted"])); if (options.after) options.after(sim); } }
     input.setAttribute("role", "combobox"); input.setAttribute("aria-controls", "tty-menu"); input.setAttribute("aria-autocomplete", "list");
     input.oninput = suggest;
     input.onkeydown = function (e) {
@@ -493,7 +522,11 @@
       else if (!open && e.key === "ArrowDown" && back >= 0) { e.preventDefault(); back++; input.value = sim.history[back] || ""; if (back >= sim.history.length) back = -1; }
     };
     menu.onmousedown = function (e) { var o = e.target.closest("[data-i]"); if (o) { e.preventDefault(); fill(+o.dataset.i); } };
-    form.onsubmit = function (e) { e.preventDefault(); send(input.value); };
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      if (items.length && items[0].preview) return fill(0);
+      send(input.value);
+    };
     out.onclick = function () { if (!String(getSelection())) input.focus({ preventScroll: true }); };
     box.querySelector("[data-restart]").onclick = function () { restart(); };
     restart(true);
@@ -514,7 +547,8 @@
       }
       var tty = PD.tty(root.querySelector(".box"), { after: after, start: function (s) { if (c) { PD.prepare(s, c.chat ? ["pd", "c"] : ["pd", "f", "1"]); s.welcome(); } else s.note(["Escribe pd y pulsa Enter para abrir PatchDawn.", "Type pd and press Enter to open PatchDawn."]); } });
       after(tty.sim()); side.onclick = function (e) { var b = e.target.closest("[data-send]"); if (b) { tty.send(b.dataset.send); tty.focus(); } };
-      if (c) tty.type((c.ex && c.ex[0] ? c.ex[0][0] : "/" + c.name));
+      if (c && c.name === "help") tty.type(t(["/help buscar chat de pizza", "/help find a chat about pizza"]));
+      else if (c) tty.type(c.ex && c.ex[0] ? c.ex[0][0] : "/" + c.name);
     } };
   };
 })();

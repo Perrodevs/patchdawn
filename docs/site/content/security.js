@@ -22,7 +22,7 @@ La base **no está cifrada**. Quien pueda abrir tu cuenta de usuario puede leerl
 
 - \`/memory forget 2\` borra una decisión guardada.
 - \`/memory off\` deja de recordar nuevas.
-- PatchDawn 10.0.0 no tiene un comando para borrar un chat suelto. Para eliminar todo el historial, cierra PatchDawn y borra la carpeta de datos. Es definitivo.
+- PatchDawn ${PD.current} no tiene un comando para borrar un chat suelto. Para eliminar todo el historial, cierra PatchDawn y borra la carpeta de datos. Es definitivo.
 
 ## Lo que intenta ocultar {#hide}
 
@@ -53,7 +53,7 @@ The database is **not encrypted**. Anyone who can open your user account can rea
 
 - \`/memory forget 2\` erases a saved decision.
 - \`/memory off\` stops remembering new ones.
-- PatchDawn 10.0.0 has no command to delete a single chat. To remove the whole history, close PatchDawn and delete the data folder. It is permanent.
+- PatchDawn ${PD.current} has no command to delete a single chat. To remove the whole history, close PatchDawn and delete the data folder. It is permanent.
 
 ## What it tries to hide {#hide}
 

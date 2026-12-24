@@ -6,11 +6,7 @@ Try finding a conversation you never named. All you need for the practice run is
 
 ## Simulator
 
-1. [Download the project ZIP](https://github.com/Perrodevs/patchdawn/archive/refs/heads/main.zip). The 10.0.0 installer is a separate download and does not include the guide.
-2. Extract the whole folder. Inside it, open **docs → index.html** in your browser. Keep the other files next to it so the lessons and animations load.
-3. Choose **EN** at the top, then **Simulated terminal**. On a phone, open the menu first.
-
-Already have a copy of the repository on your Mac? From its top folder run `open docs/index.html`.
+[Open the simulated terminal](https://perrodevs.github.io/patchdawn/#/en/terminal) to practice without installing PatchDawn. To use it offline, [download the project ZIP](https://github.com/Perrodevs/patchdawn/archive/refs/heads/main.zip), extract the entire folder and open **docs → index.html**. Keep the folder together. Choose **EN** and then **Simulated terminal**.
 
 ## Find an unnamed chat
 
@@ -33,7 +29,19 @@ Why does Saturn have rings?
 | Name the open chat | `/rename Astronomy` |
 | Open that chat later | `/resume Astronomy` |
 
-In the installed app, use the arrow keys and **Enter** to open a search result. If the list is empty, clear the filter with **Ctrl+U** and check that you have the same profile and project open.
+## If you forgot the command
+
+In PatchDawn 10.1.0, type `/help find a chat about Saturn`. In full screen, press **Enter** once to put `/chats Saturn` on the input line for review. Press **Enter** again to search. Pick a chat with the arrows and press **Enter** to open it. An unnamed chat shows a hint about `/rename`.
+
+Help recognizes English and Spanish phrases without calling a model. Try `/help cambiar el fondo` to find the background command. In line mode, type the suggested command yourself.
+
+## If your chat is missing
+
+In the app, check the profile and project above the list. In Companion, only the profile appears. Search checks titles and your own messages. If only the model mentioned Saturn, try a word you typed.
+
+- Choose **Clear the search** or press **Ctrl+U** to remove the filter. Your chats stay saved.
+- Use **Choose another profile to look in** to repeat the search in a profile you select. Each profile’s results stay separate.
+- If you used a different project, reopen its folder with `/project`.
 
 ## Try the first mission
 

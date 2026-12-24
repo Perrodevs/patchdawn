@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0">Download 10.0.0</a></strong>　·　
+  <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v10.1.0">Download 10.1.0</a></strong>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/en/terminal">Try the simulator</a>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/en">English guide</a>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/es" lang="es">Guía en español</a>
@@ -13,18 +13,18 @@
 
 **New to Terminal?** Try the [first of 18 guided missions](https://perrodevs.github.io/patchdawn/#/en/academy/open). The simulator uses sample replies and leaves your files alone.
 
-**Offline guide.** [Download the project ZIP](https://github.com/Perrodevs/patchdawn/archive/refs/heads/main.zip), extract it and open **docs → index.html** in a browser. You can also read the quick start on GitHub in [English](docs/guide.md) or [Spanish](docs/guia.md).
+**Offline guide.** [Download the project ZIP](https://github.com/Perrodevs/patchdawn/archive/refs/heads/main.zip), extract it and open **docs → index.html** in a browser. You can also read the quick start on GitHub in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md).
 
 ## Start a conversation
 
 You need **macOS or [Linux](docs/reference.md#linux)**, **Python 3.12–3.15** and a chat model. Load one in [LM Studio](https://lmstudio.ai/) and start its local server, or use [Ollama](https://ollama.com/).
 
-Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v10.0.0/PatchDawn-10.0.0-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v10.0.0/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
+Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v10.1.0/PatchDawn-10.1.0-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v10.1.0/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt &&
-unzip PatchDawn-10.0.0-macOS.zip &&
-cd PatchDawn-10.0.0 &&
+unzip PatchDawn-10.1.0-macOS.zip &&
+cd PatchDawn-10.1.0 &&
 python3 -I install.py &&
 python3 -I install.py --check
 ```
@@ -33,7 +33,9 @@ Run `patchdawn` (or `pd`), press **C** and **Enter**, then type `/setup` to choo
 
 > Quiz me on the rings of Saturn. Ask one question at a time and give me a hint if I get stuck.
 
-Next time, type **`/chats Saturn`** to find that conversation even if you never named it. Use the same profile and folder. `/history` shows messages in the current chat.
+**Forgot the command?** Type `/help find a chat about Saturn`. In the full-screen menu, press **Enter** to fill in `/chats Saturn` and **Enter** again to search. This works offline in English and Spanish, even if you never named the chat.
+
+Check the profile and project above the results. If the search comes up empty, clear the filter or choose another profile to try the same words there. Use `/history` to read the chat you open.
 
 <details>
 <summary>Command not found, upgrading or using Linux?</summary>
@@ -83,7 +85,7 @@ On macOS the app checks GitHub for updates at startup. Run `PATCHDAWN_NO_UPDATE=
 
 On one Mac, across 30 coding tasks repeated three times, Qwen3.5 9B solved 83 of 90 attempts and Qwen2.5 Coder 7B solved 76. Both missed one task on every attempt. Read the [method and failures](EVALUATION.md), or run `/eval` with your model.
 
-[Release notes](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) cover platform limits, unsigned downloads and features still awaiting real-world testing.
+[Release notes](https://github.com/Perrodevs/patchdawn/releases/tag/v10.1.0) cover platform limits, unsigned downloads and features still awaiting real-world testing.
 
 </details>
 

@@ -1,4 +1,4 @@
-/* Every slash command of PatchDawn 10.0.0. Pairs are [Spanish, English].
+/* Every slash command in the guide. Pairs are [Spanish, English].
    use: forms and parameters · ex: examples · out: output recorded with the real
    program (test_guide.py checks names against the source) · then: what happens
    err: real messages and what to do · ask: how people ask for it. */
@@ -18,13 +18,18 @@
   /* ── Conversations ── */
   add("chats", "look", "chats", {
     title: ["Abre un chat guardado o búscalo por palabras", "Open a saved chat or find it by words"],
-    about: ["Muestra las conversaciones de este perfil y este proyecto. Escribe una parte del título o cualquier palabra que tú hayas usado. No importan los acentos.", "Shows the conversations of this profile and project. Type part of the title or any word you used. Accents do not matter."],
+    about: ["Arriba ves el perfil y, si abriste una carpeta, el proyecto. Busca en títulos y mensajes que escribiste tú. Puedes omitir los acentos. Las respuestas del modelo quedan fuera de la búsqueda.", "The list shows your profile and, when applicable, your project. Search looks through titles and your own messages. It ignores accents and skips model replies."],
     use: [["/chats", ["Abre la lista. Flechas para elegir, Enter para abrir, Esc para volver, Ctrl+U para limpiar.", "Opens the list. Arrows to choose, Enter to open, Esc to go back, Ctrl+U to clear."]], ["/chats PALABRA", ["Abre la lista ya filtrada.", "Opens the list already filtered."], "/chats WORD"]],
     ex: [["/chats planet", ["Encuentra el chat donde escribiste «planet», aunque nunca le pusieras nombre.", "Finds the chat where you wrote “planet”, even if you never named it."]]],
     out: "  /resume 1 · 24/12 01:41 · Saturn · Which planet has the most visible rings? Answer in one sentence.",
-    err: [[["La lista está vacía", "The list is empty"], ["Cada perfil y cada carpeta guardan sus propios chats. Abre el mismo perfil y el mismo proyecto que usaste.", "Each profile and folder keeps its own chats. Open the same profile and project you used."]]],
-    rel: ["resume", "history", "rename", "sessions"], chat: 1,
-    ask: ["recuperar una conversación; encontrar un chat anterior; buscar un chat viejo; volver a una charla; perdí mi chat; dónde están mis conversaciones", "recover a conversation; find a previous chat; search old chats; go back to a conversation; lost my chat; where are my conversations"]
+    then: ["Al abrir un chat sin nombre, verás una pista para usar `/rename`. En modo de línea, escribe `/resume` con el número que aparece junto al resultado.", "Open an unnamed chat to see a hint about `/rename`. In line mode, type `/resume` with the number next to the result."],
+    err: [
+      ["No matches", ["Elige **Clear the search** o presiona [[Ctrl+U]] para borrar el filtro. Con **Choose another profile to look in**, elige otro perfil y repite la búsqueda allí con las mismas palabras.", "Select **Clear the search** or press [[Ctrl+U]] to clear the filter. Select **Choose another profile to look in** and pick a profile to repeat the same search there."]],
+      ["No pending chats", ["Presiona [[Tab]] para incluir chats sin cambios pendientes.", "Press [[Tab]] to include chats without pending changes."]],
+      ["No saved chats here", ["Presiona [[Esc]] y escribe un mensaje para empezar un chat, o elige otro perfil.", "Press [[Esc]] and send a message to start a chat, or select another profile."]]
+    ],
+    rel: ["resume", "history", "rename", "sessions", "profile", "help"], chat: 1,
+    ask: ["recuperar una conversación; encontrar un chat anterior; buscar un chat viejo; volver a una charla; perdí mi chat; dónde están mis conversaciones; no hay resultados; buscar chat de pizza", "recover a conversation; find a previous chat; search old chats; go back to a conversation; lost my chat; where are my conversations; no matches; find a chat about pizza"]
   });
   add("chats", "look", "resume", {
     title: ["Vuelve al último chat o al que tú elijas", "Return to your latest chat or one you choose"],
@@ -88,12 +93,17 @@
 
   /* ── Preferences ── */
   add("prefs", "look", "help", {
-    title: ["Muestra ayuda y la lista de comandos", "Show help and the list of commands"],
-    about: ["Las guías funcionan sin conexión. También puedes escribir `/` y una palabra en español o inglés, como `/tema`, y PatchDawn sugiere el comando.", "The guides work offline. You can also type `/` and a word in Spanish or English, such as `/tema`, and PatchDawn suggests the command."],
-    use: [["/help", ["Diez comandos para empezar.", "Ten commands to get started."]], ["/help all", ["Todos los comandos por tema.", "Every command by topic."]], ["/help TEMA", ["Una guía corta. Por ejemplo `chats`, `start`, `model`, `theme`, `goals`, `changes`, `recovery`, `permissions` o `privacy`.", "A short guide. For example `chats`, `start`, `model`, `theme`, `goals`, `changes`, `recovery`, `permissions` or `privacy`."], "/help TOPIC"], ["/help topics", ["Lista de guías.", "List of guides."]]],
-    out: "Getting started · type a message or / for commands\n  /chats     Find chats by words you wrote\n  /history   Read this chat\n  /new       Start another chat\n  /rename    Give this chat a name\n  /setup     Connect LM Studio or Ollama\n  /theme     Preview backgrounds\n  /files     See project files\n  /diff      Review suggested edits\n  /profile   Switch profiles\n  /exit      Save and quit",
-    err: [["No matching command. Try /help chats or /help all.", ["Ese comando no existe. Revisa la ortografía o búscalo aquí por lo que quieres hacer.", "That command does not exist. Check the spelling or search here for what you want to do."]]], rel: ["doctor", "settings"], chat: 1,
-    ask: ["ayuda; no sé qué escribir; lista de comandos; qué puedo hacer", "help; what can I type; list of commands; what can I do"]
+    title: ["Encuentra un comando con tus palabras", "Find a command in your own words"],
+    about: ["Escribe lo que quieres hacer en español o inglés. PatchDawn sugiere hasta tres acciones con una descripción y un ejemplo. Funciona sin internet y sin consultar al modelo.", "Describe what you want in English or Spanish. PatchDawn suggests up to three actions with a description and an example. It works offline without calling a model."],
+    use: [["/help FRASE", ["En pantalla completa, elige con las flechas. Pulsa [[Enter]] para rellenar el comando y revísalo. Pulsa [[Enter]] otra vez para ejecutarlo. En modo de línea escribe tú el comando sugerido.", "In full screen, use the arrows to choose. Press [[Enter]] to fill in the command and review it. Press [[Enter]] again to run it. In line mode, type the suggested command yourself."], "/help PHRASE"], ["/help", ["Primeros pasos.", "Getting started."]], ["/help all", ["Todos los comandos por tema.", "Every command by topic."]], ["/help TEMA", ["Una guía corta. Por ejemplo `chats`, `start`, `model`, `theme`, `goals`, `changes`, `recovery`, `permissions` o `privacy`.", "A short guide. For example `chats`, `start`, `model`, `theme`, `goals`, `changes`, `recovery`, `permissions` or `privacy`."], "/help TOPIC"], ["/help topics", ["Lista de guías.", "List of guides."]]],
+    ex: [
+      ["/help buscar chat de pizza", ["¿Recuerdas la palabra «pizza»? Busca la sugerencia `/chats pizza`.", "The Spanish phrase suggests `/chats pizza`, keeping the word you remember."]],
+      ["/help find a chat about Saturn", ["Esta frase en inglés sugiere `/chats Saturn`.", "This suggests `/chats Saturn`. Change the search word before running it if needed."]],
+      ["/help cambiar el fondo", ["Busca `/theme` para elegir un fondo.", "Look for `/theme` to choose a background."]]
+    ],
+    then: ["Para hacer una pregunta al modelo, escribe un mensaje sin la diagonal inicial.", "To ask the model a question, send a message without a leading slash."],
+    err: [["No matching command. Try other words, /help chats or /help all.", ["Prueba una frase más corta o escribe `/help all` para ver los comandos por tema.", "Try a shorter phrase or use `/help all` to browse commands by topic."]]], rel: ["chats", "theme", "doctor", "settings"], chat: 1,
+    ask: ["ayuda; no sé qué escribir; lista de comandos; qué puedo hacer; buscar una acción con mis palabras; ayuda por frases", "help; what can I type; list of commands; what can I do; describe an action; find a command in my own words"]
   });
   add("prefs", "keep", "profile", {
     title: ["Elige o crea un perfil de IA", "Choose or create an AI profile"],
@@ -461,8 +471,8 @@
     ex: [["/mcp file symbols store.py", ["Con la demo conectada, lista las funciones del archivo.", "With the demo connected, lists the functions in the file."]]], out: "  bundled demo · symbols · read · file on disk · store.py · 224 bytes\nSend this data to the local server once? [y/N] y\n  External result · kept only in memory\n  │ Line 1 · function total", err: [["Unknown tool. See /mcp.", ["Conecta el servidor y revisa `/mcp list`.", "Connect the server and check `/mcp list`."]]], rel: ["plugins", "offline", "skills"], chat: 0, ask: ["mcp; conectar herramientas; servidor mcp", "mcp; connect tools; mcp server"]
   });
 
-  /* Everything here is published in 10.0.0. An older copy lacks these commands. */
-  PD.current = "10.0.0";
+  /* Version described by the guide. Keep recorded examples dated separately. */
+  PD.current = "10.1.0";
   var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3" };
 
   PD.byName = {};
