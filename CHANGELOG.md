@@ -1,6 +1,6 @@
 # PatchDawn changes
 
-## Unreleased · Your chat library and verified fixes (local)
+## 10.2.0 · Your chat library and verified fixes (local)
 
 - Keep favorite chats at hand and archive the rest without deleting them. Use `/favorite` and `/archive`, or Ctrl+F and Ctrl+A inside `/chats`. Repeat to undo.
 - Try another idea in a copy of the chat with `/fork`. The original stays the same. `/fork 4` keeps messages 1 to 4 and the reply that follows.
