@@ -2,7 +2,7 @@
 
 from continuum_code.terminal import banner
 from continuum_code.terminal.terminal_ui import VERSION, fit, message_hint
-from continuum_code.worlds.engine.singularity import backdrop, ink, rgb
+from continuum_code.worlds.engine.singularity import _ink, backdrop, ink, rgb
 from continuum_code.worlds.gallery import catalog
 
 CARDS = {
@@ -49,6 +49,11 @@ CARDS = {
 
 def at(y, x=1):
     return f"\033[{y};{x}H"
+
+
+def code(color, mode):
+    """The bare SGR parameters of a color."""
+    return _ink(color, mode)[2:-1]
 
 
 def tint(text, color, mode):

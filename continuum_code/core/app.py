@@ -89,8 +89,8 @@ from continuum_code.models.providers import (
 )
 from continuum_code.security import network
 from continuum_code.security.exclusions import Exclusions
+from continuum_code.terminal import accessibility, discovery, help_topics, settings
 from continuum_code.terminal import console_view as view
-from continuum_code.terminal import discovery, help_topics, settings
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import (
@@ -2544,7 +2544,11 @@ def chat(s, complete=None):
                         view.welcome(s, s.available_commands(), False)
                         s.hints = False
                     view.message(line)
-                s.command(line)
+                accessibility.begin()
+                try:
+                    s.command(line)
+                finally:
+                    accessibility.alert("done")
         except EOFError:
             return 0
         except KeyboardInterrupt:

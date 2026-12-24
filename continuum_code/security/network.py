@@ -34,6 +34,7 @@ EVENTS = LOOKUPS | CONNECTIONS | PROGRAMS | SHELLS
 SANDBOX = "/usr/bin/sandbox-exec"
 # macOS tools the app starts itself, with fixed arguments and no connections.
 TOOLS = {
+    "/usr/bin/lsappinfo",
     "/usr/bin/osascript",
     "/usr/sbin/ioreg",
     "/usr/sbin/lsof",

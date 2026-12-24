@@ -189,7 +189,7 @@ class SettingsTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
 
     def test_menu_rows_point_to_supported_commands(self):
-        self.assertEqual(len(settings.TABS), 10)
+        self.assertEqual(len(settings.TABS), 11)
         self.assertIn("Banner", settings.TABS)
         m = settings.Menu(self.app, "Appearance")
         for rows in settings.PAGES.values():

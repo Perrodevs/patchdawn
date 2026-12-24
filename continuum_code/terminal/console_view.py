@@ -21,7 +21,7 @@ from functools import lru_cache
 
 from continuum_code.core import activity
 from continuum_code.memory import observations
-from continuum_code.terminal import discovery, sky_ui
+from continuum_code.terminal import accessibility, discovery, sky_ui
 from continuum_code.terminal.terminal_ui import VERSION, fit, message_hint
 from continuum_code.terminal.transcript import (
     MUTED,
@@ -75,6 +75,13 @@ def current():
 
 
 def configure(options):
+    repaint = accessibility.configure(options)
+    if active() and repaint:
+        # Colors live in cached rows and in the scene's buffers.
+        frame(at(1) + backdrop(_active.color_mode) + "\033[2J\033[0m")
+        _active.engine.invalidate()
+        _active.options = {}
+    options = accessibility.adapt(options)
     if active() and options != _active.options:
         ui = _active
         ui.options = options
@@ -104,9 +111,26 @@ def frame(text):
             _active.engine.record_write(time.perf_counter() - start)
 
 
+def _light_code(color):
+    """Colors that stay readable on a light and on a dark terminal."""
+    mode = _active.color_mode if active() else depth()
+    if color == BLUE:
+        return "104;30" if mode == "16" else color
+    if color.startswith(PANEL):
+        return "47;30" if mode == "16" else "48;5;254;38;5;16"
+    if not color.startswith("38;5;"):
+        return color
+    if mode == "16":
+        return {GRAY: "90", "38;5;117": "34"}.get(color, "35")
+    tone = accessibility.middle(accessibility.xterm(int(color[5:])))
+    return sky_ui.code(tone, mode)
+
+
 def paint(value, color):
     if active() and _active.color_mode == "mono":
         return f"\033[7m{value}\033[0m" if color == BLUE else value
+    if accessibility.light():
+        return f"\033[{_light_code(color)}m{value}\033[0m"
     if active() and _active.color_mode == "16":
         if color.startswith(PANEL):
             color = "100;97"
@@ -133,11 +157,29 @@ def at(row, column=1):
     return f"\033[{row};{column}H"
 
 
+def line_input(question):
+    return input(accessibility.question(question))
+
+
 @contextmanager
 def interactive():
     global _active
+    terminal = sys.stdin.isatty() and sys.stdout.isatty()
+    if terminal:
+        from continuum_code.terminal.preferences import global_options
+
+        options = global_options()
+        accessibility.configure(options)
+        if accessibility.start_reader(options):
+            output = accessibility.ReaderOutput(sys.stdout)
+            with redirect_stdout(output):
+                try:
+                    yield
+                finally:
+                    output.flush()
+            return
     if (
-        not (sys.stdin.isatty() and sys.stdout.isatty())
+        not terminal
         or os.getenv("TERM") == "dumb"
         or os.getenv("NO_COLOR")
         or os.getenv("CONTINUUM_SIMPLE")
@@ -146,12 +188,11 @@ def interactive():
     ):
         yield
         return
-    from continuum_code.terminal.preferences import global_options
 
     def terminate(signum, frame):
         raise SystemExit(128 + signum)
 
-    _active = Composer(global_options())
+    _active = Composer(accessibility.adapt(options))
     previous = signal.signal(signal.SIGTERM, terminate)
     try:
         emit("\033[?1049h\033[H\033[2J")
@@ -325,6 +366,7 @@ class Composer:
         self.lines = {}
         self.badge = None
         self.decoder = codecs.getincrementaldecoder("utf8")("replace")
+        self.vim = accessibility.Vim()
 
     @property
     def color_mode(self):
@@ -610,6 +652,8 @@ class Composer:
             hint = f"  Draft limit reached · {self.dropped:,} characters left out"
         if not working and not count and not self.paste:
             hint = self.menu_hint(()) or hint
+            if self.vim.normal:
+                hint = "  NORMAL · i to type · Enter to send"
         if not count:
             hint = fit(hint, w)
             seq += (
@@ -687,6 +731,14 @@ class Composer:
         if k in ("wheel-up", "wheel-down"):
             return
 
+        if self.options.get("vim") and not self.paste and not working:
+            if k == "\x1b" and not self.vim.normal and not self.choices():
+                return self.vim.leave_insert(self)
+            if self.vim.normal:
+                if k in ("j", "k"):
+                    k = "\x1b[B" if k == "j" else "\x1b[A"
+                elif k and k.isprintable():
+                    return self.vim.press(self, k)
         if (
             k == "\x07"
             and not self.paste
@@ -798,6 +850,7 @@ class Composer:
         self.complete = complete
         self.index = len(self.previous)
         self.original = self.text
+        self.vim.reset()
         self.resize()
         with keys() as fd:
             while True:
@@ -854,7 +907,7 @@ def event(state, label=""):
 @contextmanager
 def output_stream():
     """Serialize a response write, whether one complete reply or multiple chunks."""
-    with _output:
+    with _output, accessibility.exact():
         event("STREAMING")
         try:
             yield
@@ -868,7 +921,7 @@ def ask(question, *, approval=False, pager=False):
     if not ui or not ui.compact:
         if approval and sys.stdin.isatty():
             discard_input(sys.stdin.fileno())
-        return input(question)
+        return line_input(question)
     if approval:
         event("WAITING FOR APPROVAL")
     text = ""
@@ -1030,7 +1083,7 @@ class StartMenu:
     def ask(self):
         if not active():
             self.draw()
-            return input(self.question)
+            return line_input(self.question)
         paste = False
         with keys() as fd:
             # Nothing scrolls here. Leave the mouse to the terminal.
@@ -1096,6 +1149,7 @@ class StartMenu:
 
 
 def approval(question):
+    accessibility.alert("answer")
     answer = ask(question, approval=True)
     allowed = answer.strip().lower() in ("y", "yes", "s", "si", "sí")
     activity.note("approved" if allowed else "declined")
@@ -1260,8 +1314,9 @@ def welcome(session, commands, hints=True):
 def details(lines):
     """Page long reviews in the alternate screen, including very wide lines."""
     if not active():
-        for line in lines:
-            print(line)
+        with accessibility.exact():
+            for line in lines:
+                print(line)
         return
     ui = _active
     ui.resize()

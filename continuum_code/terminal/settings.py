@@ -4,7 +4,7 @@ import codecs
 import select
 
 from continuum_code.models.providers import CLOUD, LOCAL
-from continuum_code.terminal import banner
+from continuum_code.terminal import accessibility, banner
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal.preferences import VALUES
 from continuum_code.terminal.sky_ui import at, tint
@@ -422,6 +422,33 @@ PAGES = {
             "banner_reset",
             "Reset banner",
             "Restore this scope's banner only. Keep the world and other settings.",
+        ),
+    ),
+    "Accessibility": (
+        (
+            "look",
+            "Interface colors",
+            "Light uses dark text on pale paper. World scenes need Dark.",
+        ),
+        (
+            "vision",
+            "Status colors",
+            "Color-safe replaces red and green with orange and blue.",
+        ),
+        (
+            "reader",
+            "Screen reader text",
+            "Plain lines, no drawings. Auto follows VoiceOver. Applies next time you open pd.",
+        ),
+        (
+            "vim",
+            "Vim keys",
+            "Esc for normal mode, i to type. In the message box only.",
+        ),
+        (
+            "notify",
+            "macOS alerts",
+            "After 10 s of work, if another app is in front. Never shows your content.",
         ),
     ),
 }
@@ -903,6 +930,7 @@ class Menu:
             and h >= 17
             and options["ambient"]
             and options["theme"] in THEMES
+            and not accessibility.light()
         )
         side = 25 if w >= 76 and h >= len(TABS) + 6 else 0
         panel = min(max(w // 3, w - 88), 96) if preview else 0
@@ -1132,7 +1160,7 @@ def pick_permissions(session):
         print(f"  {mark} {i}  {title}\n       {hint}")
     print("  Network approval stays on. Enter cancels.")
     while True:
-        choice = input("  Mode › ").strip().lower()
+        choice = view.line_input("  Mode › ").strip().lower()
         if not choice or choice in ("q", "\033"):
             return "close"
         if choice in menu.items:
@@ -1193,7 +1221,7 @@ def simple(menu):
                     )
         print("  " + menu.note)
         # Longer text would split inside a word at 40 columns.
-        k = input("  Number, n/p page, g scope, Enter > ").strip()
+        k = view.line_input("  Number, n/p page, g scope, Enter > ").strip()
         if not k:
             if menu.handle("\033"):
                 return "close"
@@ -1281,3 +1309,5 @@ def shortcut(session, cmd, arg, confirm):
         session.hints = True
     else:
         print(f"  {prefs.scope} / {key} = {prefs.options[key]}")
+    if accessibility.light() and key in ("theme", "ambient"):
+        print("  Scenes need dark colors · /settings Accessibility")

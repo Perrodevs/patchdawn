@@ -6,8 +6,9 @@ import sys
 import textwrap
 import unicodedata
 
+from continuum_code.terminal import accessibility
 from continuum_code.terminal import banner as wordmark
-from continuum_code.worlds.engine.singularity import depth, ink, rgb
+from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
 VERSION = "6.5.1"
@@ -56,6 +57,7 @@ class Terminal:
             sys.stdout.isatty()
             and os.getenv("TERM") != "dumb"
             and not os.getenv("NO_COLOR")
+            and not accessibility.reader()
         )
 
     def ink(self, text, color):
@@ -64,6 +66,8 @@ class Terminal:
         return paint(text, f"38;5;{color}") if self.color else text
 
     def rule(self, left, right=""):
+        if accessibility.reader():
+            return ". ".join(filter(None, (left, right)))
         if self.width < len(left) + 3:
             return self.ink(fit(left, self.width), LILAC)
         if len(left) + len(right) + 8 > self.width:
@@ -78,13 +82,19 @@ class Terminal:
         from continuum_code.terminal.console_view import current
         from continuum_code.terminal.preferences import global_options
 
+        if accessibility.reader():
+            return 0
         if options is None:
             ui = current()
             options = ui.options if ui else global_options()
         mode = depth(options.get("color", "auto")) if self.color else "mono"
         lines = wordmark.render(self.width, self.height, options)
         for row, color in lines:
-            prefix = ink(rgb(color), mode)
+            if accessibility.light():
+                # The start screens use the terminal's own background.
+                prefix = _ink(accessibility.middle(rgb(color)), mode)
+            else:
+                prefix = ink(rgb(color), mode)
             print(
                 " " * max(0, (self.columns - len(row)) // 2)
                 + prefix
@@ -94,8 +104,11 @@ class Terminal:
         print()
         return len(lines) + 1
 
-    def release_letter(self, available):
+    def release_letter(self, available, noted=False):
         """Show local release highlights without taking a key or a menu row."""
+        if accessibility.reader():
+            # Do not read the letter again after a wrong answer.
+            return [] if noted else [f"New in {VERSION}.", *HIGHLIGHTS, ""]
         if available < 1:
             return []
         width = min(self.width, 72)
@@ -162,7 +175,7 @@ class Terminal:
             - len(notes)
             - 2
         )
-        letter = self.release_letter(available)
+        letter = self.release_letter(available, bool(notes))
         for line in letter:
             print(line)
         rows += len(letter) + 1
@@ -257,7 +270,7 @@ class Terminal:
         if self.height < 15:
             print("  " + self.ink(fit("/help   Show commands", self.width - 2), LILAC))
             return
-        columns = 2 if self.width >= 68 else 1
+        columns = 2 if self.width >= 68 and not accessibility.reader() else 1
         for i in range(0, len(hints), columns):
             print(
                 "".join(
@@ -282,7 +295,12 @@ class Terminal:
 
     def workspace(self, heading=None, note=""):
         """Ask for the mode. With a heading the menu owns the startup screen."""
-        from continuum_code.terminal.console_view import StartMenu, active, ask
+        from continuum_code.terminal.console_view import (
+            StartMenu,
+            active,
+            ask,
+            line_input,
+        )
 
         if active() and heading:
 
@@ -308,14 +326,16 @@ class Terminal:
         ]:
             print("  " + self.ink(f"[{key}] ", BLUE) + fit(label, self.width - 6))
         self.note(note)
-        return input("  Mode › ").strip().lower()
+        return line_input("  Mode › ").strip().lower()
 
     def prompt(self, mode, percent=0):
+        from continuum_code.terminal.console_view import line_input
+
         left = "◇ " + (
             "local · direct" if mode == "direct" and self.width >= 48 else mode
         )
         meter = f"Context ~{percent}%"
-        if self.width >= 70:
+        if self.width >= 70 and not accessibility.reader():
             filled = percent // 10
             meter = (
                 " / commands · /chats  "
@@ -328,4 +348,4 @@ class Terminal:
             meter = f"~{percent}%"
         print("\n" + self.rule(left, meter))
         # Let readline measure the editable prompt without escape sequences.
-        return input("  ❯ ").strip()
+        return line_input("  Message: " if accessibility.reader() else "  ❯ ").strip()

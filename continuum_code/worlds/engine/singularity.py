@@ -5,6 +5,7 @@ import os
 import time
 from functools import lru_cache
 
+from continuum_code.terminal import accessibility
 from continuum_code.worlds.engine.cell_color import encode
 from continuum_code.worlds.gallery import catalog
 from continuum_code.worlds.milky_way import milky_way
@@ -187,8 +188,13 @@ def depth(mode="auto"):
     )
 
 
-@lru_cache(maxsize=512)
 def ink(color, mode):
+    """Text color on the shared paper, after the display preferences."""
+    return _ink(accessibility.tone(color), mode)
+
+
+@lru_cache(maxsize=512)
+def _ink(color, mode):
     if mode == "mono":
         return ""
     r, g, b = color
@@ -205,6 +211,14 @@ def ink(color, mode):
 
 
 def backdrop(mode):
+    if accessibility.light():
+        r, g, b = accessibility.PAPER
+        return {
+            "truecolor": f"\033[48;2;{r};{g};{b}m",
+            "256": "\033[48;5;255m",
+            "16": "\033[107m",
+            "mono": "",
+        }[mode]
     return {
         "truecolor": "\033[48;2;3;2;8m",
         "256": "\033[48;5;16m",
@@ -402,6 +416,7 @@ class Engine:
         visible = (
             opt["theme"] in THEMES
             and opt["ambient"]
+            and not accessibility.light()
             and (
                 not chat
                 or (

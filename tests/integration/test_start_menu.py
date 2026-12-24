@@ -257,6 +257,28 @@ class StartMenus(unittest.TestCase):
         self.assertEqual(text.count("Project ›"), 1)
         self.assertNotIn(b"\x1b[?1049h", screen.raw)
 
+    def test_screen_reader_text_has_no_drawings_or_redraws(self):
+        folder = self.home / ".local/share/continuum-code"
+        folder.mkdir(parents=True, mode=0o700)
+        (folder / "settings.json").write_text('{"version":10,"values":{"reader":"on"}}')
+        screen = self.open(SMALL)
+        self.settle(screen, "Project:")
+        for line, answer in (
+            ("zz", "Press F to choose"),
+            ("2", "Mode:"),
+            ("", "Message:"),
+            ("/status", "Permissions"),
+            ("/nothing-like-this", "No matching command"),
+        ):
+            os.write(screen.fd, line.encode() + b"\r")
+            self.settle(screen, answer)
+        # Readline may still announce that it accepts a paste.
+        plain = re.sub(rb"\x1b\[\?(2004|1034)[hl]", b"", screen.raw)
+        self.assertNotIn(b"\x1b", plain)
+        for mark in "█─│╭∞◇✓×▪❯":
+            self.assertNotIn(mark, screen.raw.decode())
+        self.assertEqual(screen.raw.count(b"New in "), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

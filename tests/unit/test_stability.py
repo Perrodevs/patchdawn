@@ -104,7 +104,7 @@ class Stability(unittest.TestCase):
         other = self.root / "b.py"
         seen = []
 
-        def run(files, root):
+        def run(files, root, **_):
             seen.append(files.get("b.py"))
             other.write_text("cambio external")
             return True, "ok"
@@ -122,7 +122,7 @@ class Stability(unittest.TestCase):
     def test_new_tests_require_new_consent(self):
         (self.root / "test_a.py").write_text("pass")
 
-        def run(files, root):
+        def run(files, root, **_):
             (self.root / "test_other.py").write_text("pass")
             return True, "ok"
 
@@ -139,7 +139,7 @@ class Stability(unittest.TestCase):
     def test_concurrent_target(self):
         (self.root / "test_a.py").write_text("pass")
 
-        def run(files, root):
+        def run(files, root, **_):
             self.path.write_text("manual")
             return True, "ok"
 
