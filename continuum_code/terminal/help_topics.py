@@ -226,6 +226,10 @@ Use Tab to change pages and Esc to
 go back. In a long review, press
 Space to continue or Esc to stop.
 
+Change banner size, style and colors.
+/settings Banner
+Use global for the project picker.
+
 In line mode, enter a setting number.
 Use n or p for the next or previous
 page. Press Enter to go back.

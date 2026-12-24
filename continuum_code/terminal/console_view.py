@@ -144,19 +144,12 @@ def interactive():
     ):
         yield
         return
-    from continuum_code.memory.storage import home
-    from continuum_code.terminal.preferences import BASE, read
-
-    try:
-        global_options = BASE | read(home() / "settings.json")
-    except (OSError, ValueError, RecursionError):
-        # Preferences handles recovery once the project lock is available.
-        global_options = BASE
+    from continuum_code.terminal.preferences import global_options
 
     def terminate(signum, frame):
         raise SystemExit(128 + signum)
 
-    _active = Composer(global_options)
+    _active = Composer(global_options())
     previous = signal.signal(signal.SIGTERM, terminate)
     try:
         emit("\033[?1049h\033[H\033[2J")
@@ -357,7 +350,7 @@ class Composer:
         self.aspect = aspect_ratio(size)
         self.last_menu = 0
         self.badge = None
-        self.inset = sky_ui.header_height(self.width, self.bottom)
+        self.inset = sky_ui.header_height(self.width, self.bottom, self.options)
         if self._engine:
             self._engine.clear()
 
@@ -1033,6 +1026,7 @@ def welcome(session, commands, hints=True):
             ui.engine.mode,
             ui.options["ascii"],
             ui.options["theme"],
+            options=ui.options,
         )
         frame(at(1) + layout)
         return

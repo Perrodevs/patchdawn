@@ -1,6 +1,7 @@
 """Responsive layout for the native editor. Every result is a bounded ANSI string."""
 
-from continuum_code.terminal.terminal_ui import LOGO, SMALL_LOGO, VERSION, fit
+from continuum_code.terminal import banner
+from continuum_code.terminal.terminal_ui import VERSION, fit
 from continuum_code.worlds.engine.singularity import backdrop, ink, rgb
 from continuum_code.worlds.gallery import catalog
 
@@ -54,25 +55,26 @@ def tint(text, color, mode):
     return ink(rgb(color), mode) + text
 
 
-def layout(width, height):
+def layout(width, height, options=None):
     wide = width >= 114 and height >= 22
-    logo = LOGO if width >= 144 and height >= 27 else SMALL_LOGO
-    if height < 19 or width < 50:
-        logo = ("P A T C H D A W N",)
+    size = (options or {}).get("banner_size", "auto")
+    logo = banner.logo(width, height, size, scene=True)
     rows = 8 if wide else (len(logo) + 4 if height >= 19 else 3)
     if height < 12:
         rows = 1
     return wide, logo, rows
 
 
-def header_height(width, height):
-    return layout(width, height)[2]
+def header_height(width, height, options=None):
+    return layout(width, height, options)[2]
 
 
-def header(width, height, model, percent, mode, ascii_only, theme="TON 618"):
+def header(
+    width, height, model, percent, mode, ascii_only, theme="TON 618", *, options=None
+):
     """Reserve a header band and center the wordmark in the terminal itself."""
     bg = backdrop(mode)
-    wide, logo, rows = layout(width, height)
+    wide, logo, rows = layout(width, height, options)
     parts = [bg]
     for y in range(rows):
         parts.extend((at(y + 1), " " * width))
@@ -85,16 +87,12 @@ def header(width, height, model, percent, mode, ascii_only, theme="TON 618"):
             parts.extend((at(y, x), tint(label_text, color, mode)))
 
     if rows > 1:
-        for j, line in enumerate(logo):
-            if ascii_only or logo is LOGO:
-                line = line.translate(str.maketrans("█▄▀", "#%*"))
-            label(
-                j + 1 + (rows > 4),
-                (width - len(line)) // 2 + 1,
-                line,
-                ("e17aff", "ce82ff", "c7a0ff", "dfc6ff", "fff3ff")[j],
-                width,
-            )
+        options = (options or {}) | {"ascii": ascii_only}
+        first = (rows - len(logo)) // 2 + 1 if wide else 1 + (rows > 4)
+        for j, (line, color) in enumerate(
+            banner.render(width, height, options, scene=True)
+        ):
+            label(first + j, (width - len(line)) // 2 + 1, line, color, width)
         divider = (
             "----------   ~   ----------"
             if ascii_only

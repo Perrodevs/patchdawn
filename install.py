@@ -86,6 +86,7 @@ MODULES = (
     "continuum_code/security/network",
     "continuum_code/security/sandbox",
     "continuum_code/terminal/__init__",
+    "continuum_code/terminal/banner",
     "continuum_code/terminal/console_view",
     "continuum_code/terminal/help_topics",
     "continuum_code/terminal/preferences",

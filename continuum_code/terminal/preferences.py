@@ -7,7 +7,8 @@ import stat
 import tempfile
 import time
 
-from continuum_code.memory.storage import home
+from continuum_code.memory.session_schema import home, location
+from continuum_code.terminal import banner
 from continuum_code.worlds.engine.singularity import (
     DEFAULTS,
     PALETTES,
@@ -19,10 +20,11 @@ from continuum_code.worlds.gallery import catalog
 from continuum_code.worlds.milky_way import milky_way
 from continuum_code.worlds.winter.winter_light import WEATHER
 
-VERSION = 8
+VERSION = 9
 LIMITS = {"model_calls", "model_seconds", "client_mb", "output_cap", "workers"}
 BASE = {
     **DEFAULTS,
+    **banner.DEFAULTS,
     "startup": "ask",
     "restore": False,
     "shortcut": True,
@@ -34,6 +36,7 @@ BASE = {
     "workers": "auto",
 }
 VALUES = {
+    **banner.VALUES,
     **milky_way.VALUES,
     **catalog.VALUES,
     "theme": (*THEMES, "Original"),
@@ -122,7 +125,7 @@ def read(path):
             raise ValueError("Settings nesting is too deep.") from exc
     if not isinstance(data, dict) or type(data.get("version")) is not int:
         raise ValueError("Invalid preferences document.")
-    if data["version"] not in (1, 2, 3, 4, 5, 6, 7, VERSION):
+    if data["version"] not in (1, 2, 3, 4, 5, 6, 7, 8, VERSION):
         raise Unsupported("Unsupported preferences version. File preserved.")
     if set(data) != {"version", "values"}:
         raise ValueError("Unrecognized preferences fields.")
@@ -132,11 +135,23 @@ def read(path):
     return check(values)
 
 
+def global_options():
+    """The project is unknown at the picker. Leave recovery to Preferences."""
+    try:
+        if not location().exists():
+            return BASE.copy()
+        return BASE | read(home() / "settings.json")
+    except (OSError, ValueError, RecursionError):
+        return BASE
+
+
 def version(values):
     """Oldest format that can hold these values, so older clients keep working."""
     theme = values.get("theme")
-    if catalog.used(values):
+    if banner.VALUES.keys() & values.keys():
         return VERSION
+    if catalog.used(values):
+        return 8
     if theme == WR124 or any(k.startswith("wr124_") for k in values):
         return 7
     if theme == milky_way.MILKY or any(k.startswith("mw_") for k in values):

@@ -41,6 +41,7 @@ Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift
 | `/theme` | Open PATCHDAWN WORLDS with a live preview of 21 worlds. Set one directly with its name or the start of it, such as `/theme Saturn` or `/theme neon`. |
 | `/ambient off` | Hide the scene. Use `/ambient on` to restore it. |
 | `/effects off` | Disable reactive lighting. Keep the status text and tool indicators. |
+| `/settings Banner` | Preview both PatchDawn banners. Choose Auto, Small, Large or Line, switch lettering, pick a gradient or reverse it. Use **g** for global or project scope. The project picker always uses global settings. Reset banner affects only the current scope. |
 | `/settings Appearance` | Tune the sky, disk size, brightness, jets and transitions. Focus Mode hides the scene during chat and gives the text more room. |
 | `/settings Performance` | Inspect frame cost, tune the FPS ceiling or enable low power. |
 | `/status` and `/doctor` | Inspect the renderer and session, then check provider and tool availability. |

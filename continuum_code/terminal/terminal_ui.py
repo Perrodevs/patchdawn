@@ -5,19 +5,11 @@ import shutil
 import sys
 import unicodedata
 
+from continuum_code.terminal import banner as wordmark
+from continuum_code.worlds.engine.singularity import depth, ink, rgb
+
+LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
 VERSION = "6.4.0"
-LOGO = (
-    "██████▄  ▄███▄  ████████  ▄█████ ██   ██ ██████▄   ▄███▄  ██     ██ ██▄  ██",
-    "██   ██ ██▀ ▀██    ██    ██▀     ██   ██ ██   ▀██ ██▀ ▀██ ██  ▄  ██ ███▄ ██",
-    "██████▀ ███████    ██    ██      ███████ ██    ██ ███████ ██ ███ ██ ██▀█▄██",
-    "██      ██   ██    ██    ██▄     ██   ██ ██   ▄██ ██   ██ ███▀ ▀███ ██ ▀███",
-    "██      ██   ██    ██     ▀█████ ██   ██ ██████▀  ██   ██ ██▀   ▀██ ██  ▀██",
-)
-SMALL_LOGO = (
-    "█▀█ ▄▀▄ ▀█▀ █▀▀ █ █ █▀▄ ▄▀▄ █   █ █▄ █",
-    "█▀▀ █▀█  █  █   █▀█ █ █ █▀█ █ █ █ █ ▀█",
-    "▀   ▀ ▀  ▀  ▀▀▀ ▀ ▀ ▀▀  ▀ ▀ ▀▄▀▄▀ ▀  ▀",
-)
 LILAC, BLUE, MUTED = 183, 117, 103
 
 
@@ -62,21 +54,25 @@ class Terminal:
             self.ink(left, LILAC) + self.ink(f" {line} ", MUTED) + self.ink(right, BLUE)
         )
 
-    def banner(self):
-        logo = LOGO if self.height >= 20 and self.width >= len(LOGO[0]) else SMALL_LOGO
-        if self.width < len(logo[0]) or self.height < 13:
-            logo = ("∞ PATCHDAWN",)
+    def banner(self, options=None):
         from continuum_code.terminal.console_view import current
+        from continuum_code.terminal.preferences import global_options
 
-        if current() and current().options["ascii"]:
-            logo = tuple(line.translate(str.maketrans("█▄▀∞", "#%*~")) for line in logo)
-        for row, color in zip(logo, (183, 147, 111, 117, 159)):
+        if options is None:
+            ui = current()
+            options = ui.options if ui else global_options()
+        mode = depth(options.get("color", "auto")) if self.color else "mono"
+        lines = wordmark.render(self.width, self.height, options)
+        for row, color in lines:
+            prefix = ink(rgb(color), mode)
             print(
                 " " * max(0, (self.columns - len(row)) // 2)
-                + self.ink(fit(row, self.width), color)
+                + prefix
+                + fit(row, self.width)
+                + ("\033[0m" if prefix else "")
             )
         print()
-        return len(logo) + 1
+        return len(lines) + 1
 
     def picker(self, cwd, favorite=None):
         rows = self.banner() + 1
@@ -127,7 +123,8 @@ class Terminal:
 
     def simple_welcome(self, session):
         print()
-        self.banner()
+        prefs = getattr(session, "preferences", None)
+        self.banner(prefs.options if prefs else None)
         print(
             self.rule(
                 "∞  PatchDawn",

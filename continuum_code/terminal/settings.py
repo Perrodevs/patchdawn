@@ -4,6 +4,7 @@ import codecs
 import select
 
 from continuum_code.models.providers import CLOUD, LOCAL
+from continuum_code.terminal import banner
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal.preferences import VALUES
 from continuum_code.terminal.sky_ui import at, tint
@@ -63,6 +64,11 @@ PAGES = {
             "ambient",
             "Ambient scene",
             "Enable the welcome scene and ambient indicators.",
+        ),
+        (
+            "/settings Banner",
+            "Banner",
+            "Preview the PatchDawn lettering, size and gradient.",
         ),
         ("milky", MILKY, "Open camera, starlight, dust and panorama options."),
         (
@@ -388,6 +394,29 @@ PAGES = {
             "reset",
             "Restore defaults",
             "Clear this scope after confirmation. Chat history and model credentials remain intact.",
+        ),
+    ),
+    "Banner": (
+        (
+            "banner_size",
+            "Banner size",
+            "Auto fits the window. Large shrinks if space is tight.",
+        ),
+        (
+            "banner_style",
+            "Lettering",
+            "Classic keeps each screen's original lettering. ASCII mode takes priority.",
+        ),
+        (
+            "banner_palette",
+            "Gradient",
+            "Choose a color blend without changing your world.",
+        ),
+        ("banner_reverse", "Reverse gradient", "Swap the top and bottom colors."),
+        (
+            "banner_reset",
+            "Reset banner",
+            "Restore this scope's banner only. Keep the world and other settings.",
         ),
     ),
 }
@@ -716,6 +745,8 @@ class Menu:
             if key == "transition":
                 return f"{v:g} s"
             return ("on" if v else "off") if type(v) is bool else str(v)
+        if key == "banner_reset":
+            return "reset"
         if key == "memory":
             return "on" if self.memory else "off"
         if key == "/permissions":
@@ -798,6 +829,16 @@ class Menu:
                     else "Saved"
                 )
                 view.configure(self.prefs.options)
+            elif name == "banner_reset":
+                keep = {
+                    k: v
+                    for k, v in self.prefs.layers[self.prefs.scope].items()
+                    if k not in banner.VALUES
+                }
+                self.prefs.update(keep, replace=True)
+                self.changed.difference_update(banner.VALUES)
+                self.note = "Banner reset for this scope."
+                view.configure(self.prefs.options)
             elif name in ENTRIES:
                 self.search = None
                 self.note = ""
@@ -821,6 +862,19 @@ class Menu:
                 return name
         return None
 
+    def banner_samples(self, w, h):
+        # The project picker always precedes project-specific overrides.
+        picker = self.prefs.layers["global"]
+        effective = self.prefs.options
+        yield "Project picker  /  global", banner.render(w - 2, h + 5, picker)
+        scene = effective["ambient"] and effective["theme"] in THEMES
+        yield (
+            "Welcome  /  current project",
+            banner.render(
+                w if scene else w - 2, h if scene else h + 5, effective, scene=scene
+            ),
+        )
+
     def draw(self, ui):
         rows = self.rows()
         w, h = ui.width, ui.bottom - ui.margin
@@ -833,11 +887,22 @@ class Menu:
         selected_key = rows[self.row][0] if rows else ""
         options = self.shown(selected_key)
         mode = depth(options["color"])
+        showing_banner = selected_key.startswith("banner_")
+        if showing_banner and not self.dirty:
+            return
         preview = (
-            w >= 98 and h >= 17 and options["ambient"] and options["theme"] in THEMES
+            not showing_banner
+            and w >= 98
+            and h >= 17
+            and options["ambient"]
+            and options["theme"] in THEMES
         )
-        side = 25 if w >= 76 and h >= 15 else 0
+        side = 25 if w >= 76 and h >= len(TABS) + 6 else 0
         panel = min(max(w // 3, w - 88), 96) if preview else 0
+        if showing_banner:
+            # Give the full 75-column logo room even in a split terminal.
+            side = 25 if w >= 146 and h >= 17 else 0
+            panel = min(w - side - 37, 104) if w >= 116 else 0
         length = w - side - panel - 3
         visible = h - 6
         offset = max(0, self.row - visible + 1)
@@ -899,6 +964,29 @@ class Menu:
                     "ffcf7f" if selected else "d6cde6",
                     length,
                 )
+            if showing_banner:
+                column = w - panel if panel else 2
+                available = panel or w - 2
+                top = 2 if panel else 3 + len(rows)
+                for title, lines in self.banner_samples(w, h):
+                    if top + len(lines) >= h - 4:
+                        if top < h - 4:
+                            line(
+                                top, column, "Enlarge for preview", "9186ba", available
+                            )
+                        break
+                    line(top, column, title, "bcb4dc", available)
+                    top += 1
+                    for text, color in lines:
+                        line(
+                            top,
+                            column + (available - len(text)) // 2,
+                            text,
+                            color,
+                            len(text),
+                        )
+                        top += 1
+                    top += 2
             if not rows:
                 line(2, side + 2, "No matching settings")
             line(h - 4, 2, self.note, "f5b96e")
@@ -1079,6 +1167,23 @@ def simple(menu):
         rows = menu.rows()
         for i, (name, label, _) in enumerate(rows, 1):
             print(f"  {i:2}  {label}  {menu.value(name)}")
+        if TABS[menu.tab] == "Banner":
+            from continuum_code.terminal.terminal_ui import Terminal
+            from continuum_code.worlds.engine.singularity import ink, rgb
+
+            terminal = Terminal()
+            mode = depth(menu.prefs.options["color"]) if terminal.color else "mono"
+            for title, lines in menu.banner_samples(
+                terminal.columns, terminal.height - 5
+            ):
+                print("  " + title)
+                for text, color in lines:
+                    prefix = ink(rgb(color), mode)
+                    print(
+                        prefix
+                        + fit(text, terminal.width)
+                        + ("\033[0m" if prefix else "")
+                    )
         print("  " + menu.note)
         # Longer text would split inside a word at 40 columns.
         k = input("  Number, n/p page, g scope, Enter > ").strip()
