@@ -227,6 +227,14 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
                     ) from None
                 reading = _reading_time(result, first, started)
                 usage.record(result)
+                if chat and provider in LOCAL:
+                    observations.timing(
+                        provider,
+                        data["model"],
+                        result,
+                        reading,
+                        time.monotonic() - started,
+                    )
                 return result
             payload = res.read(2_000_001)
         if len(payload) > 2_000_000:
@@ -238,6 +246,14 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
             if data and path != "/api/show" and isinstance(result, dict):
                 usage.record(result)
                 reading = _reading_time(result, None, started)
+                if chat and provider in LOCAL:
+                    observations.timing(
+                        provider,
+                        data["model"],
+                        result,
+                        reading,
+                        time.monotonic() - started,
+                    )
             return result
         except (TypeError, ValueError, RecursionError):
             raise ValueError(

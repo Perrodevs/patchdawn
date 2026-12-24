@@ -331,6 +331,27 @@ ASKS = {
         models that suit this Mac; encontrar una ia para esta mac; find a local ai
         for this mac; a brain for this computer
     """,
+    "/tune": """
+        que tan rapido va mi modelo; por que esta lento el modelo; velocidad del
+        modelo; rendimiento; cuantas palabras por segundo; how fast is my model; why
+        is the model slow; model speed; performance; tokens per second; See how each
+        model performs here; Mira como rinde cada modelo aqui
+    """,
+    "/tune setup": """
+        ayudame a elegir modelo; que modelo uso para programar; cual modelo uso para
+        estudiar; configurar segun mi computadora; elegir el modelo paso a paso; help
+        me choose a model; which model should I use for coding; which model for
+        studying; set up for my computer; choose a model step by step
+    """,
+    "/eval case add": """
+        guardar este error como prueba; crear un caso de prueba con este arreglo; que
+        no se repita este error; save this bug as a test; make a test case from this
+        fix; turn this fix into a case
+    """,
+    "/eval case run": """
+        probar un modelo con mis errores; probar mis casos; try a model with my own
+        bugs; run my own cases
+    """,
     "/eval": """
         comparar modelos; que modelo programa mejor; medir la calidad del modelo;
         probar que tan bueno es; compare models; which model codes better; measure
@@ -929,6 +950,9 @@ ASKS = {
 
 # Suggestions that type more than a command name say what that choice does.
 DOES = {
+    "/tune setup": "Answer two questions and get a measured suggestion",
+    "/eval case add": "Keep a proven fix to test models with it",
+    "/eval case run": "Try a model with your saved cases",
     "/context messages": "Choose the messages the model reads",
     "/map impact ": "List what a file or symbol can affect",
     "/map routes": "List the web addresses found in the code",

@@ -213,12 +213,22 @@
     out: "  Apple M5 Pro · 24 GB memory · 16 GPU cores · 600 GB free disk\n  Models can use about 18 GB of memory here.\n\n  Suggested · gpt-oss 20B\n    about 14 GB in use · about 60 tokens/s · 12 GB download\n\n  Other options\n    Gemma 4 12B · about 8 GB in use · about 25 tokens/s · 7 GB download\n    Qwen3.5 9B · about 8 GB in use · about 30 tokens/s · installed\n  …\n  Estimates from a list reviewed 2026-12-23. Run /eval run to measure.", rel: ["eval", "setup", "model"], chat: 0, err: [CHAT_ONLY],
     ask: ["qué modelo elegir; qué modelo cabe en mi mac; cuánta ram necesito; mejor modelo", "which model to choose; which model fits my mac; how much ram; best model"]
   });
+  add("models", "keep", "tune", {
+    title: ["Mira qué tan rápido y bueno es cada modelo", "See how fast and how good each model is"],
+    about: ["Cada línea dice de dónde sale. `Measured` se midió en tu computadora, `Estimate` es un cálculo y `No data` significa que falta medir.", "Each line says where it comes from. `Measured` was measured on your computer, `Estimate` is a calculation and `No data` means it still needs measuring."],
+    use: [["/tune", ["Velocidad, resultados y memoria de cada modelo.", "Speed, results and memory of each model."]], ["/tune setup", ["Dos preguntas y una sugerencia con su razón. Tú confirmas.", "Two questions and a suggestion with its reason. You confirm."]], ["/tune best", ["El mejor medido para cada tipo de tarea.", "The best measured for each kind of task."]], ["/tune compare MODELO MODELO", ["Dos modelos lado a lado.", "Two models side by side."], "/tune compare MODEL MODEL"]],
+    ex: [["/tune compare 9b coder", ["Basta una parte única del nombre.", "A unique part of the name is enough."]]],
+    out: "  Performance on this computer\n  Apple M5 Pro · 24 GB memory · models can use about 18 GB\n\n  qwen/qwen3.5-9b · in use\n    Measured  writes 59 tokens/s · first word in 0.8 s · 2 replies · few replies yet\n    No data   results · /eval run qwen/qwen3.5-9b\n    Estimate  about 8 GB of memory, fits",
+    then: ["Para conversar solo cuenta la velocidad, porque `/eval` solo mide código.", "For talking only speed counts, because `/eval` only measures code."],
+    err: [["No measurements, so there is nothing honest to recommend yet.", ["Mide un modelo con `/eval run` y repite.", "Measure a model with `/eval run` and repeat."]]], rel: ["fit", "eval", "setup"], chat: 1,
+    ask: ["mi modelo va lento; qué modelo uso para programar; velocidad", "my model is slow; which model for coding; speed"]
+  });
   add("models", "keep", "eval", {
     title: ["Mide qué tan bien programa un modelo local", "Measure how well a local model codes"],
     about: ["Resuelve 30 tareas cortas de Python en una copia aislada y guarda el resultado. Con `--repeat` ves si el modelo es constante.", "Solves 30 short Python tasks in an isolated copy and saves the result. With `--repeat` you see how consistent the model is."],
-    use: [["/eval", ["Mediciones guardadas.", "Saved measurements."]], ["/eval run", ["Mide el modelo activo. Tarda varios minutos.", "Measures the active model. Takes several minutes."]], ["/eval run MODELO --repeat N", ["Otro modelo y de 1 a 5 repeticiones.", "Another model and 1 to 5 repeats."], "/eval run MODEL --repeat N"], ["/eval show ID", ["Detalle de una medición, con lo que pasó en cada reintento.", "Details of one measurement, with what happened in each retry."]], ["/eval compare ID ID", ["Compara dos y avisa si la diferencia puede ser azar.", "Compares two and says when the difference may be chance."]]],
+    use: [["/eval", ["Mediciones guardadas.", "Saved measurements."]], ["/eval run", ["Mide el modelo activo. Tarda varios minutos.", "Measures the active model. Takes several minutes."]], ["/eval run MODELO --repeat N", ["Otro modelo y de 1 a 5 repeticiones.", "Another model and 1 to 5 repeats."], "/eval run MODEL --repeat N"], ["/eval show ID", ["Detalle de una medición, con lo que pasó en cada reintento.", "Details of one measurement, with what happened in each retry."]], ["/eval compare ID ID", ["Compara dos y avisa si la diferencia puede ser azar.", "Compares two and says when the difference may be chance."]], ["/eval case add", ["Guarda tu último arreglo como caso, si sus pruebas fallaban antes y pasan después.", "Keeps your last fix as a case, if its tests failed before and pass after."]], ["/eval case run", ["Prueba el modelo con tus casos.", "Tries the model with your cases."]], ["/eval case", ["Tus casos y quién los resolvió.", "Your cases and who solved them."]]],
     ex: [["/eval run --repeat 3", ["Tres vueltas con el modelo activo.", "Three rounds with the active model."]]], then: ["Un resumen con tareas resueltas, tiempo y tipo de fallo. No se guarda si lo interrumpes.", "A summary with solved tasks, time and kinds of failure. Nothing is saved if you interrupt it."],
-    err: [["No measurements yet. Use /eval, /eval run [MODEL] [--repeat N], /eval show [ID] or /eval compare ID ID.", ["Todavía no has medido ningún modelo.", "You have not measured any model yet."]], ["Evaluation requires a local model. Use /setup.", ["No mide servicios externos.", "It does not measure external services."]]], rel: ["fit", "benchmark", "model"], chat: 0,
+    err: [["No measurements yet. Use /eval, /eval run [MODEL] [--repeat N], /eval show [ID], /eval compare ID ID or /eval case.", ["Todavía no has medido ningún modelo.", "You have not measured any model yet."]], ["Evaluation requires a local model. Use /setup.", ["No mide servicios externos.", "It does not measure external services."]]], rel: ["fit", "benchmark", "model"], chat: 0,
     ask: ["comparar modelos; cuál modelo es mejor; probar calidad del modelo", "compare models; which model is better; test model quality"]
   });
   add("models", "look", "benchmark", {
@@ -520,7 +530,7 @@
 
   /* Version described by the guide. Keep recorded examples dated separately. */
   PD.current = "10.2.0";
-  var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3" };
+  var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3", tune: "11.0" };
 
   PD.byName = {};
   PD.commands.forEach(function (c) { PD.byName[c.name] = c; if (SINCE[c.name]) c.since = SINCE[c.name]; });

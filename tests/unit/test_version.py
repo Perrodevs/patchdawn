@@ -65,6 +65,20 @@ class Numbers(unittest.TestCase):
         self.assertEqual(version.following("10.1.3", ["Fix a.", "Add b."]), "10.2.0")
         self.assertEqual(version.following("10.9.0", ["Fixture x."]), "10.10.0")
 
+    def test_a_person_can_choose_a_higher_number(self):
+        root = self.project("Adds a.")
+        before = self.texts(root)
+        self.assertIn("10.0.0 → 11.0.0", self.run_tool(root, "--as", "11.0.0"))
+        self.assertEqual(self.texts(root), before)
+        for bad in ("10.0.0", "9.9.9", "12", "12.0.x"):
+            with self.assertRaises(SystemExit):
+                self.run_tool(root, "--as", bad, "--apply")
+        with self.assertRaises(SystemExit):
+            self.run_tool(root, "11.0.0", "--apply")
+        self.assertEqual(self.texts(root), before)
+        self.run_tool(root, "--as", "11.0.0", "--apply")
+        self.assertIn('VERSION = "11.0.0"', self.texts(root)[version.PROGRAM])
+
     def test_applies_once_and_only_when_asked(self):
         root = self.project('Say `/help "x"`. More detail.', "Two " + "x" * 80 + ".")
         before = self.texts(root)

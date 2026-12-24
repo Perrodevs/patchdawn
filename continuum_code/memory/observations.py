@@ -2,9 +2,10 @@
 
 import hashlib
 import threading
+from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
-from time import monotonic
+from time import monotonic, time
 
 from continuum_code.workspace.workspace import clean, has_secret
 
@@ -26,6 +27,7 @@ class _Stats:
 
 
 _LIMIT = 128
+_timings = deque(maxlen=500)
 _lock = threading.Lock()
 _stats = {}
 _active = 0
@@ -94,6 +96,33 @@ def _tokens(result):
     if isinstance(usage, dict):
         return usage.get("completion_tokens", usage.get("output_tokens"))
     return result.get("eval_count")
+
+
+def timing(provider, model, result, reading, total):
+    """Note how long one local reply took. No text is kept."""
+    if reading is None or not isinstance(result, dict) or "error" in result:
+        return
+    tokens = _tokens(result)
+    usage = result.get("usage")
+    details = usage.get("completion_tokens_details") if isinstance(usage, dict) else 0
+    if isinstance(details, dict):
+        # Hidden reasoning is written before the first visible word.
+        thinking = details.get("reasoning_tokens")
+        if type(tokens) is int and type(thinking) is int:
+            tokens -= thinking
+    writing = total - reading
+    if type(tokens) is not int or tokens < 20 or writing < 0.1:
+        writing = tokens = None
+    with _lock:
+        _timings.append((time(), provider, model, max(0, reading), writing, tokens))
+
+
+def take():
+    """Hand over the noted times once."""
+    with _lock:
+        rows = list(_timings)
+        _timings.clear()
+    return rows
 
 
 @contextmanager

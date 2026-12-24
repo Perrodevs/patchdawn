@@ -29,6 +29,9 @@ class Task:
             f"    def test_task(self):\n{body}\n"
         )
 
+    def overlay(self):
+        return {CHECK: self.test()}
+
 
 def _task(name, kind, prompt, source, check, *answer, file="app.py", extra=None):
     files = {file: source.strip() + "\n", **(extra or {})}

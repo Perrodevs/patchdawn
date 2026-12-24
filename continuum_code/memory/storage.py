@@ -22,7 +22,7 @@ from continuum_code.memory import (
     session_schema,
 )
 from continuum_code.memory.session_schema import home
-from continuum_code.models import evaluation
+from continuum_code.models import eval_cases, evaluation, performance
 from continuum_code.workspace import hooks, learn, project_rules
 from continuum_code.workspace.workspace import (
     clean,
@@ -140,6 +140,8 @@ class Store:
         folder = home()
         self.db = session_schema.connect(folder)
         self.db.row_factory = sqlite3.Row
+        # Something you erase should not stay readable inside the file.
+        self.db.execute("PRAGMA secure_delete=ON").fetchall()
         self.batch = self.attempt = self.id = None
         self.approval = ""
         self.rev = 0
@@ -198,6 +200,8 @@ class Store:
         goal_templates.ensure_tables(self.db)
         away.ensure_tables(self.db)
         evaluation.ensure_tables(self.db)
+        eval_cases.ensure_tables(self.db)
+        performance.ensure_tables(self.db)
         rewind.ensure_tables(self.db)
         chat_library.ensure_tables(self.db)
         personal_memory.ensure_tables(self.db)

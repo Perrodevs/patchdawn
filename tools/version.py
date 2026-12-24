@@ -4,6 +4,7 @@ Write what changed under "## Unreleased · Title (local)" in CHANGELOG.md. Then:
 
     python3 -m tools.version            Show the next number and change nothing
     python3 -m tools.version --apply    Write it in the program and the documents
+    python3 -m tools.version --as 12.0.0 --apply    Use a number Pollito chose
 
 Only fixes, where every line starts with "Fix", raise the last number. Anything
 new raises the middle one. A line that starts with "Breaking" stops here, because
@@ -70,7 +71,16 @@ def highlights(items):
     return found[:LINES]
 
 
-def plan(root):
+def chosen(version, number):
+    """A number picked by a person still has to be new and higher."""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", number):
+        raise ValueError("Write the number like 12.0.0.")
+    if tuple(map(int, number.split("."))) <= tuple(map(int, version.split("."))):
+        raise ValueError(f"{number} is not higher than {version}.")
+    return number
+
+
+def plan(root, number=None):
     """Work out every new file before writing any. Return the number and the texts."""
     texts = {n: (root / n).read_text("utf-8") for n in (CHANGES, PROGRAM, REFERENCE)}
     old = current(texts[PROGRAM])
@@ -78,7 +88,7 @@ def plan(root):
     if not pending:
         return old, None, {}
     heading, items = pending
-    new = following(old, items)
+    new = chosen(old, number) if number else following(old, items)
     if f"\n## {new} · " in texts[CHANGES]:
         raise ValueError(f"{new} is already in {CHANGES}.")
     start, end = heading.span(1)
@@ -99,19 +109,21 @@ def plan(root):
 
 
 def main(args, root=ROOT):
-    if args not in ([], ["--apply"]):
-        raise SystemExit("Use python3 -m tools.version [--apply]")
+    apply = args[-1:] == ["--apply"]
+    rest = args[:-1] if apply else args
+    if rest and (len(rest) != 2 or rest[0] != "--as"):
+        raise SystemExit("Use python3 -m tools.version [--as NUMBER] [--apply]")
     try:
-        old, new, texts = plan(root)
+        old, new, texts = plan(root, rest[1] if rest else None)
     except ValueError as error:
         raise SystemExit(str(error)) from None
     if not new:
         print(f"{old} · nothing new to number")
         return
-    if args:
+    if apply:
         for name, text in texts.items():
             (root / name).write_text(text, "utf-8")
-    print(f"{old} → {new}" + ("" if args else " · add --apply to write it"))
+    print(f"{old} → {new}" + ("" if apply else " · add --apply to write it"))
 
 
 if __name__ == "__main__":

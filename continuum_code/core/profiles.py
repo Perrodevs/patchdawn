@@ -30,6 +30,7 @@ CHAT_COMMANDS = frozenset(
         "/effects",
         "/model",
         "/setup",
+        "/tune",
         "/provider",
         "/new",
         "/resume",

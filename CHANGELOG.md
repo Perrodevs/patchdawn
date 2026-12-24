@@ -1,5 +1,13 @@
 # PatchDawn changes
 
+## Unreleased · Adaptive (local)
+
+- See how fast and how good each model is on your computer with `/tune`. Every line says if it was measured, estimated or still has no data.
+- Answer two questions and get a suggested model with `/tune setup`. It explains why and changes nothing until you confirm.
+- Turn a proven fix into your own test with `/eval case add`. Then try other models with it. Your cases never mix with the 30 fixed tasks.
+- Compare two models side by side with `/tune compare`. It warns when conditions differ or the difference can be chance.
+- Erased facts and cases are overwritten in the local database instead of only being marked as free.
+
 ## 10.3.0 · What it knows and what it reads (local)
 
 - Keep something about you for future chats with `/remember`. Nothing is saved unless you type it. Edit it, forget it or share it between profiles. Only a local model receives it.

@@ -13,7 +13,7 @@ from collections import Counter
 from contextlib import redirect_stdout
 
 from continuum_code.core import task_resources, telemetry, usage
-from continuum_code.models.eval_tasks import CHECK, SUITE, TASKS
+from continuum_code.models.eval_tasks import SUITE, TASKS
 from continuum_code.workspace.edits import (
     Attempts,
     EditError,
@@ -24,7 +24,8 @@ from continuum_code.workspace.edits import (
 from continuum_code.workspace.workspace import clean, redact
 
 USAGE = (
-    "Use /eval, /eval run [MODEL] [--repeat N], /eval show [ID] or /eval compare ID ID."
+    "Use /eval, /eval run [MODEL] [--repeat N], /eval show [ID], "
+    "/eval compare ID ID or /eval case."
 )
 MAX_RUNS = 5
 KEEP = 20
@@ -83,7 +84,7 @@ def solve(model, task, attempts, *, trace=None):
     from continuum_code.execution.runner import test
 
     tree, error, kind, tried = dict(task.files), "", "", Attempts()
-    check = task.test()
+    check = task.overlay()
     if trace is None:
         trace = []
     for attempt in range(1, attempts + 1):
@@ -95,7 +96,7 @@ def solve(model, task, attempts, *, trace=None):
             continue
         tree = changed
         # The check wins over any file of that name written by the model.
-        passed, log = test({**tree, CHECK: check})
+        passed, log = test({**tree, **check})
         trace.append("pass" if passed else "check")
         if passed:
             return ["pass", attempt]
@@ -402,6 +403,10 @@ def command(session, arg, yes):
     store = session.store
     action, _, value = arg.partition(" ")
     value = value.strip()
+    if action == "case":
+        from continuum_code.models import eval_cases
+
+        return eval_cases.command(session, value, yes)
     if not action:
         rows = latest(store)
         for row in rows:

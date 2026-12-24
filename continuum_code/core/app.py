@@ -85,7 +85,7 @@ from continuum_code.memory.context_window import (
     search_history,
 )
 from continuum_code.memory.storage import Store, home
-from continuum_code.models import evaluation, model_fit, model_router
+from continuum_code.models import evaluation, model_fit, model_router, performance
 from continuum_code.models.providers import (
     CLOUD,
     LOCAL,
@@ -161,7 +161,8 @@ COMMANDS = {
     "/monitor": "Inspect measured node activity · /monitor NAME for hardware",
     "/benchmark": "Measure a fixed inference · /benchmark [NODE [MODEL]]",
     "/fit": "Find local models that suit this Mac · /fit [GB] previews another",
-    "/eval": "Measure local models with fixed tasks · /eval run [MODEL] [--repeat N]|show [ID]|compare ID ID",
+    "/tune": "See how each model performs here · /tune setup helps you choose",
+    "/eval": "Measure local models with fixed tasks · /eval run [MODEL] [--repeat N]|show [ID]|compare ID ID|case",
     "/doctor": "Check the server, model and test environment",
     "/project": "Switch folders in Finder",
     "/route": "Choose local task models · /route team|agents|parallel [reset]",
@@ -2069,6 +2070,7 @@ class Session:
                 return self._command(line)
             finally:
                 usage.save(self, calls)
+                performance.save(self.store)
 
     def _command(self, line):
         name, _, value = line.partition(" ")
@@ -2265,6 +2267,8 @@ class Session:
                 infrastructure.benchmark(self, arg, yes)
         elif cmd == "/fit":
             model_fit.command(self, arg, yes)
+        elif cmd == "/tune":
+            performance.command(self, arg, yes)
         elif cmd == "/rules":
             project_rules.command(self, arg, yes)
         elif cmd == "/eval":
@@ -2651,7 +2655,11 @@ def launch():
         elif prefix == "/offline":
             choices = ("on", "off")
         elif prefix == "/eval":
-            choices = ("run", "show", "compare")
+            choices = ("run", "show", "compare", "case")
+        elif prefix == "/eval case":
+            choices = ("add", "run", "show", "forget")
+        elif prefix == "/tune":
+            choices = ("setup", "best", "compare")
         elif prefix == "/eval run":
             choices = ("--repeat",)
         elif prefix == "/export":

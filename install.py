@@ -91,6 +91,8 @@ MODULES = (
     "continuum_code/models/__init__",
     "continuum_code/models/eval_tasks",
     "continuum_code/models/evaluation",
+    "continuum_code/models/eval_cases",
+    "continuum_code/models/performance",
     "continuum_code/models/model_fit",
     "continuum_code/models/model_rank",
     "continuum_code/models/model_router",

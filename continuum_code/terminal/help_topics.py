@@ -465,6 +465,32 @@ Web addresses and loops.
 A link marked guess comes from a name
 or a shape, not from an exact import.
 Excluded files never appear.""",
+    "models": """Choose a model with facts
+
+See speed, results and memory. Each
+line says measured, estimate or
+no data.
+/tune
+
+Answer two questions and get a
+suggestion. You confirm the change.
+/tune setup
+/tune compare MODEL MODEL
+
+Measure code skills with 30 tasks.
+/eval run
+
+Turn your own fix into a case. The
+tests must fail before and pass
+after it.
+/eval case add
+/eval case run
+/eval case
+
+See what your computer can hold.
+/fit
+
+Nothing here leaves this computer.""",
     "machines": """Share work between computers
 
 Register the other computer and
@@ -499,6 +525,7 @@ Run your formatter after applying.
 }
 
 ABOUT = {
+    "models": "/tune /fit /eval",
     "context": "/context /compact",
     "memory": "/remember /memory",
     "map": "/map /index /refs /deps",

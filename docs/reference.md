@@ -162,7 +162,7 @@ commands, external effects or edits outside the agent's file journal.
 | Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/pick [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
 | Project rules | `/rules`, `/rules PATH`, `/rules review` |
-| Model choice and measurements | `/fit [GB]`, `/eval run [MODEL] [--repeat N]`, `/eval show [ID]`, `/eval compare ID ID` |
+| Model choice and measurements | `/tune`, `/tune setup`, `/tune best`, `/tune compare MODEL MODEL`, `/fit [GB]`, `/eval case [add\|run\|show\|forget]`, `/eval run [MODEL] [--repeat N]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |
 | Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal auto ID [MINUTES]`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
@@ -219,6 +219,18 @@ Run `/fit` to read your chip, memory, GPU cores and free disk, and compare them 
 Memory and speed are estimates from published file sizes and memory bandwidth. The list has a review date and does not update itself.
 
 ### Measure your local models
+
+### Performance and advice
+
+`/tune` shows each installed model with its speed, its `/eval` result and its memory. Every line starts with where it comes from. **Measured** speed is the median of up to 60 of your own local replies. PatchDawn keeps only times and counts, never text. **Estimate** comes from published sizes and memory bandwidth. **No data** means it will not guess.
+
+`/tune setup` asks what you do most and what matters more. It can measure missing models first, then proposes one and says why. It changes your model only after a yes. For code it orders models by tasks of that kind solved in `/eval`. If you prefer quicker replies, a faster model wins only when it keeps at least 80% of the best result. The 30 tasks are few, so close results are marked as possible chance. There are no conversation tasks, so for talking only speed counts.
+
+`/tune compare A B` puts two models side by side and warns when context, attempts or PatchDawn versions differ.
+
+### Your own cases
+
+After a fix that passes its tests, `/eval case add` turns it into a case. PatchDawn runs the same tests on the old and new files in restricted copies. They must fail before and pass after. It lists the files and asks before saving. New or edited tests stay hidden from the model. A case holds up to 40 files and stays in the local database until `/eval case forget N`. Files that look like they hold a password are refused. Only the built-in test runners are supported, not an approved pytest or npm command. `/eval case run [MODEL]` tries a model on every case of the project. Results stay apart from the 30 fixed tasks.
 
 Use `/eval run` to test the selected local model, or `/eval run MODEL` for another model on the same server. It runs 30 short Python tasks with fictional files and never reads your project or chats. A failed edit or check is retried with the same limit as your chats. Each run has a 20 minute limit and nothing is saved if you stop it or the server fails.
 
