@@ -108,6 +108,7 @@ MODULES = (
     "continuum_code/workspace/edits",
     "continuum_code/workspace/git_work",
     "continuum_code/workspace/hooks",
+    "continuum_code/workspace/learn",
     "continuum_code/workspace/multi_workspace",
     NATIVE_MODULE,
     "continuum_code/workspace/partial",

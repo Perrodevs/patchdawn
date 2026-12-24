@@ -13,7 +13,7 @@ GROUPS = {
     "Changes": "plan diff pick test container check web review apply discard pause undo backups rewind batch export",
     "Tasks": "goal tasks continue cancel rollback",
     "Agents and servers": "agents team parallel fleet nodes monitor route router",
-    "Extensions": "skills skill hook plugins plugin mcp",
+    "Extensions": "skills skill explain hints hook plugins plugin mcp",
 }
 
 # Keywords are for discovery only. Even an exact keyword needs confirmation.
@@ -51,6 +51,8 @@ KEYWORDS = {
     "/pick": "elegir partes trozos hunks parts comment comentar",
     "/test": "pruebas probar tests",
     "/container": "contenedor maquina virtual aislar docker linux vm isolation",
+    "/explain": "explicar entender aprender understand learn quiz pregunta",
+    "/hints": "pistas ayuda aprender learn tutor guide",
     "/hook": "automatismo automatizar formateador formatter format automation regla",
     "/mcp": "conectar servidor herramientas externas tools servers",
     "/apply": "aplicar",
@@ -83,6 +85,8 @@ EXAMPLES = {
     "/refs": "/refs main",
     "/goal": "/goal new Add a search box",
     "/eval": "/eval show 1",
+    "/explain": "/explain src/app.py",
+    "/hints": "/hints on",
     "/hook": "/hook add ruff format {files}",
     "/container": "/container use python:3.14-slim",
 }

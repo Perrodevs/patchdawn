@@ -99,6 +99,7 @@ from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import (
     git_work,
     hooks,
+    learn,
     multi_workspace,
     partial,
     project_index,
@@ -134,6 +135,8 @@ COMMANDS = {
     "/plugins": "List project plugins",
     "/plugin": "Install and use local extensions · /plugin demo",
     "/mcp": "Connect tools · /mcp add|start|servers|remove · /mcp demo",
+    "/explain": "Explain a change line by line · /explain quiz [file]",
+    "/hints": "Get hints and write the code yourself · on|off",
     "/hook": "Run your own command after applying · add COMMAND {files}|run|remove N",
     "/skills": "List your skills and the SKILL.md files found",
     "/skill": "Use a skill · /skill review [file] · show|add|remove|run",
@@ -325,6 +328,7 @@ class Session:
                 raise ValueError("Unsafe chat directory.")
         self.task_id = None
         self.task_action = None
+        self.hinting = False
         self.mcp = Client()
         self.verified = None
         self.agent_report = None
@@ -1164,7 +1168,8 @@ class Session:
         if self.profile.chat:
             return self.converse(task)
         open_skills.restrict(self, task)
-        read_only = read_only or self.mode == "plan"
+        self.hinting = not repair and not revise and learn.hints(self.store)
+        read_only = read_only or self.mode == "plan" or self.hinting
         task_id = self.task_id or (
             tasks.proposal_id(self.history) if repair or revise else None
         )
@@ -1244,7 +1249,11 @@ class Session:
             previous = len(self.history)
             try:
                 instruction = (
-                    "Analyze and reply without editing. " if read_only else ""
+                    learn.GUIDE
+                    if self.hinting
+                    else "Analyze and reply without editing. "
+                    if read_only
+                    else ""
                 ) + task
                 if not read_only and self.current_tree(self.pending()) != self.files:
                     self.refresh()
@@ -1322,6 +1331,8 @@ class Session:
                     kind="context",
                 )
             result["reply"] = redact(clean(result["reply"]))
+            if self.hinting:
+                result["reply"] = learn.withhold(result["reply"])
             with view.output_stream():
                 if view.active():
                     label = view.paint("Message · ", view.GRAY)
@@ -2209,6 +2220,10 @@ class Session:
         elif cmd == "/languages":
             self.refresh()
             languages(self.files, self.root)
+        elif cmd == "/explain":
+            learn.explain(self, arg)
+        elif cmd == "/hints":
+            learn.hints_command(self, arg)
         elif cmd == "/hook":
             hooks.command(self, arg, yes)
         elif cmd == "/container":
@@ -2411,6 +2426,10 @@ def launch():
             choices = ("new", "goal", "copy")
         elif prefix == "/rules":
             choices = ["review", *s.files]
+        elif prefix == "/hints":
+            choices = ("on", "off")
+        elif prefix == "/explain":
+            choices = ("quiz", *s.pending())
         elif prefix == "/hook":
             choices = ("add", "run", "on", "off", "remove")
         elif prefix == "/container":

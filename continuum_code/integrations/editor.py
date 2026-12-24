@@ -54,6 +54,7 @@ COMMANDS = tuple(
         "git",
         "goal",
         "help",
+        "hints",
         "history",
         "index",
         "inbox",
