@@ -1,6 +1,6 @@
 # PatchDawn changes
 
-## Unreleased · What it knows and what it reads (local)
+## 10.3.0 · What it knows and what it reads (local)
 
 - Keep something about you for future chats with `/remember`. Nothing is saved unless you type it. Edit it, forget it or share it between profiles. Only a local model receives it.
 - See each part of the next message with `/context`. Read its exact text, pin a message or leave it out. The chat keeps everything.

@@ -11,12 +11,12 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "10.2.0"
+VERSION = "10.3.0"
 # tools/version.py writes both from CHANGELOG.md.
 HIGHLIGHTS = (
-    "Keep favorite chats at hand and archive the rest without deleting them.",
-    "Try another idea in a copy of the chat with /fork.",
-    "See which Python test failed before a change and passed after it.",
+    "Keep something about you for future chats with /remember.",
+    "See each part of the next message with /context.",
+    "See what a change can reach with /map impact.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 
