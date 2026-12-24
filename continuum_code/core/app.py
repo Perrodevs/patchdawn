@@ -66,7 +66,7 @@ from continuum_code.integrations.plugins import complete as plugin_complete
 from continuum_code.integrations.plugins import plugin_command
 from continuum_code.integrations.procedures import names as skill_names
 from continuum_code.integrations.procedures import skill_command
-from continuum_code.memory import project_memory, rewind
+from continuum_code.memory import origins, project_memory, rewind
 from continuum_code.memory.context_window import (
     Budget,
     active,
@@ -135,6 +135,8 @@ COMMANDS = {
     "/plugins": "List project plugins",
     "/plugin": "Install and use local extensions · /plugin demo",
     "/mcp": "Connect tools · /mcp add|start|servers|remove · /mcp demo",
+    "/why": "See the message, tests and approval behind each line · /why FILE[:LINE]",
+    "/replay": "Replay a saved chat step by step · /replay [CHAT]",
     "/explain": "Explain a change line by line · /explain quiz [file]",
     "/hints": "Get hints and write the code yourself · on|off",
     "/hook": "Run your own command after applying · add COMMAND {files}|run|remove N",
@@ -1045,7 +1047,20 @@ class Session:
                 raise ValueError(
                     "Project changed during confirmation. Check /diff and rerun /test."
                 )
-            self.apply(name, expected=expected)
+            if not automatic:
+                warning = (question or prompt).split("Apply")[0].strip()
+                approval = "You approved this change"
+                if warning:
+                    approval += " after this warning: " + warning
+            elif self.mode == "direct":
+                approval = "Applied by direct mode, which you chose"
+            else:
+                approval = "You approved the whole plan"
+            self.store.approval = approval
+            try:
+                self.apply(name, expected=expected)
+            finally:
+                self.store.approval = ""
             self.verified = None
             hooks.after_apply(self, list(items), yes)
             view.event("SUCCESS", "Changes applied")
@@ -2223,6 +2238,10 @@ class Session:
             languages(self.files, self.root)
         elif cmd == "/away":
             away.command(self, arg, yes)
+        elif cmd == "/why":
+            view.details(origins.why(self.store, arg))
+        elif cmd == "/replay":
+            origins.replay(self, arg, diff_lines)
         elif cmd == "/explain":
             learn.explain(self, arg)
         elif cmd == "/hints":

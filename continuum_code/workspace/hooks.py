@@ -154,7 +154,11 @@ def after_apply(session, names, yes):
                 print("  Kept without the hook's changes")
                 continue
             for name, (old, new) in changed.items():
-                session.store.commit(name, old, new)
+                session.store.approval = "You approved what your hook changed"
+                try:
+                    session.store.commit(name, old, new)
+                finally:
+                    session.store.approval = ""
                 if event := session.store.applied_event():
                     session.history.append(event)
                 for tree in (session.base, session.files):

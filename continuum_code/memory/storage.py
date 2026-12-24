@@ -12,7 +12,7 @@ from continuum_code.agents import away, goal_templates, goals
 from continuum_code.execution import project_tests
 from continuum_code.integrations import open_skills
 from continuum_code.integrations.mcp import mcp_servers
-from continuum_code.memory import project_memory, rewind, session_schema
+from continuum_code.memory import origins, project_memory, rewind, session_schema
 from continuum_code.memory.session_schema import home
 from continuum_code.models import evaluation
 from continuum_code.workspace import hooks, learn, project_rules
@@ -89,6 +89,7 @@ class Store:
         self.db = session_schema.connect(folder)
         self.db.row_factory = sqlite3.Row
         self.batch = self.attempt = self.id = None
+        self.approval = ""
         self.rev = 0
         try:
             with self.exclusive():
@@ -146,6 +147,7 @@ class Store:
         away.ensure_tables(self.db)
         evaluation.ensure_tables(self.db)
         rewind.ensure_tables(self.db)
+        origins.ensure_tables(self.db)
         project_rules.ensure_tables(self.db)
         project_tests.ensure_tables(self.db)
         project_tests.container.ensure_tables(self.db)
@@ -581,6 +583,7 @@ class Store:
                 "INSERT INTO changes(project,chat,name,old,new,state,target) VALUES(?,?,?,?,?,'writing',?)",
                 (self.key, self.id, name, old, new, target),
             ).lastrowid
+            origins.note(self, number, target)
             if self.batch and target is None:
                 if self.batch.startswith("task:") and self.batch[5:].isdigit():
                     goals.guard(self, int(self.batch[5:]), (name,))

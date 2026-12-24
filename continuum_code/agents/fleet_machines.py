@@ -23,7 +23,11 @@ STRIKES = 2
 
 
 def label(name):
-    return f"This {desktop.NAME}" if name == queue.HERE else clean(name)
+    return (
+        ("This Mac" if desktop.MAC else "This computer")
+        if name == queue.HERE
+        else clean(name)
+    )
 
 
 def allowed(store):
