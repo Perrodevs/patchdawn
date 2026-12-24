@@ -1,0 +1,96 @@
+@font-face{font-family:"PD Blocks";src:url(../fonts/patchdawn-blocks.ttf) format("truetype");font-display:swap}
+@font-face{font-family:"PD Sans";src:url(../fonts/albertsans.woff) format("woff");font-weight:100 900;font-display:swap}
+@font-face{font-family:"PD Mono";src:url(../fonts/jetbrainsmono.woff) format("woff");font-weight:100 800;font-display:swap}
+
+/* Colors come from the solar palette of TON 618, the default world. */
+:root{
+  --void:#07040d;--bg:#0a0712;--panel:#130e1d;--raised:#1d1629;--line:#30263f;--line-strong:#4a3c5e;
+  --text:#efe8f4;--soft:#c0b4cc;--dim:#9d90ab;
+  --sun:#ffb648;--sun-hover:#ffc979;--on-sun:#1c0b02;--link:#ffc67a;--ember:#ff7f52;
+  --look:#7cc7ff;--keep:#f3e3b0;--edit:#ffb14a;--leave:#ff7a6b;
+  --ok:#8fe0b4;--bad:#ff9a86;
+  --code:#0a0610;--code-text:#eee6f3;--code-dim:#a497b3;--code-line:#30263f;
+  --focus:#ffe59b;--shade:rgba(4,2,8,.72);--drop:0 18px 50px rgba(2,0,6,.55);
+  --sans:"PD Sans",ui-sans-serif,system-ui,sans-serif;--mono:"PD Mono",ui-monospace,Menlo,monospace;--blocks:"PD Blocks","PD Mono",monospace;
+  --ease:cubic-bezier(.2,.7,.2,1);--bar:60px;
+  color-scheme:dark;
+}
+[data-theme=day]{
+  --void:#f6e9f0;--bg:#fcf6fa;--panel:#f7ecf3;--raised:#fffcfe;--line:#e2cfdc;--line-strong:#bfa3b6;
+  --text:#25112f;--soft:#523d5e;--dim:#6b5577;
+  --sun:#a8350f;--sun-hover:#8a2908;--on-sun:#fff8f3;--link:#9a300d;--ember:#b13a16;
+  --look:#0c5f94;--keep:#6b5310;--edit:#8f4a00;--leave:#b3241c;
+  --ok:#1c6b43;--bad:#a82c17;
+  --focus:#6d1b35;--shade:rgba(48,20,52,.38);--drop:0 18px 44px rgba(72,28,62,.18);
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--bar) + 24px);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 1.0625rem/1.65 var(--sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-wrap:break-word}
+h1,h2,h3,h4,p,ul,ol,dl,dd,pre,table,figure,blockquote{margin:0}
+ul,ol{padding:0;list-style:none}
+h1,h2,h3{line-height:1.2;text-wrap:balance;font-weight:700}
+h2{font-size:1.625rem;letter-spacing:-.012em}
+h3{font-size:1.1875rem}
+p{text-wrap:pretty}
+a{color:var(--link);text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 38%,transparent);text-underline-offset:.22em;text-decoration-thickness:1px;transition:text-decoration-color .15s}
+a:hover{text-decoration-color:currentColor}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+code,kbd,pre,samp{font-family:var(--mono);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+code{font-size:.89em}
+svg{display:block;flex:none}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
+main:focus-visible,h1:focus-visible{outline:none}
+::selection{background:#ffb648;color:#1c0b02}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:fixed;z-index:60;top:10px;left:10px;padding:10px 16px;border-radius:6px;background:var(--sun);color:var(--on-sun);font-weight:650;transform:translateY(-70px)}
+.skip:focus{transform:none}
+
+.button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:0 18px;border:1px solid var(--line-strong);border-radius:7px;color:var(--text);font-weight:600;text-decoration:none;transition:background-color .15s,border-color .15s,color .15s,transform .12s}
+.button:hover{background:var(--raised);border-color:var(--dim)}
+.button:active{transform:scale(.97)}
+.button.main{background:var(--sun);border-color:var(--sun);color:var(--on-sun)}
+.button.main:hover{background:var(--sun-hover);border-color:var(--sun-hover)}
+.button[disabled]{opacity:.5;cursor:not-allowed}
+.button.quiet{border-color:transparent;color:var(--soft);padding:0 12px}
+.button.quiet:hover{color:var(--text);border-color:transparent}
+.icon{display:grid;place-items:center;width:42px;height:42px;border-radius:7px;color:var(--soft);transition:background-color .15s,color .15s,transform .12s}
+.icon:hover{background:var(--raised);color:var(--text)}
+.icon:active{transform:scale(.93)}
+.icon[aria-pressed=true]{color:var(--sun)}
+kbd{display:inline-block;min-width:1.7em;padding:.1em .42em;border:1px solid var(--line-strong);border-radius:4px;background:var(--panel);color:var(--soft);font-size:.78em;line-height:1.5;text-align:center;white-space:nowrap}
+
+/* Code. The terminal stays dark in both themes, as it is on most computers. */
+.term{margin:1.35em 0;border:1px solid var(--code-line);border-radius:9px;background:var(--code);color:var(--code-text);overflow:hidden}
+.term>.where{display:flex;align-items:center;gap:9px;padding:8px 14px;border-bottom:1px solid var(--code-line);color:var(--code-dim);font:500 .8125rem/1.5 var(--sans)}
+.term>.where::before{content:"";width:8px;height:8px;border-radius:2px;background:#6fb9ec}
+.term.pd>.where::before{background:#ffb648}
+.term.out>.where::before{background:none;box-shadow:inset 0 0 0 1.5px #a497b3}
+.term .line{display:grid;grid-template-columns:auto 1fr auto;align-items:center;min-height:46px;padding-left:14px}
+.term .line+.line{border-top:1px solid color-mix(in srgb,var(--code-line) 60%,transparent)}
+.term .line i{padding-right:11px;color:#6fb9ec;font:500 .92rem/1 var(--mono);user-select:none;-webkit-user-select:none}
+.term.pd .line i{color:#ffb648}
+.term .line code{padding:11px 0;font-size:.92rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.term pre{padding:14px 16px;font-size:.84rem;line-height:1.62;white-space:pre-wrap;overflow-wrap:anywhere}
+.term pre:focus-visible{outline-offset:-3px}
+.copy{align-self:stretch;display:inline-flex;align-items:center;gap:7px;min-width:46px;min-height:44px;justify-content:center;padding:0 13px;color:#a497b3;transition:color .15s,background-color .15s}
+.copy:hover{color:#fff4dc;background:#1a1226}
+.copy svg{width:17px;height:17px}
+.copy.done{color:#8fe0b4}
+.copy .b,.copy.done .a{display:none}.copy.done .b{display:block;animation:pop .22s var(--ease)}
+@keyframes pop{from{transform:scale(.5);opacity:0}}
+.t-add{color:#8fe0b4}.t-del{color:#ff9a86}.t-hunk,.t-dim{color:#a497b3}.t-ok{color:#8fe0b4}.t-bad{color:#ff9a86}.t-you{color:#ffca78}.t-cmd{color:#ffca78}
+
+/* Reach: the farther a command goes from you, the longer and redder its wave. */
+.reach{display:inline-flex;align-items:center;gap:8px;font-size:.875rem;font-weight:550;white-space:nowrap}
+.reach svg{width:44px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;overflow:visible}
+.reach.look{color:var(--look)}.reach.keep{color:var(--keep)}.reach.edit{color:var(--edit)}.reach.leave{color:var(--leave)}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+[data-motion=off] *,[data-motion=off] *::before,[data-motion=off] *::after{animation:none!important;transition:none!important}
+@media (forced-colors:active){.button,.icon,.term{border:1px solid}.reach{color:CanvasText}}
+@media print{.bar,.side,.toc,.foot,.copy,.after,canvas{display:none!important}body{background:#fff;color:#000}.term{background:#fff;color:#000}}
