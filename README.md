@@ -1,152 +1,90 @@
-<p align="center"><img src="docs/assets/patchdawn-cover.png" width="1500" alt="PatchDawn. Local AI in your terminal. Ask for a change, you decide. A black hole drawn with characters fills the background."></p>
+<p align="center">
+  <img src="docs/assets/patchdawn-cover.png" width="1500" alt="PatchDawn — Local AI in your terminal. Ask for a change. You decide. An ASCII black hole glows beside the prompt.">
+</p>
 
-**10.0.0 · macOS and Linux · Python 3.12–3.15 · no packages to install · [MIT](LICENSE)**
+<p align="center">
+  <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0">Download 10.0.0</a></strong>　·　
+  <a href="https://perrodevs.github.io/patchdawn/#/en/terminal">Try the simulator</a>　·　
+  <a href="https://perrodevs.github.io/patchdawn/#/en">English guide</a>　·　
+  <a href="https://perrodevs.github.io/patchdawn/#/es" lang="es">Guía en español</a>
+</p>
 
-PatchDawn is a terminal assistant for conversation and code. It works with a model that runs on your own computer through LM Studio or Ollama. You describe a change, read the exact lines it proposes, test them in a copy and choose whether they reach your files.
+**PatchDawn** lets you chat, study and write code with a model running on your computer. Start a conversation without opening a folder, or bring a project and test a proposed change in a copy before editing the original.
 
-## One change, start to finish
+**New to Terminal?** Try the [first of 18 guided missions](https://perrodevs.github.io/patchdawn/#/en/academy/open). The simulator uses sample replies and leaves your files alone. For the offline guide, open `docs/index.html` from a [copy of this repository](https://github.com/Perrodevs/patchdawn/archive/refs/heads/main.zip).
 
-This is real output from the [practice project](examples/store), shortened. A total should multiply and it adds.
+## Start a conversation
 
-```text
-› Fix total in store.py. It must multiply price by quantity and keep the checks for negative numbers.
-  Local read · store.py, test_store.py
-  ◇ Querying qwen/qwen3.5-9b …
-  Proposal · store.py · /diff
+You need **macOS or [Linux](docs/reference.md#linux)**, **Python 3.12–3.15** and a chat model. Load one in [LM Studio](https://lmstudio.ai/) and start its local server, or use [Ollama](https://ollama.com/).
 
-› /diff
+Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v10.0.0/PatchDawn-10.0.0-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v10.0.0/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt &&
+unzip PatchDawn-10.0.0-macOS.zip &&
+cd PatchDawn-10.0.0 &&
+python3 -I install.py &&
+python3 -I install.py --check
+```
+
+Run `patchdawn` (or `pd`), press **C** and **Enter**, then type `/setup` to choose your model. Here’s a first question to try.
+
+> Quiz me on the rings of Saturn. Ask one question at a time and give me a hint if I get stuck.
+
+Next time, type **`/chats Saturn`** to find that conversation even if you never named it. Use the same profile and folder. `/history` shows messages in the current chat.
+
+<details>
+<summary>Command not found, upgrading or using Linux?</summary>
+
+If your shell cannot find PatchDawn, run `export PATH="$HOME/.local/bin:$PATH"` and try again. Add that line once to your shell profile to keep it. On Linux, you can replace `shasum -a 256` with `sha256sum`.
+
+See [installation and troubleshooting](https://perrodevs.github.io/patchdawn/#/en/start/install) and [backup and rollback](UPGRADING.md). While the repository is private, sign in to GitHub to download updates manually.
+
+</details>
+
+## Catch a bug before it reaches your files
+
+The [practice store](examples/store) adds the price and quantity. Three items at 10 each come to **13** instead of **30**. Open that folder in **Isolated** mode and ask PatchDawn to fix the total while keeping the negative price and quantity checks. Type `/diff` to see the proposal.
+
+```diff
 -    return price + quantity
 +    return price * quantity
-  Not tested yet · /test runs this exact proposal
-
-› /test
-  Ran 3 tests in 0.000s
-  ✓ Tests passed
-
-› /apply
-Apply to original? [y/N] y
-  ✓ Applied store.py
 ```
 
-Changed your mind? `/undo store.py` puts the line back. Weeks later, `/why store.py` shows what you asked, which model wrote it and whether it was tested.
+Run **`/test`** to check all three tests in a temporary copy. Ask **`/explain`** about the change, then use **`/apply`** and confirm if you want to keep it. Later, **`/why store.py`** shows the request, model and test history behind the edit.
 
-## Quick start
+| What you want to do | Try this |
+| --- | --- |
+| Write the fix yourself with a little help | `/hints on` |
+| Keep just part of a proposal | `/pick` |
+| Undo the last change to a file | `/undo store.py` |
+| Create a tutor with its own instructions | `/profile new` |
+| Find a command while you work | Type `/` or [explore all 84 commands](https://perrodevs.github.io/patchdawn/#/en/commands) |
 
-1. Download the ZIP and `SHA256SUMS.txt` from [Releases](https://github.com/Perrodevs/patchdawn/releases) and keep them together. In that folder, check the download.
+## Pick a world
 
-   ```sh
-   shasum -a 256 -c SHA256SUMS.txt
-   ```
+[![Six ASCII worlds — Winter Wonderland, Neon City, Saturn, Japanese Garden, TON 618 and Pillars of Creation](docs/assets/worlds.png)](https://perrodevs.github.io/patchdawn/#/en/customize/worlds)
 
-2. Extract the ZIP, open its folder in Terminal and install.
+Try `/theme Saturn`, browse 21 worlds with `/theme`, or use `/settings` to pause motion, switch palettes or choose plain text.
 
-   ```sh
-   python3 -I install.py
-   ```
+<details>
+<summary><strong>What stays on my computer?</strong></summary>
 
-   If it says that `~/.local/bin` is not in your PATH, add it once.
+Local chat needs no PatchDawn account. Chats and settings live in `~/.local/share/continuum-code`, named after the original project. Choose **Companion** for conversation without file access. External model providers require explicit setup and approval.
 
-   ```sh
-   echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-   source ~/.zshrc
-   ```
+On macOS the app checks GitHub for updates at startup. Run `PATCHDAWN_NO_UPDATE=1 patchdawn` to skip the check or use `/offline on` to keep offline mode on. Read the [security boundaries](SECURITY.md) and [internal review](docs/security-review.md) before granting access to a project.
 
-3. Load a chat model in [LM Studio](https://lmstudio.ai) and start its local server, or use [Ollama](https://ollama.com). Then open PatchDawn.
+</details>
 
-   ```sh
-   pd
-   ```
+<details>
+<summary><strong>How often do local models get it right?</strong></summary>
 
-4. Press **C** to chat without a project. Run `/setup` to choose the model, then ask something.
+On one Mac, across 30 coding tasks repeated three times, Qwen3.5 9B solved 83 of 90 attempts and Qwen2.5 Coder 7B solved 76. Both missed one task on every attempt. Read the [method and failures](EVALUATION.md), or run `/eval` with your model.
 
-On Linux the steps are the same. Read the [platform notes](docs/reference.md#linux) first. Upgrading? See [backup and rollback](UPGRADING.md). Checking web pages with `/web` is optional and needs [Chrome and Playwright](docs/reference.md#optional-browser-verification).
+[Release notes](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) cover platform limits, unsigned downloads and features still awaiting real-world testing.
 
-## Learn it from zero
+</details>
 
-The repository includes an interactive guide in English and Spanish. It works offline, sends nothing and needs no server.
+[Reference](docs/reference.md) · [Workspaces](docs/workspaces.md) · [Nodes](docs/nodes.md) · [Fleets](docs/fleet.md) · [Architecture](docs/architecture.md) · [Compatibility](docs/compatibility.md)
 
-```sh
-open docs/index.html
-```
-
-- **Academy.** 18 short missions in a simulated terminal, from “what is a terminal” to plans, custom profiles and partial changes.
-- **Command explorer.** All 84 commands with syntax, real output and common errors. Search by intent, such as “recover a conversation”.
-- **Troubleshooting.** Paste the message you see and get the way out.
-- **Studio.** Preview the worlds, design the banner, build a profile and check which models fit your memory.
-
-## What do you want to do?
-
-| Goal | Type |
-|---|---|
-| Find an old chat by a word you wrote | `/chats volcano` |
-| Ask how a project works, without edits | `/plan`, then your question |
-| Keep only part of a proposed change | `/pick` |
-| Go back to before a request | `/rewind` |
-| Get guidance and write the code yourself | `/hints on` |
-| Split a large job into tested steps | `/goal new Add discounts` |
-| Save a decision for future chats | `/memory remember currency = cents` |
-| Refuse every outside connection | `/offline on` |
-| Change the background | `/theme` |
-
-Type `/` for the menu, `/help` for first steps or `/help all` for everything.
-
-## You stay in control
-
-- **Your files wait for you.** In Isolated mode every change is a proposal until you confirm `/apply`.
-- **Tests run in a restricted copy.** They have no network and cannot write to your project.
-- **The verdict belongs to the exact change.** Edit or drop a part and PatchDawn asks you to test again. It also marks new lines that no test ran.
-- **Writes can be undone.** `/undo` stops if you edited the file afterwards, so it never overwrites your work.
-- **It stays local by default.** No account, telemetry or PatchDawn servers. External providers need a key, your choice and a confirmation. At startup it asks GitHub for a newer release. `/offline on` or `PATCHDAWN_NO_UPDATE=1` turns that off.
-
-Read [Security](SECURITY.md) for the boundaries and [what has not been verified](#where-it-stands).
-
-## Honest numbers
-
-Local models make mistakes. PatchDawn checks each edit against your file, sends clear errors back to the model and stops after your attempt limit. On 24 December 2026, 30 coding tasks ran three times per model on one Mac.
-
-| Model | Solved |
-|---|---:|
-| qwen/qwen3.5-9b | 83 of 90 |
-| qwen2.5-coder-7b-instruct | 76 of 90 |
-
-One task failed every time with both. [Evaluation](EVALUATION.md) lists each task, the method and the failures. Measure your own model with `/eval`.
-
-## Make it yours
-
-<p align="center"><img src="docs/assets/worlds.png" width="1500" alt="Six animated backgrounds drawn with characters. Winter Wonderland, Neon City, Saturn, Japanese Garden, TON 618 and Pillars of Creation."></p>
-
-Choose from 21 animated worlds, all drawn with characters by the program. Change the banner, colors and motion in `/settings`. There is a light interface, a color-safe palette, plain text for screen readers and Vim keys.
-
-AI Profiles set how it talks and what it can reach. **Companion** only chats and cannot open files. **Developer** focuses on code. **Balanced** does both. Create your own with `/profile new`.
-
-## Documentation
-
-| Read | For |
-|---|---|
-| [Interactive guide](docs/index.html) | Learning, in your browser |
-| [Reference](docs/reference.md) | Every feature in detail |
-| [Security](SECURITY.md) and [internal audit](docs/security-review.md) | Boundaries, permissions and data |
-| [Upgrading](UPGRADING.md) | Updates, rollback and older versions |
-| [Compatibility](docs/compatibility.md) | What stays stable in series 10 |
-| [Workspaces](docs/workspaces.md) | Several projects at once |
-| [Nodes](docs/nodes.md), [Linux nodes](docs/linux-node.md) and [fleets](docs/fleet.md) | Models on other computers |
-| [Architecture](docs/architecture.md) | How the code is organized |
-| [Changelog](CHANGELOG.md) and [roadmap](ROADMAP.md) | What changed and what is next |
-
-## Where it stands
-
-The latest release is [10.0.0](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0), described here. While the repository is private, sign in with an authorized account to download it and update with `install.py`. The startup check cannot see private releases.
-
-Windows is not supported. Still unverified: an outside security review, `patchdawn acp` inside a real editor, a full unattended night with `/away`, `/fleet share` across separate computers and Linux on x86-64. Releases carry a checksum but no publisher signature.
-
-PatchDawn was called Continuum Code. Its data stays in `~/.local/share/continuum-code` and the old command keeps working after an upgrade.
-
-## Contributing
-
-Run the full local check before proposing a change.
-
-```sh
-python3 -B verify.py
-```
-
-[Contributing](CONTRIBUTING.md) explains the setup and conventions.
+[Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

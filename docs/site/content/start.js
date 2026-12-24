@@ -111,7 +111,7 @@ Si el número es menor que 3.12 o aparece un error, instala Python desde [python
 
 ## 2. Descarga y comprueba el archivo {#check}
 
-En la [página de versiones](https://github.com/Perrodevs/patchdawn/releases) descarga \`PatchDawn-10.0.0-macOS.zip\` y \`SHA256SUMS.txt\`. Déjalos en la misma carpeta. Necesitas tener acceso al repositorio.
+En la [página de versiones](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) descarga \`PatchDawn-10.0.0-macOS.zip\` y \`SHA256SUMS.txt\`. Déjalos en la misma carpeta. Si el repositorio es privado, inicia sesión con una cuenta que tenga acceso.
 
 En la Terminal escribe \`cd\` y un espacio, arrastra esa carpeta a la ventana y pulsa [[Enter]]. Así le dices a la Terminal dónde trabajar.
 
@@ -199,7 +199,7 @@ If the number is lower than 3.12 or you see an error, install Python from [pytho
 
 ## 2. Download and check the file {#check}
 
-On the [releases page](https://github.com/Perrodevs/patchdawn/releases) download \`PatchDawn-10.0.0-macOS.zip\` and \`SHA256SUMS.txt\`. Keep both in the same folder. You need access to the repository.
+On the [releases page](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0) download \`PatchDawn-10.0.0-macOS.zip\` and \`SHA256SUMS.txt\`. Keep both in the same folder. If the repository is private, sign in with an account that has access.
 
 In Terminal type \`cd\` and a space, drag that folder into the window and press [[Enter]]. That tells Terminal where to work.
 

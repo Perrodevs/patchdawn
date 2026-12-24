@@ -26,8 +26,8 @@
     [`
 La versión publicada más reciente es la **10.0.0**, del 24 de diciembre de 2026. Es la que describe esta guía. Está en la [página de versiones](https://github.com/Perrodevs/patchdawn/releases) de GitHub.
 
-:::note El repositorio es privado
-Para descargarla necesitas una cuenta de GitHub con acceso. Por el mismo motivo, el aviso de actualización al abrir PatchDawn no puede encontrarla. Actualiza con el instalador, como en [Instalar](start/install).
+:::note Si GitHub te pide iniciar sesión
+Mientras el repositorio sea privado, usa una cuenta con acceso y sigue los pasos de [Instalar](start/install). El aviso automático solo detecta versiones públicas.
 :::
 
 Lo que aún no existe está aparte, en [Qué sigue](versions/next).
@@ -50,8 +50,8 @@ patchdawn --version
 `, `
 The latest published version is **10.0.0**, from 24 December 2026. It is the one this guide describes. Find it on the GitHub [releases page](https://github.com/Perrodevs/patchdawn/releases).
 
-:::note The repository is private
-To download it you need a GitHub account with access. For the same reason, the update notice shown when PatchDawn opens cannot find it. Update with the installer, as in [Install](start/install).
+:::note If GitHub asks you to sign in
+While the repository is private, sign in with an account that has access and follow the [installation steps](start/install). The automatic update check can only see public releases.
 :::
 
 What does not exist yet has its own page, [What comes next](versions/next).
