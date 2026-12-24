@@ -461,8 +461,8 @@
     ex: [["/mcp file symbols store.py", ["Con la demo conectada, lista las funciones del archivo.", "With the demo connected, lists the functions in the file."]]], out: "  bundled demo · symbols · read · file on disk · store.py · 224 bytes\nSend this data to the local server once? [y/N] y\n  External result · kept only in memory\n  │ Line 1 · function total", err: [["Unknown tool. See /mcp.", ["Conecta el servidor y revisa `/mcp list`.", "Connect the server and check `/mcp list`."]]], rel: ["plugins", "offline", "skills"], chat: 0, ask: ["mcp; conectar herramientas; servidor mcp", "mcp; connect tools; mcp server"]
   });
 
-  /* The published version is 6.5.0. These arrived later and are local so far. */
-  PD.published = "6.5.0"; PD.current = "10.0.0";
+  /* Everything here is published in 10.0.0. An older copy lacks these commands. */
+  PD.current = "10.0.0";
   var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3" };
 
   PD.byName = {};

@@ -149,7 +149,7 @@
   }
   PD.hit = function (doc, query, extra) {
     var title = doc.type === "command" ? "<code>" + esc(doc.title) + "</code>" : mark(doc.title, query || "");
-    return '<a class="hit" href="' + PD.href(doc.path) + '"' + (extra || "") + "><b>" + title + "</b>" + (doc.type === "command" && doc.command.since ? "<em>" + t(["sin publicar", "not published"]) + "</em>" : "") + "<small>" + mark(doc.sub, query || "") + "</small></a>";
+    return '<a class="hit" href="' + PD.href(doc.path) + '"' + (extra || "") + "><b>" + title + "</b>" + (doc.type === "command" && doc.command.since ? "<em>" + t(["desde ", "since "]) + doc.command.since + "</em>" : "") + "<small>" + mark(doc.sub, query || "") + "</small></a>";
   };
 
   /* The dialog. Focus stays in the box while arrows move through the results. */

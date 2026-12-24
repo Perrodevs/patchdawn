@@ -297,7 +297,7 @@ In \`/settings Performance\`, *Low power* reduces graphics work and *Maximum FPS
   };
   E.releases = function (box) {
     box.outerHTML = '<ol class="releases">' + PD.releases.map(function (r) {
-      return '<li class="' + r[1] + '"><span class="num">' + r[0] + "</span><div><h2>" + esc(t(r[2])) + ' <em class="tag">' + t(r[1] === "public" ? ["Publicada", "Published"] : ["Local", "Local"]) + "</em></h2>" + r[3].map(function (c) { return "<p>" + PD.inline(t(c), new Set()) + "</p>"; }).join("") + "</div></li>";
+      return '<li class="' + r[1] + '"><span class="num">' + r[0] + "</span><div><h2>" + esc(t(r[2])) + ' <em class="tag">' + (r[1] === "public" ? t(["Publicada", "Published"]) : t(["Incluida en ", "Included in "]) + r[1]) + "</em></h2>" + r[3].map(function (c) { return "<p>" + PD.inline(t(c), new Set()) + "</p>"; }).join("") + "</div></li>";
     }).join("") + "</ol>";
   };
   E.checklist = function (box, name) {

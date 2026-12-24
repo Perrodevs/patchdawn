@@ -135,7 +135,7 @@ AI Profiles set how it talks and what it can reach. **Companion** only chats and
 
 ## Where it stands
 
-This README describes 10.0.0. Check [Releases](https://github.com/Perrodevs/patchdawn/releases) for the version available to download. The guide marks commands that came after 6.5.0.
+The latest release is [10.0.0](https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0), described here. While the repository is private, sign in with an authorized account to download it and update with `install.py`. The startup check cannot see private releases.
 
 Windows is not supported. Still unverified: an outside security review, `patchdawn acp` inside a real editor, a full unattended night with `/away`, `/fleet share` across separate computers and Linux on x86-64. Releases carry a checksum but no publisher signature.
 

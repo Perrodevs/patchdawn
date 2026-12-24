@@ -17,7 +17,7 @@
     { id: "models", scene: "pulsar", title: ["Modelos locales", "Local models"], short: ["Qué son, cuál cabe en tu computadora y por qué se equivocan.", "What they are, which one fits your computer and why they make mistakes."] },
     { id: "security", scene: "horizon", title: ["Seguridad y privacidad", "Security and privacy"], short: ["Qué se queda contigo, qué puede salir y cómo decidirlo.", "What stays with you, what can leave and how to decide."] },
     { id: "fix", scene: "comet", title: ["Solución de problemas", "Troubleshooting"], short: ["Busca por síntoma o pega el mensaje que ves en pantalla.", "Search by symptom or paste the message you see on screen."] },
-    { id: "versions", scene: "dawn", title: ["Versiones", "Versions"], short: ["Qué está publicado, qué es local y qué sigue.", "What is published, what is local and what comes next."] },
+    { id: "versions", scene: "dawn", title: ["Versiones", "Versions"], short: ["Qué está publicado, qué trajo cada una y qué sigue.", "What is published, what each one brought and what comes next."] },
     { id: "advanced", scene: "nebula", title: ["Documentación avanzada", "Advanced documentation"], short: ["Varios proyectos, servidores, extensiones, datos y arquitectura.", "Several projects, servers, extensions, data and architecture."] },
     { id: "glossary", scene: "nebula", title: ["Glosario", "Glossary"], short: ["Las palabras técnicas, en palabras normales.", "Technical words, in plain words."] }
   ];
@@ -91,7 +91,7 @@ Start with the [first Academy mission](academy/open). You practise here, in a si
 Necesitas una Mac o una computadora con Linux y Python entre 3.12 y 3.15. Windows no es compatible. No hace falta saber programar.
 
 :::note Qué versión vas a instalar
-La versión **publicada** es la 6.5.0 y es solo para macOS. La 10.0.0, que describe esta guía, todavía es local. Cada comando nuevo lleva la etiqueta «sin publicar». Mira la [diferencia completa](versions/published).
+La **10.0.0**, que es la publicada y la que describe esta guía. Sirve para Mac y Linux con el mismo ZIP. Si ya tienes una anterior, mira [qué le falta](versions/published).
 :::
 
 ## 1. Abre la Terminal {#terminal}
@@ -111,7 +111,7 @@ Si el número es menor que 3.12 o aparece un error, instala Python desde [python
 
 ## 2. Descarga y comprueba el archivo {#check}
 
-En la [página de versiones](https://github.com/Perrodevs/patchdawn/releases) descarga el ZIP para macOS y \`SHA256SUMS.txt\`. Déjalos en la misma carpeta. Necesitas tener acceso al repositorio.
+En la [página de versiones](https://github.com/Perrodevs/patchdawn/releases) descarga \`PatchDawn-10.0.0-macOS.zip\` y \`SHA256SUMS.txt\`. Déjalos en la misma carpeta. Necesitas tener acceso al repositorio.
 
 En la Terminal escribe \`cd\` y un espacio, arrastra esa carpeta a la ventana y pulsa [[Enter]]. Así le dices a la Terminal dónde trabajar.
 
@@ -157,7 +157,9 @@ Cuando veas \`Project ›\`, está instalado. Sigue con [conectar un modelo](sta
 
 ## Actualizar y volver atrás {#update}
 
-Al abrirse, PatchDawn pregunta a GitHub si hay una versión nueva. [[Y]] la instala y [[Enter]] la deja para después. Tus chats y ajustes se conservan.
+Descarga la versión nueva y repite los pasos 2 y 3. Tus chats y ajustes se conservan.
+
+En Mac, PatchDawn también pregunta a GitHub al abrirse. [[Y]] instala la versión nueva y [[Enter]] la deja para después. Mientras el repositorio sea privado, ese aviso no aparece.
 
 Desde la 10.0.0 puedes volver a la versión anterior con un comando de la Terminal.
 
@@ -177,7 +179,7 @@ Esto quita el comando. Tus conversaciones siguen en \`~/.local/share/continuum-c
 You need a Mac or a Linux computer with Python between 3.12 and 3.15. Windows is not supported. No programming knowledge required.
 
 :::note Which version you will install
-The **published** version is 6.5.0 and it is for macOS only. Version 10.0.0, described in this guide, is still local. Newer commands carry a “not published” label. See the [full difference](versions/published).
+**10.0.0**, the published version and the one this guide describes. The same ZIP works on Mac and Linux. If you already have an older one, see [what it lacks](versions/published).
 :::
 
 ## 1. Open Terminal {#terminal}
@@ -197,7 +199,7 @@ If the number is lower than 3.12 or you see an error, install Python from [pytho
 
 ## 2. Download and check the file {#check}
 
-On the [releases page](https://github.com/Perrodevs/patchdawn/releases) download the macOS ZIP and \`SHA256SUMS.txt\`. Keep both in the same folder. You need access to the repository.
+On the [releases page](https://github.com/Perrodevs/patchdawn/releases) download \`PatchDawn-10.0.0-macOS.zip\` and \`SHA256SUMS.txt\`. Keep both in the same folder. You need access to the repository.
 
 In Terminal type \`cd\` and a space, drag that folder into the window and press [[Enter]]. That tells Terminal where to work.
 
@@ -243,7 +245,9 @@ When you see \`Project ›\`, it is installed. Continue with [connecting a model
 
 ## Update and go back {#update}
 
-When it opens, PatchDawn asks GitHub whether there is a newer version. [[Y]] installs it and [[Enter]] leaves it for later. Your chats and settings stay.
+Download the new version and repeat steps 2 and 3. Your chats and settings stay.
+
+On a Mac, PatchDawn also asks GitHub when it opens. [[Y]] installs the new version and [[Enter]] leaves it for later. While the repository is private, that notice does not appear.
 
 From 10.0.0 you can return to the previous version with a Terminal command.
 

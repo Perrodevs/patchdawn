@@ -1,43 +1,44 @@
-/* What is published, what is local and what is only planned. */
+/* What is published and what is only planned. */
 (function () {
   "use strict";
   var A = PD.article;
   PD.releases = [
-    /* version, state, title, changes, commands */
-    ["10.0.0", "local", ["Compatibilidad y regreso", "Compatibility and rollback"], [["Vuelve a la versión anterior con `patchdawn rollback`, aunque la nueva no abra.", "Return to the previous version with `patchdawn rollback`, even if the new one cannot start."], ["Los comandos, ajustes y datos guardados se mantienen compatibles en toda la serie 10.", "Commands, settings and saved data stay compatible throughout series 10."]]],
-    ["9.3", "local", ["Caja negra", "Black box"], [["`/why` muestra el mensaje, el modelo, las pruebas y la aprobación detrás de cada línea.", "`/why` shows the message, model, tests and approval behind every line."], ["`/replay` repasa un chat paso a paso.", "`/replay` steps through a saved chat."]]],
-    ["9.2", "local", ["Varias computadoras", "Several computers"], [["`/fleet share` reparte trabajos con permiso para archivos concretos.", "`/fleet share` hands out jobs with permission for named files."]]],
-    ["9.1", "local", ["Planes sin supervisión", "Unattended plans"], [["`/away` avanza planes con límite de horas, llamadas y batería. Nada se aplica hasta que revisas.", "`/away` works on plans with limits on hours, calls and battery. Nothing is applied until you review."]]],
-    ["9.0", "local", ["Aprender", "Learn"], [["`/explain` explica un cambio línea por línea.", "`/explain` explains a change line by line."], ["`/hints` da pistas en lugar de código.", "`/hints` gives hints instead of code."]]],
-    ["8.3", "local", ["Linux", "Linux"], [["Funciona en Linux con los mismos permisos.", "Runs on Linux with the same permissions."]]],
-    ["8.2", "local", ["Servidores MCP y ganchos", "MCP servers and hooks"], [["Agrega servidores MCP instalados con acceso limitado.", "Add installed MCP servers with limited access."], ["`/hook` ejecuta un comando tuyo después de aplicar.", "`/hook` runs your own command after applying."]]],
-    ["8.1", "local", ["Editores", "Editors"], [["`patchdawn acp` permite usarlo desde un editor compatible.", "`patchdawn acp` lets a compatible editor use it."]]],
-    ["8.0", "local", ["Habilidades abiertas", "Open skills"], [["Acepta carpetas `SKILL.md` hechas para otras herramientas, después de revisarlas.", "Accepts `SKILL.md` folders made for other tools, after you review them."]]],
-    ["7.3", "local", ["Accesibilidad", "Accessibility"], [["Colores claros, colores seguros, texto para lector de pantalla, teclas Vim y avisos.", "Light colors, safe colors, screen reader text, Vim keys and alerts."]]],
-    ["7.2", "local", ["Git con permiso", "Git with permission"], [["`/commit` y `/branch` guardan y separan tu trabajo.", "`/commit` and `/branch` save and separate your work."]]],
-    ["7.1", "local", ["Revisión por partes", "Review in parts"], [["`/pick` acepta o rechaza cada parte de una propuesta.", "`/pick` accepts or rejects each part of a proposal."]]],
-    ["7.0", "local", ["Contenedor opcional", "Optional container"], [["`/container` ejecuta las pruebas en una máquina Linux aislada.", "`/container` runs tests in an isolated Linux machine."]]],
-    ["6.5.1", "local", ["Encontrar chats y comandos", "Find chats and commands"], [["`/chats` busca por palabras que escribiste.", "`/chats` searches by words you wrote."], ["El menú entiende palabras en español.", "The menu understands Spanish keywords."]]],
+    /* version, release that carries it or "public", title, changes */
+    ["10.0.0", "public", ["Compatibilidad y regreso", "Compatibility and rollback"], [["Vuelve a la versión anterior con `patchdawn rollback`, aunque la nueva no abra.", "Return to the previous version with `patchdawn rollback`, even if the new one cannot start."], ["Los comandos, ajustes y datos guardados se mantienen compatibles en toda la serie 10.", "Commands, settings and saved data stay compatible throughout series 10."]]],
+    ["9.3", "10.0.0", ["Caja negra", "Black box"], [["`/why` muestra el mensaje, el modelo, las pruebas y la aprobación detrás de cada línea.", "`/why` shows the message, model, tests and approval behind every line."], ["`/replay` repasa un chat paso a paso.", "`/replay` steps through a saved chat."]]],
+    ["9.2", "10.0.0", ["Varias computadoras", "Several computers"], [["`/fleet share` reparte trabajos con permiso para archivos concretos.", "`/fleet share` hands out jobs with permission for named files."]]],
+    ["9.1", "10.0.0", ["Planes sin supervisión", "Unattended plans"], [["`/away` avanza planes con límite de horas, llamadas y batería. Nada se aplica hasta que revisas.", "`/away` works on plans with limits on hours, calls and battery. Nothing is applied until you review."]]],
+    ["9.0", "10.0.0", ["Aprender", "Learn"], [["`/explain` explica un cambio línea por línea.", "`/explain` explains a change line by line."], ["`/hints` da pistas en lugar de código.", "`/hints` gives hints instead of code."]]],
+    ["8.3", "10.0.0", ["Linux", "Linux"], [["Funciona en Linux con los mismos permisos.", "Runs on Linux with the same permissions."]]],
+    ["8.2", "10.0.0", ["Servidores MCP y ganchos", "MCP servers and hooks"], [["Agrega servidores MCP instalados con acceso limitado.", "Add installed MCP servers with limited access."], ["`/hook` ejecuta un comando tuyo después de aplicar.", "`/hook` runs your own command after applying."]]],
+    ["8.1", "10.0.0", ["Editores", "Editors"], [["`patchdawn acp` permite usarlo desde un editor compatible.", "`patchdawn acp` lets a compatible editor use it."]]],
+    ["8.0.0", "public", ["Habilidades abiertas", "Open skills"], [["Acepta carpetas `SKILL.md` hechas para otras herramientas, después de revisarlas.", "Accepts `SKILL.md` folders made for other tools, after you review them."]]],
+    ["7.3", "8.0.0", ["Accesibilidad", "Accessibility"], [["Colores claros, colores seguros, texto para lector de pantalla, teclas Vim y avisos.", "Light colors, safe colors, screen reader text, Vim keys and alerts."]]],
+    ["7.2", "8.0.0", ["Git con permiso", "Git with permission"], [["`/commit` y `/branch` guardan y separan tu trabajo.", "`/commit` and `/branch` save and separate your work."]]],
+    ["7.1", "8.0.0", ["Revisión por partes", "Review in parts"], [["`/pick` acepta o rechaza cada parte de una propuesta.", "`/pick` accepts or rejects each part of a proposal."]]],
+    ["7.0", "8.0.0", ["Contenedor opcional", "Optional container"], [["`/container` ejecuta las pruebas en una máquina Linux aislada.", "`/container` runs tests in an isolated Linux machine."]]],
+    ["6.5.1", "public", ["Encontrar chats y comandos", "Find chats and commands"], [["`/chats` busca por palabras que escribiste.", "`/chats` searches by words you wrote."], ["El menú entiende palabras en español.", "The menu understands Spanish keywords."]]],
     ["6.5.0", "public", ["Perfiles de IA", "AI Profiles"], [["Conversa sin abrir un proyecto y crea perfiles propios.", "Chat without opening a project and create your own profiles."], ["Diseña el letrero, menciona archivos con `@` y pregunta con `/btw`.", "Design the banner, mention files with `@` and ask with `/btw`."], ["Incluye todo lo anterior, desde los 21 mundos hasta `/rewind`, `/check` y `/offline`.", "Includes everything before it, from the 21 worlds to `/rewind`, `/check` and `/offline`."]]]
   ];
 
-  A("versions", "published", ["Publicado y local", "Published and local"],
-    ["Qué recibe quien lo descarga hoy y qué existe solo en esta computadora.", "What someone downloading today gets, and what exists only on this computer."],
+  A("versions", "published", ["Publicada y por venir", "Published and to come"],
+    ["Qué versión se descarga hoy y qué le falta a una anterior.", "Which version you download today and what an older one lacks."],
     [`
-Hay dos versiones que importan.
+La versión publicada más reciente es la **10.0.0**, del 24 de diciembre de 2026. Es la que describe esta guía. Está en la [página de versiones](https://github.com/Perrodevs/patchdawn/releases) de GitHub.
 
-| | Versión | Quién la tiene |
-|---|---|---|
-| **Publicada** | 6.5.0 | Quien descarga desde GitHub |
-| **Local** | 10.0.0 | El equipo de PatchDawn |
+:::note El repositorio es privado
+Para descargarla necesitas una cuenta de GitHub con acceso. Por el mismo motivo, el aviso de actualización al abrir PatchDawn no puede encontrarla. Actualiza con el instalador, como en [Instalar](start/install).
+:::
 
-Esta guía describe la **10.0.0**. Lo que llegó después de la 6.5.0 lleva la marca «sin publicar».
+Lo que aún no existe está aparte, en [Qué sigue](versions/next).
 
-## Comandos que la 6.5.0 no tiene {#missing}
+## Si tienes una versión anterior {#missing}
+
+Estos comandos llegaron después de la 6.5. Cada uno lleva el número de la versión donde apareció.
 
 {{newer}}
 
-El resto de los comandos existe en ambas, aunque algunas opciones pueden variar. La búsqueda de \`/chats\` por palabras y el soporte para Linux también llegaron después.
+El soporte para Linux llegó en la 8.3 y la búsqueda de \`/chats\` por palabras en la 6.5.1.
 
 ## Cómo saber cuál tienes {#mine}
 
@@ -47,20 +48,21 @@ La pantalla de inicio muestra el número a la derecha del nombre. Desde la 10.0.
 patchdawn --version
 \`\`\`
 `, `
-Two versions matter.
+The latest published version is **10.0.0**, from 24 December 2026. It is the one this guide describes. Find it on the GitHub [releases page](https://github.com/Perrodevs/patchdawn/releases).
 
-| | Version | Who has it |
-|---|---|---|
-| **Published** | 6.5.0 | Anyone who downloads from GitHub |
-| **Local** | 10.0.0 | The PatchDawn team |
+:::note The repository is private
+To download it you need a GitHub account with access. For the same reason, the update notice shown when PatchDawn opens cannot find it. Update with the installer, as in [Install](start/install).
+:::
 
-This guide describes **10.0.0**. Anything that arrived after 6.5.0 carries a “not published” mark.
+What does not exist yet has its own page, [What comes next](versions/next).
 
-## Commands missing from 6.5.0 {#missing}
+## If you have an older version {#missing}
+
+These commands arrived after 6.5. Each one shows the version where it appeared.
 
 {{newer}}
 
-The other commands exist in both, though some options may differ. Searching \`/chats\` by words and Linux support also arrived later.
+Linux support arrived in 8.3, and searching \`/chats\` by words in 6.5.1.
 
 ## How to tell which one you have {#mine}
 
@@ -72,7 +74,7 @@ patchdawn --version
 `]);
 
   A("versions", "history", ["Qué cambió en cada una", "What changed in each"],
-    ["De la última publicada a la versión local de hoy.", "From the last published version to today’s local one."],
+    ["De la 10.0.0 hacia atrás. Las intermedias no se publicaron por separado.", "From 10.0.0 back. The ones in between were not published separately."],
     [`
 {{releases}}
 
