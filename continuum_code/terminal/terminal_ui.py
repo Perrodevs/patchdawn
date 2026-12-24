@@ -3,6 +3,7 @@
 import os
 import shutil
 import sys
+import textwrap
 import unicodedata
 
 from continuum_code.terminal import banner as wordmark
@@ -74,7 +75,7 @@ class Terminal:
         print()
         return len(lines) + 1
 
-    def picker(self, cwd, favorite=None):
+    def picker(self, cwd, favorite=None, note=""):
         rows = self.banner() + 1
         print(self.rule("∞  PatchDawn", VERSION))
         for key, label in [
@@ -95,11 +96,19 @@ class Terminal:
                     + self.ink(f"[{key}]".ljust(9), BLUE)
                     + fit(label, self.width - 11)
                 )
-
+        rows += self.note(note)
         return rows
+
+    def note(self, text):
+        """Explain the last answer above the prompt, in at most three lines."""
+        lines = textwrap.wrap(text, max(10, self.width - 4))[:3]
+        for line in lines:
+            print("  " + line)
+        return len(lines)
 
     def welcome(self, session, *, banner=True):
         from continuum_code.terminal.console_view import (
+            CLEAR,
             GRAY,
             PURPLE,
             active,
@@ -108,7 +117,7 @@ class Terminal:
         )
 
         if active():
-            emit("\033[r\033[H\033[2J")
+            emit(CLEAR)
             rows = self.banner() if banner and self.height >= 25 else 0
             print(
                 "  "
@@ -183,13 +192,30 @@ class Terminal:
                 ).rstrip()
             )
 
-    def workspace(self):
-        from continuum_code.terminal.console_view import active, ask
+    def modes(self, note=""):
+        print()
+        for label in (
+            "1  Isolated · review before applying   [Enter]",
+            "2  Local · authorize direct edits",
+            "3  Plan · read-only",
+        ):
+            print("  " + fit(label, self.width))
+        self.note(note)
 
+    def workspace(self, heading=None, note=""):
+        """Ask for the mode. With a heading the menu owns the startup screen."""
+        from continuum_code.terminal.console_view import StartMenu, active, ask
+
+        if active() and heading:
+
+            def draw():
+                heading()
+                # The size may have changed since this object was created.
+                Terminal().modes(note)
+
+            return StartMenu(draw, "  Mode › ").ask().strip().lower()
         if active():
-            print(
-                "\n  1  Isolated · review before applying   [Enter]\n  2  Local · authorize direct edits\n  3  Plan · read-only"
-            )
+            self.modes(note)
             return ask("  Mode › ").strip().lower()
         print(
             "\n"
@@ -203,6 +229,7 @@ class Terminal:
             ("3", "Plan      · Read-only"),
         ]:
             print("  " + self.ink(f"[{key}] ", BLUE) + fit(label, self.width - 6))
+        self.note(note)
         return input("  Mode › ").strip().lower()
 
     def prompt(self, mode, percent=0):

@@ -4,6 +4,7 @@
 
 - Check for a newer stable GitHub release before project selection. Confirm once to download, verify, replace the installed command and restart. Skip the check in offline mode or with `PATCHDAWN_NO_UPDATE=1`.
 - Measure consistency with `/eval run [MODEL] --repeat N`, from 1 to 5 runs. The summary shows the score range and the tasks that pass only some of the time. Nothing is saved unless every run finishes.
+- Redraw the project and mode menus when the window changes size, and keep the text typed so far. Entering or leaving full screen no longer leaves an old prompt or an off-center banner.
 - Discard keys typed before an approval question appears, so an early `y` never answers it. This covers the full screen and line interfaces.
 - Keep line breaks, tabs and indentation when you paste text into a message. The draft shows each break as `↵`. Pasted commands still take a single line.
 - Say how many characters were left out when a draft reaches its 32,000 character limit.

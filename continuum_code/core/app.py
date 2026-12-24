@@ -435,10 +435,11 @@ class Session:
         )
         print("  External transfers and new repair files still require approval.")
 
-    def choose_mode(self):
+    def choose_mode(self, heading=None):
         self.mode = "isolated"
+        note = ""
         while True:
-            choice = Terminal().workspace()
+            choice = Terminal().workspace(heading, note)
             if choice in ("", "1", "i", "a", "aislado", "isolated"):
                 return
             if choice in ("2", "local", "l", "d", "directo", "direct"):
@@ -452,7 +453,7 @@ class Session:
             if choice in ("3", "p", "plan"):
                 self.mode = "plan"
                 return
-            print("  Choose 1, 2 or 3.")
+            note = "Choose 1, 2 or 3."
 
     def project_rules(self):
         return project_rules.Rules(
@@ -1549,14 +1550,22 @@ class Session:
             self.mode = "plan"
         view.stage(view.Stage.MODE_SELECTION)
         view.configure(self.preferences.options)
-        Terminal().welcome(self)
+        notes = []
         if network.active():
-            print("  Offline mode is on · /doctor to test it · /offline off to end it")
+            notes.append(
+                "Offline mode is on · /doctor to test it · /offline off to end it"
+            )
         if self.store.id is None and not view.active() and self.store.unfinished():
-            print("  /tasks     Review unfinished tasks · /continue [id]")
+            notes.append("/tasks     Review unfinished tasks · /continue [id]")
         if self.store.id is None and self.store.latest_id() is not None:
-            print("  /resume    Resume the last session · /chats to browse")
+            notes.append("/resume    Resume the last session · /chats to browse")
 
+        def heading():
+            Terminal().welcome(self)
+            for note in notes:
+                print("  " + note)
+
+        startup = None
         if (
             choose
             and not self.profile.chat
@@ -1565,10 +1574,12 @@ class Session:
             and not self.pending()
         ):
             startup = self.preferences.options["startup"]
-            if startup == "ask":
-                self.choose_mode()
-            else:
-                self.mode = startup
+        if startup != "ask" or not view.active():
+            heading()
+        if startup == "ask":
+            self.choose_mode(heading)
+        elif startup:
+            self.mode = startup
         if self.interactive:
             view.stage(view.Stage.SESSION_INITIALIZATION)
             # /continue can open an empty chat while a task is already running.
@@ -2091,10 +2102,20 @@ def start_session():
     if favorite and not favorite.is_dir():
         favorite = None
     profile = None
+    note = ""
+
+    def draw():
+        Terminal().picker(
+            current,
+            favorite,
+            note or (f"AI Profile · {profile.name}" if profile else ""),
+        )
+
     while True:
         view.stage(view.Stage.PROJECT_SELECTION)
-        Terminal().picker(current, favorite)
-        choice = input("  Project › ").strip().lower()
+        menu = view.StartMenu(draw, "  Project › ")
+        choice = menu.ask().strip().lower()
+        note = ""
         try:
             if choice in ("c", "p", "/profile"):
                 selected = profiles.choose("Companion" if choice == "c" else "")
@@ -2104,12 +2125,12 @@ def start_session():
                     view.stage(view.Stage.SESSION_INITIALIZATION)
                     return Session(None, profile=selected)
                 profile = selected
-                print("  AI Profile ·", profile.name)
                 continue
             if choice == "" and favorite:
                 root = favorite
             elif choice in ("", "1", "f"):
-                root = choose_project()
+                with menu.waiting():
+                    root = choose_project()
                 if root is None:
                     continue
             elif choice == "2" and current:
@@ -2117,7 +2138,7 @@ def start_session():
             elif choice in ("q", "/exit"):
                 return None
             else:
-                print("Press F to choose a folder.")
+                note = "Press F to choose a folder."
                 continue
             view.stage(view.Stage.SESSION_INITIALIZATION)
             if profile is None:
@@ -2128,7 +2149,7 @@ def start_session():
                     profile = profiles.Profile()
             return Session(root, profile=profile)
         except (OSError, ValueError, TypeError, RecursionError, sqlite3.Error) as exc:
-            print(clean(exc))
+            note = clean(exc)
 
 
 def main():
