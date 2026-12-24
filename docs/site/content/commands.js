@@ -272,6 +272,16 @@
     out: "  Context used ~16% · ~773 of 4808 input tokens · ~4035 free\n  Window 8192 (detected) · response 3000 · reserve 384\n  Saved summaries 0 · /history keeps the originals", rel: ["compact", "memory", "doctor"], chat: 1,
     ask: ["ventana de contexto; el modelo olvida; cuántos tokens; chat muy largo", "context window; the model forgets; how many tokens; very long chat"]
   });
+  add("session", "keep", "library", {
+    title: ["Pregunta a tus documentos y recibe citas", "Ask your documents and get quotes"],
+    about: ["Lee PDF, Word, presentaciones, Markdown, texto, páginas guardadas y transcripciones. Todo se queda en tu computadora y solo lo lee un modelo local.", "It reads PDF, Word, slides, Markdown, text, saved pages and transcripts. Everything stays on your computer and only a local model reads it."],
+    use: [["/library", ["Tus documentos. En pantalla completa, Enter lee, U elige y X borra.", "Your documents. In full screen, Enter reads, U chooses and X erases."]], ["/library add", ["Elige un archivo.", "Choose a file."]], ["/library ask PREGUNTA", ["Respuesta con citas numeradas.", "Answer with numbered quotes."], "/library ask QUESTION"], ["/library cite 1", ["Lee la cita en su lugar del documento.", "Read the quote in its place in the document."]], ["/library use 1 3", ["Usa solo esos. `all` vuelve a usar todos.", "Use only those. `all` uses every one again."]], ["/library search PALABRAS", ["Busca sin modelo.", "Searches without a model."], "/library search WORDS"], ["/library open 1 page 2", ["Abre una parte.", "Opens a part."]], ["/library refresh 1", ["Lee de nuevo un original que cambió.", "Reads a changed original again."]], ["/library remove 1", ["Borra el texto y su índice. Tu archivo se queda.", "Erases the text and its index. Your file stays."]]],
+    ex: [["/library ask ¿Por qué la miel de septiembre es más oscura?", ["Funciona aunque el documento esté en otro idioma.", "It works even if the document is in another language."], "/library ask Why is the September honey darker?"]],
+    out: "  La miel de septiembre es más oscura debido a que las abejas visitan los brezos. [1]\n\n  Sources\n  [1] colmena · line 5 · La cosecha\n      “La miel de septiembre es más oscura porque las abejas visitan los brezos.”\n  /library cite 1 to read a source in its place",
+    then: ["PatchDawn comprueba que cada cita exista de verdad. Una cita real todavía puede estar mal interpretada, así que ábrela si importa.", "PatchDawn checks that every quote really exists. A real quote can still be misread, so open it when it matters."],
+    err: [["This document has no readable text. It may be scanned.", ["El PDF son fotos. Busca una versión con texto.", "The PDF is made of pictures. Look for a version with text."]], ["Your documents do not mention that. Nothing was answered.", ["Prueba con otras palabras o revisa `/library use all`.", "Try other words or check `/library use all`."]]], rel: ["remember", "context", "privacy"], chat: 1,
+    ask: ["leer un PDF; resumir mis apuntes; preguntar a un documento; citas", "read a PDF; summarize my notes; ask a document; quotes"]
+  });
   add("session", "keep", "remember", {
     title: ["Guarda algo sobre ti para tus próximos chats", "Keep something about you for future chats"],
     about: ["Nada se guarda solo. Cada dato vive en el perfil donde lo escribiste y solo lo recibe un modelo local.", "Nothing is saved on its own. Each fact lives in the profile where you typed it, and only a local model receives it."],
@@ -530,7 +540,7 @@
 
   /* Version described by the guide. Keep recorded examples dated separately. */
   PD.current = "10.2.0";
-  var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3", tune: "11.0" };
+  var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3", tune: "11.0", library: "11.5" };
 
   PD.byName = {};
   PD.commands.forEach(function (c) { PD.byName[c.name] = c; if (SINCE[c.name]) c.since = SINCE[c.name]; });

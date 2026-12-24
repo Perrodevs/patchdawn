@@ -465,6 +465,33 @@ Web addresses and loops.
 A link marked guess comes from a name
 or a shape, not from an exact import.
 Excluded files never appear.""",
+    "library": """Ask your own documents
+
+Add a PDF, Word file, slides, notes,
+saved web page or transcript.
+/library add
+
+Ask, in any language you like.
+/library ask What does chapter 2 say?
+Every sentence needs a quote that is
+really in the document. The rest is
+left out. A quote can be real and
+still be misread, so check it.
+/library cite 1
+
+Choose which documents to use.
+/library use 1 3
+/library use all
+
+Read, search or erase.
+/library open 1 page 2
+/library search river mud
+/library remove 1
+
+Documents stay on this computer, in
+the profile that added them. Only a
+local model reads them. Scanned pages
+without text cannot be read.""",
     "models": """Choose a model with facts
 
 See speed, results and memory. Each
@@ -525,6 +552,7 @@ Run your formatter after applying.
 }
 
 ABOUT = {
+    "library": "/library",
     "models": "/tune /fit /eval",
     "context": "/context /compact",
     "memory": "/remember /memory",

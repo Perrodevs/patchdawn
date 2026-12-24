@@ -74,6 +74,7 @@ from continuum_code.memory import (
     project_memory,
     rewind,
 )
+from continuum_code.knowledge import library
 from continuum_code.memory.context_window import (
     Budget,
     active,
@@ -161,6 +162,7 @@ COMMANDS = {
     "/monitor": "Inspect measured node activity · /monitor NAME for hardware",
     "/benchmark": "Measure a fixed inference · /benchmark [NODE [MODEL]]",
     "/fit": "Find local models that suit this Mac · /fit [GB] previews another",
+    "/library": "Ask your own documents and get quotes · /library add",
     "/tune": "See how each model performs here · /tune setup helps you choose",
     "/eval": "Measure local models with fixed tasks · /eval run [MODEL] [--repeat N]|show [ID]|compare ID ID|case",
     "/doctor": "Check the server, model and test environment",
@@ -371,6 +373,7 @@ class Session:
         self.routes = {}
         self.connected = {}
         self.last_meter = None
+        self.citations = []
         self.recent = deque(maxlen=8)
         self.undo = list(self.store.active())
         # Problems found in one exact tree, and results for recent originals.
@@ -2267,6 +2270,8 @@ class Session:
                 infrastructure.benchmark(self, arg, yes)
         elif cmd == "/fit":
             model_fit.command(self, arg, yes)
+        elif cmd == "/library":
+            library.command(self, arg, yes)
         elif cmd == "/tune":
             performance.command(self, arg, yes)
         elif cmd == "/rules":
@@ -2658,6 +2663,17 @@ def launch():
             choices = ("run", "show", "compare", "case")
         elif prefix == "/eval case":
             choices = ("add", "run", "show", "forget")
+        elif prefix == "/library":
+            choices = (
+                "add",
+                "ask",
+                "search",
+                "use",
+                "open",
+                "cite",
+                "refresh",
+                "remove",
+            )
         elif prefix == "/tune":
             choices = ("setup", "best", "compare")
         elif prefix == "/eval run":

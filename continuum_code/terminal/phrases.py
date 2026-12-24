@@ -331,6 +331,27 @@ ASKS = {
         models that suit this Mac; encontrar una ia para esta mac; find a local ai
         for this mac; a brain for this computer
     """,
+    "/library": """
+        ver mis documentos; mi biblioteca; que documentos tengo guardados; see my
+        documents; my library; which documents did I add; Ask your own documents and
+        get quotes; Pregunta a tus documentos y recibe citas
+    """,
+    "/library add": """
+        leer un pdf; abrir un pdf; subir un documento; agregar mis apuntes; que lea un
+        archivo de word; cargar una presentacion; read a pdf; open a pdf; upload a
+        document; add my notes; read a word file; load a presentation; import a
+        transcript; importar una transcripcion
+    """,
+    "/library ask ": """
+        preguntar sobre un pdf; que dice mi documento; resumir un pdf; resumir mis
+        apuntes; respuestas con citas; buscar la respuesta en mis apuntes; ask about a
+        pdf; what does my document say; summarize a pdf; summarize my notes; answers
+        with sources; find the answer in my notes
+    """,
+    "/library remove ": """
+        borrar un documento de la biblioteca; quitar un pdf; remove a document from the
+        library; delete a pdf from here
+    """,
     "/tune": """
         que tan rapido va mi modelo; por que esta lento el modelo; velocidad del
         modelo; rendimiento; cuantas palabras por segundo; how fast is my model; why
@@ -950,6 +971,9 @@ ASKS = {
 
 # Suggestions that type more than a command name say what that choice does.
 DOES = {
+    "/library add": "Choose a document to read on this computer",
+    "/library ask ": "Answer from your documents, with quotes",
+    "/library remove ": "Erase a document and its index from here",
     "/tune setup": "Answer two questions and get a measured suggestion",
     "/eval case add": "Keep a proven fix to test models with it",
     "/eval case run": "Try a model with your saved cases",

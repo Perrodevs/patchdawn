@@ -334,6 +334,30 @@ def obj(**properties):
     }
 
 
+def fits(value, schema):
+    """Check a reply against the few schema words used here.
+
+    Servers enforce the schema, but an old or different one may ignore it.
+    """
+    kind = schema["type"]
+    if kind == "object":
+        return (
+            isinstance(value, dict)
+            and value.keys() == schema["properties"].keys()
+            and all(fits(value[k], s) for k, s in schema["properties"].items())
+        )
+    if kind == "array":
+        return (
+            isinstance(value, list)
+            and schema.get("minItems", 0) <= len(value)
+            and len(value) <= schema.get("maxItems", 1000)
+            and all(fits(item, schema["items"]) for item in value)
+        )
+    if kind == "string":
+        return isinstance(value, str) and value in schema.get("enum", (value,))
+    return type(value) is int
+
+
 STRING = {"type": "string"}
 SCHEMA = obj(
     reply=STRING,
@@ -450,9 +474,14 @@ def ask(
     explain_lines=(),
     quiz=False,
     vary=False,
+    shape=None,
 ):
     schema = SCHEMA
-    if draft_plan:
+    if shape is not None:
+        if model.provider not in LOCAL:
+            raise ValueError("This needs a local model. Use /setup.")
+        schema = shape
+    elif draft_plan:
         if model.provider not in LOCAL:
             raise ValueError("Drafts require a local model.")
         schema = obj(
@@ -685,6 +714,12 @@ def ask(
                     "reply", f"Invalid response from {provider}. Proposal not executed."
                 ) from None
             record(result)
+        if shape is not None:
+            if not fits(res, shape):
+                raise ModelError(
+                    "reply", "The model sent an incomplete reply. Try again."
+                )
+            return res
         if draft_plan:
             if not isinstance(res, dict) or set(res) != {"steps"}:
                 raise ValueError("Invalid plan response.")

@@ -1,5 +1,12 @@
 # PatchDawn changes
 
+## Unreleased · Library (local)
+
+- Ask your own documents with `/library`. It reads PDF, Word, slides, Markdown, text, saved web pages and transcripts on your computer.
+- Every answer shows quotes that really are in the document. Statements without one are left out, and it says when your documents do not answer.
+- Open any quote in its place with `/library cite`. Choose which documents to use and erase one with its index.
+- Questions in Spanish find texts in English, and the other way around.
+
 ## 11.0.0 · Adaptive (local)
 
 - See how fast and how good each model is on your computer with `/tune`. Every line says if it was measured, estimated or still has no data.

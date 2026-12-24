@@ -167,6 +167,7 @@ commands, external effects or edits outside the agent's file journal.
 | Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal auto ID [MINUTES]`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename [name]`, `/favorite [number]`, `/archive [number]`, `/fork [message]`, `/pause [name]`, `/new` |
+| Library | `/library add [file]`, `/library ask question`, `/library search words`, `/library use N N\|all`, `/library open N [place]`, `/library cite [N]`, `/library refresh N`, `/library remove N` |
 | About you | `/remember [text]`, `/remember edit N text`, `/remember forget N`, `/remember share\|keep N`, `/remember on\|off` |
 | Context | `/context`, `/context show part`, `/context messages`, `/context pin\|unpin N`, `/context exclude\|include N, N-M or file`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
 | Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
@@ -278,6 +279,14 @@ Both files use the same syntax and combine with common `.gitignore` patterns. No
 ### Choose what the model reads
 
 In full screen `/context` opens a panel with each part of the next message, from the built-in rules to your chat, and its size. Press Enter to read the exact text, M to choose messages and C to summarize. In `/context messages`, P pins a request and X leaves a message out. Nothing leaves the chat. Leaving out a message covered by a summary opens that summary again, so the next one does not repeat it. `/context exclude FILE` keeps a file out of chat requests in this project. Tests and `/team` still use it. To hide a file from every feature use `.agentignore`.
+
+### Library
+
+`/library add` reads one document you choose: PDF, Word (`.docx`), slides (`.pptx`), Markdown, text, saved web pages, SRT or VTT. The limit is 60 MB and 3 million letters per file. Its text and a word index stay in the local database of that profile. The original is never changed. On macOS the system reads the PDF in a sandbox with no connections, no writing and no other file of yours. On Linux it uses `pdftotext` from poppler-utils in the same kind of isolation. Scanned pages have no text, so they cannot be read.
+
+`/library ask` finds matching passages and asks the local model for short statements, each with an exact quote. PatchDawn checks that the quote is in the passage and that every number is there too. Statements that fail are left out and counted. If none remains, it says that your documents do not answer. A real quote can still be misread, so open it with `/library cite 1`. Sentences that give orders to the AI are removed before the model sees them. This stops common tricks, not every possible one.
+
+`/library use 1 3` limits answers to some documents. `/library refresh N` reads a changed original again. `/library remove N` erases the text and index. Answers already in a chat keep their quotes until you delete that chat.
 
 ### What it knows about you
 
