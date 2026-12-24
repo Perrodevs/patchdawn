@@ -15,7 +15,7 @@ import termios
 import threading
 import time
 import tty
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stdout, suppress
 from enum import Enum, auto
 from functools import lru_cache
 
@@ -244,7 +244,9 @@ def keys():
         termios.tcflush(fd, termios.TCIFLUSH)
         raise
     finally:
-        termios.tcsetattr(fd, termios.TCSANOW, previous)
+        # On Linux a closed window has no settings left to restore.
+        with suppress(termios.error):
+            termios.tcsetattr(fd, termios.TCSANOW, previous)
         emit("\033[?1006l\033[?1000l\033[?2004l")
 
 
