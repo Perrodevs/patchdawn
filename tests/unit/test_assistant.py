@@ -65,7 +65,10 @@ class AssistantTests(unittest.TestCase):
     def test_clipboard_is_explicit(self):
         self.s.log("assistant", "example", kind="reply")
         self.s.log("user", "other")
-        with patch.object(assistant.subprocess, "run") as run:
+        with (
+            patch("continuum_code.core.desktop.MAC", True),
+            patch.object(assistant.subprocess, "run") as run,
+        ):
             run.return_value.returncode = 0
             self.s.command("/copy")
             self.assertEqual(run.call_args.args[0], ["/usr/bin/pbcopy"])

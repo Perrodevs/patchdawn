@@ -12,13 +12,12 @@ import shlex
 import shutil
 import stat
 import subprocess
-import sys
 import tempfile
 import time
 from pathlib import Path
 
 from continuum_code.execution import dependencies, project_tests
-from continuum_code.security import network
+from continuum_code.security import network, sandbox
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, redact
 
@@ -267,6 +266,11 @@ def describe(name, request, found):
 
 def add(session, text, yes):
     name, request = parse(text)
+    if request["network"] and sandbox.LINUX:
+        raise ValueError(
+            "On Linux, a server with a network could also reach programs on this "
+            "computer. Add it without --network."
+        )
     if find(session.store, name):
         raise ValueError(f"{name} already exists. Use /mcp remove {name} first.")
     if missing := [v for v in request["env"] if v not in os.environ]:
@@ -374,9 +378,15 @@ def launch(found, request, base):
         **({} if request["network"] else {"OPENSSL_CONF": "/dev/null"}),
         **{name: os.environ[name] for name in request["env"] if name in os.environ},
     }
+    command, env = sandbox.wrap(
+        "" if sandbox.LINUX else profile(found, scratch, request),
+        found.argv,
+        env,
+        read=project_tests.granted(found),
+        write=(scratch, *request["write"]),
+    )
     proc = subprocess.Popen(
-        [project_tests.compiled_tests.SANDBOX, "-p", profile(found, scratch, request)]
-        + list(found.argv),
+        command,
         cwd=scratch,
         env=env,
         stdin=subprocess.PIPE,
@@ -389,10 +399,8 @@ def launch(found, request, base):
 
 
 def start(session, name):
-    if sys.platform == "darwin" and not os.access(
-        project_tests.compiled_tests.SANDBOX, os.X_OK
-    ):
-        raise ValueError("MCP requires sandbox-exec on macOS.")
+    if problem := sandbox.problem():
+        raise ValueError("MCP needs isolation. " + problem)
     request, found = approved(session, name)
     directory = tempfile.TemporaryDirectory(
         prefix="continuum-mcp-", ignore_cleanup_errors=True

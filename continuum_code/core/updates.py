@@ -287,7 +287,8 @@ def _install(target, identity, release):
 def startup(target, snapshot, confirm):
     """Return true only when the caller should relaunch the updated command."""
     if (
-        len(sys.argv) != 1
+        sys.platform != "darwin"
+        or len(sys.argv) != 1
         or not sys.stdin.isatty()
         or not sys.stdout.isatty()
         or os.environ.get("PATCHDAWN_NO_UPDATE")

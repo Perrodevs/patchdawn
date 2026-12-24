@@ -5,6 +5,7 @@ import os
 import subprocess
 from urllib.parse import urlsplit
 
+from continuum_code.core import desktop
 from continuum_code.integrations.nodes import node_registry
 from continuum_code.models import providers
 from continuum_code.security import network
@@ -22,16 +23,7 @@ def copy_reply(history):
     )
     if not text:
         raise ValueError("No saved reply to copy.")
-    result = subprocess.run(
-        ["/usr/bin/pbcopy"],
-        input=redact(clean(text)).encode("utf-8"),
-        env={"LANG": "en_US.UTF-8"},
-        check=False,
-        capture_output=True,
-        timeout=3,
-    )
-    if result.returncode:
-        raise ValueError("Clipboard unavailable.")
+    desktop.copy(redact(clean(text)))
     print("  Copied the last reply.")
 
 

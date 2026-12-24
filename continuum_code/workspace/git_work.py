@@ -16,6 +16,7 @@ from pathlib import Path
 
 from continuum_code.models.providers import LOCAL
 from continuum_code.models.providers import ask as ask_model
+from continuum_code.security import sandbox
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import (
@@ -26,8 +27,8 @@ from continuum_code.workspace.workspace import (
     safe_name,
 )
 
-SANDBOX = "/usr/bin/sandbox-exec"
 PROGRAMS = (
+    *(("/usr/bin/git",) if sandbox.LINUX else ()),
     "/opt/homebrew/bin/git",
     "/usr/local/bin/git",
     "/Library/Developer/CommandLineTools/usr/bin/git",
@@ -65,7 +66,14 @@ def program():
     for path in PROGRAMS:
         if os.access(path, os.X_OK):
             return str(Path(path).resolve())
-    raise GitError("Git is not installed. Run xcode-select --install.")
+    raise GitError(
+        "Git is not installed. "
+        + (
+            "Install it with your system's packages."
+            if sandbox.LINUX
+            else "Run xcode-select --install."
+        )
+    )
 
 
 def _environment():
@@ -93,10 +101,19 @@ def git(root, *args, write=False, text=None, okay=(0,)):
     options = ["-c", "core.fsmonitor=false", "-c", "core.quotePath=false"]
     if not write:
         options.insert(0, "--no-optional-locks")
+    if sandbox.LINUX and (found := sandbox.problem()):
+        raise GitError(found)
+    command, env = sandbox.wrap(
+        profile,
+        [exe, *options, *args],
+        _environment(),
+        everything="write" if write else "read",
+        fork=write,
+    )
     with subprocess.Popen(
-        [SANDBOX, "-p", profile, exe, *options, *args],
+        command,
         cwd=root,
-        env=_environment(),
+        env=env,
         stdin=subprocess.PIPE if text is not None else subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

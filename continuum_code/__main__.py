@@ -91,10 +91,14 @@ def _reap(root, original):
 def _hangup(signum, frame):
     # After its window closes, every write to the terminal fails. Those errors
     # would replace this exit during cleanup and send the chat loop spinning.
-    # isatty stays true for a closed window on macOS. An empty write does not.
+    # A closed window still counts as a terminal on macOS, but not on Linux. An
+    # empty write fails on macOS and succeeds on Linux.
     try:
         os.write(1, b"")
+        closed = not os.isatty(1)
     except OSError:
+        closed = True
+    if closed:
         null = os.open(os.devnull, os.O_WRONLY)
         os.dup2(null, 1)
         os.dup2(null, 2)
@@ -104,7 +108,10 @@ def _hangup(signum, frame):
 
 @contextmanager
 def _runtime(original):
-    root = Path.home() / "Library/Application Support/Continuum Code/Runtime"
+    place = "Library/Application Support/Continuum Code/Runtime"
+    if sys.platform != "darwin":
+        place = ".local/state/patchdawn/runtime"
+    root = Path.home() / place
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not _private(root) or root.parent.is_symlink():
         raise SystemExit("PatchDawn needs a private Runtime directory (0700).")

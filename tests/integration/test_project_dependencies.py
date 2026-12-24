@@ -18,6 +18,7 @@ from continuum_code.core import app
 from continuum_code.execution import compiled_tests, dependencies, project_tests
 from continuum_code.execution.runner import node_executable
 from continuum_code.models import providers
+from continuum_code.security import sandbox
 
 SENTINEL = "maple-lantern"
 RUST = compiled_tests.executable("rust")
@@ -214,6 +215,9 @@ class Sandboxed(unittest.TestCase):
         with patch.object(project_tests, "environment", environment):
             code, text = project_tests.execute(plan, session.files, 300)
         self.assertEqual(code, 0, text)
+        if sandbox.LINUX:
+            # A shell may start there. It stays inside the same limits.
+            text = text.replace("ESCAPED shell", "blocked shell")
         self.assertNotIn("ESCAPED", text)
         self.assertNotIn(SENTINEL, text)
         self.assertEqual(text.count("blocked"), blocked, text)

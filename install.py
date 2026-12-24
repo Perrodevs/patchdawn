@@ -1,4 +1,4 @@
-"""Build or install the interactive macOS zipapp. No network or pip required."""
+"""Build or install the interactive zipapp on macOS or Linux. No network or pip required."""
 
 import fcntl
 import hashlib
@@ -90,6 +90,8 @@ MODULES = (
     "continuum_code/security/__init__",
     "continuum_code/security/exclusions",
     "continuum_code/security/network",
+    "continuum_code/core/desktop",
+    "continuum_code/security/linux_sandbox",
     "continuum_code/security/sandbox",
     "continuum_code/terminal/__init__",
     "continuum_code/terminal/accessibility",
@@ -212,8 +214,11 @@ def _native(path):
     return ""
 
 
+SUFFIX = ".dylib" if sys.platform == "darwin" else ".so"
+
+
 def library(path, digest):
-    return path.with_name(f"continuum-index-{digest}.dylib")
+    return path.with_name(f"continuum-index-{digest}{SUFFIX}")
 
 
 def intact(lib, digest):
@@ -234,7 +239,7 @@ def compile_index(temp, compiler="rustc"):
     source = SOURCE / RUST_SOURCE
     if source.resolve() != source or not source.is_file():
         raise ValueError("Missing or linked Rust source.")
-    output = temp.with_suffix(".dylib")
+    output = temp.with_suffix(SUFFIX)
     subprocess.run(
         [
             compiler,
@@ -442,8 +447,8 @@ def install(path, remove=False, *, native=False):
 
 
 if __name__ == "__main__":
-    if sys.platform != "darwin" or sys.version_info < (3, 12):
-        raise SystemExit("Requires macOS and Python 3.12 or later.")
+    if sys.platform not in ("darwin", "linux") or sys.version_info < (3, 12):
+        raise SystemExit("Requires macOS or Linux and Python 3.12 or later.")
     if sys.argv[1:] not in ([], ["--remove"], ["--check"], ["--native"]):
         raise SystemExit("Use python3 -I install.py [--native | --check | --remove]")
     target = Path.home() / ".local/bin/patchdawn"

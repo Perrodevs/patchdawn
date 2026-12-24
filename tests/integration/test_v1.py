@@ -233,12 +233,14 @@ s.commit("b.py","y=1\\n","y=2\\n")
         self.assertEqual(proposal.call_count, 3)
         self.assertIn("x=1", self.a.read_text())
 
+    @unittest.skipUnless(os.path.isfile("/usr/bin/git"), "Git unavailable")
     def test_git(self):
         subprocess.run(["/usr/bin/git", "init", "-q"], cwd=self.root, check=True)
         with patch("builtins.print") as output:
             self.s.command("/git")
         self.assertIn("a.py", str(output.call_args))
 
+    @unittest.skipUnless(runner.node_executable(), "Node unavailable")
     def test_node_sandbox(self):
         code = f"""const test=require('node:test'), fs=require('fs'), assert=require('node:assert/strict');
 test('deny write and read',()=>{{

@@ -39,6 +39,7 @@ class Tests(unittest.TestCase):
         ]
         with (
             patch("pathlib.Path.cwd", return_value=Path.home()),
+            patch("continuum_code.core.desktop.MAC", True),
             patch("builtins.input", side_effect=["", ""]),
             patch("subprocess.run", side_effect=results),
         ):
@@ -49,6 +50,7 @@ class Tests(unittest.TestCase):
 
     def test_picker_failure_can_exit(self):
         with (
+            patch("continuum_code.core.desktop.MAC", True),
             patch(
                 "subprocess.run",
                 return_value=subprocess.CompletedProcess([], 1, stderr=b"unavailable"),
@@ -95,8 +97,8 @@ class Tests(unittest.TestCase):
         source = f"""import unittest,socket
 class Restrictions(unittest.TestCase):
  def test_block(self):
-    with self.assertRaises(PermissionError): open({str(self.p)!r},'rb')
-    with self.assertRaises(PermissionError): open({str(self.p)!r},'wb')
+    with self.assertRaises(OSError): open({str(self.p)!r},'rb')
+    with self.assertRaises(OSError): open({str(self.p)!r},'wb')
     with self.assertRaises(PermissionError): socket.create_connection(('127.0.0.1',1234))
 """
         self.assertTrue(c.test({"test_block.py": source})[0])

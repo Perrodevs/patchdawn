@@ -18,6 +18,7 @@ from pathlib import Path
 
 from continuum_code.core import activity
 from continuum_code.execution import compiled_tests, dependencies, runner
+from continuum_code.security import sandbox
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, ends, redact, safe_name
@@ -338,6 +339,18 @@ def profile(plan, scratch):
     )
 
 
+def granted(plan):
+    """The folders Linux shows. A link inside a venv needs its own path too."""
+    links = [p / "bin/python" for p in plan.folders if (p / "pyvenv.cfg").is_file()]
+    return (
+        *plan.folders,
+        *plan.runtime,
+        *plan.executables,
+        *plan.executable_folders,
+        *links,
+    )
+
+
 def _members(scratch, decoy):
     """Find processes confined to this run, even after they left its group.
 
@@ -345,6 +358,9 @@ def _members(scratch, decoy):
     own random folder while being refused the neighbouring one.
     The check is a private macOS call. Without it only the group is stopped.
     """
+    if sandbox.LINUX:
+        # The kernel ends all of them together with the first one.
+        return []
     try:
         system = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
         check, every = system.sandbox_check, system.proc_listallpids
@@ -516,16 +532,18 @@ def environment(plan, scratch):
                 str(project / place) for place in plan.python_path
             )
     elif plan.kind == "cargo":
-        tools = compiled_tests.CLT / "usr/bin"
-        path[:0] = [str(plan.executable.parent), str(tools)]
+        path.insert(0, str(plan.executable.parent))
         env.update(
             CARGO_HOME=str(scratch / "cargo"),
             CARGO_TARGET_DIR=str(scratch / "target"),
             CARGO_NET_OFFLINE="true",
             CARGO_INCREMENTAL="0",
             CARGO_TERM_COLOR="never",
-            SDKROOT=str(compiled_tests.CLT / "SDKs/MacOSX.sdk"),
         )
+        if not sandbox.LINUX:
+            tools = compiled_tests.CLT
+            path.insert(1, str(tools / "usr/bin"))
+            env["SDKROOT"] = str(tools / "SDKs/MacOSX.sdk")
     env["PATH"] = os.pathsep.join(path)
     env.update(plan.env)
     if plan.kind == "node":
@@ -573,8 +591,8 @@ def count(kind, text):
 
 def execute(plan, files, limit=LIMIT, label="Test suite", collect=None):
     """Return the exit status and output of one bounded offline run."""
-    if not os.access(compiled_tests.SANDBOX, os.X_OK):
-        raise ValueError("No tests ran. This Mac lacks sandbox-exec.")
+    if found := sandbox.problem():
+        raise ValueError("No tests ran. " + found)
     with (
         tempfile.TemporaryDirectory(
             prefix="continuum-tests-", ignore_cleanup_errors=True
@@ -586,10 +604,17 @@ def execute(plan, files, limit=LIMIT, label="Test suite", collect=None):
         scratch.mkdir()
         decoy.mkdir()
         project = _copy(plan, files, scratch)
+        command, env = sandbox.wrap(
+            "" if sandbox.LINUX else profile(plan, scratch),
+            plan.argv,
+            environment(plan, scratch),
+            read=granted(plan),
+            write=(scratch,),
+        )
         with subprocess.Popen(
-            [compiled_tests.SANDBOX, "-p", profile(plan, scratch), *plan.argv],
+            command,
             cwd=project,
-            env=environment(plan, scratch),
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

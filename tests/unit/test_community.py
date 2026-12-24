@@ -212,7 +212,7 @@ class Community(unittest.TestCase):
         result = subprocess.run(
             [str(path)],
             input=b"",
-            env={"PATH": "/usr/bin:/bin"},
+            env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
             capture_output=True,
             check=False,
         )

@@ -16,6 +16,7 @@ from continuum_code.integrations.mcp.mcp_schema import (
     check_schema,
     validate,
 )
+from continuum_code.security import sandbox
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean, redact
@@ -53,9 +54,8 @@ def demo_source():
 
 
 def start(root):
-    sandbox = "/usr/bin/sandbox-exec"
-    if not os.access(sandbox, os.X_OK):
-        raise ValueError("MCP requires sandbox-exec on macOS.")
+    if found := sandbox.problem():
+        raise ValueError("MCP needs isolation. " + found)
     exe = os.path.realpath(sys.executable)
     runtime = os.path.realpath(sys.base_prefix)
     paths = [
@@ -84,10 +84,16 @@ def start(root):
         "resource.setrlimit(resource.RLIMIT_CPU,(15,15));"
         "runpy.run_path('server.py',run_name='__main__')"
     )
+    command, env = sandbox.wrap(
+        profile,
+        [exe, "-I", "-B", "-S", "-c", bootstrap],
+        {"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
+        read=(root, runtime),
+    )
     return subprocess.Popen(
-        [sandbox, "-p", profile, exe, "-I", "-B", "-S", "-c", bootstrap],
+        command,
         cwd=root,
-        env={"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
+        env=env,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,

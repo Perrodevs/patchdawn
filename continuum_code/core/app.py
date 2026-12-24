@@ -29,6 +29,7 @@ from continuum_code.agents.team import (
 from continuum_code.core import (
     activity,
     assistant,
+    desktop,
     profiles,
     task_resources,
     tasks,
@@ -248,19 +249,9 @@ def yes(question):
 
 
 def choose_project():
-    result = subprocess.run(
-        ["/usr/bin/osascript", "-e", PICK_PROJECT],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        check=False,
+    path = desktop.pick(
+        "Project folder", PICK_PROJECT, "Could not open the macOS folder picker."
     )
-    if result.returncode:
-        raise ValueError(
-            "Could not open the macOS folder picker. "
-            + os.fsdecode(result.stderr).strip()
-        )
-    # Strip only osascript's line ending. Spaces are valid in a folder name.
-    path = os.fsdecode(result.stdout.removesuffix(b"\n"))
     if not path:
         return None
     if not Path(path).is_absolute():
@@ -1848,8 +1839,9 @@ class Session:
         if not name:
             raise ValueError("Provide a relative path with /finder file.")
         read(self.root, name)
-        if yes("Reveal " + clean(name) + " in Finder without running it?"):
-            subprocess.run(["/usr/bin/open", "-R", str(self.root / name)], check=True)
+        place = "Finder" if desktop.MAC else "the file manager"
+        if yes(f"Reveal {clean(name)} in {place} without running it?"):
+            desktop.reveal(self.root / name)
 
     def command(self, line):
         action = line.partition(" ")[0]

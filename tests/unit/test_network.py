@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from continuum_code.core import desktop
 from continuum_code.execution import (
     compiled_tests,
     dependencies,
@@ -143,9 +144,9 @@ with (
     def test_doctor_reports_real_attempts(self):
         (self.home / "offline").touch()
         out = "\n".join(self.python("print(*network.report(), sep='\\n')"))
-        self.assertEqual(out.count("· refused"), 5, out)
+        self.assertEqual(out.count("· refused"), 5 if desktop.MAC else 4, out)
         self.assertNotIn("×", out)
-        self.assertIn("✓ macOS lists 0 open connection(s), none outside", out)
+        self.assertIn(f"✓ {desktop.NAME} lists 0 open connection(s), none outside", out)
 
     def test_doctor_shows_a_hole(self):
         out = "\n".join(
@@ -157,7 +158,7 @@ with (
             )
         )
         self.assertIn("× Connection to an outside address · NOT refused", out)
-        self.assertIn("× macOS lists 1 other connection(s)", out)
+        self.assertIn(f"× {desktop.NAME} lists 1 other connection(s)", out)
 
     def test_reading_the_setting_creates_nothing(self):
         missing = self.home / "none"

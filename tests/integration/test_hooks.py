@@ -2,7 +2,6 @@
 
 import io
 import os
-import sys
 import tempfile
 import unittest
 import venv
@@ -20,7 +19,6 @@ pathlib.Path("extra.txt").write_text("not mine")
 """
 
 
-@unittest.skipUnless(sys.platform == "darwin", "macOS isolation")
 class HookTests(unittest.TestCase):
     def setUp(self):
         base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()

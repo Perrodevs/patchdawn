@@ -3,14 +3,15 @@
 import os
 import re
 import subprocess
-import sys
+
+from continuum_code.core import desktop
 
 
 def hardware() -> tuple[int | None, int | None, int | None]:
     """Return physical MiB, logical CPUs and the current macOS pressure level."""
     cpus = os.cpu_count()
-    if sys.platform != "darwin":
-        return None, cpus, None
+    if not desktop.MAC:
+        return desktop.memory(), cpus, None
 
     try:
         import ctypes
@@ -43,7 +44,7 @@ def hardware() -> tuple[int | None, int | None, int | None]:
 
 def gpu_percent() -> float | None:
     """Highest reported device utilization, or None if the driver omits it."""
-    if sys.platform != "darwin":
+    if not desktop.MAC:
         return None
     try:
         result = subprocess.run(

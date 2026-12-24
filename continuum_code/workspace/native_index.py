@@ -3,11 +3,13 @@
 import os
 import stat
 import struct
+import sys
 from functools import cache
 from hashlib import sha256
 from pathlib import Path
 
 NATIVE_SHA256 = ""
+SUFFIX = "dylib" if sys.platform == "darwin" else "so"
 _RECORD = struct.Struct("=III")
 _LANG = {"web": 0, "go": 1, "rs": 2}
 
@@ -33,7 +35,7 @@ def pin_library(original, snapshot):
     """Keep only a trusted, matching native helper beside the session archive."""
     if not NATIVE_SHA256:
         return
-    name = f"continuum-index-{NATIVE_SHA256}.dylib"
+    name = f"continuum-index-{NATIVE_SHA256}.{SUFFIX}"
     try:
         data = _verified_bytes(original.with_name(name), NATIVE_SHA256)
         if data is not None:
@@ -69,7 +71,7 @@ def backend():
         library = (
             Path(archive)
             .resolve(strict=True)
-            .with_name(f"continuum-index-{NATIVE_SHA256}.dylib")
+            .with_name(f"continuum-index-{NATIVE_SHA256}.{SUFFIX}")
         )
         return _load(library, NATIVE_SHA256)
     except (OSError, ImportError, AttributeError, RuntimeError):

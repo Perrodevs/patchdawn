@@ -8,6 +8,8 @@ import threading
 import time
 from functools import lru_cache
 
+from continuum_code.core import desktop
+
 VALUES = {
     "look": ("dark", "light"),
     "vision": ("standard", "color-safe"),
@@ -133,23 +135,9 @@ def reader():
     return _state["reader"]
 
 
-def _voiceover():
-    try:
-        found = subprocess.run(
-            ["/bin/ps", "-axco", "comm"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            timeout=2,
-            check=False,
-        ).stdout
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return False
-    return b"VoiceOver" in found.split(b"\n")
-
-
 def start_reader(options):
     choice = options.get("reader", "auto")
-    _state["reader"] = choice == "on" or choice == "auto" and _voiceover()
+    _state["reader"] = choice == "on" or choice == "auto" and desktop.screen_reader()
     return _state["reader"]
 
 
@@ -251,18 +239,7 @@ def _send(kind):
     if _in_front():
         return
     try:
-        subprocess.run(
-            [
-                "/usr/bin/osascript",
-                "-e",
-                f'display notification "{ALERTS[kind]}" with title "PatchDawn"',
-            ],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=10,
-            check=False,
-        )
+        desktop.notify(ALERTS[kind])
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
 

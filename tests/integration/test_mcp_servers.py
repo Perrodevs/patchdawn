@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from continuum_code.core.app import Session
 from continuum_code.integrations.mcp import mcp_servers
+from continuum_code.security import sandbox
 
 SERVER = r"""
 import json, os, socket, subprocess, sys
@@ -54,7 +55,6 @@ for line in sys.stdin:
 """
 
 
-@unittest.skipUnless(sys.platform == "darwin", "macOS isolation")
 class InstalledServerTests(unittest.TestCase):
     def setUp(self):
         base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
@@ -117,6 +117,9 @@ class InstalledServerTests(unittest.TestCase):
         self.assertEqual(victim.read_text(), "untouched")
         child = int(self.reach("child"))
         self.run_command("/mcp disconnect")
+        if sandbox.LINUX:
+            # Its number belongs to the private space, which no longer exists.
+            return
         for _ in range(50):
             try:
                 os.kill(child, 0)
@@ -141,6 +144,10 @@ class InstalledServerTests(unittest.TestCase):
         self.assertIn("blocked", self.reach("write", self.root / "new.py"))
 
     def test_network_never_reaches_programs_on_this_mac(self):
+        if sandbox.LINUX:
+            with self.assertRaisesRegex(ValueError, "without --network"):
+                self.add("--network")
+            return
         out = self.add("--network")
         self.assertIn("any internet address", out)
         self.run_command("/mcp start helper")

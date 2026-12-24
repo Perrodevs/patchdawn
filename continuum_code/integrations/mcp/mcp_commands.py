@@ -3,9 +3,9 @@
 import json
 import os
 import stat
-import subprocess
 from pathlib import Path
 
+from continuum_code.core import desktop
 from continuum_code.integrations.mcp import mcp_servers
 from continuum_code.integrations.mcp.mcp_client import (
     SUPPORTED,
@@ -51,15 +51,7 @@ def choose_server():
         return ""
     end try
     """
-    result = subprocess.run(
-        ["/usr/bin/osascript", "-e", script],
-        capture_output=True,
-        stdin=subprocess.DEVNULL,
-        check=False,
-    )
-    if result.returncode:
-        raise ValueError("Could not open server picker.")
-    return os.fsdecode(result.stdout.removesuffix(b"\n"))
+    return desktop.pick("MCP server file", script, "Could not open server picker.")
 
 
 def server_code(path):
@@ -180,7 +172,7 @@ def mcp_command(session, arg, yes):
                 return
             origin, code = selected, server_code(Path(selected))
         print("  MCP source ·", origin)
-        print("  A copy of the script will run under experimental macOS restrictions.")
+        print("  A copy of the script will run under experimental system restrictions.")
         print("  No direct project access, writes or network. Use only trusted code.")
         if not yes("Start the local server and list its tools?"):
             return
