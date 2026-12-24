@@ -367,7 +367,7 @@ Use `/agents run file` for two read-only roles on disk, `/agents pending file` f
 
 If you have installed Apple's [container](https://github.com/apple/container) tool, `/container use IMAGE` runs this project's tests in a small Linux virtual machine without a network. Without a command it uses the built-in Python or Node runner. Otherwise add your own, such as `/container use my-image -- pytest -q`.
 
-PatchDawn never installs the tool, starts its service or downloads images. Prepare them yourself with `container system start` and `container image pull`. The image must already hold the language and packages your tests need. An approval covers one exact image. If the container is not available, nothing runs. `/check` still uses the macOS sandbox. This feature has been tested with a stand-in for Apple's tool and not yet with a real container.
+PatchDawn never installs the tool, starts its service or downloads images. Prepare them yourself with `container system start` and `container image pull`. The image must already hold the language and packages your tests need. An approval covers one exact image. If the container is not available, nothing runs. `/check` still uses the macOS sandbox. Each run adds a few seconds to start the machine. Checked with container 1.8.0 and `python:3.14-slim` on Apple silicon.
 
 ## Accessibility
 

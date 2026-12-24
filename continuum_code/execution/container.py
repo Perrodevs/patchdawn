@@ -13,11 +13,12 @@ import shlex
 import subprocess
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from continuum_code.core import activity
 from continuum_code.execution import project_tests, runner
-from continuum_code.security.network import CONTAINERS
+from continuum_code.security.network import CONTAINERS, WATCH
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, ends, redact, safe_name
 
@@ -259,6 +260,27 @@ def _copy(files, project):
             os.chmod(Path(folder, name), 0o666)
 
 
+@contextmanager
+def _watched(path, name):
+    """Delete the machine even when PatchDawn is killed or its window closes."""
+    with subprocess.Popen(
+        ["/bin/sh", "-c", WATCH, path, name],
+        env=_environment(),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    ) as watcher:
+        try:
+            yield
+        finally:
+            try:
+                watcher.stdin.write(b"done\n")
+                watcher.stdin.close()
+            except OSError:
+                pass
+
+
 def execute(row, files, argv, limit):
     """Return the exit status and raw output of one run in its own machine."""
     path, name = tool(), "patchdawn-" + secrets.token_hex(8)
@@ -267,6 +289,7 @@ def execute(row, files, argv, limit):
             prefix="continuum-tests-", ignore_cleanup_errors=True
         ) as temp,
         console_view.working("Container tests"),
+        _watched(path, name),
     ):
         base = Path(temp).resolve()
         if "," in str(base):

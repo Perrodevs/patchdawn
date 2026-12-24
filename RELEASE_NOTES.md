@@ -10,7 +10,7 @@
 
 ## Not yet confirmed
 
-The container option was tested with a stand-in, because Apple's tool was not installed on the test Mac. Screen reader text was checked in a terminal, but nobody has completed a full change with VoiceOver yet.
+The container option was checked with Apple's `container` 1.8.0 and a Python image on one Apple silicon Mac. Node images and other versions were not tried. Screen reader text was checked in a terminal, but nobody has completed a full change with VoiceOver yet.
 
 ## Install or upgrade
 

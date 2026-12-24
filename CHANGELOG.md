@@ -25,7 +25,7 @@
 ## 7.0.0 · Optional container (local)
 
 - Run a project's tests in Apple's `container` tool with `/container use IMAGE`, without a network and with a read-only system. PatchDawn never installs it, downloads images or falls back to another method.
-- Checked with a stand-in for Apple's tool. A run with the real one is still pending.
+- Delete the machine after every run, even if PatchDawn is killed or its window closes. Checked with `container` 1.8.0.
 
 ## 6.5.1 · Find chats and commands
 

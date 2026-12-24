@@ -134,7 +134,7 @@ Va primero porque todo lo demás depende de que el modelo acierte.
 
 ## 7.x · Que revisar sea fácil
 
-### 7.0 · Contenedor opcional · escrita, falta probarla con la herramienta real
+### 7.0 · Contenedor opcional · hecha
 
 - Usa la herramienta `container` de Apple si está instalada. Cada contenedor corre en una máquina virtual ligera [13].
 - Es opcional. PatchDawn nunca la instala por su cuenta.

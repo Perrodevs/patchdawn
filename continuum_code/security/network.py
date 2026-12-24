@@ -42,6 +42,9 @@ TOOLS = {
 }
 # Apple's optional container tool, where its installers put it.
 CONTAINERS = ("/usr/local/bin/container", "/opt/homebrew/bin/container")
+# Waits beside a run. If PatchDawn disappears, its pipe closes and the machine is
+# deleted. The tool may still be creating it, so try for a few seconds.
+WATCH = 'read -r _ && exit 0; for _ in 1 2 3 4 5; do "$0" delete --force "$1"; sleep 2; done'
 _installed = False
 _lock = threading.Lock()
 _setting = threading.local()
@@ -109,6 +112,8 @@ def _program(path, args):
     # Reveal a file in Finder. Without -R, open could load a web address.
     if path in CONTAINERS:
         return _contained(args)
+    if path == "/bin/sh":
+        return len(args) == 5 and args[1:3] == ["-c", WATCH] and args[3] in CONTAINERS
     return path in TOOLS or (path == "/usr/bin/open" and args[1:2] == ["-R"])
 
 

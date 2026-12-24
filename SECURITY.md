@@ -61,7 +61,9 @@ These limits remain.
 
 `/container use IMAGE` replaces the macOS sandbox for one project's tests with a Linux virtual machine from Apple's `container` tool. The machine has no network, no capabilities, a read-only system, 2 processors and 2 GB of memory. The only shared folder is a temporary copy of the project's text files, which the tests can change. Your environment variables do not enter it. The image is identified by its SHA-256 digest and checked again before each run. PatchDawn asks the tool to delete the machine afterwards and warns if it cannot confirm that after an interrupted run. A failure to start never falls back to the other method.
 
-These options follow Apple's documentation and source code for version 1.8.0. They have not been confirmed with a real container.
+If PatchDawn itself is killed, a small helper process deletes the machine.
+
+The same hostile project was run with both methods. With `container` 1.8.0 and a Python image it could not reach a network, read a private file, write outside its copy or see inherited variables, and its process had no Linux capabilities. That is evidence for this setup and not proof for every image or version.
 
 ### Browser
 

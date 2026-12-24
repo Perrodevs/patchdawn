@@ -21,6 +21,7 @@ from continuum_code.core import app
 from continuum_code.execution import container, project_tests, runner
 from continuum_code.security import network
 
+ROOT = Path(__file__).resolve().parents[2]
 FAKE = """#!%s -IB
 import json, os, subprocess, sys
 from pathlib import Path
@@ -230,6 +231,24 @@ class Containers(unittest.TestCase):
         self.assertIn("time limit", log)
         self.assertTrue(self.calls("delete"))
 
+    def test_the_machine_is_deleted_when_patchdawn_is_killed(self):
+        code = (
+            "import os, signal\nfrom continuum_code.execution import container as c\n"
+            f"with c._watched({str(self.tool)!r}, 'patchdawn-x'):\n"
+            "    os.kill(os.getpid(), signal.SIGKILL)\n"
+        )
+        subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=False)
+        for _ in range(50):
+            if (self.state / "calls").exists() and self.calls("delete"):
+                break
+            time.sleep(0.1)
+        self.assertEqual(self.calls("delete")[0], ["delete", "--force", "patchdawn-x"])
+        (self.state / "calls").unlink()
+        with container._watched(str(self.tool), "patchdawn-x"):
+            pass
+        time.sleep(0.3)
+        self.assertFalse((self.state / "calls").exists())
+
     def test_offline_mode_accepts_only_machines_without_a_network(self):
         path = str(self.tool)
         good = ["run", "--network", "none", "--rm", "x"]
@@ -245,6 +264,11 @@ class Containers(unittest.TestCase):
             (["system", "start"], False),
         ):
             self.assertEqual(network._program(path, [path, *args]), expected, args)
+        shell = ["/bin/sh", "-c", network.WATCH, path, "patchdawn-x"]
+        self.assertTrue(network._program("/bin/sh", shell))
+        for index, value in ((2, "curl example.com"), (3, "/usr/bin/curl")):
+            changed = [*shell[:index], value, *shell[index + 1 :]]
+            self.assertFalse(network._program("/bin/sh", changed))
 
 
 class Hostile(unittest.TestCase):
