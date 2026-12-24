@@ -58,11 +58,11 @@
   };
   E.worlds = function (box) {
     box.className = "gallery";
-    box.innerHTML = '<div class="world"><canvas role="img"></canvas><div><h3></h3><p></p></div><div class="cmd"></div></div><div class="names" role="group" aria-label="' + t(["Elige un mundo", "Choose a world"]) + '">' + PD.worlds.map(function (w) { return '<button type="button" data-w="' + w[1] + '">' + w[0] + "</button>"; }).join("") + "</div>";
+    box.innerHTML = '<div class="world"><canvas role="img"></canvas><div><h2></h2><p></p></div><div class="cmd"></div></div><div class="names" role="group" aria-label="' + t(["Elige un mundo", "Choose a world"]) + '">' + PD.worlds.map(function (w) { return '<button type="button" data-w="' + w[1] + '">' + w[0] + "</button>"; }).join("") + "</div>";
     function show(slug, quiet) {
       var w = PD.worlds.find(function (x) { return x[1] === slug; }) || PD.worlds[0];
       box.querySelectorAll("[data-w]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.w === w[1]); });
-      box.querySelector("h3").textContent = w[0]; box.querySelector("p").textContent = t(w[2]); box.querySelector(".cmd").innerHTML = PD.block("pd", "/theme " + w[0]);
+      box.querySelector(".world h2").textContent = w[0]; box.querySelector("p").textContent = t(w[2]); box.querySelector(".cmd").innerHTML = PD.block("pd", "/theme " + w[0]);
       var c = box.querySelector("canvas"); c.setAttribute("aria-label", w[0] + ". " + t(w[2])); PD.playWorld(c, w[1]); if (!quiet) { PD.store.set("world", w[1]); PD.say(w[0]); }
     }
     box.addEventListener("click", function (e) { var b = e.target.closest("[data-w]"); if (b) show(b.dataset.w); });
@@ -297,7 +297,7 @@ In \`/settings Performance\`, *Low power* reduces graphics work and *Maximum FPS
   };
   E.releases = function (box) {
     box.outerHTML = '<ol class="releases">' + PD.releases.map(function (r) {
-      return '<li class="' + r[1] + '"><span class="num">' + r[0] + "</span><div><h3>" + esc(t(r[2])) + ' <em class="tag">' + t(r[1] === "public" ? ["Publicada", "Published"] : ["Local", "Local"]) + "</em></h3>" + r[3].map(function (c) { return "<p>" + PD.inline(t(c), new Set()) + "</p>"; }).join("") + "</div></li>";
+      return '<li class="' + r[1] + '"><span class="num">' + r[0] + "</span><div><h2>" + esc(t(r[2])) + ' <em class="tag">' + t(r[1] === "public" ? ["Publicada", "Published"] : ["Local", "Local"]) + "</em></h2>" + r[3].map(function (c) { return "<p>" + PD.inline(t(c), new Set()) + "</p>"; }).join("") + "</div></li>";
     }).join("") + "</ol>";
   };
   E.checklist = function (box, name) {

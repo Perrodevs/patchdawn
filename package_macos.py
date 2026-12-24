@@ -66,6 +66,8 @@ CONTENTS = (
     "docs/site/worlds/wr124-stellar-genesis.js",
     "docs/assets/patchdawn-cover.png",
     "docs/assets/patchdawn.svg",
+    "docs/assets/worlds.png",
+    "docs/reference.md",
     "docs/architecture.md",
     "docs/workspaces.md",
     "docs/nodes.md",

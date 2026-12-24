@@ -47,7 +47,7 @@
     var box = $(".side nav"), at = box.scrollTop; box.innerHTML = html; box.scrollTop = at;
     var cur = $("[aria-current=page]", box); if (cur) { var r = cur.getBoundingClientRect(), b = box.getBoundingClientRect(); if (r.top < b.top || r.bottom > b.bottom) box.scrollTop += r.top - b.top - b.height / 3; }
     var p = PD.progress(); $(".dawn span").textContent = p.done ? p.done + t([" de ", " of "]) + p.all + t([" lecciones", " lessons"]) : t(["Tu progreso empieza aquí", "Your progress starts here"]);
-    if (!small) small = PD.sky($(".dawn canvas"), "dawn", { x: 0.5, y: 0.5, cell: 6, fps: 6, progress: p.share }); else small.set({ progress: p.share });
+    if (!small) small = PD.sky($(".dawn canvas"), "dawn", { x: 0.5, y: 0.5, level: 0.16, cell: 5, fps: 6, progress: p.share }); else small.set({ progress: p.share });
   }
   function link(path, label, here, area) { return '<li><a href="' + PD.href(path) + '"' + (here ? ' aria-current="page"' : "") + (!area && PD.isDone(path) ? ' class="seen"' : "") + ">" + "<span>" + label + "</span></a></li>"; }
   function foot() {

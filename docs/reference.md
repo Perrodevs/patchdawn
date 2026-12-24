@@ -1,0 +1,467 @@
+# Reference
+
+Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or open the [interactive guide](index.html) in your browser.
+
+**10.0.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
+
+PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
+
+Upgrading an existing installation? Read [backup and rollback](../UPGRADING.md) before opening a project. Version 3 adds reversible session indexes and keeps the Persistent Universe interface.
+
+## Install and start
+
+Run `patchdawn` or use **`pd`** for short. The installer skips the shortcut if the name is taken. If you have a shell alias or function named `pd`, use `patchdawn`.
+
+Each launch shows a short letter with [release highlights](../CHANGELOG.md) above the project choices. It uses the installed version, works offline and needs no extra keypress. Short windows show a compact summary when space permits.
+
+PatchDawn was previously called Continuum Code. Upgrading a recognized `continuum` installation keeps that command as a shortcut. All names use the same chats, project memories, settings and backups. Keep your existing data directory and `CONTINUUM_*` variables.
+
+Check the SHA-256 digest of the downloaded ZIP against the supplied checksum. Extract the archive, open its folder in Terminal and run the following commands.
+
+~~~sh
+python3 --version
+python3 -I install.py
+export PATH="$HOME/.local/bin:$PATH"
+patchdawn
+~~~
+
+On startup the installed command checks GitHub for a newer stable release. Press **Y** to download, verify, replace and restart. **Enter** or **N** continues with the current version. Use `PATCHDAWN_NO_UPDATE=1 pd` to skip the check or `/offline on` for persistent offline mode. See [updates and release requirements](../UPGRADING.md#startup-updates).
+
+The installer uses the selected Python interpreter and works offline. To make the command available in future zsh windows, add the export line once to your `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter.
+
+1. Press **C** and Enter to chat without a project, or **P** to pick an AI profile. Press **F** to choose a project in Finder. **2** opens the current folder when eligible. **Enter** opens your last project or the picker.
+2. In a project, press **Enter** for Isolated mode. TON 618 appears after setup. The first message moves the disk to the right and dims it behind the conversation. Select `/theme WR 124` for a star inside a living nebula, `/theme Milky Way` for a drifting star field, `/theme Winter Wonderland` for a snowy valley that follows the time of day, or `/theme Original` for the lavender infinity. Run `/theme` to browse all 21 worlds. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
+3. Start LM Studio at `127.0.0.1:1234` with a JSON-capable chat model such as `qwen/qwen3.5-9b`, or Ollama at `127.0.0.1:11434`. Run `/setup` to remember a local server and model, then check `/status`. In a project, `/doctor` also checks the connection. You can explore commands and run the example tests without a model.
+4. Type `/` and use the arrows to browse. **Enter** runs your selection from the unfiltered list or an exact command. For partial names, keywords and typos, **Enter** fills in the suggestion first. Review it, add arguments if needed, then press **Enter** to run. **Tab** fills without running, **Esc** closes the menu and **Ctrl+U** clears back to the start. During inference Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
+
+Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history` to see messages in the open chat. Try `/history 1` for its first message or `/history search pizza` to find a word. The shell returns on exit. Emulator scrollback and outer window padding depend on your terminal.
+
+## Find a command
+
+Open `/help` for first steps, `/help topics` for offline guides or `/help all` for commands grouped by purpose. Try `/help model` to connect a local model, `/help theme` to change the background or `/help chats` to find an old conversation.
+
+The full-screen menu also recognizes common English and Spanish keywords. For example, `/tema` suggests `/theme`, `/modelo` suggests `/model` and `/nombre` suggests `/rename`. In line mode, use `/help tema` to look up the command. Suggestions stay local and only include commands available in your profile.
+
+## Personalize the terminal
+
+Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift+Tab to switch pages, the arrow keys to move, and Space or Enter to change a setting. Press `/` to search labels. Esc clears the filter or closes the menu. An asterisk marks changes made during the visit. The settings screen shows a live preview on wide terminals. The plain interface uses numbered choices.
+
+| Command | Effect |
+|---|---|
+| `/theme` | Open PATCHDAWN WORLDS with a live preview of 21 worlds. Set one directly with its name or the start of it, such as `/theme Saturn` or `/theme neon`. |
+| `/ambient off` | Hide the scene. Use `/ambient on` to restore it. |
+| `/effects off` | Disable reactive lighting. Keep the status text and tool indicators. |
+| `/profile` | Switch AI Profiles or create your own. Also available as `/settings Profiles`. |
+| `/settings Banner` | Preview both PatchDawn banners. Choose Auto, Small, Large or Line, switch lettering, pick a gradient or reverse it. Use **g** for global or project scope. The project picker always uses global settings. Reset banner affects only the current scope. |
+| `/settings Appearance` | Tune the sky, disk size, brightness, jets and transitions. Focus Mode hides the scene during chat and gives the text more room. |
+| `/settings Performance` | Inspect frame cost, tune the FPS ceiling or enable low power. |
+| `/status` and `/doctor` | Inspect the renderer and session, then check provider and tool availability. |
+
+The default chat uses 70% scale and the 30% brightness preset. Turn off **Persistent Singularity** for just the star field and dust. Turn off **Persistent Universe** to remove the entire background in conversations. The preview on the right shows the selected scene when space allows.
+
+Open **Appearance → Milky Way** in `/settings` to preview camera modes, change the dust lanes or choose a repeatable sky. See [Galactic Panorama](../SINGULARITY.md#milky-way--galactic-panorama) for controls, performance and limitations.
+
+Press `g` to switch between global and project preferences. Each change saves immediately. Project values override global values. The initial scope is global until a project has overrides. Direct theme and effect commands use the current scope. Reset in Advanced clears only the selected scope. Export writes the effective preferences to `settings-export.json` in the private PatchDawn directory. Import reads that same file and asks before replacing a scope. Model selection, workspace access and memory commands retain their own confirmation rules.
+
+The [Singularity guide](../SINGULARITY.md) covers the rendering pipeline, controls, terminal capabilities and measurement method.
+
+## Distributed Intelligence
+
+- [Register an inference node](nodes.md), preview model routing and inspect the infrastructure monitor. [Connect a Linux server](linux-node.md) over SSH.
+- [Queue scoped roles](fleet.md) on selected models, inspect dependencies and recover interrupted work.
+
+### Connected projects
+
+Keep the original project open and use `/workspace list` to see linked projects. The bare `/workspace` still selects editing permissions. Before applying a plan, use `/workspace check 1` and `/workspace diff 1`. Choose `/workspace apply-verified 1` to require matching test results for every proposed project and confirm each folder. See the [workspace guide](workspaces.md) for the boundaries between projects and how to review or recover a plan.
+
+The default installer only requires Python. Run `python3 -I install.py --native` to build the optional Rust tokenizer from the packaged source using an installed stable rustc. No dependency downloads are required. The launcher pins the helper by its SHA-256. It falls back to Python if the library is unavailable or input needs the full lexer. Check the active implementation with `/doctor`. Both builds use the same terminal and session format.
+
+## Try a first change
+
+Open [examples/store](../examples/store) as the project. It contains an intentional addition bug. In Isolated mode run `/test` and approve the test copy after reviewing its contents. Two of the three tests should fail. Ask the model to fix the total in store.py by multiplying price by quantity while preserving negative input checks. If prompted to apply immediately, decline so you can inspect the proposal.
+
+Use `/diff store.py` to check the change and `/test` to verify all three tests. If the result is correct, use `/apply` and confirm. Use `/undo store.py` to reverse it. Model output varies. You can always decline a prompt with Enter at `[y/N]`.
+
+### Test a project that uses installed packages
+
+The built-in runners need no packages. If your tests do, run `/test setup` once. PatchDawn proposes the test script in package.json, pytest from the project's `.venv` or `cargo test`. You can also type a command, such as `/test setup pytest -q tests`. Review the exact command, program and folders before approving. Afterwards `/test`, repairs, team checks and `/goal auto` use it.
+
+- Install the packages yourself first. PatchDawn never installs anything and skips scripts such as `pretest`.
+- Tests run in a temporary copy without a network, including localhost, for up to 10 minutes. `node_modules` and `.venv` are linked read-only. Cargo gets a private copy of the crates in Cargo.lock and compiles again on each run.
+- Changing the command, the program, the test script, a lockfile or the installed packages asks for approval again. Use `/test show` to review it and `/test forget` to return to the built-in runners.
+- The result needs exit status 0 and at least one passing test. If PatchDawn cannot read the number of tests, it says so and uses only the exit status. A proposal fails if fewer tests pass than before with the same test files.
+- The copy contains the files in `/files` plus common test configuration. Suites that need images, snapshots, hidden files, a database or a local server can fail. Yarn Plug'n'Play, linked packages outside the project, packages nested inside workspaces and Git crates without `cargo vendor` are not supported.
+
+Installed packages are code from other people. Read [the limits](../SECURITY.md#project-test-command) before approving.
+
+## Choose how changes reach the project
+
+| Mode | Behavior |
+|---|---|
+| 1 · Isolated | Stages changes locally for review. Applying requires confirmation. |
+| 2 · Local | Requires explicit permission for direct edits in this session. Ordinary chat can apply after authorized checks pass. With no tests it may create new files. Existing file changes without tests require confirmation. |
+| 3 · Plan | Allows analysis and discussion without applying edits. Approving tests still runs project code in a copy. |
+
+### Approvals for this chat
+
+Open `/permissions` or Settings → Permissions & Security. Use the arrow keys or Tab, Enter to select and Esc to cancel. The line interface accepts numbers. Check the active mode with `/status`.
+
+| Shortcut | Approval policy |
+|---|---|
+| `/permissions ask` | Review tests and confirm writes in Isolated mode. |
+| `/permissions auto` | Run unchanged built-in tests in a restricted copy. Apply passing proposals and allow new files without tests. Ask for untested edits to existing files, custom tests and diagnostics. |
+| `/permissions full` | Also allow untested edits to existing project files and run previously approved project tests and checks in restricted copies. |
+
+Auto and Full require explicit confirmation. A retry that adds files to the proposal shows their diff and requests separate approval even in Full. Declining leaves the original proposal pending. For example, if a cart test fails while adding `hello.py`, you can reject the cart repair and inspect `/diff`. Use `/apply hello.py` only after reviewing the failure.
+
+Full applies only to the current project and chat. Browser checks, protected paths, external transfers, tool approvals, offline mode and failed verification retain their separate controls. Switching workspaces, starting a new chat or resuming one clears the grant. Use `/workspace` for the original Local mode with manual test approval or `/plan` for read-only work.
+
+Use trusted projects and keep an independent backup. Read [Security and privacy](../SECURITY.md) before granting permissions. Team, parallel and plugin proposals stay pending until you approve them.
+
+## Diagnostics and local connections
+
+Use `/check setup` to review the available tools and approve them for the current project. PatchDawn uses installed Ruff, TypeScript and Cargo tools on temporary copies. It compares results against the original and annotates new issues in `/diff`. An incomplete check does not count as a pass. Review build scripts and macros before authorizing Cargo.
+
+- `/check` checks the current proposal or project. `/check fix` requests a correction for the first affected file.
+- `/check show` displays approvals. `/check forget` withdraws them.
+- `/offline on` restricts PatchDawn to the local model endpoints at 127.0.0.1 on ports 1234 and 11434. This preference persists across windows using the same data folder. `/offline` and `/doctor` show live checks. Restart older versions before relying on the setting.
+- `/offline off` requires confirmation. Set `CONTINUUM_OFFLINE=1` to keep the mode on for the process.
+
+This control covers the harness and its supported execution paths. It cannot control what an independent model server does with its own network access. Browser checks, remote nodes and hosted models are unavailable in offline mode.
+
+## Rewind a conversation or its files
+
+Run `/rewind` in a saved chat. Each number marks the moment **before** a request.
+For example, `/rewind 2 both` previews the chat entries and file changes from
+the second request onward. Review the diff and confirm, or press Enter to cancel.
+
+- `/rewind 2 chat` opens a separate chat with just the earlier entries. The original stays in `/chats`. Existing project decisions remain in memory.
+- `/rewind 2 files` reverses active, recorded writes from this chat. Unrelated manual lines stay. Ambiguous edits, modified new files and newer overlapping writes block the operation.
+- `/rewind 2 both` combines those actions. Finish or cancel pending work first.
+- `/rewind undo` returns to the previous state from the resulting chat. Each project keeps one undo point. Use it before sending another turn, changing the original chat or applying further writes.
+
+Earlier chats may lack request times. A fork does not take ownership of earlier
+writes. Resume the original to reverse those. The project journal keeps the
+last reversible file contents in the same private database as backups.
+Reopening the project after a forced exit rolls back an unfinished rewind,
+preserving unexpected manual changes for review. It does not undo shell
+commands, external effects or edits outside the agent's file journal.
+
+## Command guide
+
+| Task | Commands |
+|---|---|
+| Setup | `/setup`, `/doctor`, `/provider`, `/model`, `/status` |
+| Inspect | `/index [symbol]`, `/refs name`, `/deps [path]`, `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
+| Permissions | `/workspace`, `/permissions`, `/plan` |
+| Diagnostics | `/check`, `/check setup`, `/check show`, `/check fix`, `/check forget`, `/offline [on/off]` |
+| Git | `/git`, `/commit [files]`, `/branch`, `/branch new NAME`, `/branch goal ID`, `/branch copy NAME` |
+| Optional container | `/container`, `/container use IMAGE [-- COMMAND]`, `/container off` |
+| Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
+| Review and recover | `/diff [file]`, `/pick [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
+| Project rules | `/rules`, `/rules PATH`, `/rules review` |
+| Model choice and measurements | `/fit [GB]`, `/eval run [MODEL] [--repeat N]`, `/eval show [ID]`, `/eval compare ID ID` |
+| Review files | `/export goal ID`, `/export diff [file]` |
+| Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal auto ID [MINUTES]`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
+| Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
+| Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename [name]`, `/pause [name]`, `/new` |
+| Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
+| Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
+| Diagnostics | `/activity`, `/resources`, `/route [role] [reset]` |
+| Origin of each line | `/why FILE`, `/why FILE:LINE`, `/replay [CHAT]` |
+| Learn | `/explain [FILE]`, `/explain quiz [FILE]`, `/hints on`, `/hints off` |
+| Unattended plans | `/away`, `/away add PLAN`, `/away start [HOURS] [calls=N] [battery=N]`, `/away review`, `/away remove PLAN` |
+| Several computers | `/fleet allow FOLDER`, `/fleet machines`, `/fleet share`, `/fleet data [MACHINE]`, `/fleet deny MACHINE` |
+| Your own commands | `/hook`, `/hook add COMMAND {files}`, `/hook run`, `/hook on N`, `/hook off N`, `/hook remove N` |
+| Agents | `/fleet`, `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
+| Extensions | `/skills`, `/skill NAME [task]`, `/skill show NAME [file]`, `/skill run NAME SCRIPT`, `/plugins`, `/plugin`, `/mcp` |
+| Session | `/help`, `/help topics`, `/help all`, `/exit` |
+
+## Resume a conversation
+
+### Find a chat
+
+Type `/chats` to browse saved chats for this profile and project. In Companion, you only need the same profile. Unnamed chats show a preview of your first message. Search by title or a few words you wrote, even if you never named the chat. For example, try `/chats pizza`. The picker shows your profile and, when applicable, the project. Search ignores accents. Type `/rename` and answer the prompt, or use `/rename Pizza ideas` in an open conversation. Press Enter with a blank name to cancel. Use `/status` to check which chat is open. Run `/help chats` for a short walkthrough.
+
+Press Ctrl+U to clear a search, press Tab for pending changes, use arrows or Page Up and Page Down to navigate, then Enter to resume. Esc keeps the current conversation. In simple mode use `/sessions` and `/resume`. Titles must be unique in the project. Numeric names are reserved for IDs.
+
+### Save a plan for this project
+
+Use `/goal new Raise and report the retry limit`. Enter each step, optional relative file paths and optional step numbers it depends on. Separate multiple entries with commas. For example, enter “Raise the limit” with `conf.py` and no dependencies, then “Show the limit” with `report.py` and dependency `1`. Press Enter at the next empty step to review. A plan takes one to eight steps, up to 500 characters each.
+
+Decline to keep the draft. Use `/goal` to find its ID and `/goal show 1` to read it later. Only one plan can be active per project. Acceptance saves that choice. It grants no permissions. Cancellation keeps the plan in the local session database. For an optional local draft use `/goal draft OBJECTIVE`. That single planning call sends only the objective and instructions. Review the draft, set a limit with `/goal budget 1 6` (1–48 calls, default 12), then use `/goal accept 1`.
+
+Reuse a plan with `/goal template`. Built-in outlines cover implementation, research and verification. The verification outline writes a checklist, since the model never edits test files. `/goal template show implement` previews one and `/goal template use implement Limit the retries` creates a draft. Adjust it with `/goal edit 1`. Save your own with `/goal template save 1 my-flow`. Saved templates work in all your projects, so keep private details out of the step text. File paths are never saved.
+
+Run `/goal next 1` to confirm one ready step. This uses the selected local model in isolated mode. Specify paths to restrict writes. Without paths, the usual project rules apply. Test and apply prompts still require separate approval. Model calls during execution, including retries, count toward the plan limit. Use `/tasks` and `/continue TASK` after an interruption.
+
+To run the remaining steps together, use `/goal auto 1 10` for up to 10 minutes (1–30). Every step needs explicit files and the project needs supported tests. One question covers the listed steps, calls and test runs. The model cannot edit test files, so write the tests that matter before starting. Changes stay in memory. The run stops at any limit, failed check or action outside the plan. You then review one combined diff and apply or discard the verified steps. Discarded calls still count. A test already running can finish after the time limit.
+
+A draft shows conflicts with current project decisions. Acceptance records the relevant decision IDs for each step. Plans never teach memory. If a relevant decision changes, review the stale step, cancel the plan and create a new one. A conflicting step stops before inference. For a verified step, confirm the suggested `/goal link 1 2 3` to associate goal 1, step 2 with decision 3. Each step has one optional link. Undoing that change removes the link. Matching uses explicit statements and topic rules and can miss paraphrases.
+
+Only applied changes with a passing check on matching files can unlock dependent steps. After an unchecked change, try `/goal verify 1` to run available tests with approval. One passing check covers every applied step. After a discarded, cancelled or rolled back step, `/goal retry 1 2` prepares step 2 of goal 1 to run again. If the call limit runs out, `/goal budget 1 20` asks before changing it. `/goal show 1` explains what blocks a plan. If no supported check exists or a step produced no changes, review the result and cancel or replace the plan. Use `/rollback TASK` to undo an applied task. Cancelling a plan leaves existing changes and its history intact. The separate `/plan` command still enables read-only mode.
+
+### Choose a model for your Mac
+
+Run `/fit` to read your chip, memory, GPU cores and free disk, and compare them with a short list of local coding models. It separates models that fit, are tight or are too large. A result from `/eval` on this Mac counts more than any estimate. PatchDawn prints the download command for LM Studio or Ollama and never downloads a model. If the best choice is already installed, it can select it after you confirm. `/fit 16` previews a Mac with 16 GB.
+
+Memory and speed are estimates from published file sizes and memory bandwidth. The list has a review date and does not update itself.
+
+### Measure your local models
+
+Use `/eval run` to test the selected local model, or `/eval run MODEL` for another model on the same server. It runs 30 short Python tasks with fictional files and never reads your project or chats. A failed edit or check is retried with the same limit as your chats. Each run has a 20 minute limit and nothing is saved if you stop it or the server fails.
+
+Use `/eval run --repeat 3` or `/eval run MODEL --repeat 3` to measure consistency. Choose 1 to 5 consecutive runs. Confirm the total time budget once. PatchDawn saves the runs together only when all finish. The summary shows each run ID, the score range and which tasks passed only some of the time. Use `/eval show ID` to inspect an individual run. The latest score still comes from the last run.
+
+`/eval` lists the latest result of each model. `/eval show` explains failures and compares the run with the previous one. Local models vary between runs, so PatchDawn warns when a difference can be chance. A high score on these tasks does not promise good results on a large project. `/setup` shows the results next to each model with a memory estimate based on its name.
+
+### Give each folder its own rules
+
+Write conventions in `AGENTS.md` at the project root or in any subfolder. A local request includes the files on the path from the root to each file it is about. When they disagree, the model is told that the closest one wins. PatchDawn shows a new file, or the diff of a changed one, and asks before using it. Declining keeps it out of requests until you accept it with `/rules review`.
+
+`/rules` lists the files, their size, the folder they govern and what they override. `/rules api/orders.py` shows what applies to one file. Rules use at most a quarter of the input space, and a cut is always reported. They are guidance that a model can miss. They never grant permissions or replace your review. Chat, goals and `/workspace` chats use them. The separate roles in `/team`, `/parallel`, `/agents`, `/fleet` and `/review` do not.
+
+### Share a plan or changes for review
+
+Use `/export goal 1` or `/export diff conf.py` to preview a Markdown file and save it in the private PatchDawn data folder. `/export diff` includes every pending change. The file contains only what the preview shows. PatchDawn sends nothing. A conservative filter refuses text that looks like a credential, an excluded file or an absolute path, so some harmless content can be refused too. Read the file before you share it.
+
+### Continue interrupted work
+
+Use `/tasks` to list the most recent 20 tasks in this project. Use `/tasks 2` for the next page. Task IDs and chat IDs are separate. A task can be interrupted before its first chat entry. Open the same project after a restart and use `/continue 4` for task 4. Without an ID, PatchDawn chooses the newest unfinished task.
+
+- During a working prompt that shows task controls, type `/pause` or `/cancel` and press Enter. Esc interrupts the current call. In the simple terminal use Ctrl+C. A paused task can be continued. Cancellation stops further automatic continuation and keeps saved proposals and writes. Use `/discard` to drop proposals.
+- Continuation uses the configured local model and Isolated mode. Read-only tasks stay in Plan. An unfinished request can be sent again. Review and approve new test runs. An unchanged verified proposal can proceed to review without another test. Use `/test` or `/web` to retry a failed check.
+- A team resumes outstanding roles with renewed authorization and the same local model and project snapshot. A partial pair remains private until both drafts pass validation. Parallel and plugin edits enter the task list once staged. Independent reviews, MCP calls and read-only subagent runs have separate histories and cannot be restarted with this command.
+- Use `/rollback 4` to review and confirm reversal of active writes from task 4. Without an ID this selects the newest task with active writes. Later changes can block rollback. Check `/backups` and `/diff` before retrying. Multi-file operations commit one file at a time.
+
+Use `/pause Checkout` between turns to save proposals and open a fresh chat. Return with `/resume Checkout`. PatchDawn restores the local history and pending changes in Isolated mode. Review conflicts in `/status` and inspect `/diff`. If a write was interrupted, recovery compares the old, proposed and current contents before recording its outcome. Check `/batch` for partial writes. Never assume an interrupted operation completed.
+
+Exit with `/exit` or Ctrl+D at an empty prompt. PatchDawn restores the previous terminal screen and shows the project and resume command for a saved session. The token total includes reported input and output. Cached tokens are included in input. Partial or missing usage is labeled. This is separate from the estimated context percentage.
+
+## Project context
+
+Review `/files` before starting. The client selects supported UTF-8 text files up to 100,000 bytes each, 1,500 files and eight million characters per project. Open a subfolder for larger projects. Hidden paths, symlinks, common dependencies and suspected secrets are filtered. Tests and AGENTS.md are protected from edits. A proposal supports up to eight edits.
+
+Place a `.continuumignore` or `.agentignore` file in the project or a subfolder, for example
+
+~~~text
+private-data/
+*.local.json
+reports/**/customers.txt
+~~~
+
+Both files use the same syntax and combine with common `.gitignore` patterns. None can re-include what another excludes. Matching is conservative and case-insensitive. Negation does not re-include excluded paths. Changing exclusions leaves past chats intact. If access changes, review `/memory project` and consider `/memory off` before starting a fresh chat.
+
+The context meter estimates the next request. `/context` shows the current budget, reserve and latest reported input. Use `/compact` to summarize a long chat locally. Automatic compaction also retains original entries. Review the latest summary with `/context summary`, search the originals locally with `/history search text`, or open a specific entry with `/history 7`. Important details may be omitted from summaries.
+
+### Carry decisions across chats in one project
+
+Project memory is on by default for ordinary local chat. Start one conversation with `Use SQLite for the database`. In a new chat in the same folder, ask `Which database should this migration use?`. PatchDawn looks up relevant decisions before calling the model and shows their IDs and sources. For a custom topic, use `Decision: release mascot = Otter` or the local command below.
+
+| Command | What it does |
+|---|---|
+| `/memory project` | List decisions with IDs and their first recorded chat and entry, or a manual marker. For example, open chat 4 with `/resume 4` and inspect entry 7 with `/history 7`. Append a page number for more. |
+| `/memory remember database = SQLite` | Save a short choice directly without calling a model. Use at most 60 characters for the topic and 100 for the value. |
+| `/memory recall How do I write a migration?` | Preview local matches, including possible conflicts, before the context limit is applied. |
+| `/memory alias 3 = límite de reintentos` | Link a local search phrase to the topic of decision 3. Competing values stay grouped. |
+| `/memory aliases` and `/memory unalias límite de reintentos` | Inspect or remove search aliases for this folder. Forgetting the final choice also removes its aliases. |
+| `/memory semantic How often should we try again?` | Preview similar topics with local LM Studio after approval. This works independently of automatic recall. |
+| `/memory conflicts` | List competing values by topic. Add a page number to continue. |
+| `/memory resolve 3` | Keep decision 3 and move competing values to local history. |
+| `/memory history` | Review earlier values, their origin and their last confirmation locally. |
+| `/memory remember database [tests] = SQLite` | Limit a choice to a named scope in the current project. |
+| `/memory retract 3` | Retire a decision while preserving its source in the local history. |
+| `/memory forget 3` | Erase the indexed value and its replacement trail. Original chats remain available. |
+| `/memory off` and `/memory on` | Pause indexing and recall for this folder or re-enable them. Messages written while paused remain in chat but are skipped by the decision index when re-enabled. |
+
+Value-only matches appear in `/memory recall` and cannot block or enter a task. Disabling memory retains decisions and aliases. Automatic recall requires complete phrases, with limited Spanish and English normalization. A match shows its reason and origin. A single word such as “back” in “back button” cannot trigger the “back end” alias. Aliases affect search only. Keep private information out of decisions, aliases and questions.
+
+For optional similarity search, load `text-embedding-nomic-embed-text-v1.5` in LM Studio on 127.0.0.1:1234. Review the question and up to 24 recent eligible topic names before approving a single request. Values and chat entries stay out of the embedding request. The top three suggestions use cosine similarity and may be unrelated. They never block a task, change a decision or enter chat automatically. No vectors are saved. Use `/memory recall` for offline lookup.
+
+When a new statement disagrees with a saved choice, PatchDawn records both and waits for your selection. A question or coding task that depends on a disputed topic pauses before inference. Review the values, resolve the conflict and use the displayed `/continue` command for a paused task. Unrelated topics stay available. Resolving or forgetting a decision preserves the original messages, so reopening a chat can still show its earlier choices. A new statement can reintroduce a choice.
+
+Indexing is local and incremental. The first lookup covers saved chats in the same project. It recognizes explicit decisions and a limited set of short statements in English and Spanish, such as `Usaremos SQLite como base de datos`. Only entries marked as user requests qualify. Questions, multiline text, assistant replies, summaries and tool output are excluded. Some older chats lack role metadata. The matcher uses words, aliases and a few related terms. It can miss paraphrases and flag compatible choices as conflicts. Use the same topic for each revision and different topics for independent choices.
+
+Ordinary local chat can receive up to four matching decisions within the remaining context budget. The CLI reports omissions. External providers, separate review and agent requests, and dedicated repair prompts receive no automatic project lookup. See [Security](../SECURITY.md) for data retention and external transfers.
+
+### Inspect and restore chat memory
+
+Open a conversation with `/chats`. Pins and summaries belong to that chat. A new chat has its own history and can recall project decisions. PatchDawn builds each new summary locally from the original entries and keeps their numbers stable, including after a restart.
+
+| Command | What to expect |
+|---|---|
+| `/memory` | See how many originals were omitted or shortened and which entries supplied the active summary, in summary order. |
+| `/memory sources 2` | Open the second page of sources. |
+| `/memory omitted` | List missing and partial entries, ten at a time. Add a page number to continue. |
+| `/memory search checkout` | Search original text locally. See up to ten recent matches, then use `/history 7` to open entry 7. |
+| `/memory pin 7` | Keep your own request in ordinary chat context, even if an earlier summary omitted it. |
+| `/memory pins` and `/memory unpin 7` | Check pins or remove priority. Earlier summaries and original messages stay in the chat. |
+| `/compact undo` | Expand one summary. Repeat to reach the full history. Later turns, pending changes and files stay intact. |
+
+For example, search for a product decision, inspect its original wording and pin the request by number. Only explicitly identified user requests can be pinned. Older chats may lack that metadata or a source map. Expand an old summary to inspect the originals, then use `/compact` to rebuild if the chat is long enough.
+
+A pin reserves space in the conversation. It does not grant permissions or make the model obey. Independent reviews, repair prompts and specialist agents have their own inputs. Include essential requirements in their task descriptions. If the active conversation is too large after undo, the next request can trigger another summary. If pinned text, detected constraints and the latest failure cannot fit, the request stops. Review pins, shorten the request or use a larger local context.
+
+## Run checks
+
+Use `/index` to inspect definitions, `/refs name` to find uses and `/deps` to view imports with source locations. Results come from the current bounded project snapshot, including staged proposals. The in-memory index reuses unchanged files. Python uses its syntax tree. JavaScript, TypeScript, Rust and Go use approximate token matching, without cross-file type or alias resolution.
+
+Use `/languages` to inspect tool paths and matching files without executing them. `/test` asks before compiling or running. Nothing is downloaded or installed by the CLI.
+
+| Adapter | Scope |
+|---|---|
+| Python | Standard library unittest |
+| JavaScript and TypeScript | Node test runner. TypeScript requires native type stripping, supports .test and .spec with .ts, .mts or .cts, and skips type checking. |
+| Rust | Standalone .rs files with literal `#[test]` or `#[cfg(test)]` via rustc --test, edition 2021, with Apple Command Line Tools. No Cargo or build scripts. |
+| Go | Directories with *_test.go, offline, standard library and package sources only. Modules, cgo and toolchain downloads are disabled. |
+
+Rust and Go compile in temporary scratch space, then run the binary under a separate read-only profile. Each compiler adapter has a 60-second budget and accepts up to 32 test targets. Missing tools or zero effective tests leave the check unverified.
+
+Review all detected tests before approving. Python discovery includes nested test*.py files even outside packages. Empty, skipped-only and incomplete runs are not successful checks. JavaScript suites require a Node runtime supporting `--test-isolation=none`. Recheck with `/test` after manual edits. The client blocks conflicting writes. A manual override can still apply unverified work.
+
+### Optional browser verification
+
+Use a trusted Google Chrome installation in Applications. To enable browser checks, install Playwright in its own environment using a compatible Python, for example
+
+~~~sh
+python3.14 -m venv "$HOME/.local/share/continuum-code/browser-venv"
+"$HOME/.local/share/continuum-code/browser-venv/bin/python" -m pip install 'playwright>=1.51,<2'
+~~~
+
+Check `/doctor` and run `/web index.html`. After approval the client checks a temporary copy with a fresh browser profile. It can retry up to three times within the authorization window of five minutes. Changes to the model, test scripts or page scope can require renewed approval. For a standalone new site the prompt may limit the check to the site. Use `/test` for the remaining Python suite.
+
+Chrome checks missing resources, script errors, keyboard interaction and up to three enabled buttons or canvas input. Compatible games have additional checks for movement, collisions, scoring or restart. Unknown canvas behavior remains unverified. Multi-page, backend and remote-resource flows may need separate tests. A compatible local vision model can inspect a screenshot and measured text bounds. Functional checks continue when vision is unavailable.
+
+Authorized repairs can change only the approved page files in the copy. Recover a failed creation with `/resume` and `/web path/index.html`. Review changes after the rerun before applying. A visual assessment alone cannot verify gameplay.
+
+## Task models and limits
+
+Use `/route` to list choices. Run `/route team`, `/route agents` or `/route parallel` and select a server and an available local chat model. A route lasts until project switch or exit. For example, `/route team reset` restores use of the current model. A team checkpoint requires the original model on resumption. Ordinary chat keeps its own selection. There is no cloud fallback.
+
+In `/settings Agent`, choose global or project limits for calls per command, per-call output tokens, elapsed inference time and CLI peak resident memory. The defaults allow 20 calls and request at most 8,192 tokens each, subject to stricter role and provider limits. Set time or memory to zero to keep the normal tool and transport limits. Known multi-role plans must fit before requesting approval. A pair reserves two calls before either worker starts. Retries and screenshot analysis share the command budget.
+
+`/resources` reports reservations, elapsed time from first reservation through command end and the CLI process peak. The time check applies before requests and bounds individual socket waits. It cannot interrupt an already running server job or impose a wall-clock limit on approval, testing or cleanup. Peak memory includes earlier work in that process and excludes other processes, model weights and GPU allocations. These controls do not cap provider charges.
+
+`/activity` shows up to eight recent actions for this project in this process, including role progress and consent outcomes. “Returned” means the command returned control. Check the events and the actual verification result before applying. Use `/status` for recovery options, `/diff` for proposals and `/backups` for applied work.
+
+## Local collaboration
+
+~~~text
+/team store.py | Multiply price by quantity. For 8 and 3 return 24.
+/agents pending store.py | Check the zero quantity case.
+/review store.py | What does total(8, 3) return?
+~~~
+
+The team plans, edits, designs examples and reviews the proposal. After separate authorization it runs existing tests before and after the change. Use `/team pair` for two files and `/team last` for the saved report. Suggested examples are data. Review them independently.
+
+In `/settings Agent`, choose **Agent concurrency**. Auto allows two simultaneous workers for at least 16 GiB RAM and four logical CPUs. A memory pressure warning, missing RAM or CPU data, Low power, or Single mode queues the second job until the first exits. Both still use separate copies, one shared deadline and the same approval. Other review roles already run sequentially.
+
+`/resources` shows the parent process CPU time, mean and maximum HTTP request latency (including failed requests), and the highest current GPU load reported by macOS across the system. GPU readings are on demand and can be unavailable. The command never attributes total GPU usage to a model.
+
+Use `/parallel fileA | goalA | fileB | goalB` for two local edits. Each gets a single source file and a goal. The same file may be used twice for separate lines. Inspect the combined preview and verify behavior before applying.
+
+Use `/agents run file` for two read-only roles on disk, `/agents pending file` for a proposal, or `/agents review file` and `/agents tests file` for individual roles. Append a goal after a vertical bar. Use `/agents last` or `/agents clear` to manage the in-memory report. The independent `/review` command excludes the recorded implementation model when available.
+
+## Review changes in parts
+
+`/pick` walks through a proposal piece by piece. Keep a part with Y, reject it with N or write a comment with C for the model to correct it. Run `/test` again afterwards, because a partial selection never counts as verified. After Python's built-in tests, `/diff` also lists new lines that no test reached.
+
+## Commits and branches
+
+`/commit` proposes the files and a message, shows the diff and waits for your confirmation. Files you had already staged, or other unsaved work, stay as they were. `/branch new NAME` starts a branch and `/branch copy NAME` opens a separate folder for a second task. PatchDawn never pushes, rewrites history, deletes branches or skips your Git hooks. A hook can run its own programs, and you see it before confirming.
+
+## Tests in a container
+
+If you have installed Apple's [container](https://github.com/apple/container) tool, `/container use IMAGE` runs this project's tests in a small Linux virtual machine without a network. Without a command it uses the built-in Python or Node runner. Otherwise add your own, such as `/container use my-image -- pytest -q`.
+
+PatchDawn never installs the tool, starts its service or downloads images. Prepare them yourself with `container system start` and `container image pull`. The image must already hold the language and packages your tests need. An approval covers one exact image. If the container is not available, nothing runs. `/check` still uses the macOS sandbox. Each run adds a few seconds to start the machine. Checked with container 1.8.0 and `python:3.14-slim` on Apple silicon.
+
+## Accessibility
+
+Open `/settings Accessibility`.
+
+- **Interface colors.** Light uses dark text on pale paper. World scenes need Dark.
+- **Status colors.** Color-safe replaces red and green with orange and blue. Every status also has a word.
+- **Screen reader text.** Prints plain lines without drawings or redraws. Auto turns it on when VoiceOver is running. It takes effect the next time you open `pd`.
+- **Vim keys.** Esc enters normal mode in the message box and I returns to typing.
+- **macOS alerts.** Tells you when a task of 10 seconds or more finishes or needs an answer while another app is in front. It never includes your content. macOS may ask you to allow notifications from Script Editor.
+
+## Where each line came from
+
+`/why FILE` groups the lines of a file by the change that wrote them. For each change it shows your message, the plan step and project decisions, the model, the tests that ran and how you approved it. `/why FILE:LINE` answers for one line. Lines you wrote yourself, or that another program wrote, are marked as such. `/replay` walks through a saved chat one step at a time. Both only read what is already on this computer. Nothing runs again.
+
+## Understand a change
+
+`/explain` explains the pending or last change of a file, one new line at a time. A line that is not part of the change is never explained as if it were. `/explain quiz` adds one optional question without a score. With `/hints on`, PatchDawn guides you and cannot propose edits in this project. The explanations come from your model and can be wrong.
+
+## Leave plans running
+
+1. Write plans with `/goal draft` or `/goal new`, and give every step its files.
+2. Queue them with `/away add PLAN`.
+3. Run `/away start 8 calls=200 battery=30`. You approve the list once. The queue pauses after 8 hours, 200 model calls or at 30% battery.
+4. When you return, `/away` lists what finished, what stopped and why. `/away review` shows each diff and asks before writing anything.
+
+Every step is tested in a copy and saved locally before the next one starts. After a shutdown, `/away start` goes on from the last saved step. If the project changed meanwhile, affected plans run again. On a Mac the queue prevents idle sleep. Closing the lid of a laptop still pauses it.
+
+## Share work between computers
+
+`/fleet share` hands queued jobs to several computers at once. Each one needs its own permission for named files or folders. See [scoped agent queues](fleet.md#several-computers).
+
+## Use it inside an editor
+
+`patchdawn acp` speaks the [Agent Client Protocol](https://agentclientprotocol.com). Add it to an editor that supports custom ACP agents, with the full path from `which patchdawn` as the command and `acp` as its argument. Every edit and test still asks in the editor. Direct and full access are not available there. The messages were checked against the official schema, but no editor has been tried yet.
+
+## Run your own command after applying
+
+`/hook add ruff format {files}` shows the exact command and asks before saving it. After you apply a change, it runs offline in a copy. If it changes something, you see the diff and decide. `/hook off N` pauses it.
+
+## Linux
+
+PatchDawn runs on Linux 5.12 or later with Python 3.12 through 3.15 and unprivileged user namespaces. Tests run in a private view of the system without a network, your home folder or other programs. If the system cannot provide that, PatchDawn says so and does not run them. The startup updater and `/finder` are for macOS. On Linux, update with `install.py`.
+
+The test suite ran on Debian 13 and Alpine 3.25 on ARM in virtual machines. Neither had Git, Node or Rust, so the tests that need them were skipped. Other distributions, x86-64 and a physical Linux computer have not been tried.
+
+## Skills and extensions
+
+- Use skills in the open `SKILL.md` format from `.agents/skills`, `.claude/skills` or `.github/skills` in the project, or from the first two in your home folder. `/skills` lists them. The first `/skill NAME task` shows the instructions, every file and the tools requested, then asks for approval. Any change asks again. Add another file of the skill with `+FILE`, as in `/skill NAME +references/style.md task`.
+- A skill cannot grant itself anything. Its edits always wait for your review, and direct or full access goes back to ask. The model never runs its scripts. `/skill run NAME scripts/file.py` shows the script and asks each time, then runs it offline in a temporary copy.
+
+- Try `/skill review store.py`, `/skill tests`, `/skill explain` or `/skill fix description`. Use `/skill add name`, `/skill show name` and `/skill remove name` for personal instructions. They are shared across your local projects. Older personal skills that share an English built-in name appear under `personal:name`.
+- Use `/plugin check [name]` to inspect installed API 1 snapshots, enablement and permissions without executing anything. Manifest changes during approval or a file or model switch invalidate the operation.
+- Run `/plugin demo`, inspect `/plugin show quality`, then authorize `/plugin enable quality`. Use `/plugin run quality search file` to find TODO, FIXME or HACK. The translate command proposes replacing TODO: with TO DO: and review requests a local review. Use `/plugin disable quality` or `/plugin remove quality`. Choose [notes.json](../examples/plugins/notes.json) with `/plugin install` for a checklist example.
+- `/mcp list` reports the negotiated protocol and tool permissions. The client accepts 2025-11-25, 2025-06-18 and 2025-03-26. Calls require explicit read-only annotations, a compatible object input schema and approval. Supported inputs include typed properties, required keys, scalar enums, nested objects and homogeneous arrays. Unsupported constraints block the tool. Results must be text. Malformed replies or catalog changes disconnect the server.
+- Add an installed third-party server with `/mcp add NAME [--read FOLDER] [--write FOLDER] [--network] [--env NAME] -- COMMAND`. It starts with no access beyond what you list, and an update of its code asks again. Launchers that download code, such as npx and uvx, are refused. Use `/mcp servers`, `/mcp start NAME` and `/mcp remove NAME`.
+- MCP is experimental. Use `/mcp demo`, `/mcp show symbols` and `/mcp file symbols store.py` to inspect a file. The save tool is intentionally blocked. Use `/mcp call name {}` for JSON arguments and `/mcp ask question` for a separate local query about the result. Use `/mcp disconnect` to forget it. Only use `/mcp connect` with a trusted standalone Python server.
+
+## Troubleshooting and maintenance
+
+Run `/doctor` if a model is missing or busy. Check the server, port, loaded model and structured JSON support. Use `/setup` to switch to a working local model. A short context window may require a smaller change or `/compact`. `/doctor` compares the context your server loaded with what the model allows. `/resources` separates the time a model spends reading the prompt from the time it spends writing.
+
+If a proposed edit does not match your file, PatchDawn repairs only clear slips: lost indentation, joined blank lines or `./` before a path. It never chooses between two possible places. Python and JSON that stop being valid are sent back to the model with the reason, within your attempt limit.
+
+External providers require explicit selection, a credential and confirmation before sending. Supported environment variables are `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and `OPENROUTER_API_KEY`. For a compatible service use a full HTTPS chat endpoint in `CONTINUUM_API_URL` and a key in `CONTINUUM_API_KEY`. Review cost and destination before accepting.
+
+Close existing sessions and back up your projects and `~/.local/share/continuum-code/` before updating. Run `python3 -I install.py` from the new folder. Verify it with `python3 -I install.py --check` using the same Python interpreter. To return to the version you had before, run `patchdawn rollback`. To remove the command, run `python3 -I install.py --remove`. All of them preserve sessions and backups. Series 10 keeps [these promises about commands and data](compatibility.md).
+
+[Changes](../CHANGELOG.md) · [Roadmap](../ROADMAP.md) · [Contributing](../CONTRIBUTING.md)
+
+## Development layout
+
+See [the source layout and compatibility checks](architecture.md). Run the CLI from the checkout with `python3 continuum.py` or `python3 -m continuum_code`. The installed command is `patchdawn`.
+
+### AI Profiles
+
+At the project picker press **C** then Enter to chat without opening a folder, or **P** to choose a profile. Normal project selection keeps **Balanced**, the original coding and conversation behavior. **Developer** asks the model to stay on software topics. **Companion** starts a separate conversation without scanning a project or running project tools. A coding profile still requires a project and its usual permissions.
+
+Use `/profile new` to choose a name, base profile and instructions. For example, choose Companion and enter “Teach me physics in Spanish. Ask one question at a time.” Use `/profile show` to review and `/profile edit` to rename or update custom instructions. Choose a local model with `/model` or `/provider`, then `/profile model` to remember it or `/profile reset` to use the default. Instructions are stored locally in profiles.json and become part of the model prompt. Keep secrets out of them. External requests still need approval.
+
+Switch with `/profile Companion`, `/profile Developer` or a custom name. Switching starts a fresh session and clears elevated permissions. Save pending changes with `/pause` first. Use `/chats` or `/resume` after switching back. Each profile keeps its own history. Balanced retains your previous project chats.
+
+### Everyday shortcuts
+
+- In the interactive editor, **Ctrl+J** inserts a line break in a message (shown as ↵). **Return** sends it. Slash commands stay on one line.
+- With a local project profile, mention `@src/app.py`, `@src/app.py#40-80` or `@"file name.py"` to select the source excerpts for this turn. Only existing, visible snapshot entries qualify. The selection does not erase earlier chat context, approved project rules or decisions.
+- `/btw question` asks a one-off question without sending files or history. The answer is visible for this session and is not saved to the conversation. `/copy` copies the last saved answer to the macOS clipboard.
+- `/profile learn` lets you type and approve a single preference, such as “Give one example first”. Use `/profile show` to inspect it or `/profile forget` to clear it. Nothing is learned from chats automatically.
+- `/privacy` shows local model listeners and configured model destinations without contacting them. A listening address is not a test of network reachability. `/doctor` also checks whether model ports listen beyond localhost.
+- `/eval compare ID ID` breaks down the current suite by task category and flags losses even when the overall score stays the same.

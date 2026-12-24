@@ -56,7 +56,7 @@
     function show(n, slow) {
       clearTimeout(timer); at = n; beats.querySelectorAll("button").forEach(function (b, i) { if (i === n) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
       var lines = R.beats[n][2].split("\n"), i = 0; out.innerHTML = ""; button();
-      function put(l) { var p = document.createElement("p"); if (/^› /.test(l)) { p.className = "t-you"; p.textContent = l; } else p.innerHTML = PD.paint(l) || "&nbsp;"; out.appendChild(p); }
+      function put(l) { var p = document.createElement("p"); if (/^› /.test(l)) { p.className = "t-you"; p.textContent = l; } else p.innerHTML = PD.paint(l) || "&nbsp;"; if (/^[=-]{20,}$/.test(l)) { p.className = "rule"; if (out.clientWidth < 520) p.textContent = l.slice(0, 32); } out.appendChild(p); }
       if (!slow) { lines.forEach(put); return; }
       (function next() {
         if (!out.isConnected) return; if (!playing) { while (i < lines.length) put(lines[i++]); return; }
@@ -64,8 +64,8 @@
         timer = setTimeout(function () { if (!playing || !out.isConnected) return; if (at + 1 < R.beats.length) show(at + 1, true); else { playing = false; button(); } }, 3600);
       })();
     }
-    beats.onclick = function (e) { var b = e.target.closest("button"); if (b) { playing = false; show(+b.dataset.n); } };
-    play.onclick = function () { playing = !playing; if (playing) show(at === R.beats.length - 1 ? 0 : at, true); else show(at); };
+    beats.onclick = function (e) { var b = e.target.closest("button"); if (b) { seen.disconnect(); playing = false; show(+b.dataset.n); } };
+    play.onclick = function () { seen.disconnect(); playing = !playing; if (playing) show(at === R.beats.length - 1 ? 0 : at, true); else show(at); };
     show(0);
     seen = new IntersectionObserver(function (e) { if (!e[0].isIntersecting) return; seen.disconnect(); if (PD.motion) { playing = true; show(0, true); } }, { threshold: 0.5 }); seen.observe(box);
   };

@@ -153,13 +153,13 @@
     dawn: function (w, h, aspect, o) {
       return function (out, t, wake) {
         var p = o.progress == null ? 0.62 : 0.1 + 0.9 * o.progress, R = o.radius || 2.4, up = (o.level || 0.34) - R;
-        var sun = (o.x - 0.5) * w / h / aspect + (o.progress == null ? 0 : 0);
+        var sun = (o.x - 0.5) * w / h / aspect;
         for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
           var x = (i - 0.5 * w) / (h * aspect), y = 0.5 - j / h, d = Math.hypot(x, y - up) - R, l = 0;
           var near = Math.exp(-Math.pow((x - sun) / (0.35 + p * 1.5), 2));
-          if (d < 0) l = Math.max(0, 0.07 + d * 0.2) * (0.4 + near) * (noise(x * 0.3 + t * 0.003, d * 0.8) > 0.5 ? 1 : 0.35) * (0.3 + p);
+          if (d < 0) l = Math.max(0, 0.07 + d * 0.2) * (0.4 + near) * (noise(x * 0.3 + t * 0.003, d * 0.8) > 0.5 ? 1 : 0.35) * (0.6 + p);
           else {
-            l = Math.exp(-d / (0.018 + 0.1 * p * near)) * (0.22 + 0.78 * near) * (0.25 + 0.75 * p);
+            l = Math.exp(-d / Math.max(0.9 / h, 0.018 + 0.1 * p * near)) * (0.4 + 0.6 * near) * (0.5 + 0.5 * p);
             var s = Math.hypot(x - sun, y - (up + R - 0.06 + p * 0.2));
             l += Math.exp(-Math.pow(s / (0.06 + 0.1 * p), 2)) * 1.1 * Math.min(1, p * 3) + Math.exp(-s * (7 - p * 3)) * p * 0.6;
           }

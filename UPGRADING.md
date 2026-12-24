@@ -62,7 +62,7 @@ Versions 3.1 through 3.6 keep SQLite schema 3. Settings with a saved worker poli
 
 Before distribution repeat the clean install, startup, upgrade, denied operation, interruption, recovery and uninstall tests on an independent Mac. A temporary home on one Mac only tests account isolation. Record the model, OS, Python and terminal versions and any missing tools.
 
-Linux needs a supported replacement for the macOS sandbox, Finder and hardware diagnostics. Windows also needs alternatives to POSIX terminals, process signaling, advisory locks and descriptor-relative file operations. Both ports require their own packaging and isolation tests. Neither platform has a supported installer.
+Linux installs from the same package with `install.py` and uses its own test isolation, described in the [reference](docs/reference.md#linux). Windows is not supported. It needs alternatives to POSIX terminals, process signaling, advisory locks and descriptor-relative file operations, plus its own packaging and isolation tests.
 
 ## On first use
 

@@ -439,7 +439,17 @@
   PD.tty = function (box, options) {
     options = options || {};
     box.innerHTML = '<div class="tty"><div class="tty-top"><strong>' + t(["Simulación", "Simulation"]) + "</strong><span>" + t(["Nada se ejecuta en tu computadora", "Nothing runs on your computer"]) + '</span><button type="button" data-restart>' + t(["Reiniciar", "Restart"]) + '</button></div><div class="tty-out" tabindex="0" role="log" aria-label="' + t(["Salida de la terminal simulada", "Output of the simulated terminal"]) + '"></div><div class="tty-menu" role="listbox" id="tty-menu" hidden></div><form class="tty-in"><b></b><input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="' + t(["Escribe en la terminal simulada", "Type in the simulated terminal"]) + '"><button type="submit" aria-label="' + t(["Enviar", "Send"]) + '">↵</button></form></div>';
-    var out = box.querySelector(".tty-out"), form = box.querySelector("form"), input = box.querySelector("input"), ps = box.querySelector(".tty-in b"), menu = box.querySelector(".tty-menu"), sim, back = -1, items = [], at = -1;
+    var out = box.querySelector(".tty-out"), form = box.querySelector("form"), input = box.querySelector("input"), ps = box.querySelector(".tty-in b"), menu = box.querySelector(".tty-menu"), sim, back = -1, items = [], at = -1, wide = 0;
+    /* A phone fits about 45 characters. Shorten rules and stack side-by-side columns. */
+    function fit(text) {
+      if (!text || !out.clientWidth) return text;
+      if (!wide) { var ruler = document.createElement("span"); ruler.textContent = "0000000000"; out.appendChild(ruler); wide = Math.floor((out.clientWidth - 32) / (ruler.getBoundingClientRect().width / 10)); ruler.remove(); }
+      return text.split("\n").map(function (l) {
+        if (l.length <= wide) return l;
+        if (/─{8,}/.test(l)) return l.replace(/─{8,}/, function (r) { return "─".repeat(Math.max(3, r.length - (l.length - wide))); });
+        var two = /^( +\/\S+ +\S.*?\S) {2,}(\/\S+ +.*)$/.exec(l); return two ? two[1] + "\n  " + two[2] : l;
+      }).join("\n");
+    }
     function print(text, kind) {
       if (kind === "clear") { out.innerHTML = ""; return; }
       if (kind === "world") { if (options.world) options.world(text); return; }
@@ -447,7 +457,7 @@
       if (kind === "logo") { p.innerHTML = text.split("\n").map(function (l, i) { return '<span style="color:' + ["#d7afff", "#87afff", "#afffff"][i] + '">' + esc(l) + "</span>"; }).join("\n"); p.setAttribute("aria-label", "PatchDawn"); }
       else if (kind === "you") { p.className = "t-you"; p.textContent = text; } else if (kind === "answer") { p.className = "tty-q"; p.textContent = text; }
       else if (kind === "note") { p.className = "t-dim"; p.textContent = "[" + t(["Simulación", "Simulation"]) + "] " + text; } else if (kind === "dim") { p.className = "t-dim"; p.textContent = text; }
-      else p.innerHTML = PD.paint(text);
+      else p.innerHTML = PD.paint(fit(text));
       out.appendChild(p); while (out.childElementCount > 400) out.firstChild.remove();
     }
     function sync() {
@@ -467,7 +477,7 @@
       var w = out.querySelector(".waiting"); if (w) w.remove();
       sim.run(text); input.value = ""; back = -1; suggest(); sync(); if (options.after) options.after(sim);
     }
-    function restart(quiet) { out.innerHTML = ""; sim = new PD.Sim(print); if (options.start) options.start(sim); sync(); if (!quiet) { input.focus(); PD.say(t(["Terminal reiniciada", "Terminal restarted"])); if (options.after) options.after(sim); } }
+    function restart(quiet) { out.innerHTML = ""; wide = 0; sim = new PD.Sim(print); if (options.start) options.start(sim); sync(); if (!quiet) { input.focus(); PD.say(t(["Terminal reiniciada", "Terminal restarted"])); if (options.after) options.after(sim); } }
     input.setAttribute("role", "combobox"); input.setAttribute("aria-controls", "tty-menu"); input.setAttribute("aria-autocomplete", "list");
     input.oninput = suggest;
     input.onkeydown = function (e) {

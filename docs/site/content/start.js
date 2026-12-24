@@ -88,7 +88,7 @@ Start with the [first Academy mission](academy/open). You practise here, in a si
   A("start", "install", ["Instalar PatchDawn", "Install PatchDawn"],
     ["Comprueba el archivo, ejecuta el instalador y abre el programa.", "Check the file, run the installer and open the program."],
     [`
-Necesitas una Mac o una computadora con Linux y Python entre 3.12 y 3.15. No hace falta saber programar.
+Necesitas una Mac o una computadora con Linux y Python entre 3.12 y 3.15. Windows no es compatible. No hace falta saber programar.
 
 :::note Qué versión vas a instalar
 La versión **publicada** es la 6.5.0 y es solo para macOS. La 10.0.0, que describe esta guía, todavía es local. Cada comando nuevo lleva la etiqueta «sin publicar». Mira la [diferencia completa](versions/published).
@@ -174,7 +174,7 @@ python3 -I install.py --remove
 
 Esto quita el comando. Tus conversaciones siguen en \`~/.local/share/continuum-code\`. El nombre viene de cuando el programa se llamaba Continuum Code.
 `, `
-You need a Mac or a Linux computer with Python between 3.12 and 3.15. No programming knowledge required.
+You need a Mac or a Linux computer with Python between 3.12 and 3.15. Windows is not supported. No programming knowledge required.
 
 :::note Which version you will install
 The **published** version is 6.5.0 and it is for macOS only. Version 10.0.0, described in this guide, is still local. Newer commands carry a “not published” label. See the [full difference](versions/published).
