@@ -56,6 +56,12 @@
     }).join("") + "</div>";
   };
 
+  // Pages serves docs/ as the site root. Parent paths would land on the user's site.
+  PD.docHref = function (path) {
+    if (location.protocol === "file:") return path;
+    return new URL(path, "https://github.com/Perrodevs/patchdawn/blob/main/docs/").href;
+  };
+
   function inline(text, linked) {
     var held = [];
     function hold(html) { held.push(html); return "\u0001" + (held.length - 1) + "\u0002"; }
@@ -70,7 +76,7 @@
     text = text.replace(/\[\[([^\]]+)\]\]/g, function (_, keys) { return hold(keys.split("+").map(function (k) { return "<kbd>" + esc(k) + "</kbd>"; }).join(" ")); });
     text = esc(text).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, label, to) {
       if (/^https?:/.test(to)) return '<a href="' + to + '" target="_blank" rel="noopener noreferrer">' + label + '<span class="sr">' + t([" (abre otra pestaña)", " (opens a new tab)"]) + "</span></a>";
-      if (/^doc:/.test(to)) return '<a href="' + to.slice(4) + '">' + label + "</a>";
+      if (/^doc:/.test(to)) return '<a href="' + PD.docHref(to.slice(4)) + '">' + label + "</a>";
       return '<a href="' + PD.href(to) + '">' + label + "</a>";
     }).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/(^|[\s(«“])\*([^*\n]+)\*/g, "$1<em>$2</em>");
     return text.replace(/\u0001(\d+)\u0002/g, function (_, n) { return held[+n]; });
