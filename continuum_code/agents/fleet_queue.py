@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, replace
 
@@ -25,6 +26,7 @@ ROLES = (
 )
 WRITERS = frozenset(("developer", "documentation"))
 LIMIT = 24
+HERE = "local"
 _PENDING = ("queued", "running", "failed")
 _COMPLETE = ("done", "staged")
 
@@ -233,7 +235,7 @@ def _find(items, number, states):
     return items[number]
 
 
-def _change(store, number, allowed, state, reply="", proposed=None):
+def _change(store, number, allowed, state, reply="", proposed=None, model=None):
     items = {j.id: j for j in jobs(store)}
     job = _find(items, number, allowed)
     # A signal may arrive between saving a result and retiring its worker.
@@ -241,18 +243,52 @@ def _change(store, number, allowed, state, reply="", proposed=None):
         return job
     if any(items[i].state not in _COMPLETE for i in job.deps):
         raise ValueError("Fleet dependencies are incomplete.")
-    updated = replace(job, state=state, reply=reply, proposed=proposed)
+    model = _model(model or job.model)
+    updated = replace(job, state=state, reply=reply, proposed=proposed, model=model)
     _validate(updated, items)
     with store.db:
         store.db.execute(
-            "UPDATE fleet_jobs SET state=?,reply=?,proposed=? WHERE project=? AND id=?",
-            (state, reply, proposed, store.key, number),
+            "UPDATE fleet_jobs SET state=?,reply=?,proposed=?,model=? WHERE project=? AND id=?",
+            (state, reply, proposed, json.dumps(asdict(model)), store.key, number),
         )
     return updated
 
 
-def start(store, id):
-    return _change(store, id, ("queued", "failed"), "running")
+def machine(model):
+    return model.node.name if model.node else HERE
+
+
+def ensure_machines(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS fleet_machines(
+        project TEXT NOT NULL, machine TEXT NOT NULL, model TEXT NOT NULL,
+        paths TEXT NOT NULL, PRIMARY KEY(project,machine))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS fleet_sent(
+        id INTEGER PRIMARY KEY, project TEXT NOT NULL, job INTEGER NOT NULL,
+        machine TEXT NOT NULL, paths TEXT NOT NULL, bytes INTEGER NOT NULL,
+        at REAL NOT NULL, outcome TEXT NOT NULL)""")
+
+
+def sent(store, job, messages, paths):
+    """Note which files leave for which machine, before they leave. Never their text."""
+    ensure_machines(store.db)
+    size = sum(len(m["content"].encode()) for m in messages)
+    names = json.dumps(sorted(paths))
+    with store.db as db:
+        return db.execute(
+            """INSERT INTO fleet_sent(project,job,machine,paths,bytes,at,outcome)
+               VALUES(?,?,?,?,?,?,'sent')""",
+            (store.key, job.id, machine(job.model), names, size, time.time()),
+        ).lastrowid
+
+
+def received(store, number, outcome):
+    with store.db as db:
+        db.execute("UPDATE fleet_sent SET outcome=? WHERE id=?", (outcome, number))
+
+
+def start(store, id, model=None):
+    """Take a job. A shared job also records the machine that works on it."""
+    return _change(store, id, ("queued", "failed"), "running", model=model)
 
 
 def finish(store, id, reply, proposed=None):

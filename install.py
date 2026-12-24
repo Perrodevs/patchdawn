@@ -25,6 +25,7 @@ MODULES = (
     "continuum_code/__main__",
     "continuum_code/agents/__init__",
     "continuum_code/agents/fleet",
+    "continuum_code/agents/fleet_machines",
     "continuum_code/agents/fleet_queue",
     "continuum_code/agents/fleet_workers",
     "continuum_code/agents/away",
