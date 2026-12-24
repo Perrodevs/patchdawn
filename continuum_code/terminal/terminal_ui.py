@@ -11,12 +11,12 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "11.0.0"
+VERSION = "11.5.0"
 # tools/version.py writes both from CHANGELOG.md.
 HIGHLIGHTS = (
-    "See how fast and how good each model is on your computer with /tune.",
-    "Answer two questions and get a suggested model with /tune setup.",
-    "Turn a proven fix into your own test with /eval case add.",
+    "Ask your own documents with /library.",
+    "Every answer shows quotes that really are in the document.",
+    "Open any quote in its place with /library cite.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 

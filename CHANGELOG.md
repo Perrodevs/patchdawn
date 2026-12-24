@@ -1,6 +1,6 @@
 # PatchDawn changes
 
-## Unreleased · Library (local)
+## 11.5.0 · Library (local)
 
 - Ask your own documents with `/library`. It reads PDF, Word, slides, Markdown, text, saved web pages and transcripts on your computer.
 - Every answer shows quotes that really are in the document. Statements without one are left out, and it says when your documents do not answer.
