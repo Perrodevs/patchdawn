@@ -59,7 +59,7 @@ These limits remain.
 
 ### Linux
 
-On Linux a small helper builds a private view of the system for each test run with user, mount, process, network, IPC and host name namespaces. It exposes the runtime and system libraries read-only, the temporary copy and the approved dependencies. It drops all capabilities and filters system calls that create new namespaces, trace processes or load kernel code. The processes end with PatchDawn. The kernel must be 5.12 or later and allow unprivileged user namespaces. If any step fails, the tests do not run.
+On Linux a small helper builds a private view of the system for each test run with user, mount, process, network, IPC and host name namespaces. It exposes the runtime and system libraries read-only, the temporary copy and the approved dependencies. It drops all capabilities and refuses system calls for sockets, mounts, new namespaces, kernel keys and kernel programs. The processes end with PatchDawn. The kernel must be 5.12 or later and allow unprivileged user namespaces. If any step fails, the tests do not run.
 
 Unlike on macOS, a program inside can start any other program it can see, including a shell. It stays under the same limits. A container shares the kernel, so a kernel flaw could break this isolation.
 
