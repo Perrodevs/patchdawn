@@ -183,6 +183,7 @@ def keys():
         # Ctrl+C. Discard only unread keystrokes when cancelling a prompt.
         mode = termios.tcgetattr(fd)
         tty.cfmakecbreak(mode)
+        mode[0] &= ~termios.ICRNL  # Keep Return (CR) distinct from Ctrl+J (LF).
         mode[3] |= termios.NOFLSH
         termios.tcsetattr(fd, termios.TCSANOW, mode)
         emit("\033[?2004h\033[?1000h\033[?1006h")
@@ -373,9 +374,12 @@ class Composer:
         if engine.react.state == "STREAMING":
             return ""
         state = engine.react.state
-        if (
-            state in ("ERROR", "CANCELLED", "SUCCESS")
-            and time.monotonic() - engine.react.since > 0.95
+        if state in (
+            "ERROR",
+            "CANCELLED",
+            "SUCCESS",
+        ) and time.monotonic() - engine.react.since > (
+            2.6 if state == "ERROR" else 0.95
         ):
             engine.react.set("IDLE")
             state = "IDLE"
@@ -571,7 +575,12 @@ class Composer:
             active_calls = observations.active()
             phase = "writing" if observations.writing() else "reading"
             requests = f" · {active_calls} {phase}" if active_calls else ""
-            hint = f"  Working · {self.label}{requests} · {int(elapsed)} s · Esc to interrupt"
+            phase_label = {
+                "THINKING": "Thinking",
+                "EXECUTING": "Running tool",
+                "STREAMING": "Writing",
+            }.get(self.engine.react.state, "Working")
+            hint = f"  {phase_label} · {self.label}{requests} · {int(elapsed)} s · Esc to interrupt"
             if getattr(s, "task_id", None):
                 hint += " · /pause · /cancel"
         elif self.compact and self.log.maximum:
@@ -657,6 +666,8 @@ class Composer:
         ):
             self.text = "/settings"
             return True
+        if k == "\n" and not self.paste:
+            k = "\n" if self.text.startswith("/") else "insert-line"
         if k == "\033[200~":
             self.paste = True
         elif k == "\033[201~":
@@ -711,11 +722,16 @@ class Composer:
             if match:
                 self.text = (prefix + " " if prefix else "") + match
                 self.pos = len(self.text)
-        elif k and (k.isprintable() or self.paste and k in ("\r", "\n", "\t")):
+        elif k and (
+            k == "insert-line"
+            or k.isprintable()
+            or self.paste
+            and k in ("\r", "\n", "\t")
+        ):
             if len(self.text) < MAX_DRAFT:
                 self.text = (
                     self.text[: self.pos]
-                    + ("\n" if k == "\r" else k)
+                    + ("\n" if k in ("\r", "insert-line") else k)
                     + self.text[self.pos :]
                 )
                 self.pos += 1
@@ -768,7 +784,8 @@ class Composer:
                             # Keep the indentation of the first pasted line.
                             line = re.sub(r"\A(?:[ \t]*\n)+", "", self.text).rstrip()
                         if line:
-                            self.previous = (self.previous + [line])[-100:]
+                            if line.partition(" ")[0] != "/btw":
+                                self.previous = (self.previous + [line])[-100:]
                             self.log.offset = 0
                         self.text = ""
                         self.pos = self.menu = self.dropped = 0

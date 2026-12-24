@@ -58,6 +58,11 @@ class Profile:
     uid: str = ""
     provider: str = ""
     model: str = ""
+    preference: str = ""
+
+    @property
+    def instructions(self):
+        return "\n".join(filter(None, (self.prompt, self.preference)))
 
     @property
     def chat(self):
@@ -73,6 +78,14 @@ class Profile:
     def check(self):
         if not all(isinstance(v, str) for v in asdict(self).values()):
             raise ValueError("Invalid profile data.")
+        if self.preference and (
+            len(self.preference) > 500
+            or not self.preference.isprintable()
+            or redact(self.preference) != self.preference
+        ):
+            raise ValueError(
+                "Keep the preference to a single line of up to 500 characters without credentials."
+            )
         if self.base not in DESCRIPTIONS:
             raise ValueError("Unknown base profile.")
         if self.uid:
@@ -84,7 +97,7 @@ class Profile:
                 and self.name == self.name.strip()
                 and not self.name.isnumeric()
                 and self.name.casefold()
-                not in ("new", "edit", "model", "reset", "show")
+                not in ("new", "edit", "model", "reset", "show", "learn", "forget")
                 and redact(self.name) == self.name
             ):
                 raise ValueError("Choose a distinct, printable name (1–36 characters).")
@@ -197,6 +210,7 @@ def choose(arg="", current=None, model=None):
             )
         print("  new · Create custom profile")
         if current:
+            print("  learn · Save a preference   forget · Clear preference")
             print(
                 "  show · Instructions   edit · Edit custom   model · Save current local model   reset · Use default model"
             )
@@ -207,12 +221,30 @@ def choose(arg="", current=None, model=None):
     if key == "new":
         return edit()
     if current:
+        if key in ("learn", "forget"):
+            value = (
+                view.ask("Remember for this profile [Enter to cancel] › ").strip()
+                if key == "learn"
+                else ""
+            )
+            if key == "learn" and not value:
+                return
+            saved = replace(current, preference=value)
+            saved.check()
+            print("  Profile ·", current.name)
+            print("  Current ·", current.preference or "(none)")
+            print("  New ·", value or "(none)")
+            if view.approval(
+                "Replace this preference in future prompts? [y/N] "
+            ).strip().lower() in ("yes", "y", "si", "sí", "s"):
+                return save(saved, current)
+            return
         if key == "edit":
             return edit(current)
         if key == "show":
             print("  " + current.name + " · " + DESCRIPTIONS[current.base])
-            if current.prompt:
-                print("  " + current.prompt)
+            if current.instructions:
+                print("  " + current.instructions)
             return
         if key in ("model", "reset"):
             saved = replace(

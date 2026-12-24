@@ -218,6 +218,22 @@ def difference(old, new):
         yield f"  PatchDawn {old['version']} → {new['version']}"
     if old["settings"] != new["settings"]:
         yield "  Context or attempts differ. The comparison is not like for like."
+    if old["suite"] == SUITE:
+        for kind in sorted({task.kind for task in TASKS}):
+            names = [
+                t.name
+                for t in TASKS
+                if t.kind == kind and t.name in before and t.name in after
+            ]
+            if not names:
+                continue
+            previous, current = (
+                sum(run[n][0] == "pass" for n in names) for run in (before, after)
+            )
+            warning = " · regression" if current < previous else ""
+            if previous and not current:
+                warning += " · no tasks passed"
+            yield f"  {kind} · {previous} → {current} of {len(names)}{warning}"
     if won:
         yield "  Now passes · " + ", ".join(won)
     if lost:

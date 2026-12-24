@@ -372,3 +372,12 @@ At the project picker press **C** then Enter to chat without opening a folder, o
 Use `/profile new` to choose a name, base profile and instructions. For example, choose Companion and enter “Teach me physics in Spanish. Ask one question at a time.” Use `/profile show` to review and `/profile edit` to rename or update custom instructions. Choose a local model with `/model` or `/provider`, then `/profile model` to remember it or `/profile reset` to use the default. Instructions are stored locally in profiles.json and become part of the model prompt. Keep secrets out of them. External requests still need approval.
 
 Switch with `/profile Companion`, `/profile Developer` or a custom name. Switching starts a fresh session and clears elevated permissions. Save pending changes with `/pause` first. Use `/chats` or `/resume` after switching back. Each profile keeps its own history. Balanced retains your previous project chats.
+
+### Everyday shortcuts
+
+- In the interactive editor, **Ctrl+J** inserts a line break in a message (shown as ↵). **Return** sends it. Slash commands stay on one line.
+- With a local project profile, mention `@src/app.py`, `@src/app.py#40-80` or `@"file name.py"` to select the source excerpts for this turn. Only existing, visible snapshot entries qualify. The selection does not erase earlier chat context, approved project rules or decisions.
+- `/btw question` asks a one-off question without sending files or history. The answer is visible for this session and is not saved to the conversation. `/copy` copies the last saved answer to the macOS clipboard.
+- `/profile learn` lets you type and approve a single preference, such as “Give one example first”. Use `/profile show` to inspect it or `/profile forget` to clear it. Nothing is learned from chats automatically.
+- `/privacy` shows local model listeners and configured model destinations without contacting them. A listening address is not a test of network reachability. `/doctor` also checks whether model ports listen beyond localhost.
+- `/eval compare ID ID` breaks down the current suite by task category and flags losses even when the overall score stays the same.

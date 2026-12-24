@@ -26,7 +26,14 @@ from continuum_code.agents.team import (
     latest_check,
     team_command,
 )
-from continuum_code.core import activity, profiles, task_resources, tasks, usage
+from continuum_code.core import (
+    activity,
+    assistant,
+    profiles,
+    task_resources,
+    tasks,
+    usage,
+)
 from continuum_code.core.onboarding import doctor, preferred_model, remember_model
 from continuum_code.execution import diagnostics, project_tests
 from continuum_code.execution.runner import languages, test
@@ -104,6 +111,9 @@ from continuum_code.workspace.workspace import (
 )
 
 COMMANDS = {
+    "/btw": "Ask once without history or files · /btw question",
+    "/copy": "Copy the last saved reply to the clipboard",
+    "/privacy": "Inspect model destinations and local listening addresses",
     "/batch": "Review or undo the latest session batch",
     "/web": "Test a page in a local copy · /web [path.html]",
     "/finder": "Reveal a project file in Finder",
@@ -463,7 +473,7 @@ class Session:
         else:
             system = (
                 planned_system(files, limits, project_rules.Rules(files, self.store))
-                + self.profile.prompt
+                + self.profile.instructions
             )
         fixed = projected([], limits, system)
         try:
@@ -1235,7 +1245,11 @@ class Session:
                     instruction,
                     error,
                     rules=self.project_rules(),
-                    **({"profile": self.profile} if self.profile.scope else {}),
+                    **(
+                        {"profile": self.profile}
+                        if self.profile.scope or self.profile.preference
+                        else {}
+                    ),
                     **({"decisions": decisions} if decisions else {}),
                     **(
                         {"index": self.index}
@@ -1694,6 +1708,14 @@ class Session:
                 raise ValueError(
                     "Chat only · Switch to Balanced or Developer with /profile to use project tools."
                 )
+        if name == "/btw":
+            if not value.strip():
+                raise ValueError("Use /btw followed by a question.")
+            return self.converse(value.strip(), transient=True)
+        if name == "/copy":
+            return assistant.copy_reply(self.history)
+        if name == "/privacy":
+            return view.details(assistant.privacy(self))
         if re.fullmatch(
             r"(?:open|show|reveal)(?: it| the game| the file)? in finder[.!]?|"
             r"(?:abre(?:lo)?|ábrelo|muestra|muéstralo)(?: el juego| el archivo)? en (?:mi |el )?finder[.!]?",
@@ -1883,6 +1905,9 @@ class Session:
 
             self.report_omissions()
             infrastructure.diagnose(self)
+            for provider, port in LOCAL.items():
+                print("  " + provider + " · " + assistant.listeners(port))
+            print("  /privacy · inspect configured model destinations")
 
             from continuum_code.workspace import native_index
 

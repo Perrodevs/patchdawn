@@ -192,6 +192,17 @@ class Rules:
 
         text = self.found[name]
         yield f"  Project rules · {clean(name)} · {len(text.encode())} bytes · {clean(scope(name))}"
+        hidden = [
+            str(n)
+            for n, line in enumerate(text.split("\n"), 1)
+            if clean(line.rstrip("\r")) != line.rstrip("\r")
+        ]
+        if hidden:
+            yield (
+                "  Warning · invisible control characters on lines "
+                + ", ".join(hidden[:12])
+                + ". Inspect the original before accepting."
+            )
         if old is not None:
             yield "  Changed since you accepted it"
             # Redact whole texts first. A multiline secret would survive line by line.

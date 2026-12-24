@@ -37,6 +37,7 @@ MODULES = (
     "continuum_code/core/__init__",
     "continuum_code/core/activity",
     "continuum_code/core/app",
+    "continuum_code/core/assistant",
     "continuum_code/core/onboarding",
     "continuum_code/core/profiles",
     "continuum_code/core/task_resources",

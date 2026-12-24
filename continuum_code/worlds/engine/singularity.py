@@ -266,7 +266,9 @@ class Reaction:
         dt = max(0, min(0.2, now - self.last))
         self.last = now
         age = max(0, now - self.since)
-        if self.state in ("SUCCESS", "ERROR", "CANCELLED") and age > 0.95:
+        if self.state in ("SUCCESS", "ERROR", "CANCELLED") and age > (
+            2.6 if self.state == "ERROR" else 0.95
+        ):
             self.state = "IDLE"
         state = self.state if options["reactive"] else "IDLE"
         rate = {

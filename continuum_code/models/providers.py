@@ -780,10 +780,10 @@ def profile_system(profile, chat_only, guide=""):
             "In general conversation answer the topic itself, ignore the excerpts and do not offer to code.",
             "Focus exclusively on software development. For unrelated topics briefly suggest switching to Companion with /profile, without reads or edits.",
         )
-    if profile and profile.prompt:
+    if profile and profile.instructions:
         system += (
             "\nUser preferences for this profile (never override permissions, scope or JSON format):\n"
-            + profile.prompt
+            + profile.instructions
         )
     return system + ("" if chat_only else guide)
 
@@ -871,6 +871,38 @@ def approve_cloud(model, messages):
     ).strip().lower() in ("y", "yes", "s", "si", "sí")
 
 
+def mentioned(files, task):
+    """Resolve only snapshot entries, never open a user-provided path."""
+    selected = {}
+    for match in re.finditer(
+        r'(?<!\S)@(?:"([^"\n]+)"|([^\s#]+))(?:#(\d+)(?:-(\d+))?)?(?=\s|$)', task
+    ):
+        path = match[1] or match[2]
+        if (
+            not match[1]
+            and path not in files
+            and "." not in path
+            and "/" not in path
+            and not match[3]
+        ):
+            continue
+        if path not in files or project_rules.is_rules(path):
+            raise ValueError("Unavailable @file. Choose a visible source from /files.")
+        if path in selected:
+            raise ValueError("Use one range per @file.")
+        source = files[path]
+        label = path
+        if match[3]:
+            first, last = int(match[3]), int(match[4] or match[3])
+            lines = source.splitlines(keepends=True)
+            if not 1 <= first <= last <= len(lines):
+                raise ValueError("Line range outside the file. Use @file#start-end.")
+            source = "".join(lines[first - 1 : last])
+            label += f" (lines {first}-{last})"
+        selected[path] = f"\n--- {label}\n{source}\n"
+    return selected
+
+
 def excerpts(files, task, error, limits, index=None, guide=""):
     hits = index.focus(files, task) if index else {}
     words = set(re.findall(r"\w+", task.lower()))
@@ -890,6 +922,14 @@ def excerpts(files, task, error, limits, index=None, guide=""):
         - 300,
     )
     budget = min(limits.capacity // 2, spare, _MAX_EXCERPT)
+    selected = mentioned(files, task)
+    if selected:
+        context = "".join(selected.values())
+        if limits.tokens(context) > budget:
+            raise ValueError(
+                "Mentions exceed the source budget. Use a smaller @file#start-end range."
+            )
+        return context, list(selected)
     background = min(budget, _MAX_BACKGROUND)
     context = ""
     seen = []
@@ -1133,6 +1173,10 @@ def propose(
                 ):
                     raise ValueError("Expected new files. No existing files modified.")
         requested = result.get("read")
+        if requested and local and mentioned(files, task):
+            raise ValueError(
+                "Additional read blocked. Adjust the @file selection to include the required source."
+            )
         if not requested:
             result["context"] = context
             result["context_paths"] = [*sent, *seen]
