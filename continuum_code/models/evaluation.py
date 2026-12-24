@@ -9,6 +9,7 @@ import json
 import math
 import re
 import time
+from collections import Counter
 from contextlib import redirect_stdout
 
 from continuum_code.core import task_resources, telemetry, usage
@@ -16,7 +17,10 @@ from continuum_code.models.eval_tasks import CHECK, SUITE, TASKS
 from continuum_code.workspace.edits import EditError, changes, failure_note, retry_note
 from continuum_code.workspace.workspace import clean, redact
 
-USAGE = "Use /eval, /eval run [MODEL], /eval show [ID] or /eval compare ID ID."
+USAGE = (
+    "Use /eval, /eval run [MODEL] [--repeat N], /eval show [ID] or /eval compare ID ID."
+)
+MAX_RUNS = 5
 KEEP = 20
 MINUTES = 20
 REASONS = {
@@ -135,33 +139,43 @@ def run(session, model, tasks=TASKS):
 
 
 def save(store, model, results, seconds, calls, tokens, settings):
+    return _save_runs(
+        store, model, [(time.time(), (results, seconds, calls, tokens, settings))]
+    )[0]
+
+
+def _save_runs(store, model, runs):
+    """Only hold a write transaction after all measurements have finished."""
     from continuum_code.terminal.terminal_ui import VERSION
 
+    ids = []
     with store.db:
-        number = store.db.execute(
-            """INSERT INTO evaluations
-               (created,version,suite,provider,model,seconds,calls,tokens,settings,results)
-               VALUES(?,?,?,?,?,?,?,?,?,?)""",
-            (
-                time.time(),
-                VERSION,
-                SUITE,
-                model.provider,
-                model.name,
-                seconds,
-                calls,
-                tokens,
-                json.dumps(settings, sort_keys=True),
-                json.dumps(results),
-            ),
-        ).lastrowid
+        for created, (results, seconds, calls, tokens, settings) in runs:
+            number = store.db.execute(
+                """INSERT INTO evaluations
+                   (created,version,suite,provider,model,seconds,calls,tokens,settings,results)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    created,
+                    VERSION,
+                    SUITE,
+                    model.provider,
+                    model.name,
+                    seconds,
+                    calls,
+                    tokens,
+                    json.dumps(settings, sort_keys=True),
+                    json.dumps(results),
+                ),
+            ).lastrowid
+            ids.append(number)
         store.db.execute(
             """DELETE FROM evaluations WHERE provider=? AND model=? AND id NOT IN(
                SELECT id FROM evaluations WHERE provider=? AND model=?
                ORDER BY id DESC LIMIT ?)""",
             (model.provider, model.name, model.provider, model.name, KEEP),
         )
-    return number
+    return ids
 
 
 def passed(results):
@@ -303,6 +317,44 @@ def advice(store):
     return "Results come from /eval on this Mac · 30 short Python tasks"
 
 
+def _run_options(value):
+    # Preserve model names with spaces. Only a trailing --repeat N is valid.
+    option = re.search(r"(?<!\S)--", value)
+    if not option:
+        return value, 1
+    match = re.fullmatch(r"--repeat\s+([1-9][0-9]?)", value[option.start() :])
+    if match and int(match[1]) <= MAX_RUNS:
+        return value[: option.start()].rstrip(), int(match[1])
+    raise ValueError(f"Use /eval run [MODEL] --repeat N with N from 1 to {MAX_RUNS}.")
+
+
+def _summary(ids, runs):
+    results = [measured[0] for _, measured in runs]
+    scores = list(map(passed, results))
+    total, count = len(results[0]), len(results)
+    wins = {task: sum(r[task][0] == "pass" for r in results) for task in results[0]}
+    variable = [f"{name} ({n}/{count})" for name, n in wins.items() if 0 < n < count]
+    failed = [name for name, n in wins.items() if not n]
+    yield "  " + " · ".join(
+        f"#{i} {score}/{total}" for i, score in zip(ids, scores, strict=True)
+    )
+    yield (
+        f"  {sum(scores)}/{total * count} passed · range {min(scores)}–{max(scores)} of {total}"
+        f" · {sum(measured[1] for _, measured in runs):.0f} s"
+    )
+    yield f"  Always passed ({sum(n == count for n in wins.values())})"
+    for label, names in (("Unstable", variable), ("Always failed", failed)):
+        yield f"  {label} ({len(names)})" + (" · " + ", ".join(names) if names else "")
+    failures = Counter(
+        state for row in results for state, _ in row.values() if state != "pass"
+    )
+    if failures:
+        yield "  Failures · " + " · ".join(
+            f"{n} {REASONS[state]}" for state, n in failures.most_common()
+        )
+    yield "  These results describe this batch only. Use /eval show ID for details."
+
+
 def command(session, arg, yes):
     from continuum_code.models.providers import LOCAL, Model, models
 
@@ -339,6 +391,7 @@ def command(session, arg, yes):
         return
     if action != "run":
         raise ValueError(USAGE)
+    value, count = _run_options(value)
     model = session.model
     if model.provider not in LOCAL:
         raise ValueError("Evaluation requires a local model. Use /setup.")
@@ -347,15 +400,24 @@ def command(session, arg, yes):
     if model.name not in models(model.provider):
         raise ValueError("That model is not available on the local server.")
     print(
-        f"  {len(TASKS)} short Python tasks · fictional files · up to {MINUTES} min\n"
+        f"  {len(TASKS)} short Python tasks · fictional files · up to {MINUTES} min per run\n"
         "  Your project and chats are not used. The server may load the model."
     )
-    if not yes(f"Measure {clean(model.name)} on this Mac?"):
+    scope = "" if count == 1 else f" · {count} runs, up to {count * MINUTES} min total"
+    if not yes(f"Measure {clean(model.name)} on this Mac{scope}?"):
         return
+    runs = []
     try:
-        measured = run(session, model)
+        for index in range(1, count + 1):
+            if count > 1:
+                print(f"  Run {index}/{count}", flush=True)
+            measured = run(session, model)
+            runs.append((time.time(), measured))
+        ids = _save_runs(store, model, runs)
     except (KeyboardInterrupt, ValueError, OSError, RuntimeError):
         print("  Measurement stopped. No result saved.")
         raise
-    number = save(store, model, *measured)
-    print("\n".join(describe(store, find(store, number))))
+    if count == 1:
+        print("\n".join(describe(store, find(store, ids[0]))))
+    else:
+        print("\n".join(_summary(ids, runs)))

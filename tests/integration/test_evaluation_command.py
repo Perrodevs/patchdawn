@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import sqlite3
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -35,6 +36,15 @@ class Evaluation(unittest.TestCase):
                 "continuum_code.models.providers.models",
                 return_value=[self.s.model.name, "other-7b"],
             )
+        )
+        self.enterContext(
+            patch(
+                "continuum_code.memory.context_window.loaded_limit",
+                return_value=(8192, True),
+            )
+        )
+        self.enterContext(
+            patch("socket.socket.connect", side_effect=AssertionError("network"))
         )
         self.broken = {}
         self.sent = []
@@ -209,6 +219,93 @@ class Evaluation(unittest.TestCase):
         self.assertEqual(evaluation.chance(1, 1), 1)
         self.assertLess(evaluation.chance(6, 0), 0.05)
         self.assertGreater(evaluation.chance(5, 0), 0.05)
+
+    def test_repeat_tracks_variable_tasks_without_reading_project(self):
+        # Exactly one missed edit, in the middle run.
+        def missed():
+            del self.broken[SHORT[0].name]
+            return {"reply": "No edits", "edits": []}
+
+        def scripted(model, messages, **kwargs):
+            self.assertEqual(model.name, "other-7b")
+            if len(self.sent) == len(SHORT):
+                self.broken[SHORT[0].name] = missed
+            return self.reply(model, messages, **kwargs)
+
+        self.ask.side_effect = scripted
+        self.run_eval("/eval run other-7b --repeat 3")
+        self.yes.assert_called_once()
+        self.assertIn("3 runs", self.yes.call_args.args[0])
+        self.assertEqual(len(self.sent), 12)
+        self.assertNotIn("private_notes", "".join(self.sent))
+        self.assertEqual([r["model"] for r in self.rows()], ["other-7b"] * 3)
+        self.assertNotEqual(self.s.model.name, "other-7b")
+        text = self.out.getvalue()
+        self.assertIn("11/12 passed", text)
+        self.assertIn("3–4 of 4", text)
+        self.assertIn("Unstable (1)", text)
+        self.assertIn("Failures · 1 no changes proposed", text)
+        self.assertIn(f"{SHORT[0].name} (2/3)", text)
+        self.assertEqual(evaluation.latest(self.s.store)[0]["id"], 3)
+        self.s.command("/eval compare 1 2")
+        self.assertIn("4 → 3 of 4", self.out.getvalue())
+
+    def test_repeat_reports_stable_failures_separately(self):
+        self.broken[SHORT[1].name] = {"reply": "", "edits": []}
+        self.run_eval("/eval run --repeat 2")
+        text = self.out.getvalue()
+        self.assertIn("Unstable (0)", text)
+        self.assertIn("Always failed (1) · " + SHORT[1].name, text)
+        self.assertIn("Always passed (3)", text)
+
+    def test_repeat_rejects_bad_counts_before_contact_and_respects_decline(self):
+        with patch.object(providers, "models") as listing:
+            for arg in (
+                "--repeat",
+                "--repeat 0",
+                "--repeat -1",
+                "--repeat 6",
+                "--repeat 2.5",
+                "--repeat 2 more",
+                "--repeat 2 --repeat 3",
+                "other-7b --repeat=x",
+                "--unknown",
+            ):
+                with self.subTest(arg=arg), self.assertRaises(ValueError):
+                    self.run_eval("/eval run " + arg)
+            listing.assert_not_called()
+        self.yes.assert_not_called()
+        self.yes.return_value = False
+        self.run_eval("/eval run --repeat 3")
+        self.ask.assert_not_called()
+        self.assertEqual(self.rows(), [])
+
+    def test_interrupted_repeat_preserves_previous_history(self):
+        self.run_eval()
+        old = self.rows()
+        for error in (KeyboardInterrupt(), ValueError("server stopped")):
+            self.sent.clear()
+
+            def disconnect(model, messages, error=error, **kwargs):
+                if len(self.sent) == len(SHORT):
+                    raise error
+                return self.reply(model, messages, **kwargs)
+
+            self.ask.side_effect = disconnect
+            with self.assertRaises(type(error)):
+                self.run_eval("/eval run --repeat 2")
+            self.assertEqual(len(self.sent), len(SHORT))
+            self.assertEqual(self.rows(), old)
+            self.assertIsNone(task_resources.current.get())
+
+    def test_second_insert_failure_rolls_back_whole_series(self):
+        self.s.store.db.execute("""CREATE TRIGGER stop_save BEFORE INSERT ON evaluations
+            WHEN (SELECT count(*) FROM evaluations) = 1
+            BEGIN SELECT RAISE(ABORT, 'test rollback'); END""")
+
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "test rollback"):
+            self.run_eval("/eval run --repeat 2")
+        self.assertEqual(self.rows(), [])
 
 
 if __name__ == "__main__":

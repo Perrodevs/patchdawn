@@ -17,6 +17,8 @@ See which models suit this Mac.
 /fit
 Compare models with short tasks.
 /eval run
+Check consistency over three runs.
+/eval run --repeat 3
 
 Describe a small change. Review the
 proposal and approve tests in a copy.
