@@ -68,6 +68,17 @@ class Rollback(unittest.TestCase):
         install.install(self.target, remove=True)
         self.assertEqual(list(self.target.parent.iterdir()), [])
 
+    def test_another_build_of_the_same_version_keeps_the_older_one(self):
+        self.release("10.0.1")
+        self.release("10.0.2")
+        first = self.target.read_bytes()
+        app = self.source / "continuum_code/core/app.py"
+        self.release("10.0.2", app=app.read_text() + "# another build\n")
+        self.assertNotEqual(self.target.read_bytes(), first)
+        self.assertEqual(previous.version(self.saved), "10.0.1")
+        self.assertTrue(previous.rollback(self.target, lambda q: True))
+        self.assertEqual(self.run_command("--version").stdout, "PatchDawn 10.0.1\n")
+
     def test_there_and_back(self):
         self.release("10.0.1")
         self.release("10.0.2")

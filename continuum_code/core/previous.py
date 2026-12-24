@@ -87,7 +87,8 @@ def _copy(source, folder):
 def keep(target, new):
     """Save the installed command before `new` replaces it.
 
-    Installing the same version again keeps the older one that is already saved.
+    Installing the same version again, also another build of it, keeps the older
+    one that is already saved.
     """
     if target.name != "patchdawn" or not _ours(target):
         return
@@ -95,6 +96,9 @@ def keep(target, new):
         return
     saved = place(target)
     if os.path.lexists(saved) and not _ours(saved):
+        return
+    now = version(target)
+    if now and now == version(new) and version(saved) not in ("", now):
         return
     unused = _library(saved)
     with tempfile.TemporaryDirectory(dir=target.parent) as folder:
