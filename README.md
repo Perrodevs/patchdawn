@@ -4,14 +4,16 @@
 
 <p align="center">
   <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v10.0.0">Download 10.0.0</a></strong>　·　
-  <a href="https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md#simulator">Offline simulator</a>　·　
-  <a href="https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md">English guide</a>　·　
-  <a href="https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md" lang="es">Guía en español</a>
+  <a href="https://perrodevs.github.io/patchdawn/#/en/terminal">Try the simulator</a>　·　
+  <a href="https://perrodevs.github.io/patchdawn/#/en">English guide</a>　·　
+  <a href="https://perrodevs.github.io/patchdawn/#/es" lang="es">Guía en español</a>
 </p>
 
 **PatchDawn** lets you chat, study and write code with a model running on your computer. Start a conversation without opening a folder, or bring a project and test a proposed change in a copy before editing the original.
 
-**New to Terminal?** Try the [first of 18 guided missions](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md#try-the-first-mission). The simulator uses sample replies and leaves your files alone. [Download the project ZIP](https://github.com/Perrodevs/patchdawn/archive/refs/heads/main.zip), extract it and open **docs → index.html** in a browser. The 10.0.0 installer does not include the guide.
+**New to Terminal?** Try the [first of 18 guided missions](https://perrodevs.github.io/patchdawn/#/en/academy/open). The simulator uses sample replies and leaves your files alone.
+
+**Offline guide.** [Download the project ZIP](https://github.com/Perrodevs/patchdawn/archive/refs/heads/main.zip), extract it and open **docs → index.html** in a browser. You can also read the quick start on GitHub in [English](docs/guide.md) or [Spanish](docs/guia.md).
 
 ## Start a conversation
 
@@ -38,7 +40,7 @@ Next time, type **`/chats Saturn`** to find that conversation even if you never 
 
 If your shell cannot find PatchDawn, run `export PATH="$HOME/.local/bin:$PATH"` and try again. Add that line once to your shell profile to keep it. On Linux, you can replace `shasum -a 256` with `sha256sum`.
 
-See [troubleshooting](docs/reference.md#troubleshooting-and-maintenance) and [backup and rollback](UPGRADING.md). While the repository is private, sign in to GitHub to download updates manually.
+See [troubleshooting](https://perrodevs.github.io/patchdawn/#/en/start/install) and [backup and rollback](UPGRADING.md).
 
 </details>
 
@@ -59,11 +61,11 @@ Run **`/test`** to check all three tests in a temporary copy. Ask **`/explain`**
 | Keep just part of a proposal | `/pick` |
 | Undo the last change to a file | `/undo store.py` |
 | Create a tutor with its own instructions | `/profile new` |
-| Find a command while you work | Type `/` or [browse the command reference](docs/reference.md#command-guide) |
+| Find a command while you work | Type `/` or [browse the command reference](https://perrodevs.github.io/patchdawn/#/en/commands) |
 
 ## Pick a world
 
-[![Six ASCII worlds — Winter Wonderland, Neon City, Saturn, Japanese Garden, TON 618 and Pillars of Creation](docs/assets/worlds.png)](docs/reference.md#personalize-the-terminal)
+[![Six ASCII worlds — Winter Wonderland, Neon City, Saturn, Japanese Garden, TON 618 and Pillars of Creation](docs/assets/worlds.png)](https://perrodevs.github.io/patchdawn/#/en/customize/worlds)
 
 Try `/theme Saturn`, browse 21 worlds with `/theme`, or use `/settings` to pause motion, switch palettes or choose plain text.
 
