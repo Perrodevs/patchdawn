@@ -32,7 +32,7 @@ The installer uses the selected Python interpreter and works offline. To make th
 3. Start LM Studio at `127.0.0.1:1234` with a JSON-capable chat model such as `qwen/qwen3.5-9b`, or Ollama at `127.0.0.1:11434`. Run `/setup` to remember a local server and model, then `/doctor` to check them. You can explore commands and run the example tests without a model.
 4. Type `/` to filter commands. Use the arrow keys, Tab to complete, Enter to run or Esc to close the menu. During inference Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
 
-Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history` or `/history search text` for saved entries outside the viewport. The shell returns on exit. Emulator scrollback and outer window padding depend on your terminal.
+Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history` to see messages in the open chat. Try `/history 1` for its first message or `/history search pizza` to find a word. The shell returns on exit. Emulator scrollback and outer window padding depend on your terminal.
 
 ## Personalize the terminal
 
@@ -164,7 +164,11 @@ commands, external effects or edits outside the agent's file journal.
 
 ## Resume a conversation
 
-Type `/chats` to browse the current project by recent activity. Filter as you type, press Tab for pending changes, use arrows or Page Up and Page Down to navigate, then Enter to resume. Esc keeps the current conversation. In simple mode use `/sessions` and `/resume`. Titles must be unique in the project. Numeric names are reserved for IDs.
+### Find a chat
+
+Type `/chats` to browse saved chats for this profile and project. In Companion, you only need the same profile. Unnamed chats show a preview of your first message. Search by title or a few words you wrote, even if you never named the chat. For example, try `/chats pizza`. Use `/rename Pizza ideas` in an open conversation to give it a title. Run `/help chats` for a short walkthrough.
+
+Press Ctrl+U to clear a search, press Tab for pending changes, use arrows or Page Up and Page Down to navigate, then Enter to resume. Esc keeps the current conversation. In simple mode use `/sessions` and `/resume`. Titles must be unique in the project. Numeric names are reserved for IDs.
 
 ### Save a plan for this project
 

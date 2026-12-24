@@ -33,6 +33,17 @@ def fit(value, width):
     return text
 
 
+def message_hint(width):
+    for text in (
+        "Type a message or / for commands   |   /chats for saved chats",
+        "Type a message   /chats   / commands",
+        "Type a message   /chats",
+    ):
+        if len(text) <= width:
+            return text
+    return fit("Type a message", width)
+
+
 class Terminal:
     def __init__(self):
         size = shutil.get_terminal_size()
@@ -226,6 +237,8 @@ class Terminal:
             print("  " + self.ink(label.ljust(11), BLUE) + fit(value, self.width - 13))
         print()
         hints = [
+            ("/chats", "Open saved chats"),
+            ("/history", "Read this chat"),
             ("/project", "Switch folder"),
             ("/setup", "Set up model"),
             ("/doctor", "Check connection"),
@@ -244,7 +257,7 @@ class Terminal:
         if getattr(getattr(session, "profile", None), "chat", False):
             hints = [
                 ("/profile", "AI Profiles"),
-                ("/chats", "Chat history"),
+                ("/chats", "Open saved chats"),
                 ("/model", "Choose a model"),
                 ("/help", "Show commands"),
             ]
@@ -312,7 +325,7 @@ class Terminal:
         if self.width >= 70:
             filled = percent // 10
             meter = (
-                " / commands · Tab to complete  "
+                " / commands · /chats  "
                 + "▪" * filled
                 + "▫" * (10 - filled)
                 + " "

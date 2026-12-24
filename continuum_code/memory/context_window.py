@@ -388,7 +388,7 @@ def show_summary(history):
     print("  " + clean(redact(current[0]["content"])))
     later = sum(not item.get("checkpoint") for item in history[covered + 1 :])
     print(
-        f"  Later entries · {later} · /memory for sources · /history search text · /history number"
+        f"  Later entries · {later} · /memory for sources · /history to list messages · /chats for saved chats"
     )
 
 
@@ -396,7 +396,9 @@ def search_history(history, query):
     """Literal search over visible originals only. Do not send matches to the model."""
     query = query.strip()
     if not query:
-        raise ValueError("Use /history search text.")
+        raise ValueError(
+            "Add a word to find in this chat. For example, /history search hello."
+        )
     pattern = re.compile(re.escape(query), re.IGNORECASE)
     count = 0
     for i in range(len(history) - 1, -1, -1):
@@ -418,6 +420,13 @@ def search_history(history, query):
         f"  Matching entries · {count}"
         + (" · showing the latest 10" if count > 10 else "")
     )
+    if not count:
+        if not history:
+            print("  This chat has no messages yet. Use /chats to open a saved chat.")
+        else:
+            print(
+                "  No matches in this chat. Try another word or use /chats to search saved chats."
+            )
 
 
 def omissions(history):

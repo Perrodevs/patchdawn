@@ -22,7 +22,7 @@ from functools import lru_cache
 from continuum_code.core import activity
 from continuum_code.memory import observations
 from continuum_code.terminal import sky_ui
-from continuum_code.terminal.terminal_ui import VERSION, fit
+from continuum_code.terminal.terminal_ui import VERSION, fit, message_hint
 from continuum_code.terminal.transcript import (
     MUTED,
     SessionOutput,
@@ -451,6 +451,20 @@ class Composer:
     def choices(self):
         if self.dismiss or not self.text.startswith("/") or " " in self.text:
             return []
+        if self.text == "/":
+            common = (
+                "/chats",
+                "/history",
+                "/resume",
+                "/new",
+                "/profile",
+                "/theme",
+                "/settings",
+                "/help",
+            )
+            return [c for c in common if c in self.commands] + [
+                c for c in self.commands if c not in common
+            ]
         return [c for c in self.commands if c.startswith(self.text)]
 
     @property
@@ -624,9 +638,7 @@ class Composer:
         if boxed:
             seq += sky_ui.dock(self, visible)
         else:
-            bar = "› " + (
-                visible if self.text else fit("Type a message or / for commands", w - 2)
-            )
+            bar = "› " + (visible if self.text else message_hint(w - 2))
             for y, line in enumerate(("", bar, ""), h + 2):
                 seq += at(y) + paint(line + " " * (w - cells(line)), PANEL)
         meter = fit(f"~{self.percent}% context", w - 1)
@@ -1243,20 +1255,26 @@ def details(lines):
 
 
 def chat_lines(rows, width, selected, query, pending, offset, more):
-    title = "Pending chats" if pending else "Project chats"
+    title = "Pending chats" if pending else "Saved chats"
     page = (
         f" · {offset + 1}–{offset + len(rows)}" + ("+" if more else "") if rows else ""
     )
     yield paint(fit("  " + title + page, width), PURPLE)
-    yield fit("  Search › " + query + "▏", width)
+    prompt = "  Search › "
+    # Keep the end of a long filter visible as the user types.
+    visible_query = query
+    while visible_query and cells(prompt + visible_query + "▏") > width:
+        visible_query = visible_query[1:]
+    tip = "" if query else "  Type a title or words you wrote"
+    yield fit(prompt + visible_query + "▏" + tip, width)
     if not rows:
-        yield paint(
-            fit(
-                "  No matches" if query or pending else "  No saved chats",
-                width,
-            ),
-            GRAY,
-        )
+        if query:
+            message = "No matches · Ctrl+U clears search"
+        elif pending:
+            message = "No pending chats · Tab shows all"
+        else:
+            message = "No saved chats here · Esc to start a chat"
+        yield paint(fit("  " + message, width), GRAY)
     for i, row in enumerate(rows):
         prefix = ("› " if selected == i else "  ") + f"#{row.number} "
         if width >= 64:
@@ -1272,6 +1290,8 @@ def chat_lines(rows, width, selected, query, pending, offset, more):
     hint = "↑↓ select · Enter open · Esc close · Tab " + (
         "all" if pending else "pending"
     )
+    if query and width >= 70:
+        hint += " · Ctrl+U clear"
     yield paint(
         fit("  " + (hint if width >= 55 else "↑↓  Enter  Esc  Tab filter"), width), GRAY
     )

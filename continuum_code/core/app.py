@@ -128,7 +128,7 @@ COMMANDS = {
     "/theme": "Choose one of 21 worlds, with a live preview",
     "/ambient": "Welcome scene and indicator · on or off",
     "/effects": "Reactive lighting · on or off",
-    "/btw": "Ask once without history or files · /btw question",
+    "/btw": "Ask without saving · Example: /btw Why is the sky blue?",
     "/copy": "Copy the last saved reply to the clipboard",
     "/privacy": "Inspect model destinations and local listening addresses",
     "/profile": "AI Profiles · Balanced, Developer, Companion or custom",
@@ -179,13 +179,13 @@ COMMANDS = {
     "/continue": "Resume a task in isolation · /continue [id]",
     "/cancel": "Stop a task and keep saved work · /cancel [id]",
     "/rollback": "Review and undo one task’s writes · /rollback [id]",
-    "/rename": "Name this session · /rename name",
-    "/chats": "Find and resume chats in this project",
-    "/sessions": "List sessions · pending · search text · page",
-    "/resume": "Resume a session · /resume number or name",
-    "/history": "History · /history number · /history search text",
+    "/rename": "Name this chat · Example: /rename Study notes",
+    "/chats": "Open saved chats · Search by title or message",
+    "/sessions": "List saved chats with /resume shortcuts",
+    "/resume": "Open the latest chat · /chats to choose another",
+    "/history": "Messages in this chat · /chats for other chats",
     "/new": "Start a new chat",
-    "/help": "Show commands · /help topics for offline guides · Tab to complete",
+    "/help": "Browse commands · /help chats for a walkthrough",
     "/exit": "Save and exit",
 }
 HELP = "  ".join(COMMANDS)
@@ -1632,7 +1632,9 @@ class Session:
             self.undo = list(self.store.active())
             number = self.store.resolve_chat(arg)
         if number is None:
-            print("  No previous sessions.")
+            print(
+                "  No previous sessions. Send a message to start a chat, or check /profile."
+            )
             return
         self.reset()
         previous = (self.store.id, self.store.rev)
@@ -1674,6 +1676,52 @@ class Session:
             self.batch()
         if self.pending():
             print("  Proposals restored · /diff to review")
+
+    def show_history(self, arg):
+        """Keep message indices separate from saved chat IDs."""
+        if arg.partition(" ")[0] == "search":
+            return search_history(self.history, arg.partition(" ")[2])
+        if arg:
+            if not (
+                arg.isdecimal()
+                and len(arg) <= 19
+                and 1 <= int(arg) <= len(self.history)
+            ):
+                if not self.history:
+                    raise ValueError(
+                        "This chat has no messages yet. Use /chats to open a saved chat."
+                    )
+                raise ValueError(
+                    f"Choose a message from 1 to {len(self.history)}. "
+                    "Try /history 1 for the first message or /chats for saved chats."
+                )
+            item = self.history[int(arg) - 1]
+            return view.details(
+                [f"{int(arg)} {item['role']} {clean(redact(item['content']))}"]
+            )
+        if not self.history:
+            print("  This chat has no messages yet.")
+            recent = self.store.chat_rows(limit=3)
+            if recent:
+                print(
+                    f"  Recent chats · {clean(self.profile.name)} · /chats to search by title or words you wrote"
+                )
+                for row in recent:
+                    print("  " + row.shortcut())
+            else:
+                print("  Send a message to start. Your chat is saved automatically.")
+                print(
+                    "  /chats lists saved chats here. Check /profile if you used another profile."
+                )
+            return
+        print("  Messages in this chat · /history 1 opens the first message")
+        view.details(
+            f"{i} {item['role']} {clean(redact(item['content'])[:120])}"
+            for i, item in enumerate(self.history, 1)
+        )
+        print(
+            "  Try /history search hello to find a word here, or /chats to open another chat."
+        )
 
     def last_result(self):
         for item in reversed(self.history):
@@ -1750,7 +1798,10 @@ class Session:
         if cmd == "/history" and arg.startswith("buscar "):
             arg = "search " + arg[7:]
         if cmd == "/help" and arg:
-            help_topics.show(arg)
+            topic = arg.lower().removeprefix("/")
+            if topic in ("history", "sessions", "resume", "rename", "new"):
+                topic = "chats"
+            help_topics.show(topic)
         elif cmd in ("/help", "/") or (
             cmd not in COMMANDS
             and cmd != "/proyecto"
@@ -1759,6 +1810,10 @@ class Session:
             prefix = "/" if cmd == "/help" else cmd
             ui = Terminal()
             print(ui.rule("◇ Commands", "Tab to complete · / and a prefix to filter"))
+            if prefix == "/":
+                print(
+                    "  /help start · Getting started     /help chats · Find and name chats"
+                )
             view.details(
                 command_lines(
                     (
@@ -2036,15 +2091,20 @@ class Session:
             tasks.command(self, cmd[1:], arg, yes, changes)
         elif cmd == "/rename":
             if not self.history and not self.pending():
-                raise ValueError("Start a chat before naming it.")
+                raise ValueError("Send a message first. Then try /rename Study notes.")
             with self.store.exclusive():
                 self.store.save(self.history, self.pending(), title=arg)
             print(f"  Session {self.store.id} · {clean(self.store.title())}")
         elif cmd == "/chats":
             if view.active():
                 number = view.pick_chat(self.store, arg)
-                if number is not None and number != self.store.id:
-                    self.resume(str(number))
+                if number is not None:
+                    if number == self.store.id:
+                        print(
+                            "  You are already in this chat. Use /history to read its messages."
+                        )
+                    else:
+                        self.resume(str(number))
             else:
                 view.details(self.store.session_lines("search " + arg if arg else ""))
         elif cmd == "/sessions":
@@ -2052,20 +2112,7 @@ class Session:
         elif cmd == "/resume":
             self.resume(arg)
         elif cmd == "/history":
-            if arg.partition(" ")[0] == "search":
-                search_history(self.history, arg.partition(" ")[2])
-            elif arg:
-                if not arg.isdecimal() or not 1 <= int(arg) <= len(self.history):
-                    raise ValueError("Use /history number or /history search text.")
-                item = self.history[int(arg) - 1]
-                view.details(
-                    [f"{int(arg)} {item['role']} {clean(redact(item['content']))}"]
-                )
-            else:
-                view.details(
-                    f"{i} {item['role']} {clean(redact(item['content'])[:120])}"
-                    for i, item in enumerate(self.history, 1)
-                )
+            self.show_history(arg)
         elif cmd == "/languages":
             self.refresh()
             languages(self.files, self.root)
@@ -2274,6 +2321,8 @@ def launch():
             choices = ("list", "undo")
         elif re.fullmatch(r"/rewind [1-9][0-9]*", prefix):
             choices = ("chat", "files", "both")
+        elif prefix == "/history":
+            choices = ("search",)
         elif prefix == "/sessions":
             choices = ["pending", "search"]
         elif prefix == "/team":
@@ -2339,7 +2388,11 @@ def launch():
                     json.loads(row[0]) == s.history
                     and json.loads(row[1]) == s.pending()
                 ):
-                    print("  To resume, open patchdawn and select", clean(s.root))
+                    if s.profile.scope:
+                        print("  Open pd and press P to choose", clean(s.profile.name))
+                    if not s.profile.chat:
+                        print("  Select the project", clean(s.root))
+                    print("  Open /chats or run")
                     print(f"    /resume {s.store.id}")
                 else:
                     print("  Save incomplete. Check /sessions.")
@@ -2355,7 +2408,11 @@ def chat(s, complete=None):
         if (
             s.preferences.options["restore"]
             and s.store.latest_id() is not None
-            and yes("Resume the latest chat in Isolated mode?")
+            and yes(
+                "Resume the latest chat?"
+                if s.profile.chat
+                else "Resume the latest chat in Isolated mode?"
+            )
         ):
             s.resume("")
         else:

@@ -306,7 +306,7 @@ PAGES = {
         ),
         ("/context", "Context budget", "Review active context and omitted content."),
         ("/history", "Chat history", "Inspect saved messages from this conversation."),
-        ("/chats", "Saved chats", "Browse and resume project sessions."),
+        ("/chats", "Saved chats", "Search titles and your messages in this profile."),
         (
             "/memory",
             "Pins and summaries",

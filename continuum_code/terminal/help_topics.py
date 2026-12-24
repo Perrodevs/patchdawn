@@ -4,7 +4,47 @@ from continuum_code.terminal import console_view
 
 # Keep complete commands on their own lines for copying and speech output.
 TOPICS = {
+    "chats": """Find a conversation
+
+Open saved chats for this profile
+and project. Type a title or words
+you wrote. A chat without a title
+shows its first message.
+/chats
+
+Use arrows to select, Enter to open,
+Esc to return or Ctrl+U to clear.
+Tab filters for pending changes.
+In line mode, use the /resume
+command shown next to the chat.
+
+Try a word you remember.
+/chats pizza
+
+See messages in the open chat.
+/history
+Open the first message.
+/history 1
+Find a word in this chat.
+/history search pizza
+
+After sending a message, give the
+chat a memorable name.
+/rename Pizza ideas
+Start a fresh conversation.
+/new
+Reopen your named chat.
+/resume Pizza ideas
+
+Each profile has separate chats.
+Use /profile to switch profiles.""",
     "start": """Getting started
+
+Use C at startup to chat without a
+project. Use P to pick a profile.
+Find a saved chat or learn the keys.
+/chats
+/help chats
 
 Choose a project. Pick Isolated to
 review proposed edits before writing.

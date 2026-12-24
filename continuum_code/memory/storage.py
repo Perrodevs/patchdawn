@@ -36,7 +36,7 @@ def session_title(text):
         )
     title = " ".join(text.split())
     if not title or title.isdecimal():
-        raise ValueError("Use /rename name. Numbers are reserved for /resume.")
+        raise ValueError("Try /rename Study notes. Numbers are reserved for /resume.")
     return title
 
 
@@ -47,6 +47,10 @@ class ChatSummary:
     label: str
     pending: int
     current: bool
+
+    def shortcut(self):
+        suffix = " · " + self.status if self.pending else ""
+        return f"/resume {self.number} · {self.when} · {self.label}{suffix}"
 
     @property
     def status(self):
@@ -193,7 +197,11 @@ class Store:
             (self.key, title_key(arg)),
         ).fetchone()
         if not row:
-            raise ValueError("Session not found in this project. See /sessions.")
+            if arg.startswith("#") and arg[1:].isdecimal():
+                return self.resolve_chat(arg[1:])
+            raise ValueError(
+                "Chat not found. Use /chats to search by title or words you wrote."
+            )
         return row["chat"]
 
     def session_lines(self, arg):
@@ -220,11 +228,14 @@ class Store:
                 lines.append(f"  More conversations · /sessions {page + 1}")
                 break
             marker = "›" if row.current else " "
-            suffix = " · " + row.status if row.pending else ""
-            lines.append(
-                f"{marker} /resume {row.number} · {row.when} · {row.label}{suffix}"
-            )
-        return lines or ["  No matching sessions in this project."]
+            lines.append(f"{marker} {row.shortcut()}")
+        if lines:
+            return lines
+        if arg:
+            return ["  No matching sessions. Use /chats to browse without a filter."]
+        return [
+            "  No matching sessions here. Send a message to start a chat or switch with /profile."
+        ]
 
     def chat_rows(self, query="", pending=False, offset=0, limit=None):
         """Return only visible metadata. Close the cursor before waiting for keys."""
@@ -288,7 +299,9 @@ class Store:
             "SELECT * FROM chats WHERE project=? AND id=?", (self.key, number)
         ).fetchone()
         if row is None:
-            raise ValueError("Session not found in this project.")
+            raise ValueError(
+                "Session not found here. Use /chats to choose a saved chat."
+            )
         self.id = row["id"]
         self.rev = row["revision"]
         return json.loads(row["history"]), json.loads(row["pending"])

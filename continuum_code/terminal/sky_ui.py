@@ -1,7 +1,7 @@
 """Responsive layout for the native editor. Every result is a bounded ANSI string."""
 
 from continuum_code.terminal import banner
-from continuum_code.terminal.terminal_ui import VERSION, fit
+from continuum_code.terminal.terminal_ui import VERSION, fit, message_hint
 from continuum_code.worlds.engine.singularity import backdrop, ink, rgb
 from continuum_code.worlds.gallery import catalog
 
@@ -148,11 +148,7 @@ def dock(ui, visible):
     ascii_only = ui.options["ascii"]
     tl, tr, bl, br, v, hr = "++++|-" if ascii_only else "╭╮╰╯│─"
     hint = "Enter to send" if w >= 70 and not ui.text else ""
-    line = (
-        visible
-        if ui.text
-        else fit("Type a message or / for commands", w - 7 - len(hint))
-    )
+    line = visible if ui.text else message_hint(w - 7 - len(hint))
     if ascii_only and not ui.text:
         line = line.replace("…", "~")
     from continuum_code.terminal.console_view import cells

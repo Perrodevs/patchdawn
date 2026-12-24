@@ -235,6 +235,51 @@ class Sessions(unittest.TestCase):
         self.assertIn("Nombre dos", self.cmd("/status"))
         self.assertIn("Reparar suma", self.cmd("/history 1"))
 
+    def test_empty_history_offers_real_shortcuts_without_opening_a_chat(self):
+        self.assertIn("Send a message", self.cmd("/history"))
+        for i in range(4):
+            self.s.log("user", f"Festival {i}", kind="request")
+            self.s.log("user", "excluded secret", kind="context")
+            self.s.save()
+            self.cmd("/pause")
+        with patch(
+            "continuum_code.models.providers.request", side_effect=AssertionError
+        ):
+            shown = self.cmd("/history")
+            self.assertIn("no messages yet", shown)
+            self.assertIn("/chats", shown)
+            self.assertIn("/resume 4", shown)
+            self.assertIn("Festival 3", shown)
+            self.assertNotIn("Festival 0", shown)
+            self.assertNotIn("excluded secret", shown)
+            self.assertIsNone(self.s.store.id)
+            self.assertFalse(self.s.history)
+            self.cmd("/profile Companion")
+            self.addCleanup(self.s.store.db.close)
+            self.assertNotIn("Festival", self.cmd("/history"))
+
+    def test_history_examples_and_picker_numbers_are_actionable(self):
+        with self.assertRaisesRegex(ValueError, "/chats"):
+            self.cmd("/history number")
+        self.assertIn("/chats", self.cmd("/history search text"))
+        self.s.log("user", "Study plants", kind="request")
+        self.s.save()
+        self.cmd("/pause")
+        self.cmd("/resume #1")
+        self.assertIn("Study plants", self.cmd("/history 1"))
+        for bad in ("number", "42", "9" * 5000):
+            with self.assertRaisesRegex(ValueError, "/history 1"):
+                self.cmd("/history " + bad)
+        self.assertIn("/chats", self.cmd("/history search text"))
+        self.assertIn("/history 1", self.cmd("/history"))
+        self.assertIn("Study plants", self.cmd("/chats plants"))
+        self.assertIn("No matching sessions", self.cmd("/chats absent"))
+        self.assertEqual(self.s.store.id, 1)
+        for name in ("chats", "history", "/chats", "resume", "rename"):
+            guide = self.cmd("/help " + name)
+            self.assertIn("/history 1", guide)
+            self.assertIn("/rename Pizza ideas", guide)
+
     def test_chats_simple_lookup_is_local_only(self):
         self.assertIn("No matching sessions", self.cmd("/chats"))
         self.edit()
