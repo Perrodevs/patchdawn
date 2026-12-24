@@ -12,7 +12,7 @@ from continuum_code.agents import away, goal_templates, goals
 from continuum_code.execution import project_tests
 from continuum_code.integrations import open_skills
 from continuum_code.integrations.mcp import mcp_servers
-from continuum_code.knowledge import library
+from continuum_code.knowledge import library, research, study
 from continuum_code.memory import (
     chat_library,
     context_panel,
@@ -203,6 +203,8 @@ class Store:
         evaluation.ensure_tables(self.db)
         eval_cases.ensure_tables(self.db)
         library.ensure_tables(self.db)
+        research.ensure_tables(self.db)
+        study.ensure_tables(self.db)
         performance.ensure_tables(self.db)
         rewind.ensure_tables(self.db)
         chat_library.ensure_tables(self.db)

@@ -492,6 +492,53 @@ Documents stay on this computer, in
 the profile that added them. Only a
 local model reads them. Scanned pages
 without text cannot be read.""",
+    "study": """Study your own documents
+
+Add notes or a book, then make cards.
+Each question needs a real quote.
+/library add
+/study new 10
+/study new 5 the digestive system
+
+Go over what is due. Say how it was
+and the next date adapts. Type H for
+a hint. Esc pauses and keeps the rest.
+/study review
+
+Take an exam of up to 10 questions.
+Corrections come at the end, and what
+you missed goes back to review.
+/study exam
+
+See your progress and your cards.
+/study progress
+/study cards 1
+
+Read the cards before you trust them.
+A local model wrote them, so erase the
+bad ones.
+/study drop 4""",
+    "research": """Research with several sources
+
+Ask a question. It is split into parts
+and your library is read first.
+/research Why do bees make honey?
+
+Then you see the exact words and sites
+to contact. Nothing leaves this
+computer unless you say yes. No keeps
+the research in your library. Add your
+own https addresses in the question.
+
+The report shows a quote for each
+statement, where sources disagree and
+what is still missing. Quotes are
+checked. Conclusions can be wrong.
+
+It is saved in this profile.
+/research
+/research open 1
+/research remove 1""",
     "models": """Choose a model with facts
 
 See speed, results and memory. Each
@@ -553,6 +600,8 @@ Run your formatter after applying.
 
 ABOUT = {
     "library": "/library",
+    "study": "/study",
+    "research": "/research",
     "models": "/tune /fit /eval",
     "context": "/context /compact",
     "memory": "/remember /memory",

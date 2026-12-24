@@ -83,7 +83,7 @@ def load(path):
         else:
             text = _decoded(path.read_bytes())
             if kind == "Web page":
-                sections = _html(text)
+                sections = html(text)
             elif kind == "Transcript":
                 sections = _transcript(text)
             else:
@@ -348,12 +348,17 @@ class _Page(HTMLParser):
             self.parts.append(data.replace("\n", " "))
 
 
-def _html(text):
+def html(text):
     page = _Page()
     page.feed(text)
     page.close()
     page.flush()
     return page.sections
+
+
+def html_text(text):
+    """The visible words of a small piece of HTML."""
+    return " ".join(body for _, body in html(text))
 
 
 def _transcript(text):

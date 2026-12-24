@@ -282,6 +282,26 @@
     err: [["This document has no readable text. It may be scanned.", ["El PDF son fotos. Busca una versión con texto.", "The PDF is made of pictures. Look for a version with text."]], ["Your documents do not mention that. Nothing was answered.", ["Prueba con otras palabras o revisa `/library use all`.", "Try other words or check `/library use all`."]]], rel: ["remember", "context", "privacy"], chat: 1,
     ask: ["leer un PDF; resumir mis apuntes; preguntar a un documento; citas", "read a PDF; summarize my notes; ask a document; quotes"]
   });
+  add("session", "keep", "study", {
+    title: ["Estudia tus documentos con tarjetas y exámenes", "Study your documents with cards and exams"],
+    about: ["Un modelo local escribe preguntas sobre los documentos de tu biblioteca. Cada una lleva una cita real. Después, repasar y hacer exámenes no necesita modelo.", "A local model writes questions about the documents in your library. Each one has a real quote. After that, reviews and exams need no model."],
+    use: [["/study", ["Tus grupos de tarjetas y cuántas tocan hoy.", "Your sets of cards and how many are due."]], ["/study new 10 TEMA", ["Crea hasta 20 preguntas. El número y el tema son opcionales.", "Makes up to 20 questions. The number and the topic are optional."], "/study new 10 TOPIC"], ["/study review", ["Repasa lo que toca. `H` da una pista y Esc pausa.", "Goes over what is due. `H` gives a hint and Esc pauses."]], ["/study exam 1", ["Hasta 10 preguntas con cuatro opciones. Si lo pausas, `/study exam` continúa.", "Up to 10 questions with four choices. If you pause it, `/study exam` continues."]], ["/study cards 1", ["Lee las tarjetas con su cita.", "Reads the cards with their quotes."]], ["/study progress", ["Repasos, exámenes y qué viene después.", "Reviews, exams and what comes next."]], ["/study drop 4", ["Borra una tarjeta mala.", "Erases a bad card."]], ["/study remove 1", ["Borra el grupo, sus exámenes y su progreso.", "Erases the set, its exams and its progress."]]],
+    ex: [["/study new 8", ["Primero añade un documento con `/library add`.", "Add a document with `/library add` first."]]],
+    out: "  5/8 questions checked\n  8/8 questions checked\n  ✓ Set 1 · 8 questions\n  /study review to learn them · /study exam to test yourself",
+    then: ["Lee las tarjetas antes de confiar en ellas. PatchDawn comprueba la cita y los números, pero no puede asegurar que cada pregunta sea buena.", "Read the cards before you trust them. PatchDawn checks the quote and the numbers, but it cannot promise that every question is good."],
+    err: [["Study needs a document. Use /library add first.", ["Añade tus apuntes a la biblioteca.", "Add your notes to the library."]]], rel: ["library", "research", "explain"], chat: 1,
+    ask: ["estudiar para un examen; hacer tarjetas; repasar mis apuntes; cuestionario", "study for an exam; make flashcards; review my notes; quiz"]
+  });
+  add("session", "keep", "research", {
+    title: ["Investiga una pregunta y compara fuentes", "Research a question and compare sources"],
+    about: ["Divide la pregunta, lee primero tu biblioteca y muestra citas, desacuerdos y lo que falta. La web es opcional y pide permiso cada vez.", "It splits the question, reads your library first and shows quotes, disagreements and what is missing. The web is optional and asks permission each time."],
+    use: [["/research PREGUNTA", ["Antes de usar la web, muestra las palabras y sitios exactos. Si dices que no, usa solo tu biblioteca.", "Before using the web, it shows the exact words and sites. If you say no, it uses only your library."], "/research QUESTION"], ["/research", ["Lista tus investigaciones guardadas.", "Lists your saved research."]], ["/research open 1", ["Vuelve a leer una.", "Reads one again."]], ["/research remove 1", ["Borra una. Pregunta antes.", "Erases one. Asks first."]]],
+    ex: [["/research ¿Qué causó el incendio del faro?", ["Puedes añadir direcciones `https` en la misma pregunta.", "You can add `https` addresses in the same question."], "/research What caused the lighthouse fire?"]],
+    out: "  Sources disagree\n  · El primer texto afirma que el incendio fue causado por un rayo, mientras que el segundo afirma que fue causado por una vela olvidada, lo cual son causas mutuamente excluyentes para el mismo evento.\n      [2] “El incendio de 1932 empezó por una vela olvidada en la cocina.”\n      [1] “En 1932 un rayo causó un incendio que destruyó la casa del farero.”\n\n  Written by qwen/qwen3.5-9b. Quotes were checked. Conclusions can be wrong.",
+    then: ["Una cita real demuestra que la fuente lo dice, no que sea cierto. El modelo también puede no ver un desacuerdo.", "A real quote proves that the source says it, not that it is true. The model can also miss a disagreement."],
+    err: [["There is nothing to read. /library add, or accept the web.", ["Añade un documento o acepta la búsqueda.", "Add a document or accept the search."]]], rel: ["library", "study", "privacy"], chat: 1,
+    ask: ["investigar un tema; comparar fuentes; buscar en Wikipedia; referencias", "research a topic; compare sources; search Wikipedia; references"]
+  });
   add("session", "keep", "remember", {
     title: ["Guarda algo sobre ti para tus próximos chats", "Keep something about you for future chats"],
     about: ["Nada se guarda solo. Cada dato vive en el perfil donde lo escribiste y solo lo recibe un modelo local.", "Nothing is saved on its own. Each fact lives in the profile where you typed it, and only a local model receives it."],
@@ -540,7 +560,7 @@
 
   /* Version described by the guide. Keep recorded examples dated separately. */
   PD.current = "10.2.0";
-  var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3", tune: "11.0", library: "11.5" };
+  var SINCE = { study: "12.0", research: "12.0", container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3", tune: "11.0", library: "11.5" };
 
   PD.byName = {};
   PD.commands.forEach(function (c) { PD.byName[c.name] = c; if (SINCE[c.name]) c.since = SINCE[c.name]; });

@@ -134,6 +134,12 @@ The earlier command is kept beside the current one. A rollback checks that both 
 
 `/commit` and `/branch` run the system Git without a network. Hooks, filters and signing programs from your configuration can run during a commit, with your permission. They are listed before you confirm. PatchDawn never skips them.
 
+## Web research
+
+`/research` contacts the web only after you approve a list of exact search words and addresses. Requests go to Wikipedia over HTTPS, and to `https` addresses you typed yourself. They carry no cookies, credentials or project data. The search words are written by the local model from your question, so read them before you accept. Search words and addresses that look like credentials are refused.
+
+Each name is resolved once and only the checked numeric address is contacted. If any address for that name belongs to a private, local or reserved range, nothing is opened. Certificates are verified. Redirects to another site are refused, and pages are limited to 3 MB of text. Scripts never run. Sentences in a page that give orders to an AI are removed before the model reads it. That stops common tricks and not every one. The model has no tools during research, so a hostile page can at most cause a false statement. A quote proves that a page says something and not that it is true.
+
 ## Plugins and MCP
 
 API 1 plugins are declarative JSON. The host rejects unexpected fields, duplicate keys and mismatched permissions. Installation stores the manifest and source path locally. Review terms, replacements and instructions. Enabling a plugin does not authorize future reads. A review sends one on-disk file, relative path and instruction to the local model. Responses are displayed separately. Disabling or removing a plugin blocks new calls and preserves prior proposals. Use /discard to remove them. No direct writes, arbitrary network requests, shell, package installation or MCP access are available to plugins.

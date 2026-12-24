@@ -66,7 +66,7 @@ from continuum_code.integrations.plugins import complete as plugin_complete
 from continuum_code.integrations.plugins import plugin_command
 from continuum_code.integrations.procedures import names as skill_names
 from continuum_code.integrations.procedures import skill_command
-from continuum_code.knowledge import library
+from continuum_code.knowledge import library, research, study
 from continuum_code.memory import (
     chat_library,
     context_panel,
@@ -163,6 +163,8 @@ COMMANDS = {
     "/benchmark": "Measure a fixed inference · /benchmark [NODE [MODEL]]",
     "/fit": "Find local models that suit this Mac · /fit [GB] previews another",
     "/library": "Ask your own documents and get quotes · /library add",
+    "/study": "Learn from your documents with cards and exams · /study new",
+    "/research": "Compare sources on a question · the web only if you agree",
     "/tune": "See how each model performs here · /tune setup helps you choose",
     "/eval": "Measure local models with fixed tasks · /eval run [MODEL] [--repeat N]|show [ID]|compare ID ID|case",
     "/doctor": "Check the server, model and test environment",
@@ -2272,6 +2274,10 @@ class Session:
             model_fit.command(self, arg, yes)
         elif cmd == "/library":
             library.command(self, arg, yes)
+        elif cmd == "/study":
+            study.command(self, arg, yes)
+        elif cmd == "/research":
+            research.command(self, arg, yes)
         elif cmd == "/tune":
             performance.command(self, arg, yes)
         elif cmd == "/rules":
@@ -2674,6 +2680,18 @@ def launch():
                 "refresh",
                 "remove",
             )
+        elif prefix == "/study":
+            choices = (
+                "new",
+                "review",
+                "exam",
+                "progress",
+                "cards",
+                "drop",
+                "remove",
+            )
+        elif prefix == "/research":
+            choices = ("open", "remove")
         elif prefix == "/tune":
             choices = ("setup", "best", "compare")
         elif prefix == "/eval run":

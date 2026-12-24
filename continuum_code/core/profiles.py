@@ -31,6 +31,8 @@ CHAT_COMMANDS = frozenset(
         "/model",
         "/setup",
         "/library",
+        "/study",
+        "/research",
         "/tune",
         "/provider",
         "/new",

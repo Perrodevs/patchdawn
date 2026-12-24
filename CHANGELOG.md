@@ -1,5 +1,12 @@
 # PatchDawn changes
 
+## 12.0.0 · Study and research (local)
+
+- Study your own documents with `/study`. It makes cards with a real quote, gives hints and brings each card back when it is time.
+- Take an exam with `/study exam`. You can pause it, close the program and continue later. What you miss goes back to review.
+- Compare sources with `/research`. It shows where they disagree, what is missing and a checked quote for each statement.
+- Research starts with your library. The web is used only if you accept the exact words and addresses it shows you first.
+
 ## 11.5.0 · Library (local)
 
 - Ask your own documents with `/library`. It reads PDF, Word, slides, Markdown, text, saved web pages and transcripts on your computer.

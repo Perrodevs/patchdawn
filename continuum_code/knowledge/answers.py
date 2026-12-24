@@ -81,7 +81,7 @@ def require_local(session, name):
         raise ValueError(f"Choose a local model with /setup to use {name}.")
 
 
-def _numbers(text):
+def numbers(text):
     return {re.sub(r"[.,\s]", "", n) for n in re.findall(r"\d+(?:[.,]\d+)*", text)}
 
 
@@ -198,7 +198,7 @@ def grounded(session, question, passages, *, guide=""):
         if (
             not text
             or at is None
-            or _numbers(text) - _numbers(passages[at][1]) - _numbers(question)
+            or numbers(text) - numbers(passages[at][1]) - numbers(question)
         ):
             dropped += 1
         elif all(text != other for other, *_ in kept):

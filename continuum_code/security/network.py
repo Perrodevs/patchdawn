@@ -283,7 +283,9 @@ def command(session, text, yes):
             session.prompt_tokens = None
             print("  Switched to the local model.")
         print("  ✓ Offline in every PatchDawn window, also after a restart.")
-        print("  Remote models, nodes and browser checks are unavailable. See /doctor.")
+        print(
+            "  Remote models, nodes, web research and browser checks are off. See /doctor."
+        )
     elif text == "off":
         if os.environ.get("CONTINUUM_OFFLINE", "") not in ("", "0"):
             raise ValueError("CONTINUUM_OFFLINE keeps offline mode on. Unset it first.")

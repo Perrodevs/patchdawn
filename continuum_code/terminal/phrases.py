@@ -352,6 +352,40 @@ ASKS = {
         borrar un documento de la biblioteca; quitar un pdf; remove a document from the
         library; delete a pdf from here
     """,
+    "/study": """
+        estudiar mis apuntes; estudiar para un examen; que tengo que repasar hoy;
+        mis tarjetas de estudio; study my notes; study for an exam; what do I have to
+        review today; my study cards; my flashcards; Learn from your documents with
+        cards and exams; Aprende de tus documentos con tarjetas y examenes
+    """,
+    "/study new": """
+        hacer tarjetas de estudio; crear preguntas de mis apuntes; crear un examen de
+        un pdf; generar un cuestionario de mi documento; make flashcards; create
+        questions from my notes; make an exam from a pdf; generate a quiz from my
+        document
+    """,
+    "/study review": """
+        repasar mis tarjetas; continuar el repaso; seguir estudiando; review my cards;
+        continue my review; practice my flashcards; keep studying
+    """,
+    "/study exam": """
+        hacer un examen de practica; ponme a prueba con mis apuntes; continuar mi
+        examen; take a practice exam; test me on my notes; continue my exam
+    """,
+    "/study progress": """
+        ver mi progreso de estudio; cuanto he estudiado; que tan bien voy estudiando;
+        see my study progress; how much have I studied; how well am I learning
+    """,
+    "/research": """
+        ver mis investigaciones; investigaciones guardadas; see my research; saved
+        research; Compare sources on a question; Compara fuentes sobre una pregunta
+    """,
+    "/research ": """
+        investigar un tema; hacer una investigacion; buscar en wikipedia; buscar en
+        internet; comparar varias fuentes; investigar con referencias; research a
+        topic; do some research; search wikipedia; search the web; look it up on the
+        internet; compare several sources; write a report with references
+    """,
     "/tune": """
         que tan rapido va mi modelo; por que esta lento el modelo; velocidad del
         modelo; rendimiento; cuantas palabras por segundo; how fast is my model; why
@@ -974,6 +1008,11 @@ DOES = {
     "/library add": "Choose a document to read on this computer",
     "/library ask ": "Answer from your documents, with quotes",
     "/library remove ": "Erase a document and its index from here",
+    "/study new": "Make checked questions from your documents",
+    "/study review": "Go over the cards that are due",
+    "/study exam": "Take a test, or continue a paused one",
+    "/study progress": "See what you remember and what comes next",
+    "/research ": "Write a question to answer from several sources",
     "/tune setup": "Answer two questions and get a measured suggestion",
     "/eval case add": "Keep a proven fix to test models with it",
     "/eval case run": "Try a model with your saved cases",

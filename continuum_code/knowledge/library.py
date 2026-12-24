@@ -405,6 +405,13 @@ def panel(session, yes):
 def _remove(store, row, yes):
     if yes(f"Erase {clean(redact(row['title']))} and its index? The file stays."):
         remove(store, row["id"])
+        cards = store.db.execute(
+            "SELECT count(*) FROM study_cards WHERE document=?", (row["id"],)
+        ).fetchone()[0]
+        if cards:
+            print(
+                f"  {cards} study cards still quote it. /study remove N erases a set."
+            )
         print("  ✓ Erased from the library. Your original file was not touched.")
 
 

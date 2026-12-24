@@ -75,6 +75,7 @@ private/
 | Buscar actualizaciones | Tu dirección de red y un nombre genérico de programa. Ni chats ni versión. | Al abrir \`pd\` |
 | Proveedor externo | Tu mensaje y el contexto que te muestra | Solo si eliges uno con \`/provider\` y confirmas cada envío |
 | Otra computadora | El encargo y los archivos permitidos | Solo si la registras con \`/nodes\` y confirmas |
+| Investigar en la web (12.0) | Las palabras y direcciones exactas que te muestra. Ni chats ni documentos. | Solo si usas \`/research\` y aceptas |
 | Herramienta MCP con red | Lo que le permitiste leer | Solo si la agregas con \`--network\` y confirmas |
 
 En uso normal con un modelo local, la única conexión hacia fuera es la primera.
@@ -104,6 +105,7 @@ LM Studio y Ollama son programas aparte. PatchDawn no puede impedir que se conec
 | Checking for updates | Your network address and a generic program name. No chats, no version. | When you open \`pd\` |
 | External provider | Your message and the context it shows you | Only if you choose one with \`/provider\` and confirm each request |
 | Another computer | The job and the allowed files | Only if you register it with \`/nodes\` and confirm |
+| Web research (12.0) | The exact words and addresses it shows you. No chats, no documents. | Only if you use \`/research\` and accept |
 | MCP tool with network | Whatever you allowed it to read | Only if you add it with \`--network\` and confirm |
 
 In normal use with a local model, the only outside connection is the first one.

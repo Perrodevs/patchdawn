@@ -2,7 +2,7 @@
 
 Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or read the guide in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md). To use the simulator, open `docs/index.html` from an extracted copy of the repository.
 
-**11.5.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
+**12.0.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -168,6 +168,8 @@ commands, external effects or edits outside the agent's file journal.
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
 | Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename [name]`, `/favorite [number]`, `/archive [number]`, `/fork [message]`, `/pause [name]`, `/new` |
 | Library | `/library add [file]`, `/library ask question`, `/library search words`, `/library use N N\|all`, `/library open N [place]`, `/library cite [N]`, `/library refresh N`, `/library remove N` |
+| Study | `/study`, `/study new [N] [topic]`, `/study review [set]`, `/study exam [set]`, `/study cards set`, `/study progress`, `/study drop card`, `/study remove set` |
+| Research | `/research question`, `/research`, `/research open N`, `/research remove N` |
 | About you | `/remember [text]`, `/remember edit N text`, `/remember forget N`, `/remember share\|keep N`, `/remember on\|off` |
 | Context | `/context`, `/context show part`, `/context messages`, `/context pin\|unpin N`, `/context exclude\|include N, N-M or file`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
 | Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
@@ -287,6 +289,20 @@ In full screen `/context` opens a panel with each part of the next message, from
 `/library ask` finds matching passages and asks the local model for short statements, each with an exact quote. PatchDawn checks that the quote is in the passage and that every number is there too. Statements that fail are left out and counted. If none remains, it says that your documents do not answer. A real quote can still be misread, so open it with `/library cite 1`. Sentences that give orders to the AI are removed before the model sees them. This stops common tricks, not every possible one.
 
 `/library use 1 3` limits answers to some documents. `/library refresh N` reads a changed original again. `/library remove N` erases the text and index. Answers already in a chat keep their quotes until you delete that chat.
+
+### Study
+
+`/study new 10` asks the local model for questions about the documents chosen in `/library`. Add a topic to narrow it. A question is kept only when its quote is in the document, most words and every number of its answer are in the same passage, and its four choices are different. The rest are left out and counted. This does not prove that a question is good or that a wrong choice is truly wrong, so read the cards with `/study cards 1` and erase the bad ones with `/study drop N`.
+
+`/study review` shows the cards that are due. Press Enter to see the answer, or type `H` for up to three hints. Then grade yourself. A missed card returns in 10 minutes, and each good answer waits longer, up to a year. `/study exam` takes up to 10 questions with four choices and gives corrections at the end. Both save after each answer, so Esc pauses safely. Missed exam questions go back to review. After the cards exist, none of this needs a model.
+
+`/study progress` counts real reviews and exams. It does not estimate your level. Everything belongs to the current profile. `/study remove N` erases a set with its exams and progress. Removing a document keeps its cards, which still contain quotes from it.
+
+### Research
+
+`/research QUESTION` splits the question, looks in your library and writes statements with a checked quote and a numbered source. It lists where two sources disagree, which parts have no evidence, and when a single source supports everything. The model decides what counts as a disagreement, so it can miss one or see one that is not there.
+
+The web is optional and asked each time. Before anything is sent, you see the exact search words for Wikipedia and any `https` address you wrote in the question. Your answer covers only that list. Links found in pages are never followed. Your documents, chats and facts are not sent. Those sites can see your internet address. Offline mode turns this off. Reports stay in the profile until `/research remove N`. A report is also part of its chat, so delete the chat too if you want no copy.
 
 ### What it knows about you
 
