@@ -261,7 +261,9 @@ class Cases(Base):
         self.run_line(f"/eval case forget {case.id}")
         db = self.s.store.db
         for table in ("eval_cases", "eval_case_runs"):
-            self.assertEqual(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
+            self.assertEqual(
+                db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0
+            )
 
     def test_a_change_that_proves_nothing_is_refused(self):
         with self.assertRaisesRegex(ValueError, "Nothing to learn"):
@@ -280,7 +282,9 @@ class Cases(Base):
         self.assertNotIn("test_cart.py", files)
         self.assertIn("test_half", checks["test_cart.py"])
         self.assertIn("multiply", prompt)
-        self.s.base["shop/tax.py"] = 'RATE = 2\napi_key = "sk-proj-' + "a1B2" * 12 + '"\n'
+        self.s.base["shop/tax.py"] = (
+            'RATE = 2\napi_key = "sk-proj-' + "a1B2" * 12 + '"\n'
+        )
         self.s.files["shop/tax.py"] = self.s.base["shop/tax.py"]
         with self.assertRaisesRegex(ValueError, "password or key"):
             performance.eval_cases.build(self.s)

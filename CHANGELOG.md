@@ -1,6 +1,6 @@
 # PatchDawn changes
 
-## Unreleased · Adaptive (local)
+## 11.0.0 · Adaptive (local)
 
 - See how fast and how good each model is on your computer with `/tune`. Every line says if it was measured, estimated or still has no data.
 - Answer two questions and get a suggested model with `/tune setup`. It explains why and changes nothing until you confirm.
