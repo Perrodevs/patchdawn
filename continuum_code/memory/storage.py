@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from continuum_code.agents import goal_templates, goals
 from continuum_code.execution import project_tests
 from continuum_code.integrations import open_skills
+from continuum_code.integrations.mcp import mcp_servers
 from continuum_code.memory import project_memory, rewind, session_schema
 from continuum_code.memory.session_schema import home
 from continuum_code.models import evaluation
-from continuum_code.workspace import project_rules
+from continuum_code.workspace import hooks, project_rules
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
@@ -148,6 +149,8 @@ class Store:
         project_tests.ensure_tables(self.db)
         project_tests.container.ensure_tables(self.db)
         open_skills.ensure_tables(self.db)
+        mcp_servers.ensure_tables(self.db)
+        hooks.ensure_tables(self.db)
 
     @contextmanager
     def exclusive(self):

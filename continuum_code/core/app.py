@@ -57,6 +57,7 @@ from continuum_code.execution.web_check import (
     wrapper_repair,
 )
 from continuum_code.integrations import open_skills
+from continuum_code.integrations.mcp import mcp_servers
 from continuum_code.integrations.mcp.mcp_client import Client
 from continuum_code.integrations.mcp.mcp_commands import ACTIONS, mcp_command
 from continuum_code.integrations.nodes import nodes
@@ -96,6 +97,7 @@ from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import (
     git_work,
+    hooks,
     multi_workspace,
     partial,
     project_index,
@@ -130,7 +132,8 @@ COMMANDS = {
     "/agents": "Review code and design tests with local subagents",
     "/plugins": "List project plugins",
     "/plugin": "Install and use local extensions · /plugin demo",
-    "/mcp": "Connect local tools · /mcp demo",
+    "/mcp": "Connect tools · /mcp add|start|servers|remove · /mcp demo",
+    "/hook": "Run your own command after applying · add COMMAND {files}|run|remove N",
     "/skills": "List your skills and the SKILL.md files found",
     "/skill": "Use a skill · /skill review [file] · show|add|remove|run",
     "/theme": "Choose one of 21 worlds, with a live preview",
@@ -1048,6 +1051,7 @@ class Session:
                 )
             self.apply(name, expected=expected)
             self.verified = None
+            hooks.after_apply(self, list(items), yes)
             view.event("SUCCESS", "Changes applied")
         else:
             print("  Original unchanged · /diff, /apply or /discard [file]")
@@ -2213,6 +2217,8 @@ class Session:
         elif cmd == "/languages":
             self.refresh()
             languages(self.files, self.root)
+        elif cmd == "/hook":
+            hooks.command(self, arg, yes)
         elif cmd == "/container":
             project_tests.container.command(self, arg, yes)
         elif cmd in ("/test", "/web"):
@@ -2413,6 +2419,8 @@ def launch():
             choices = ("new", "goal", "copy")
         elif prefix == "/rules":
             choices = ["review", *s.files]
+        elif prefix == "/hook":
+            choices = ("add", "run", "on", "off", "remove")
         elif prefix == "/container":
             choices = ("use", "off")
         elif prefix == "/test":
@@ -2467,6 +2475,8 @@ def launch():
                 choices = plugin_complete(s.store, prefix)
         elif prefix == "/mcp":
             choices = ACTIONS
+        elif prefix in ("/mcp start", "/mcp remove"):
+            choices = mcp_servers.names(s.store)
         elif prefix in ("/mcp call", "/mcp file", "/mcp show"):
             choices = s.mcp.tools
         elif prefix in ("/skill", "/skills"):

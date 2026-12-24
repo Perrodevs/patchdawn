@@ -571,7 +571,7 @@ def count(kind, text):
     return sum(found) if found else None
 
 
-def execute(plan, files, limit=LIMIT, label="Test suite"):
+def execute(plan, files, limit=LIMIT, label="Test suite", collect=None):
     """Return the exit status and output of one bounded offline run."""
     if not os.access(compiled_tests.SANDBOX, os.X_OK):
         raise ValueError("No tests ran. This Mac lacks sandbox-exec.")
@@ -603,6 +603,9 @@ def execute(plan, files, limit=LIMIT, label="Test suite"):
                 )
             finally:
                 _stop(proc, scratch, decoy)
+        if collect and not proc.returncode:
+            # Every program of this run has stopped, so the copy cannot change.
+            collect(project)
         text = ANSI.sub("", output.decode(errors="replace"))
         text = text.replace(str(project), "<copy>").replace(str(scratch), "<temporary>")
         return proc.returncode, redact(clean(text))
