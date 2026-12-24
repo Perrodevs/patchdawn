@@ -57,6 +57,12 @@ These limits remain.
 - There is no limit on memory or disk use, only on time and output. Test code can print a false summary or exit early. A passing result is evidence, not proof.
 - sandbox-exec is deprecated by Apple and is not a virtual machine. Do not approve a project you believe is hostile.
 
+### Linux
+
+On Linux a small helper builds a private view of the system for each test run with user, mount, process, network, IPC and host name namespaces. It exposes the runtime and system libraries read-only, the temporary copy and the approved dependencies. It drops all capabilities and filters system calls that create new namespaces, trace processes or load kernel code. The processes end with PatchDawn. The kernel must be 5.12 or later and allow unprivileged user namespaces. If any step fails, the tests do not run.
+
+Unlike on macOS, a program inside can start any other program it can see, including a shell. It stays under the same limits. A container shares the kernel, so a kernel flaw could break this isolation.
+
 ### Optional container
 
 `/container use IMAGE` replaces the macOS sandbox for one project's tests with a Linux virtual machine from Apple's `container` tool. The machine has no network, no capabilities, a read-only system, 2 processors and 2 GB of memory. The only shared folder is a temporary copy of the project's text files, which the tests can change. Your environment variables do not enter it. The image is identified by its SHA-256 digest and checked again before each run. PatchDawn asks the tool to delete the machine afterwards and warns if it cannot confirm that after an interrupted run. A failure to start never falls back to the other method.
@@ -101,6 +107,28 @@ Everything in a `SKILL.md` folder is treated as text from a stranger. Listing sk
 Links, special files, more than 200 files or 2 MB, credentials and hidden characters in `SKILL.md` are refused. A skill cannot grant tools or permissions. Using one ends direct and full access for the chat, and its edits need your confirmation. Its scripts run only with `/skill run`, after another confirmation, without a network and in a temporary copy that includes the project's text files. Their output is shown to you and never sent to a model.
 
 An approved skill still influences the model, and later messages in the same chat can include its text. Review its proposals carefully before granting direct access again. Hidden-character checks cannot find misleading instructions written in plain sight.
+
+## Editors, hooks and MCP servers
+
+`patchdawn acp` talks to the editor that starts it, through its standard input and output. It opens no port. Only questions with Allow once and Reject are sent, and direct and full access are unavailable. The editor sees your messages, replies and diffs.
+
+A hook is a command you approve once, word for word. It runs without a network in a copy of the project's text files. Its result is a proposal that you accept or reject, and results that seem to contain a key are refused.
+
+A server added with `/mcp add` starts with an empty view of your files. Each folder, the network and each variable must be listed and approved. A changed program asks again. With `--network` a server can send anywhere outside this computer whatever it was allowed to read. Local addresses stay blocked. On Linux, `--network` is refused. Its tools still need read-only annotations and an approval per call.
+
+## Unattended plans and several computers
+
+`/away` uses only a local model, writes only to PatchDawn's own database and repeats the usual tests in a restricted copy. Your approval covers the listed plans, files and limits. Nothing reaches the project before `/away review`.
+
+`/fleet share` sends a file only to a computer you allowed for it. The permission covers one exact server registration and one model. Files added later to an allowed folder are included. The reports of earlier jobs count as coming from their files. `/fleet data` lists names, sizes and times of what left, not the text. Removing a permission cannot recall what a computer already received.
+
+## Origins
+
+`/why` and `/replay` read the same local database as your chats. New records add only a time and a fixed phrase about the approval. Displayed text passes the credential filter, which is heuristic. The database keeps earlier versions of changed files so that you can undo them. Protect it as you protect the project.
+
+## Going back
+
+The earlier command is kept beside the current one. A rollback checks that both files belong to you and are PatchDawn launchers. It cannot tell whether an earlier version had a security flaw. PatchDawn has no publisher signature.
 
 ## Git
 

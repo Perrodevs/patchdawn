@@ -1,5 +1,45 @@
 # PatchDawn changes
 
+## 10.0.0 · Compatibility and rollback (local)
+
+- Return to the version you had before with `patchdawn rollback`, even if the new one cannot start. Run it again to undo.
+- Print the installed version with `patchdawn --version`.
+- Keep commands, settings and saved data compatible throughout series 10. Tests fail if an entry of [the promise](docs/compatibility.md) disappears.
+
+## 9.3.0 · Black box (local)
+
+- See the message, plan step, decisions, model, tests and approval behind every line with `/why FILE[:LINE]`. Manual edits, undo and rewind keep the right origin.
+- Replay a saved chat step by step with `/replay`. Nothing runs again.
+
+## 9.2.0 · Several computers (local)
+
+- Share queued `/fleet` jobs between computers with `/fleet share`. Each one needs permission for named files, also when a file reaches it through an earlier report.
+- A computer that disconnects returns its job to the queue for another one. No job is lost or saved twice.
+- List what each computer received with `/fleet data`.
+
+## 9.1.0 · Unattended plans (local)
+
+- Queue plans with `/away` and limit hours, model calls and battery. Review everything in one place when you return. Nothing is applied before that.
+- Finished steps survive a shutdown.
+
+## 9.0.0 · Learn (local)
+
+- Explain a change line by line with `/explain`, with an optional question and no score.
+- Get hints instead of edits with `/hints on`.
+
+## 8.3.0 · Linux (local)
+
+- Run on Linux with the same permissions. Tests use kernel namespaces and a system call filter. Without them, tests do not run.
+
+## 8.2.0 · MCP servers and hooks (local)
+
+- Add installed third-party MCP servers with only the files, network and variables you list. Changed code asks again.
+- Run your own command after applying a change with `/hook`. It works in an offline copy and shows its diff.
+
+## 8.1.0 · Editors (local)
+
+- Work from an editor with `patchdawn acp`, the Agent Client Protocol. Edits and tests keep asking for permission.
+
 ## 8.0.0 · Open skills (local)
 
 - Use `SKILL.md` skills written for other tools, from the project or your home folder. `/skills` lists them and `/skill show NAME` displays everything inside.

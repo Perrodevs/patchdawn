@@ -1,6 +1,6 @@
 # ∞ PatchDawn
 
-**8.0.0 · macOS · Python 3.12–3.15 · [MIT](LICENSE)**
+**10.0.0 · macOS and Linux · Python 3.12–3.15 · [MIT](LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -166,6 +166,11 @@ commands, external effects or edits outside the agent's file journal.
 | Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
 | Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
 | Diagnostics | `/activity`, `/resources`, `/route [role] [reset]` |
+| Origin of each line | `/why FILE`, `/why FILE:LINE`, `/replay [CHAT]` |
+| Learn | `/explain [FILE]`, `/explain quiz [FILE]`, `/hints on`, `/hints off` |
+| Unattended plans | `/away`, `/away add PLAN`, `/away start [HOURS] [calls=N] [battery=N]`, `/away review`, `/away remove PLAN` |
+| Several computers | `/fleet allow FOLDER`, `/fleet machines`, `/fleet share`, `/fleet data [MACHINE]`, `/fleet deny MACHINE` |
+| Your own commands | `/hook`, `/hook add COMMAND {files}`, `/hook run`, `/hook on N`, `/hook off N`, `/hook remove N` |
 | Agents | `/fleet`, `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
 | Extensions | `/skills`, `/skill NAME [task]`, `/skill show NAME [file]`, `/skill run NAME SCRIPT`, `/plugins`, `/plugin`, `/mcp` |
 | Session | `/help`, `/help topics`, `/help all`, `/exit` |
@@ -379,6 +384,41 @@ Open `/settings Accessibility`.
 - **Vim keys.** Esc enters normal mode in the message box and I returns to typing.
 - **macOS alerts.** Tells you when a task of 10 seconds or more finishes or needs an answer while another app is in front. It never includes your content. macOS may ask you to allow notifications from Script Editor.
 
+## Where each line came from
+
+`/why FILE` groups the lines of a file by the change that wrote them. For each change it shows your message, the plan step and project decisions, the model, the tests that ran and how you approved it. `/why FILE:LINE` answers for one line. Lines you wrote yourself, or that another program wrote, are marked as such. `/replay` walks through a saved chat one step at a time. Both only read what is already on this computer. Nothing runs again.
+
+## Understand a change
+
+`/explain` explains the pending or last change of a file, one new line at a time. A line that is not part of the change is never explained as if it were. `/explain quiz` adds one optional question without a score. With `/hints on`, PatchDawn guides you and cannot propose edits in this project. The explanations come from your model and can be wrong.
+
+## Leave plans running
+
+1. Write plans with `/goal draft` or `/goal new`, and give every step its files.
+2. Queue them with `/away add PLAN`.
+3. Run `/away start 8 calls=200 battery=30`. You approve the list once. The queue pauses after 8 hours, 200 model calls or at 30% battery.
+4. When you return, `/away` lists what finished, what stopped and why. `/away review` shows each diff and asks before writing anything.
+
+Every step is tested in a copy and saved locally before the next one starts. After a shutdown, `/away start` goes on from the last saved step. If the project changed meanwhile, affected plans run again. On a Mac the queue prevents idle sleep. Closing the lid of a laptop still pauses it.
+
+## Share work between computers
+
+`/fleet share` hands queued jobs to several computers at once. Each one needs its own permission for named files or folders. See [scoped agent queues](docs/fleet.md#several-computers).
+
+## Use it inside an editor
+
+`patchdawn acp` speaks the [Agent Client Protocol](https://agentclientprotocol.com). Add it to an editor that supports custom ACP agents, with the full path from `which patchdawn` as the command and `acp` as its argument. Every edit and test still asks in the editor. Direct and full access are not available there. The messages were checked against the official schema, but no editor has been tried yet.
+
+## Run your own command after applying
+
+`/hook add ruff format {files}` shows the exact command and asks before saving it. After you apply a change, it runs offline in a copy. If it changes something, you see the diff and decide. `/hook off N` pauses it.
+
+## Linux
+
+PatchDawn runs on Linux 5.12 or later with Python 3.12 through 3.15 and unprivileged user namespaces. Tests run in a private view of the system without a network, your home folder or other programs. If the system cannot provide that, PatchDawn says so and does not run them. The startup updater and `/finder` are for macOS. On Linux, update with `install.py`.
+
+The test suite ran on Debian 13 on ARM in a virtual machine. Other distributions, x86-64 and a physical Linux computer have not been tried.
+
 ## Skills and extensions
 
 - Use skills in the open `SKILL.md` format from `.agents/skills`, `.claude/skills` or `.github/skills` in the project, or from the first two in your home folder. `/skills` lists them. The first `/skill NAME task` shows the instructions, every file and the tools requested, then asks for approval. Any change asks again. Add another file of the skill with `+FILE`, as in `/skill NAME +references/style.md task`.
@@ -388,6 +428,7 @@ Open `/settings Accessibility`.
 - Use `/plugin check [name]` to inspect installed API 1 snapshots, enablement and permissions without executing anything. Manifest changes during approval or a file or model switch invalidate the operation.
 - Run `/plugin demo`, inspect `/plugin show quality`, then authorize `/plugin enable quality`. Use `/plugin run quality search file` to find TODO, FIXME or HACK. The translate command proposes replacing TODO: with TO DO: and review requests a local review. Use `/plugin disable quality` or `/plugin remove quality`. Choose [notes.json](examples/plugins/notes.json) with `/plugin install` for a checklist example.
 - `/mcp list` reports the negotiated protocol and tool permissions. The client accepts 2025-11-25, 2025-06-18 and 2025-03-26. Calls require explicit read-only annotations, a compatible object input schema and approval. Supported inputs include typed properties, required keys, scalar enums, nested objects and homogeneous arrays. Unsupported constraints block the tool. Results must be text. Malformed replies or catalog changes disconnect the server.
+- Add an installed third-party server with `/mcp add NAME [--read FOLDER] [--write FOLDER] [--network] [--env NAME] -- COMMAND`. It starts with no access beyond what you list, and an update of its code asks again. Launchers that download code, such as npx and uvx, are refused. Use `/mcp servers`, `/mcp start NAME` and `/mcp remove NAME`.
 - MCP is experimental. Use `/mcp demo`, `/mcp show symbols` and `/mcp file symbols store.py` to inspect a file. The save tool is intentionally blocked. Use `/mcp call name {}` for JSON arguments and `/mcp ask question` for a separate local query about the result. Use `/mcp disconnect` to forget it. Only use `/mcp connect` with a trusted standalone Python server.
 
 ## Troubleshooting and maintenance
@@ -398,7 +439,7 @@ If a proposed edit does not match your file, PatchDawn repairs only clear slips:
 
 External providers require explicit selection, a credential and confirmation before sending. Supported environment variables are `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and `OPENROUTER_API_KEY`. For a compatible service use a full HTTPS chat endpoint in `CONTINUUM_API_URL` and a key in `CONTINUUM_API_KEY`. Review cost and destination before accepting.
 
-Close existing sessions and back up your projects and `~/.local/share/continuum-code/` before updating. Run `python3 -I install.py` from the new folder. Verify it with `python3 -I install.py --check` using the same Python interpreter. To remove the command, run `python3 -I install.py --remove`. Both operations preserve sessions and backups.
+Close existing sessions and back up your projects and `~/.local/share/continuum-code/` before updating. Run `python3 -I install.py` from the new folder. Verify it with `python3 -I install.py --check` using the same Python interpreter. To return to the version you had before, run `patchdawn rollback`. To remove the command, run `python3 -I install.py --remove`. All of them preserve sessions and backups. Series 10 keeps [these promises about commands and data](docs/compatibility.md).
 
 [Changes](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
