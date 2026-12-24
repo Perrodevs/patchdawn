@@ -27,6 +27,7 @@ MODULES = (
     "continuum_code/agents/fleet",
     "continuum_code/agents/fleet_queue",
     "continuum_code/agents/fleet_workers",
+    "continuum_code/agents/away",
     "continuum_code/agents/goal_auto",
     "continuum_code/agents/goal_templates",
     "continuum_code/agents/goals",

@@ -8,7 +8,7 @@ import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from continuum_code.agents import goal_templates, goals
+from continuum_code.agents import away, goal_templates, goals
 from continuum_code.execution import project_tests
 from continuum_code.integrations import open_skills
 from continuum_code.integrations.mcp import mcp_servers
@@ -143,6 +143,7 @@ class Store:
         self.db.execute("CREATE INDEX IF NOT EXISTS project_tasks ON tasks(project,id)")
         goals.ensure_tables(self.db)
         goal_templates.ensure_tables(self.db)
+        away.ensure_tables(self.db)
         evaluation.ensure_tables(self.db)
         rewind.ensure_tables(self.db)
         project_rules.ensure_tables(self.db)

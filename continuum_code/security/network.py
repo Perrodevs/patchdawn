@@ -36,7 +36,9 @@ EVENTS = LOOKUPS | CONNECTIONS | PROGRAMS | SHELLS
 SANDBOX = sandbox.EXEC
 # macOS tools the app starts itself, with fixed arguments and no connections.
 TOOLS = {
+    "/usr/bin/caffeinate",
     "/usr/bin/lsappinfo",
+    "/usr/bin/pmset",
     "/usr/bin/osascript",
     "/usr/sbin/ioreg",
     "/usr/sbin/lsof",

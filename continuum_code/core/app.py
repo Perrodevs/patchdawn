@@ -15,7 +15,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-from continuum_code.agents import goals
+from continuum_code.agents import away, goals
 from continuum_code.agents.parallel_edits import parallel_command
 from continuum_code.agents.review import review_command
 from continuum_code.agents.subagents import ACTIONS as AGENT_ACTIONS
@@ -193,6 +193,7 @@ COMMANDS = {
     "/backups": "List reversible changes in this project",
     "/pause": "Save pending changes and start a chat · /pause [name]",
     "/goal": "Plan and run one step · /goal new|draft|template|edit|show|budget|accept|next|auto|verify|retry|link|cancel",
+    "/away": "Run several plans while you are away · add PLAN|start [HOURS]|review",
     "/export": "Save a private review file · /export goal ID · /export diff [file]",
     "/tasks": "List tasks and checkpoints · /tasks [page]",
     "/continue": "Resume a task in isolation · /continue [id]",
@@ -2220,6 +2221,8 @@ class Session:
         elif cmd == "/languages":
             self.refresh()
             languages(self.files, self.root)
+        elif cmd == "/away":
+            away.command(self, arg, yes)
         elif cmd == "/explain":
             learn.explain(self, arg)
         elif cmd == "/hints":
@@ -2426,6 +2429,8 @@ def launch():
             choices = ("new", "goal", "copy")
         elif prefix == "/rules":
             choices = ["review", *s.files]
+        elif prefix == "/away":
+            choices = ("add", "start", "review", "remove")
         elif prefix == "/hints":
             choices = ("on", "off")
         elif prefix == "/explain":
