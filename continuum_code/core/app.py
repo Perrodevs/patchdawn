@@ -66,6 +66,7 @@ from continuum_code.integrations.plugins import complete as plugin_complete
 from continuum_code.integrations.plugins import plugin_command
 from continuum_code.integrations.procedures import names as skill_names
 from continuum_code.integrations.procedures import skill_command
+from continuum_code.knowledge import library
 from continuum_code.memory import (
     chat_library,
     context_panel,
@@ -74,7 +75,6 @@ from continuum_code.memory import (
     project_memory,
     rewind,
 )
-from continuum_code.knowledge import library
 from continuum_code.memory.context_window import (
     Budget,
     active,

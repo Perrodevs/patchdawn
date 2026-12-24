@@ -35,16 +35,15 @@ on error number -128
 end try
 """
 # Words that appear everywhere say nothing about a passage.
-COMMON = frozenset(
-    """a al algo ante como con cual cuales cuando de del desde donde el ella ellos en
+_COMMON = """a al algo ante como con cual cuales cuando de del desde donde el ella ellos en
     entre era es esa ese eso esta este esto fue ha han hay la las le les lo los mas me
     mi muy no nos o para pero por porque que quien se ser si sin sobre son su sus
     tambien te tiene un una uno unos y ya yo about an and are as at be been but by can
     did do does for from had has have he her his how i if in into is it its more not of
     on or our she so some than that the their them then there these they this to was we
     were what when where which who why will with would you your dice segun explica
-    dime cuentame tell explain""".split()
-)
+    dime cuentame tell explain"""
+COMMON = frozenset(_COMMON.split())
 
 
 def ensure_tables(db):

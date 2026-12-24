@@ -279,8 +279,33 @@ def _pptx(path):
 class _Page(HTMLParser):
     SKIP = frozenset(("script", "style", "noscript", "template", "svg", "head", "nav"))
     BLOCK = frozenset(
-        "p div li tr br h1 h2 h3 h4 h5 h6 section article blockquote pre td th dt dd "
-        "figcaption header footer ul ol table".split()
+        [
+            "p",
+            "div",
+            "li",
+            "tr",
+            "br",
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            "section",
+            "article",
+            "blockquote",
+            "pre",
+            "td",
+            "th",
+            "dt",
+            "dd",
+            "figcaption",
+            "header",
+            "footer",
+            "ul",
+            "ol",
+            "table",
+        ]
     )
 
     def __init__(self):
