@@ -146,7 +146,7 @@ commands, external effects or edits outside the agent's file journal.
 | Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
 | Review and recover | `/diff [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
 | Project rules | `/rules`, `/rules PATH`, `/rules review` |
-| Model choice and measurements | `/fit [GB]`, `/eval run [MODEL]`, `/eval show [ID]`, `/eval compare ID ID` |
+| Model choice and measurements | `/fit [GB]`, `/eval run [MODEL] [--repeat N]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |
 | Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal auto ID [MINUTES]`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
@@ -187,6 +187,8 @@ Memory and speed are estimates from published file sizes and memory bandwidth. T
 ### Measure your local models
 
 Use `/eval run` to test the selected local model, or `/eval run MODEL` for another model on the same server. It runs 30 short Python tasks with fictional files and never reads your project or chats. A failed edit or check is retried with the same limit as your chats. Each run has a 20 minute limit and nothing is saved if you stop it or the server fails.
+
+Use `/eval run --repeat 3` or `/eval run MODEL --repeat 3` to measure consistency. Choose 1 to 5 consecutive runs. Confirm the total time budget once. PatchDawn saves the runs together only when all finish. The summary shows each run ID, the score range and which tasks passed only some of the time. Use `/eval show ID` to inspect an individual run. The latest score still comes from the last run.
 
 `/eval` lists the latest result of each model. `/eval show` explains failures and compares the run with the previous one. Local models vary between runs, so PatchDawn warns when a difference can be chance. A high score on these tasks does not promise good results on a large project. `/setup` shows the results next to each model with a memory estimate based on its name.
 

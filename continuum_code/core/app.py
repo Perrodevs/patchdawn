@@ -123,7 +123,7 @@ COMMANDS = {
     "/monitor": "Inspect measured node activity · /monitor NAME for hardware",
     "/benchmark": "Measure a fixed inference · /benchmark [NODE [MODEL]]",
     "/fit": "Find local models that suit this Mac · /fit [GB] previews another",
-    "/eval": "Measure local models with fixed tasks · /eval run [MODEL]|show [ID]|compare ID ID",
+    "/eval": "Measure local models with fixed tasks · /eval run [MODEL] [--repeat N]|show [ID]|compare ID ID",
     "/doctor": "Check the server, model and test environment",
     "/project": "Switch folders in Finder",
     "/route": "Choose local task models · /route team|agents|parallel [reset]",
@@ -2076,6 +2076,8 @@ def launch():
             choices = ("on", "off")
         elif prefix == "/eval":
             choices = ("run", "show", "compare")
+        elif prefix == "/eval run":
+            choices = ("--repeat",)
         elif prefix == "/export":
             choices = ("goal", "diff")
         elif prefix == "/export diff":
