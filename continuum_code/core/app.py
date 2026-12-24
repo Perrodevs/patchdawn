@@ -56,6 +56,7 @@ from continuum_code.execution.web_check import (
     web_ready,
     wrapper_repair,
 )
+from continuum_code.integrations import open_skills
 from continuum_code.integrations.mcp.mcp_client import Client
 from continuum_code.integrations.mcp.mcp_commands import ACTIONS, mcp_command
 from continuum_code.integrations.nodes import nodes
@@ -130,8 +131,8 @@ COMMANDS = {
     "/plugins": "List project plugins",
     "/plugin": "Install and use local extensions · /plugin demo",
     "/mcp": "Connect local tools · /mcp demo",
-    "/skills": "List built-in and personal skills",
-    "/skill": "Use a skill · /skill review [file]",
+    "/skills": "List your skills and the SKILL.md files found",
+    "/skill": "Use a skill · /skill review [file] · show|add|remove|run",
     "/theme": "Choose one of 21 worlds, with a live preview",
     "/ambient": "Welcome scene and indicator · on or off",
     "/effects": "Reactive lighting · on or off",
@@ -1167,6 +1168,7 @@ class Session:
     def run(self, task, *, read_only=False, repair=None, revise=False):
         if self.profile.chat:
             return self.converse(task)
+        open_skills.restrict(self, task)
         read_only = read_only or self.mode == "plan"
         task_id = self.task_id or (
             tasks.proposal_id(self.history) if repair or revise else None
@@ -2464,9 +2466,13 @@ def launch():
         elif prefix in ("/mcp call", "/mcp file", "/mcp show"):
             choices = s.mcp.tools
         elif prefix in ("/skill", "/skills"):
-            choices = [*skill_names(s.store.db), "add", "show", "remove"]
+            choices = [*skill_names(s.store.db), "add", "show", "remove", "run"]
+            choices += [found.name for found in open_skills.discover(s)]
         elif prefix in ("/skill show", "/skill remove"):
-            choices = skill_names(s.store.db)
+            choices = [*skill_names(s.store.db)]
+            choices += [found.name for found in open_skills.discover(s)]
+        elif prefix == "/skill run":
+            choices = [found.name for found in open_skills.discover(s)]
         matching = [cmd for cmd in choices if cmd.startswith(text)]
         return matching[index] if index < len(matching) else None
 

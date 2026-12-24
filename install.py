@@ -68,6 +68,7 @@ MODULES = (
     "continuum_code/integrations/nodes/node_transport",
     "continuum_code/integrations/nodes/nodes",
     "continuum_code/integrations/plugins",
+    "continuum_code/integrations/open_skills",
     "continuum_code/integrations/procedures",
     "continuum_code/memory/__init__",
     "continuum_code/memory/context_window",

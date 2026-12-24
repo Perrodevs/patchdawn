@@ -440,6 +440,7 @@ def _copy(plan, files, scratch):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
     for name, text in plan.extras.items():
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
         (project / name).write_text(text)
     for name, target in plan.links:
         link = project / name

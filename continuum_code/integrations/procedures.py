@@ -1,8 +1,10 @@
 """User-invoked text procedures. Every operation goes through the current session."""
 
 import re
+import shlex
 from dataclasses import dataclass
 
+from continuum_code.integrations import open_skills
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, has_secret
 
@@ -90,6 +92,13 @@ def names(db):
     ]
 
 
+def _open(session, name):
+    """A reviewed third-party skill, unless a skill of your own has that name."""
+    if not name or name in names(session.store.db):
+        return None
+    return open_skills.pick(session, name)
+
+
 def save(db, name, prompt, edit):
     validate_skill(name, prompt)
     with db:
@@ -114,7 +123,29 @@ def skill_command(session, arg, confirm):
             skill = find(db, key)
             source = "built-in" if key in BUILTINS else "personal"
             print(f"  {key:14} · {skill.label} · {source}")
-        print("  /skill show name · /skill add name · /skill remove name")
+        for line in open_skills.listing(session):
+            print("  " + clean(line))
+        print("  /skill show name [file] · /skill add name · /skill remove name")
+        print("  /skill run name script · third-party skills need your review first")
+        return
+    if action == "run" and rest and "run" not in names(db):
+        try:
+            name, script, *arguments = shlex.split(rest)
+        except ValueError:
+            raise ValueError("Use /skill run NAME SCRIPT [ARGUMENTS].") from None
+        if not (found := _open(session, name)):
+            raise ValueError("Unknown third-party skill. See /skills.")
+        open_skills.run_script(session, found, script, arguments, confirm)
+        return
+    name, _, detail = rest.partition(" ")
+    if action == "show" and (found := _open(session, name)):
+        open_skills.show(session, found, detail.strip())
+        return
+    if action == "remove" and not detail and (found := _open(session, name)):
+        open_skills.forget(session, found, confirm)
+        return
+    if action not in ("add", "show", "remove") and (found := _open(session, action)):
+        open_skills.use(session, found, rest, confirm)
         return
     if action == "add":
         validate_skill(rest, "instruction")
