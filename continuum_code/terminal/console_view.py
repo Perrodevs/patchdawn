@@ -2,6 +2,7 @@
 
 import codecs
 import fcntl
+import io
 import math
 import os
 import re
@@ -56,6 +57,7 @@ def stage(value):
             _active.full = False
 
 
+CLEAR = "\033[r\033[H\033[2J"
 _active = None
 _output = threading.RLock()
 PURPLE = "38;5;183"
@@ -922,6 +924,126 @@ def ask(question, *, approval=False, pager=False):
         if approval:
             event("IDLE")
         ui.engine.invalidate()
+
+
+class _Capture(io.StringIO):
+    def isatty(self):
+        return True
+
+
+class StartMenu:
+    """A startup menu that owns the screen and follows the window size.
+
+    A blocking input() cannot redraw, so the terminal would reflow the old menu.
+    """
+
+    def __init__(self, draw, question):
+        self.draw = draw
+        self.question = question
+        self.text = ""
+        self.pos = 0
+        self.size = None
+
+    def paint(self):
+        """Draw the whole screen in one write, only when its size changed."""
+        size = shutil.get_terminal_size()
+        if size == self.size:
+            return
+        self.size = size
+        with redirect_stdout(_Capture()) as output:
+            self.draw()
+        lines = output.getvalue().replace(CLEAR, "").rstrip("\n").split("\n")
+        # The options and the prompt matter more than the banner.
+        lines = lines[-max(1, size.lines - 1) :]
+        frame(
+            "\033[r"
+            + at(1)
+            + "".join(line + "\033[0m\033[K\r\n" for line in lines)
+            # Clear first. The cursor may rest in the middle of the draft.
+            + "\033[J"
+            + self._line()
+        )
+
+    def _line(self):
+        room = max(1, self.size.columns - cells(self.question) - 1)
+        start = 0
+        while cells(self.text[start : self.pos]) > room:
+            start += 1
+        end = len(self.text)
+        while end > self.pos and cells(self.text[start:end]) > room:
+            end -= 1
+        column = cells(self.question + self.text[start : self.pos])
+        return (
+            f"\r{self.question}{self.text[start:end]}\033[K"
+            + f"\r\033[{max(1, min(column, self.size.columns - 1))}C"
+        )
+
+    def ask(self):
+        if not active():
+            self.draw()
+            return input(self.question)
+        paste = False
+        with keys() as fd:
+            # Nothing scrolls here. Leave the mouse to the terminal.
+            emit("\033[?1006l\033[?1000l")
+            while True:
+                self.paint()
+                if not select.select([fd], [], [], 0.05)[0]:
+                    continue
+                k = key(fd, _active.decoder)
+                if k in ("\033[200~", "\033[201~"):
+                    paste = k.endswith("200~")
+                elif k in ("\r", "\n"):
+                    if not paste:
+                        emit("\r\n")
+                        return self.text
+                elif k == "\x04":
+                    if not self.text:
+                        raise EOFError
+                elif self._edit(k):
+                    frame(self._line())
+
+    def _edit(self, k):
+        if k in ("\x7f", "\b"):
+            if self.pos:
+                self.text = self.text[: self.pos - 1] + self.text[self.pos :]
+                self.pos -= 1
+        elif k == "\x15":
+            self.text, self.pos = self.text[self.pos :], 0
+        elif k == "\033[D":
+            self.pos = max(0, self.pos - 1)
+        elif k == "\033[C":
+            self.pos = min(len(self.text), self.pos + 1)
+        elif k in ("\x01", "\033[H"):
+            self.pos = 0
+        elif k in ("\x05", "\033[F"):
+            self.pos = len(self.text)
+        elif k and len(k) == 1 and k.isprintable() and len(self.text) < 4096:
+            self.text = self.text[: self.pos] + k + self.text[self.pos :]
+            self.pos += 1
+        else:
+            return False
+        return True
+
+    @contextmanager
+    def waiting(self):
+        """Keep following the size while another window, such as Finder, is open."""
+        if not active():
+            yield
+            return
+        done = threading.Event()
+
+        def follow():
+            while not done.wait(0.05):
+                self.paint()
+
+        watcher = threading.Thread(target=follow, daemon=True)
+        watcher.start()
+        try:
+            yield
+        finally:
+            done.set()
+            watcher.join()
 
 
 def approval(question):
