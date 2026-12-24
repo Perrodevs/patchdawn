@@ -20,7 +20,7 @@ from continuum_code.core import activity
 from continuum_code.execution import compiled_tests, dependencies, runner
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
-from continuum_code.workspace.workspace import clean, redact, safe_name
+from continuum_code.workspace.workspace import clean, ends, redact, safe_name
 
 ACTIONS = ("setup", "show", "forget")
 USAGE = "Use /test, /test setup [COMMAND], /test show or /test forget."
@@ -648,4 +648,4 @@ def run(session, files, builtin, *, limit=LIMIT):
         print(text[-350:])
     print("  " + summary)
     activity.note("tests passed" if passed else "tests failed")
-    return passed, (text[-1700:] + "\n" + summary).strip()
+    return passed, (ends(text, 1700) + "\n" + summary).strip()

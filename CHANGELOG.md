@@ -1,5 +1,13 @@
 # PatchDawn changes
 
+## 6.5.0 · Local models that recover
+
+- Ask once more when a local model sends a reply that is cut off or is not valid JSON, instead of ending the task.
+- Tell the model when it repeats a change that already failed, so the next attempt tries something else.
+- Compare the whole copied fragment to find the right lines after a failed edit, and say when the change may already be in the file.
+- Send the first and the last part of a long test or compiler log. The first error is no longer lost.
+- Turn off reasoning in Ollama, as in LM Studio, so it does not use up the reply limit.
+
 ## 6.4.0 · Startup updates (local)
 
 - Check for a newer stable GitHub release before project selection. Confirm once to download, verify, replace the installed command and restart. Skip the check in offline mode or with `PATCHDAWN_NO_UPDATE=1`.

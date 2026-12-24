@@ -1,8 +1,11 @@
-# PatchDawn 6.4.0 for macOS (private development build)
+# PatchDawn 6.5.0 for macOS
 
-## Local changes
+## What is new
 
-- On launch, accept a stable GitHub update with Y or press Enter to keep your current installation. This first update-capable build needs a one-time install. Automatic checks require a publicly accessible release and ignore private builds.
+- Local models recover from cut replies, failed edits and repeated mistakes instead of ending the task.
+- Measure how consistent a model is with `/eval run --repeat 3`.
+
+- On launch, accept a stable GitHub update with Y or press Enter to keep your current installation. Version 6.4.0 is the first one that can update itself. Earlier versions need one manual install.
 
 - Choose 16 new worlds with `/theme`, from two colliding Earths to a pixel aquarium.
 
@@ -45,7 +48,7 @@ Try /memory recall, /memory aliases and /memory semantic. The optional embedding
 - Use /nodes and /router for explicitly selected inference servers and project routing policies. A Linux setup guide is included in docs/linux-node.md.
 - Assign bounded, file-scoped roles with /fleet and review staged edits before applying them.
 - Inspect measured latency and throughput in /monitor and /benchmark. The hardware protocol is optional.
-- Keep backups before upgrading. The Linux console target and an independent Mac still require validation. This is a private build.
+- Keep backups before upgrading. The Linux console target and an independent Mac still require validation.
 
 
 ## Changes since 3.0.0

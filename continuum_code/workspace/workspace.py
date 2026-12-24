@@ -151,6 +151,18 @@ def clean(value):
     return "".join(c for c in str(value) if c.isprintable() or c in "\n\t")
 
 
+def ends(text, size):
+    """Keep the start and the end of a long log. The first error is often the cause."""
+    if len(text) <= size:
+        return text
+    head = text[: size * 2 // 5]
+    tail = text[-(size - len(head) - 40) :]
+    # Prefer whole lines, unless a single line fills that side.
+    head = head[: head.rfind("\n") + 1] or head
+    tail = tail[tail.find("\n") + 1 :] or tail
+    return f"{head.rstrip()}\n[… middle of the output omitted …]\n{tail}"
+
+
 def safe_name(name):
     p = Path(name)
     return (
