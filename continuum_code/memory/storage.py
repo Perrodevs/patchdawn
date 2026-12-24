@@ -56,10 +56,12 @@ class ChatSummary:
 
 
 class Store:
-    def __init__(self, root):
+    def __init__(self, root, *, profile=""):
         self.root = root
         info = root.stat()
-        self.key = json.dumps([str(root), info.st_dev, info.st_ino])
+        identity = [str(root), info.st_dev, info.st_ino]
+        self.folder_key = json.dumps(identity)
+        self.key = json.dumps(identity + [profile]) if profile else self.folder_key
         folder = home()
         self.db = session_schema.connect(folder)
         self.db.row_factory = sqlite3.Row
@@ -129,7 +131,10 @@ class Store:
         with (home() / "writes.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             info = self.root.stat()
-            if json.dumps([str(self.root), info.st_dev, info.st_ino]) != self.key:
+            if (
+                json.dumps([str(self.root), info.st_dev, info.st_ino])
+                != self.folder_key
+            ):
                 raise ValueError("Folder replaced. Choose the project again.")
             yield
 

@@ -26,7 +26,7 @@ from continuum_code.agents.team import (
     latest_check,
     team_command,
 )
-from continuum_code.core import activity, task_resources, tasks, usage
+from continuum_code.core import activity, profiles, task_resources, tasks, usage
 from continuum_code.core.onboarding import doctor, preferred_model, remember_model
 from continuum_code.execution import diagnostics, project_tests
 from continuum_code.execution.runner import languages, test
@@ -72,6 +72,7 @@ from continuum_code.models.providers import (
     endpoint,
     models,
     planned_system,
+    profile_system,
     propose,
 )
 from continuum_code.security import network
@@ -118,6 +119,7 @@ COMMANDS = {
     "/theme": "Choose one of 21 worlds, with a live preview",
     "/ambient": "Welcome scene and indicator · on or off",
     "/effects": "Reactive lighting · on or off",
+    "/profile": "AI Profiles · Balanced, Developer, Companion or custom",
     "/settings": "Open settings · Ctrl+G from an empty prompt",
     "/setup": "Choose and remember a local model",
     "/monitor": "Inspect measured node activity · /monitor NAME for hardware",
@@ -329,20 +331,28 @@ def git_status(root):
 
 
 class Session:
-    def __init__(self, root):
+    def __init__(self, root, *, profile=None):
+        profile = profile or profiles.Profile()
+        self.profile = profile
+        self.project_root = root if not profile.chat else None
+        if profile.chat:
+            root = home() / "Companion"
+            root.mkdir(mode=0o700, exist_ok=True)
+            if root.is_symlink() or not root.is_dir():
+                raise ValueError("Unsafe chat directory.")
         self.task_id = None
         self.task_action = None
         self.mcp = Client()
         self.verified = None
         self.agent_report = None
         self.root = root.resolve()
-        self.model = preferred_model()
+        self.model = self.profile.preferred(preferred_model)
         self.mode = "isolated"
         self.history = []
         self.prompt_tokens = None
         self.interactive = False
         self.reset()
-        self.store = Store(self.root)
+        self.store = Store(self.root, profile=profile.scope)
         if self.store.recovered_rewind:
             self.reset()
         self.index = project_index.Index()
@@ -369,6 +379,8 @@ class Session:
 
     @property
     def mode_label(self):
+        if self.profile.chat:
+            return self.profile.name + " / chat"
         if self.permission in ("auto", "full"):
             return "direct / " + (
                 "full project" if self.permission == "full" else "auto"
@@ -446,7 +458,13 @@ class Session:
         limits = Budget.for_model(self.model)
         local = self.model.provider in LOCAL
         files = self.files if local else {}
-        system = planned_system(files, limits, project_rules.Rules(files, self.store))
+        if self.profile.chat:
+            system = profile_system(self.profile, True)
+        else:
+            system = (
+                planned_system(files, limits, project_rules.Rules(files, self.store))
+                + self.profile.prompt
+            )
         fixed = projected([], limits, system)
         try:
             # Do not immediately collapse an expanded view on the next prompt.
@@ -492,7 +510,7 @@ class Session:
 
     def scan_project(self):
         omissions = {}
-        files = snapshot(self.root, omissions=omissions)
+        files = {} if self.profile.chat else snapshot(self.root, omissions=omissions)
         self.sensitive_count = omissions.get("sensitive", 0)
         self.masked_files = omissions.get("masked", {})
         return files
@@ -1080,7 +1098,30 @@ class Session:
                 print("  No compatible tests. Change unverified.")
         self.integrate()
 
+    def converse(self, text, *, transient=False):
+        nodes.check_selection(self)
+        profile = (
+            profiles.Profile("Companion", "Companion") if transient else self.profile
+        )
+        try:
+            result = propose(
+                self.model, {}, [] if transient else self.history, text, profile=profile
+            )
+        except PermissionError:
+            print("  Request cancelled.")
+            return
+        reply = redact(clean(result["reply"]))
+        with view.output_stream():
+            print("  " + reply)
+        if not transient:
+            self.prompt_tokens = result.get("prompt_tokens")
+            self.log("user", text, kind="request")
+            self.log("assistant", reply, kind="reply")
+            self.save()
+
     def run(self, task, *, read_only=False, repair=None):
+        if self.profile.chat:
+            return self.converse(task)
         read_only = read_only or self.mode == "plan"
         task_id = self.task_id or (tasks.proposal_id(self.history) if repair else None)
         if goals.linked(self.store, task_id):
@@ -1194,6 +1235,7 @@ class Session:
                     instruction,
                     error,
                     rules=self.project_rules(),
+                    **({"profile": self.profile} if self.profile.scope else {}),
                     **({"decisions": decisions} if decisions else {}),
                     **(
                         {"index": self.index}
@@ -1202,7 +1244,7 @@ class Session:
                     ),
                 )
             except PermissionError:
-                self.model = preferred_model()
+                self.model = self.profile.preferred(preferred_model)
                 if self.task_id:
                     tasks.update(self.store, self.task_id, "cancelled")
                 view.event("CANCELLED")
@@ -1425,6 +1467,46 @@ class Session:
         else:
             print(f"  {time.monotonic() - started:.1f} s · {i + 1} attempt(s)")
 
+    def available_commands(self):
+        if self.profile.chat:
+            return {k: v for k, v in COMMANDS.items() if k in profiles.CHAT_COMMANDS}
+        return COMMANDS
+
+    def switch_profile(self, arg):
+        if self.pending():
+            raise ValueError(
+                "Use /pause, /apply or /discard before switching profiles."
+            )
+        target = profiles.choose(arg, self.profile, self.model)
+        if target is None:
+            return
+        if target.scope == self.profile.scope:
+            previous = self.profile
+            self.profile = target
+            if (target.provider, target.model) != (
+                previous.provider,
+                previous.model,
+            ) or arg.casefold() == "reset":
+                self.model = target.preferred(preferred_model)
+            print("  Active profile ·", target.name, "·", clean(self.model))
+            return
+        project = self.project_root if self.profile.chat else self.root
+        if not target.chat and project is None:
+            project = choose_project()
+            if project is None:
+                return
+        other = Session(project, profile=target)
+        other.project_root = project
+        self.adopt(other)
+
+    def adopt(self, other):
+        other.interactive = self.interactive
+        self.mcp.close()
+        self.store.db.close()
+        self.__dict__.clear()
+        self.__dict__.update(other.__dict__)
+        self.welcome()
+
     def change_project(self):
         if self.pending():
             raise ValueError(
@@ -1436,14 +1518,10 @@ class Session:
             return
         if self.undo and not yes("Undo history stays in this folder. Switch?"):
             return
-        other = Session(selected)
-        other.interactive = self.interactive
+        other = Session(selected, profile=self.profile)
         if self.model.provider in LOCAL:
             other.model = self.model
-        self.mcp.close()
-        self.store.db.close()
-        self.__dict__.update(other.__dict__)
-        self.welcome()
+        self.adopt(other)
 
     def welcome(self, *, choose=True):
         import readline
@@ -1453,6 +1531,8 @@ class Session:
         self.route_preference = None
         self.prompt_tokens = None
         readline.clear_history()
+        if self.profile.chat:
+            self.mode = "plan"
         view.stage(view.Stage.MODE_SELECTION)
         view.configure(self.preferences.options)
         Terminal().welcome(self)
@@ -1463,7 +1543,13 @@ class Session:
         if self.store.id is None and self.store.latest_id() is not None:
             print("  /resume    Resume the last session · /chats to browse")
 
-        if choose and self.interactive and self.store.id is None and not self.pending():
+        if (
+            choose
+            and not self.profile.chat
+            and self.interactive
+            and self.store.id is None
+            and not self.pending()
+        ):
             startup = self.preferences.options["startup"]
             if startup == "ask":
                 self.choose_mode()
@@ -1476,7 +1562,7 @@ class Session:
             self.hints = (
                 not self.history and self.store.id is None and self.task_id is None
             )
-            view.welcome(self, COMMANDS, hints=self.hints)
+            view.welcome(self, self.available_commands(), hints=self.hints)
 
     def start_fresh(self, *, pause=False, title="", choose=True):
         items = self.pending()
@@ -1486,7 +1572,7 @@ class Session:
             raise ValueError("Nothing to pause.")
         # Do not clear the active session if either the snapshot or save fails.
         tree = self.scan_project()
-        model = preferred_model()
+        model = self.profile.preferred(preferred_model)
         if pause:
             with self.store.exclusive():
                 self.store.save(self.history, items, title=title or None)
@@ -1535,7 +1621,7 @@ class Session:
         self.agent_report = None
         self.history = history
         self.mode = "isolated"
-        self.model = preferred_model()
+        self.model = self.profile.preferred(preferred_model)
         for name, (old, new) in items.items():
             if self.base.get(name) == new:
                 print("  Change already on disk ·", clean(name))
@@ -1596,6 +1682,18 @@ class Session:
                 usage.save(self, calls)
 
     def _command(self, line):
+        name, _, value = line.partition(" ")
+        if name == "/profile" or (
+            name == "/settings" and value.strip().casefold() == "profiles"
+        ):
+            return self.switch_profile(value.strip() if name == "/profile" else "")
+        if self.profile.chat:
+            if not line.startswith("/"):
+                return self.converse(line)
+            if name not in profiles.CHAT_COMMANDS:
+                raise ValueError(
+                    "Chat only · Switch to Balanced or Developer with /profile to use project tools."
+                )
         if re.fullmatch(
             r"(?:open|show|reveal)(?: it| the game| the file)? in finder[.!]?|"
             r"(?:abre(?:lo)?|ábrelo|muestra|muéstralo)(?: el juego| el archivo)? en (?:mi |el )?finder[.!]?",
@@ -1625,7 +1723,11 @@ class Session:
             print(ui.rule("◇ Commands", "Tab to complete · / and a prefix to filter"))
             view.details(
                 command_lines(
-                    (row for row in COMMANDS.items() if row[0].startswith(prefix)),
+                    (
+                        row
+                        for row in self.available_commands().items()
+                        if row[0].startswith(prefix)
+                    ),
                     # The alternate screen wraps by itself and pipes keep full lines.
                     0 if view.active() or not sys.stdout.isatty() else ui.width,
                 )
@@ -1673,6 +1775,11 @@ class Session:
         elif cmd == "/resources":
             task_resources.describe(self)
         elif cmd == "/status":
+            print("  AI Profile ·", self.profile.name)
+            if self.profile.chat:
+                print("  Conversation only · no project access ·", clean(self.model))
+                print("  " + usage.summary(self.store))
+                return
             activity.recovery(self)
             if self.store.backup_path:
                 print(
@@ -1958,11 +2065,22 @@ def start_session():
     )
     if favorite and not favorite.is_dir():
         favorite = None
+    profile = None
     while True:
         view.stage(view.Stage.PROJECT_SELECTION)
         Terminal().picker(current, favorite)
         choice = input("  Project › ").strip().lower()
         try:
+            if choice in ("c", "p", "/profile"):
+                selected = profiles.choose("Companion" if choice == "c" else "")
+                if selected is None:
+                    continue
+                if selected.chat:
+                    view.stage(view.Stage.SESSION_INITIALIZATION)
+                    return Session(None, profile=selected)
+                profile = selected
+                print("  AI Profile ·", profile.name)
+                continue
             if choice == "" and favorite:
                 root = favorite
             elif choice in ("", "1", "f"):
@@ -1977,8 +2095,14 @@ def start_session():
                 print("Press F to choose a folder.")
                 continue
             view.stage(view.Stage.SESSION_INITIALIZATION)
-            return Session(root)
-        except (OSError, ValueError, sqlite3.Error) as exc:
+            if profile is None:
+                try:
+                    profile = profiles.choose("Balanced")
+                except (OSError, ValueError, TypeError, RecursionError):
+                    print("  Could not read profiles. Using Balanced defaults.")
+                    profile = profiles.Profile()
+            return Session(root, profile=profile)
+        except (OSError, ValueError, TypeError, RecursionError, sqlite3.Error) as exc:
             print(clean(exc))
 
 
@@ -2021,7 +2145,9 @@ def launch():
         return 0
 
     def complete(prefix, text, index):
-        choices = COMMANDS if not prefix else ()
+        choices = s.available_commands() if not prefix else ()
+        if prefix == "/profile":
+            choices = (*profiles.DESCRIPTIONS, "new", "edit", "model", "show", "reset")
         if prefix in ("/ambient", "/effects"):
             choices = ("on", "off")
         elif prefix == "/theme":
@@ -2041,7 +2167,7 @@ def launch():
         elif prefix == "/workspace":
             choices = multi_workspace.ACTIONS
         elif prefix == "/settings":
-            choices = settings.TABS
+            choices = [*settings.TABS, "Profiles"]
         elif prefix == "/route":
             choices = task_resources.ROLES
         elif prefix in ("/route " + role for role in task_resources.ROLES):
@@ -2184,7 +2310,7 @@ def chat(s, complete=None):
                 print("  ×", clean(exc))
                 percent = 100
             line = (
-                view.prompt(s, percent, COMMANDS, complete)
+                view.prompt(s, percent, s.available_commands(), complete)
                 if view.active()
                 else Terminal().prompt(s.mode_label, percent)
             )
@@ -2194,7 +2320,7 @@ def chat(s, complete=None):
                 if view.active():
                     view.current().from_welcome = getattr(s, "hints", False)
                     if view.current().from_welcome:
-                        view.welcome(s, COMMANDS, False)
+                        view.welcome(s, s.available_commands(), False)
                         s.hints = False
                     view.message(line)
                 s.command(line)

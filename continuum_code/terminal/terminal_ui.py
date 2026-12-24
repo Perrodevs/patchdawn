@@ -84,6 +84,8 @@ class Terminal:
                 "Choose project in Finder" if self.width >= 36 else "Open Finder",
             ),
             ("2", f"Use {cwd.name}" if cwd else None),
+            ("C", "Companion · chat without a project"),
+            ("P", "AI Profiles"),
             ("q", "Quit"),
         ]:
             if label:
@@ -118,6 +120,8 @@ class Terminal:
             print("     " + paint(fit(session.root, self.width - 6), GRAY))
             print("     " + paint(fit(str(session.model), self.width - 6), "38;5;223"))
             print("  Permissions · " + paint(session.mode, PURPLE))
+            if getattr(session, "profile", None):
+                print("  Profile · " + paint(session.profile.name, PURPLE))
             return rows + 4
         self.simple_welcome(session)
 
@@ -156,6 +160,13 @@ class Terminal:
             ("/parallel", "Parallel editing"),
             ("/status", "Session and proposals"),
         ]
+        if getattr(getattr(session, "profile", None), "chat", False):
+            hints = [
+                ("/profile", "AI Profiles"),
+                ("/chats", "Chat history"),
+                ("/model", "Choose a model"),
+                ("/help", "Show commands"),
+            ]
         if self.height < 15:
             print("  " + self.ink(fit("/help   Show commands", self.width - 2), LILAC))
             return

@@ -1,0 +1,227 @@
+"""Private model preferences and user-defined instructions, independent of grants."""
+
+import json
+import os
+import re
+import tempfile
+import uuid
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+
+from continuum_code.memory.storage import home
+from continuum_code.models.providers import LOCAL, Model, usable_model
+from continuum_code.terminal import console_view as view
+from continuum_code.workspace.workspace import clean, redact
+
+DESCRIPTIONS = {
+    "Balanced": "Code and everyday conversation",
+    "Developer": "Software development only",
+    "Companion": "Chat without a project or tools",
+}
+CHAT_COMMANDS = frozenset(
+    [
+        "/",
+        "/help",
+        "/exit",
+        "/profile",
+        "/settings",
+        "/theme",
+        "/ambient",
+        "/effects",
+        "/model",
+        "/setup",
+        "/provider",
+        "/new",
+        "/resume",
+        "/history",
+        "/chats",
+        "/sessions",
+        "/rename",
+        "/status",
+        "/context",
+        "/compact",
+        "/offline",
+        "/resources",
+        "/activity",
+        "/copy",
+        "/btw",
+        "/privacy",
+    ]
+)
+
+
+@dataclass(frozen=True)
+class Profile:
+    name: str = "Balanced"
+    base: str = "Balanced"
+    prompt: str = ""
+    uid: str = ""
+    provider: str = ""
+    model: str = ""
+
+    @property
+    def chat(self):
+        return self.base == "Companion"
+
+    @property
+    def scope(self):
+        return self.uid or ("" if self.name == "Balanced" else self.name)
+
+    def preferred(self, fallback):
+        return Model(self.provider, self.model) if self.model else fallback()
+
+    def check(self):
+        if not all(isinstance(v, str) for v in asdict(self).values()):
+            raise ValueError("Invalid profile data.")
+        if self.base not in DESCRIPTIONS:
+            raise ValueError("Unknown base profile.")
+        if self.uid:
+            if not re.fullmatch("[a-f0-9]{32}", self.uid):
+                raise ValueError("Invalid profile ID.")
+            if not (
+                1 <= len(self.name) <= 36
+                and self.name.isprintable()
+                and self.name == self.name.strip()
+                and not self.name.isnumeric()
+                and self.name.casefold()
+                not in ("new", "edit", "model", "reset", "show")
+                and redact(self.name) == self.name
+            ):
+                raise ValueError("Choose a distinct, printable name (1–36 characters).")
+            if (
+                not self.prompt.strip()
+                or len(self.prompt) > 3000
+                or clean(self.prompt) != self.prompt
+                or redact(self.prompt) != self.prompt
+            ):
+                raise ValueError(
+                    "Use 1–3000 characters without credentials or control codes."
+                )
+        elif self.name != self.base or self.prompt:
+            raise ValueError("Built-in instructions cannot be replaced.")
+        if (self.model or self.provider) and (
+            self.provider not in LOCAL or not usable_model(self.model)
+        ):
+            raise ValueError("Only local model preferences can be saved.")
+
+
+def read():
+    path = home() / "profiles.json"
+    presets = {name: Profile(name, name) for name in DESCRIPTIONS}
+    if not path.exists() and not path.is_symlink():
+        return list(presets.values())
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 1024 * 1024:
+        raise ValueError("Unsafe profiles file. Original preserved.")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list) or len(data) > 67:
+        raise ValueError("Invalid profiles file. Original preserved.")
+    names = {k.casefold() for k in presets}
+    seen = set()
+    for record in data:
+        profile = Profile(**record)
+        profile.check()
+        if profile.scope in seen or (profile.uid and profile.name.casefold() in names):
+            raise ValueError("Duplicate profile.")
+        names.add(profile.name.casefold())
+        seen.add(profile.scope)
+        presets[profile.name] = profile
+    return list(presets.values())
+
+
+def save(profile, previous=None):
+    import fcntl
+
+    profile.check()
+    folder = home()
+    with (folder / "writes.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        items = read()
+        old = next((p for p in items if p.scope == profile.scope), None)
+        if old != previous:
+            raise ValueError("Profile changed in another session. Open /profile again.")
+        if any(
+            p != old and p.name.casefold() == profile.name.casefold() for p in items
+        ):
+            raise ValueError("Profile name already used.")
+        if old:
+            items[items.index(old)] = profile
+        elif len(items) < 67:
+            items.append(profile)
+        else:
+            raise ValueError("Up to 64 custom profiles.")
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            path = folder / "profiles.json"
+            temp = Path(tmp) / path.name
+            temp.write_text(
+                json.dumps([asdict(p) for p in items], ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            temp.chmod(0o600)
+            os.replace(temp, path)
+    return profile
+
+
+def edit(current=None):
+    if current and not current.uid:
+        raise ValueError("Use /profile new to customize a built-in profile.")
+    name = view.ask("Profile name [Enter to cancel] › ").strip()
+    if not name:
+        return
+    if current:
+        base = current.base
+        print("  Current instructions ·", current.prompt)
+    else:
+        choice = (
+            view.ask("Base · 1 Balanced / 2 Developer / 3 Companion [3] › ").strip()
+            or "3"
+        )
+        if choice not in ("1", "2", "3"):
+            raise ValueError("Choose 1, 2 or 3.")
+        base = list(DESCRIPTIONS)[int(choice) - 1]
+    prompt = view.ask("Instructions [Enter to cancel] › ").strip()
+    if not prompt:
+        return
+    item = current or Profile(base=base, uid=uuid.uuid4().hex)
+    return save(replace(item, name=name, prompt=prompt), current)
+
+
+def choose(arg="", current=None, model=None):
+    items = read()
+    if not arg:
+        print("  ∞  AI Profiles")
+        for i, p in enumerate(items, 1):
+            mark = "●" if current and current.scope == p.scope else " "
+            print(
+                f"  {mark} {i:2}  {p.name}  ·  {p.base if p.uid else DESCRIPTIONS[p.name]}",
+                ("· " + p.model) if p.model else "",
+            )
+        print("  new · Create custom profile")
+        if current:
+            print(
+                "  show · Instructions   edit · Edit custom   model · Save current local model   reset · Use default model"
+            )
+        arg = view.ask("Profile [number or name, Enter to cancel] › ").strip()
+    key = arg.casefold()
+    if not key:
+        return
+    if key == "new":
+        return edit()
+    if current:
+        if key == "edit":
+            return edit(current)
+        if key == "show":
+            print("  " + current.name + " · " + DESCRIPTIONS[current.base])
+            if current.prompt:
+                print("  " + current.prompt)
+            return
+        if key in ("model", "reset"):
+            saved = replace(
+                current,
+                provider=model.provider if key == "model" else "",
+                model=model.name if key == "model" else "",
+            )
+            return save(saved, current)
+    for i, p in enumerate(items, 1):
+        if key in (str(i), p.name.casefold()):
+            return p
+    raise ValueError("Unknown profile. Open /profile to list profiles.")

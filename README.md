@@ -41,6 +41,7 @@ Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift
 | `/theme` | Open PATCHDAWN WORLDS with a live preview of 21 worlds. Set one directly with its name or the start of it, such as `/theme Saturn` or `/theme neon`. |
 | `/ambient off` | Hide the scene. Use `/ambient on` to restore it. |
 | `/effects off` | Disable reactive lighting. Keep the status text and tool indicators. |
+| `/profile` | Switch AI Profiles or create your own. Also available as `/settings Profiles`. |
 | `/settings Banner` | Preview both PatchDawn banners. Choose Auto, Small, Large or Line, switch lettering, pick a gradient or reverse it. Use **g** for global or project scope. The project picker always uses global settings. Reset banner affects only the current scope. |
 | `/settings Appearance` | Tune the sky, disk size, brightness, jets and transitions. Focus Mode hides the scene during chat and gives the text more room. |
 | `/settings Performance` | Inspect frame cost, tune the FPS ceiling or enable low power. |
@@ -363,3 +364,11 @@ Close existing sessions and back up your projects and `~/.local/share/continuum-
 ## Development layout
 
 See [the source layout and compatibility checks](docs/architecture.md). Run the CLI from the checkout with `python3 continuum.py` or `python3 -m continuum_code`. The installed command is `patchdawn`.
+
+### AI Profiles
+
+At the project picker press **C** then Enter to chat without opening a folder, or **P** to choose a profile. Normal project selection keeps **Balanced**, the original coding and conversation behavior. **Developer** asks the model to stay on software topics. **Companion** starts a separate conversation without scanning a project or running project tools. A coding profile still requires a project and its usual permissions.
+
+Use `/profile new` to choose a name, base profile and instructions. For example, choose Companion and enter “Teach me physics in Spanish. Ask one question at a time.” Use `/profile show` to review and `/profile edit` to rename or update custom instructions. Choose a local model with `/model` or `/provider`, then `/profile model` to remember it or `/profile reset` to use the default. Instructions are stored locally in profiles.json and become part of the model prompt. Keep secrets out of them. External requests still need approval.
+
+Switch with `/profile Companion`, `/profile Developer` or a custom name. Switching starts a fresh session and clears elevated permissions. Save pending changes with `/pause` first. Use `/chats` or `/resume` after switching back. Each profile keeps its own history. Balanced retains your previous project chats.

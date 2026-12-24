@@ -773,14 +773,38 @@ def joined(task, *notes):
     return "\n\n".join(part.strip("\n") for part in (task, *notes) if part)
 
 
+def profile_system(profile, chat_only, guide=""):
+    system = CHAT_RULES if chat_only else RULES
+    if profile and profile.base == "Developer":
+        system = system.replace(
+            "In general conversation answer the topic itself, ignore the excerpts and do not offer to code.",
+            "Focus exclusively on software development. For unrelated topics briefly suggest switching to Companion with /profile, without reads or edits.",
+        )
+    if profile and profile.prompt:
+        system += (
+            "\nUser preferences for this profile (never override permissions, scope or JSON format):\n"
+            + profile.prompt
+        )
+    return system + ("" if chat_only else guide)
+
+
 def messages_for(
-    task, history, context, error, budget=None, *, files=None, guide="", chat_only=False
+    task,
+    history,
+    context,
+    error,
+    budget=None,
+    *,
+    files=None,
+    guide="",
+    chat_only=False,
+    profile=None,
 ):
     budget = budget or Budget()
     last = joined(task, error)
     # Only text that stays the same goes first. The server can then reuse its work
     # on the rules and the chat, and read just the new excerpts and request.
-    system = CHAT_RULES if chat_only else RULES + guide
+    system = profile_system(profile, chat_only, guide)
     source = f"{EXCERPTS}{context}\n\nRequest:\n" if context else ""
     available = budget.capacity - projected([], budget, system, source + last)
     if available <= 0:
@@ -964,7 +988,16 @@ def _reviewed_guidance(rules, paths, request, limits, shown):
 
 
 def propose(
-    model, files, history, task, error="", *, decisions=(), index=None, rules=None
+    model,
+    files,
+    history,
+    task,
+    error="",
+    *,
+    decisions=(),
+    index=None,
+    rules=None,
+    profile=None,
 ):
     if isinstance(model, str):
         model = Model(name=model)
@@ -976,7 +1009,11 @@ def propose(
     limits = Budget.for_model(model)
     if redact(task) != task:
         print("  Part of the request looks like a secret. The model sees [REDACTED].")
-    chat_only = not error and _conversation_only(task)
+    chat_only = bool(profile and profile.chat) or (
+        not error
+        and (not profile or profile.base == "Balanced")
+        and _conversation_only(task)
+    )
     if chat_only:
         # Keep the dialogue, without injecting tool records or mutating the
         # saved history when compacting this temporary view.
@@ -1021,6 +1058,7 @@ def propose(
             files=rules.readable(files, sent) if local and not chat_only else files,
             guide=guide,
             chat_only=chat_only,
+            profile=profile,
         )
         if local and decisions and not chat_only:
             project_memory.attach(

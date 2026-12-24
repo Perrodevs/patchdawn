@@ -160,6 +160,11 @@ PAGES = {
     ),
     "Models & Providers": (
         (
+            "/profile",
+            "AI Profiles",
+            "Choose or create a profile. Save a local model with /profile model.",
+        ),
+        (
             "/model",
             "Active model",
             "Choose an available model on the current provider.",
@@ -753,6 +758,8 @@ class Menu:
             return s.permission
         if key == "/workspace":
             return s.mode
+        if key == "/profile":
+            return s.profile.name
         if key == "/model":
             return str(s.model)
         if key == "/provider":

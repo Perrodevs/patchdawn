@@ -620,6 +620,9 @@ class Composer:
                 seq += at(y) + paint(line + " " * (w - cells(line)), PANEL)
         meter = fit(f"~{self.percent}% context", w - 1)
         access = getattr(s, "mode_label", s.mode)
+        profile = getattr(s, "profile", None)
+        if profile and not profile.chat and profile.scope:
+            access = profile.name + " / " + access
         meta = fit(
             f" {s.root.name}  /  {access}"
             if self.full
@@ -1049,6 +1052,8 @@ def welcome(session, commands, hints=True):
         else:
             print(paint("\n  Describe a task or try a command.\n", GRAY))
             rows += 3
+        if getattr(getattr(session, "profile", None), "chat", False):
+            names = ("/profile", "/chats", "/model", "/help")
         if (
             session.store.id is None
             and "/tasks" in commands
