@@ -2,6 +2,12 @@
 
 Use trusted projects. Start in **Isolated** mode and keep independent backups. Staging separates proposals from writes. It provides no virtual machine or protection against hostile code. In Local mode chat can apply verified edits automatically and create files without tests. Existing untested files require approval. Applying several files can stop midway.
 
+## Startup updates
+
+The installed interactive launcher checks the public GitHub API over HTTPS before project selection. GitHub receives the network address and a generic updater user agent. The request includes no project data, model information, chat content, installed version or credentials. Offline mode and `PATCHDAWN_NO_UPDATE=1` suppress the request. An update always requires a fresh confirmation, including in full approval mode.
+
+Approval trusts GitHub and the maintainers of `Perrodevs/patchdawn` to supply code that runs under your account. The updater checks the repository identity, download host, asset size and GitHub SHA-256 digest before running the installer. The digest guards against corruption. It is supplied by the same service as the package and provides no independent publisher signature. Staging uses a temporary home and a limited environment. This does not sandbox a compromised release.
+
 ## Session approvals
 
 Only enable `/permissions auto` or `/permissions full` in trusted projects. Both modes may run project code without prompting for each built-in test run. Full may also run previously approved project checks and write existing files without tests. Applications remain bounded to eligible project files. A failing suite can include errors that predate the task. An additional file proposed by a repair requires a separate decision before staging it. Review the first proposal too, as PatchDawn cannot infer the intent of every edit. No permission level removes the execution sandbox or grants unrestricted network access.
