@@ -14,7 +14,12 @@ shows its first message.
 
 Use arrows to select, Enter to open,
 Esc to return or Ctrl+U to clear.
-Tab filters for pending changes.
+Tab shows favorites, pending
+changes or archived chats.
+Ctrl+F marks a favorite.
+Ctrl+A archives or brings back.
+Ctrl+T filters by date.
+Ctrl+L filters by model.
 In line mode, use the /resume
 command shown next to the chat.
 
@@ -33,6 +38,22 @@ chat a memorable name.
 /rename Pizza ideas
 Start a fresh conversation.
 /new
+
+Keep a chat at hand, or hide it.
+Nothing is deleted. Repeat the
+command to undo.
+/favorite
+/archive
+
+Try another idea in a copy. The
+original chat stays the same.
+/fork
+
+List chats in line mode.
+/sessions favorites
+/sessions week
+/sessions model qwen
+/sessions projects
 Reopen your named chat.
 /resume Pizza ideas
 
@@ -411,7 +432,7 @@ Run your formatter after applying.
 }
 
 ABOUT = {
-    "chats": "/chats /history /resume /rename /new /sessions",
+    "chats": "/chats /history /resume /rename /new /sessions /favorite /archive /fork",
     "model": "/setup /model /provider /doctor /fit",
     "theme": "/theme /ambient /effects /settings",
     "accessibility": "/settings_Accessibility",

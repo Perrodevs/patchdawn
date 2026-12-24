@@ -83,6 +83,41 @@ ASKS = {
         para abrirlos; List chats with the command that opens each one; List saved
         chats with resume shortcuts
     """,
+    "/favorite": """
+        marcar como favorito; guardar este chat en favoritos; poner una estrella;
+        fijar este chat; tener este chat a la mano; no perder de vista este chat;
+        quitar de favoritos; mark as favorite; star this chat; pin this
+        conversation; keep this chat at hand; remove from favorites; add to
+        favorites; mi chat preferido; Keep a chat at hand; Ten un chat a la mano
+    """,
+    "/archive": """
+        archivar este chat; ocultar una conversacion; esconder este chat; quitar un
+        chat de la lista; limpiar mi lista de chats; ya no necesito este chat;
+        desarchivar un chat; archive this chat; hide a conversation; remove a chat
+        from the list; tidy up my chats; bring back an archived chat; unarchive;
+        borrar un chat; eliminar una conversacion; delete a chat; Hide a chat
+        without deleting it; Oculta un chat sin borrarlo
+    """,
+    "/fork": """
+        hacer una copia de este chat; duplicar la conversacion; bifurcar el chat;
+        probar otra idea sin perder este chat; seguir desde un mensaje anterior;
+        crear una rama de la conversacion; copy this chat; duplicate the
+        conversation; branch this chat; try another idea without losing this chat;
+        continue from an earlier message; split the conversation; Continue in a copy
+        of this chat; Continua en una copia del chat
+    """,
+    "/sessions favorites": """
+        ver mis chats favoritos; lista de favoritos; show my favorite chats; starred
+        chats
+    """,
+    "/sessions archived": """
+        ver los chats archivados; donde estan mis chats archivados; show archived
+        chats; hidden chats
+    """,
+    "/sessions projects": """
+        chats por proyecto; en que proyecto hable de eso; que carpetas tienen chats;
+        chats by project; which folders have chats
+    """,
     "/btw ": """
         pregunta rapida sin guardar; preguntar algo aparte; duda que no se guarde en
         el chat; quick question without saving; side question; ask something off the
@@ -855,6 +890,9 @@ ASKS = {
 
 # Suggestions that type more than a command name say what that choice does.
 DOES = {
+    "/sessions favorites": "List your favorite chats",
+    "/sessions archived": "List archived chats · /archive brings one back",
+    "/sessions projects": "List folders with chats in this profile",
     "/ambient off": "Stop the animated background",
     "/ambient on": "Show the animated background",
     "/effects off": "Stop the lights that react to work",

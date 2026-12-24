@@ -10,7 +10,7 @@ from continuum_code.terminal.phrases import ASKS, DOES, SAME, STOP
 
 # Keep common actions close together in both the slash menu and /help all.
 GROUPS = {
-    "Conversations": "chats history resume new rename sessions btw copy",
+    "Conversations": "chats history resume new rename favorite archive fork sessions btw copy",
     "Preferences": "profile theme settings help ambient effects exit",
     "Models": "setup model provider doctor fit eval benchmark",
     "Session": "status permissions privacy offline context compact memory activity resources",
@@ -30,6 +30,9 @@ KEYWORDS = {
     "/resume": "continuar reabrir recuperar ultimo retomar reopen last",
     "/new": "nuevo nueva empezar start",
     "/rename": "nombre titulo renombrar llamar name title",
+    "/favorite": "favorito favoritos estrella fijar star pin",
+    "/archive": "archivar ocultar guardar hide",
+    "/fork": "bifurcar ramificar duplicar copia branch duplicate",
     "/btw": "pregunta temporal temporary",
     "/copy": "copiar respuesta clipboard",
     "/profile": "perfil perfiles companion personalidad",
@@ -77,6 +80,9 @@ EXAMPLES = {
     "/rename": "/rename Pizza ideas",
     "/resume": "/resume Pizza ideas",
     "/sessions": "/sessions search pizza",
+    "/favorite": "/favorite 3",
+    "/archive": "/archive 3",
+    "/fork": "/fork 4",
     "/btw": "/btw How do rainbows form?",
     "/profile": "/profile Companion",
     "/settings": "/settings Banner",

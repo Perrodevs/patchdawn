@@ -69,7 +69,7 @@
 
     { id: "discover", level: 0, min: 2, title: ["Descubre sin memorizar", "Discover without memorising"],
       summary: ["Encuentra funciones con la ayuda, el menú de `/` y hasta escribiendo mal.", "Find features with help, the `/` menu and even by mistyping."],
-      intro: ["Hay 84 comandos y nadie necesita aprenderlos. Basta saber cómo encontrarlos.", "There are 84 commands and nobody needs to learn them. You only need to know how to find them."],
+      intro: ["Hay 87 comandos y nadie necesita aprenderlos. Basta saber cómo encontrarlos.", "There are 87 commands and nobody needs to learn them. You only need to know how to find them."],
       start: function (s) { PD.prepare(s, CHAT); s.welcome(); },
       goals: [
         { text: ["Pide los primeros pasos", "Ask for the first steps"], how: ["La ayuda corta muestra lo que más se usa.", "The short help shows what is used most."], clue: "/help", ok: cmd("help") },

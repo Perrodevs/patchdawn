@@ -12,7 +12,13 @@ from continuum_code.agents import away, goal_templates, goals
 from continuum_code.execution import project_tests
 from continuum_code.integrations import open_skills
 from continuum_code.integrations.mcp import mcp_servers
-from continuum_code.memory import origins, project_memory, rewind, session_schema
+from continuum_code.memory import (
+    chat_library,
+    origins,
+    project_memory,
+    rewind,
+    session_schema,
+)
 from continuum_code.memory.session_schema import home
 from continuum_code.models import evaluation
 from continuum_code.workspace import hooks, learn, project_rules
@@ -38,6 +44,17 @@ def search_key(text):
         for c in unicodedata.normalize("NFD", title_key(text))
         if not unicodedata.combining(c)
     )
+
+
+SHORTCUTS = {
+    "pendientes": "pending",
+    "favoritos": "favorites",
+    "archivados": "archived",
+    "proyectos": "projects",
+    "hoy": "today",
+    "semana": "week",
+    "mes": "month",
+}
 
 
 def _requests(history, query):
@@ -86,16 +103,21 @@ class ChatSummary:
     label: str
     pending: int
     current: bool
+    favorite: bool = False
+    archived: bool = False
+    parent: int = 0
 
     def shortcut(self):
-        suffix = " · " + self.status if self.pending else ""
+        marks = "favorite" if self.favorite else ""
+        suffix = "".join(" · " + text for text in (marks, self.status) if text)
         return f"/resume {self.number} · {self.when} · {self.label}{suffix}"
 
     @property
     def status(self):
-        if self.pending:
-            return f"{self.pending} pending"
-        return ""
+        parts = [f"{self.pending} pending"] if self.pending else []
+        if self.parent:
+            parts.append(f"branch of #{self.parent}")
+        return " · ".join(parts)
 
 
 class Store:
@@ -175,6 +197,7 @@ class Store:
         away.ensure_tables(self.db)
         evaluation.ensure_tables(self.db)
         rewind.ensure_tables(self.db)
+        chat_library.ensure_tables(self.db)
         origins.ensure_tables(self.db)
         project_rules.ensure_tables(self.db)
         project_tests.ensure_tables(self.db)
@@ -214,7 +237,9 @@ class Store:
     def latest_id(self):
         # The picker and /resume need one identifier, not twenty full chats.
         row = self.db.execute(
-            "SELECT id FROM chats WHERE project=? ORDER BY updated DESC, id DESC LIMIT 1",
+            """SELECT id FROM chats WHERE project=? AND id NOT IN (
+                   SELECT chat FROM chat_marks WHERE archived=1)
+               ORDER BY updated DESC, id DESC LIMIT 1""",
             (self.key,),
         ).fetchone()
         return row["id"] if row else None
@@ -253,21 +278,34 @@ class Store:
 
     def session_lines(self, arg):
         """Select by project, showing visible requests only, never raw proposals."""
-        query = ""
+        query = model = show = period = ""
         page = 1
-        if arg == "pendientes":
-            arg = "pending"
-        if arg.startswith(("search ", "buscar ")) and arg[7:].strip():
+        arg = SHORTCUTS.get(arg, arg)
+        if arg == "projects":
+            return self.project_lines()
+        if arg in chat_library.VIEWS[1:]:
+            show = arg
+        elif arg in chat_library.PERIODS[1:]:
+            period = arg
+        elif arg.startswith(("model ", "modelo ")) and arg.split(None, 1)[1:]:
+            model = arg.split(None, 1)[1].strip()
+        elif arg.startswith(("search ", "buscar ")) and arg[7:].strip():
             query = title_key(arg[7:])
         elif arg.isdecimal() and len(arg) <= 8 and int(arg) > 0:
             page = int(arg)
-        elif arg not in ("", "pending"):
+        elif arg:
             raise ValueError(
-                "Try /sessions 2 for page two, /sessions pending or /chats pizza."
+                "Try /sessions 2, favorites, archived, pending, today, week, month, "
+                "model NAME, projects or search pizza."
             )
-        paged = not query and arg != "pending"
+        paged = not (query or show or period or model)
         rows = self.chat_rows(
-            query, arg == "pending", 20 * (page - 1), 21 if paged else None
+            query,
+            offset=20 * (page - 1),
+            limit=21 if paged else None,
+            show=show,
+            since=chat_library.since(period),
+            model=model,
         )
         lines = []
         for row in rows:
@@ -278,29 +316,80 @@ class Store:
             lines.append(f"{marker} {row.shortcut()}")
         if lines:
             return lines
+        if show == "favorites":
+            return ["  No favorites yet. Open a chat and type /favorite to keep it."]
+        if show == "archived":
+            return ["  No archived chats. Type /archive in a chat you no longer need."]
+        if model:
+            return [
+                "  No chats with that model. Chats remember it from version 10.2 on."
+            ]
         if arg:
             return ["  No matching sessions. Use /chats to browse without a filter."]
         return [
             "  No matching sessions here. Send a message to start a chat or switch with /profile."
         ]
 
-    def chat_rows(self, query="", pending=False, offset=0, limit=None):
+    def project_lines(self):
+        """List folders with chats in this profile, without opening any of them."""
+        lines = []
+        for root, count, last, here in chat_library.projects(self):
+            when = time.strftime("%d/%m %H:%M", time.localtime(last))
+            chats = "1 chat" if count == 1 else f"{count} chats"
+            marker = "›" if here else " "
+            lines.append(f"{marker} {clean(root.name)} · {chats} · {when}")
+            lines.append(f"      {clean(str(root))}")
+        lines.append(
+            "  Type /project and choose one of these folders to see its chats."
+        )
+        return lines
+
+    def chat_rows(
+        self,
+        query="",
+        pending=False,
+        offset=0,
+        limit=None,
+        *,
+        show="",
+        since=0,
+        model="",
+    ):
         """Return only visible metadata. Close the cursor before waiting for keys."""
         query = search_key(query)
-        sql = """SELECT c.id,c.updated,c.history,c.pending,t.title
+        model = model.casefold()
+        sql = """SELECT c.id,c.updated,c.history,c.pending,t.title,
+               coalesce(m.favorite,0) AS favorite,coalesce(m.archived,0) AS archived,
+               coalesce(m.parent,0) AS parent
                FROM chats c LEFT JOIN chat_titles t ON c.id=t.chat AND c.project=t.project
+               LEFT JOIN chat_marks m ON c.id=m.chat AND c.project=m.project
                WHERE c.project=?"""
-        if pending:
+        # Archived chats only appear in their own list. Pending work is never hidden.
+        if pending or show == "pending":
             sql += " AND c.pending!='{}'"
-        sql += " ORDER BY c.updated DESC,c.id DESC"
+        elif show == "archived":
+            sql += " AND m.archived=1"
+        else:
+            sql += " AND coalesce(m.archived,0)=0"
+        if show == "favorites":
+            sql += " AND m.favorite=1"
         args = (self.key,)
-        if not query and limit is not None:
+        if since:
+            sql += " AND c.updated>=?"
+            args += (since,)
+        sql += " ORDER BY c.updated DESC,c.id DESC"
+        if not query and not model and limit is not None:
             sql += " LIMIT ? OFFSET ?"
             args += (limit, offset)
             offset = 0
         results = []
         for row in self.db.execute(sql, args):
             title = row["title"] or ""
+            if model and not any(
+                model in name.casefold()
+                for name in chat_library.used(json.loads(row["history"]))
+            ):
+                continue
             if query and query not in search_key(title):
                 match = next(_requests(row["history"], query), None)
                 if match is None:
@@ -314,7 +403,16 @@ class Store:
                 offset -= 1
                 continue
             results.append(
-                ChatSummary(row["id"], when, label[:80], count, row["id"] == self.id)
+                ChatSummary(
+                    row["id"],
+                    when,
+                    label[:80],
+                    count,
+                    row["id"] == self.id,
+                    bool(row["favorite"]),
+                    bool(row["archived"]),
+                    row["parent"],
+                )
             )
             if limit is not None and len(results) == limit:
                 break

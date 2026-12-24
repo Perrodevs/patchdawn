@@ -66,7 +66,7 @@ from continuum_code.integrations.plugins import complete as plugin_complete
 from continuum_code.integrations.plugins import plugin_command
 from continuum_code.integrations.procedures import names as skill_names
 from continuum_code.integrations.procedures import skill_command
-from continuum_code.memory import origins, project_memory, rewind
+from continuum_code.memory import chat_library, origins, project_memory, rewind
 from continuum_code.memory.context_window import (
     Budget,
     active,
@@ -202,6 +202,9 @@ COMMANDS = {
     "/cancel": "Stop a task and keep saved work · /cancel [id]",
     "/rollback": "Review and undo one task’s writes · /rollback [id]",
     "/rename": "Give this chat a name · /rename Study notes",
+    "/favorite": "Keep a chat at hand · Again to undo · /favorite 3",
+    "/archive": "Hide a chat without deleting it · Again to bring it back",
+    "/fork": "Continue in a copy of this chat · /fork 4 keeps messages 1 to 4",
     "/chats": "Open saved chats · Search by title or message",
     "/sessions": "List saved chats with /resume shortcuts",
     "/resume": "Open the latest chat · /chats to choose another",
@@ -209,6 +212,14 @@ COMMANDS = {
     "/new": "Start a new chat",
     "/help": "Get started · Say what you want · /help find a chat",
     "/exit": "Save and exit",
+}
+MARKS = {"/favorite": "favorite", "/archive": "archived"}
+MARKED = {
+    "/favorite": ("Removed from favorites", "Favorite · /sessions favorites"),
+    "/archive": (
+        "Back in your chats",
+        "Archived, not deleted · /archive again brings it back",
+    ),
 }
 HELP = "  ".join(COMMANDS)
 
@@ -543,6 +554,7 @@ class Session:
     def log(self, role, text, **metadata):
         if role == "user" and metadata.get("kind") in ("request", "goal_request"):
             metadata["rewind_at"] = time.time()
+            metadata["model"] = str(self.model)
         self.history.append({"role": role, "content": redact(clean(text)), **metadata})
 
     def review(self, name=""):
@@ -1784,6 +1796,11 @@ class Session:
             if query and lines[0].startswith("  No matching"):
                 print("  This looks in titles and your own messages, not in replies.")
                 print("  /profile switches profiles. Each one keeps its own chats.")
+                hidden = len(self.store.chat_rows(query, show="archived"))
+                if hidden:
+                    print(
+                        f"  Archived chats that match · {hidden} · /sessions archived"
+                    )
             return
         switched = False
         while True:
@@ -1804,6 +1821,37 @@ class Session:
                 )
                 return
             return self.resume(str(found))
+
+    def mark_chat(self, cmd, arg):
+        number = self.store.resolve_chat(arg) if arg else self.store.id
+        if number is None:
+            raise ValueError(
+                f"Send a message first, or try {cmd} 3 with a chat number."
+            )
+        on = chat_library.toggle(self.store, number, MARKS[cmd])
+        print(f"  Session {number} · " + MARKED[cmd][on])
+
+    def fork_chat(self, arg):
+        """Continue in a copy. The original chat is never written."""
+        if self.store.id is None or not self.history:
+            raise ValueError("Send a message first. Then /fork continues in a copy.")
+        if self.pending():
+            raise ValueError("Use /pause, /apply or /discard before /fork.")
+        total = len(self.history)
+        if arg and not (arg.isdecimal() and len(arg) <= 9 and 1 <= int(arg) <= total):
+            raise ValueError(f"Choose a message from 1 to {total}. See /history.")
+        kept = chat_library.cut(self.history, int(arg) if arg else total)
+        source = self.store.id
+        with self.store.exclusive():
+            number = chat_library.branch(self.store, kept)
+        # Keep the model, mode and files. Only the conversation moves.
+        self.mcp.close()
+        self.verified = None
+        self.agent_report = None
+        self.prompt_tokens = None
+        self.history, _ = self.store.load(number)
+        print(f"  Branch · Session {number} · {len(kept)} of {total} messages")
+        print(f"  The original stays the same · /resume {source}")
 
     def resume(self, arg):
         if self.pending():
@@ -1855,6 +1903,11 @@ class Session:
             print("  Name ·", clean(title))
         elif self.history:
             print("  This chat has no name · /rename makes it easier to find")
+        marks = chat_library.marks(self.store, self.store.id)
+        if marks["parent"]:
+            print(f"  Branch of · /resume {marks['parent']}")
+        if marks["archived"]:
+            print("  Archived · /archive brings it back to the list")
         self.last_result()
         if self.store.last_batch():
             self.batch()
@@ -2286,6 +2339,10 @@ class Session:
             with self.store.exclusive():
                 self.store.save(self.history, self.pending(), title=arg)
             print(f"  Session {self.store.id} · {clean(self.store.title())}")
+        elif cmd in ("/favorite", "/archive"):
+            self.mark_chat(cmd, arg)
+        elif cmd == "/fork":
+            self.fork_chat(arg)
         elif cmd == "/chats":
             self.browse_chats(arg)
         elif cmd == "/sessions":
@@ -2544,7 +2601,13 @@ def launch():
         elif prefix == "/history":
             choices = ("search",)
         elif prefix == "/sessions":
-            choices = ["pending", "search"]
+            choices = (
+                *chat_library.VIEWS[1:],
+                *chat_library.PERIODS[1:],
+                "model",
+                "projects",
+                "search",
+            )
         elif prefix == "/team":
             choices = ["last", "pair", *s.files]
         elif prefix == "/team pair":

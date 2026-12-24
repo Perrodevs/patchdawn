@@ -68,10 +68,37 @@
     rel: ["chats", "resume"], chat: 1,
     ask: ["cambiar el título del chat; nombrar una conversación", "change the chat title; name a conversation"]
   });
+  add("chats", "keep", "favorite", {
+    title: ["Ten un chat a la mano", "Keep a chat at hand"],
+    about: ["Marca el chat abierto como favorito. Repite el comando para quitar la marca. No cambia los mensajes ni la fecha.", "Marks the open chat as a favorite. Repeat the command to remove the mark. Messages and dates stay the same."],
+    use: [["/favorite", ["El chat abierto.", "The open chat."]], ["/favorite NÚMERO", ["Otro chat, con el número de `/chats`.", "Another chat, by its number in `/chats`."], "/favorite NUMBER"]],
+    out: "  Session 1 · Favorite · /sessions favorites", then: ["En `/chats`, pulsa [[Tab]] hasta ver los favoritos. Con [[Ctrl+F]] marcas el chat seleccionado.", "In `/chats`, press [[Tab]] until you see favorites. [[Ctrl+F]] marks the selected chat."],
+    err: [["Send a message first, or try /favorite 3 with a chat number.", ["El chat está vacío. Escribe un mensaje o indica un número.", "The chat is empty. Send a message or give a number."]]],
+    rel: ["chats", "archive", "rename"], chat: 1,
+    ask: ["marcar como favorito; fijar un chat; mis chats favoritos", "mark as favorite; pin a chat; my favorite chats"]
+  });
+  add("chats", "keep", "archive", {
+    title: ["Oculta un chat sin borrarlo", "Hide a chat without deleting it"],
+    about: ["El chat sale de la lista y de la búsqueda, pero sigue guardado. Repite el comando para traerlo de vuelta.", "The chat leaves the list and the search but stays saved. Repeat the command to bring it back."],
+    use: [["/archive", ["El chat abierto.", "The open chat."]], ["/archive NÚMERO", ["Otro chat.", "Another chat."], "/archive NUMBER"]],
+    out: "  Session 1 · Archived, not deleted · /archive again brings it back", then: ["En `/chats`, pulsa [[Tab]] hasta ver los archivados. Con [[Ctrl+A]] archivas o recuperas el chat seleccionado. Los cambios pendientes siempre aparecen en su propia lista.", "In `/chats`, press [[Tab]] until you see archived chats. [[Ctrl+A]] archives or brings back the selected chat. Pending changes always appear in their own list."],
+    err: [["Send a message first, or try /archive 3 with a chat number.", ["El chat está vacío. Escribe un mensaje o indica un número.", "The chat is empty. Send a message or give a number."]]],
+    rel: ["chats", "favorite", "sessions"], chat: 1,
+    ask: ["archivar un chat; ocultar una conversación; borrar un chat; limpiar mi lista", "archive a chat; hide a conversation; delete a chat; tidy my list"]
+  });
+  add("chats", "keep", "fork", {
+    title: ["Prueba otra idea en una copia del chat", "Try another idea in a copy of the chat"],
+    about: ["Crea un chat nuevo con los mismos mensajes y sigues ahí. El original queda igual. Copia la conversación, no los archivos del proyecto.", "Creates a new chat with the same messages and continues there. The original stays the same. It copies the conversation, not the project files."],
+    use: [["/fork", ["Copia toda la conversación.", "Copies the whole conversation."]], ["/fork NÚMERO", ["Copia hasta ese mensaje y su respuesta. Los números están en `/history`.", "Copies up to that message and its reply. Find the numbers in `/history`."], "/fork NUMBER"]],
+    out: "  Branch · Session 2 · 4 of 4 messages\n  The original stays the same · /resume 1",
+    err: [["Use /pause, /apply or /discard before /fork.", ["Decide primero qué hacer con la propuesta pendiente.", "Decide what to do with the pending proposal first."]]],
+    rel: ["history", "chats", "rewind"], chat: 1,
+    ask: ["duplicar un chat; probar otra idea; rama de una conversación", "duplicate a chat; try another idea; branch a conversation"]
+  });
   add("chats", "look", "sessions", {
     title: ["Lista los chats con su comando para abrirlos", "List chats with the command that opens each one"],
     about: ["Es la misma información que `/chats`, en líneas simples. Sirve en modo de líneas o con lector de pantalla.", "The same information as `/chats`, in plain lines. Useful in line mode or with a screen reader."],
-    use: [["/sessions", ["No lleva parámetros.", "Takes no parameters."]]], out: "› /resume 1 · 24/12 01:38 · Fix the total", rel: ["chats", "resume"], chat: 1,
+    use: [["/sessions", ["Los más recientes.", "The most recent ones."]], ["/sessions favorites", ["También `archived`, `pending`, `today`, `week` o `month`. Desde la 10.2.0.", "Also `archived`, `pending`, `today`, `week` or `month`. Since 10.2.0."]], ["/sessions model NOMBRE", ["Chats donde usaste ese modelo. Solo los guardados desde la 10.2.0.", "Chats where you used that model. Only those saved since 10.2.0."], "/sessions model NAME"], ["/sessions projects", ["Carpetas con chats en este perfil. Desde la 10.2.0.", "Folders with chats in this profile. Since 10.2.0."]]], out: "› /resume 1 · 24/12 01:38 · Fix the total", rel: ["chats", "resume"], chat: 1,
     ask: ["lista de sesiones; ver números de chat", "list sessions; see chat numbers"]
   });
   add("chats", "look", "btw", {
@@ -473,7 +500,7 @@
 
   /* Version described by the guide. Keep recorded examples dated separately. */
   PD.current = "10.1.0";
-  var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3" };
+  var SINCE = { container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2" };
 
   PD.byName = {};
   PD.commands.forEach(function (c) { PD.byName[c.name] = c; if (SINCE[c.name]) c.since = SINCE[c.name]; });

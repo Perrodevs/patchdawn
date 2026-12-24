@@ -16,11 +16,12 @@ import threading
 import time
 import tty
 from contextlib import contextmanager, redirect_stdout, suppress
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from functools import lru_cache
 
 from continuum_code.core import activity
-from continuum_code.memory import observations
+from continuum_code.memory import chat_library, observations
 from continuum_code.terminal import accessibility, discovery, sky_ui
 from continuum_code.terminal.terminal_ui import VERSION, fit, message_hint
 from continuum_code.terminal.transcript import (
@@ -1368,21 +1369,127 @@ class OtherProfile:
         self.query = query
 
 
-def empty_choices(query, pending):
+CHAT_LISTS = {
+    "": ("Saved chats", "all"),
+    "favorites": ("Favorite chats", "favorites"),
+    "pending": ("Pending chats", "pending"),
+    "archived": ("Archived chats", "archived"),
+}
+
+
+MARK_NOTES = {
+    "favorite": ("Removed from favorites", "Favorite"),
+    "archived": ("Back in your chats", "Archived, not deleted · Tab shows archived"),
+}
+
+
+@dataclass
+class ChatFilter:
+    """What the picker lists. Every change starts again from the first chat."""
+
+    query: str = ""
+    show: str = ""
+    period: str = ""
+    model: str = ""
+
+    @property
+    def narrowed(self):
+        return bool(self.show or self.period or self.model)
+
+    def title(self):
+        parts = [CHAT_LISTS[self.show][0]]
+        if self.period:
+            parts.append(chat_library.PERIOD_NAMES[self.period])
+        if self.model:
+            parts.append(self.model.rpartition("/")[2])
+        return " · ".join(parts)
+
+    def rows(self, store, offset=0, limit=None):
+        return store.chat_rows(
+            self.query,
+            offset=offset,
+            limit=limit,
+            show=self.show,
+            since=chat_library.since(self.period),
+            model=self.model,
+        )
+
+
+def following(values, current):
+    values = tuple(values)
+    return values[(values.index(current) + 1) % len(values)] if values else current
+
+
+def empty_choices(shown, archived=0):
     """What to do when nothing matches. Nothing here looks inside other profiles."""
-    if query:
+    if shown.query:
         yield "clear", "Clear the search and show every chat here"
-    if pending:
-        yield "all", "Include chats without pending changes"
-    if not query and not pending:
+    if archived:
+        chats = "1 archived chat" if archived == 1 else f"{archived} archived chats"
+        yield "archived", f"Look at {chats} that match"
+    if shown.narrowed:
+        yield (
+            "all",
+            "Include chats without pending changes"
+            if shown.title() == "Pending chats"
+            else "Remove the filters",
+        )
+    if not shown.query and not shown.narrowed:
         yield "close", "Go back and write a message to start a chat"
     yield "profile", "Choose another profile to look in"
 
 
+def empty_message(shown, options):
+    if shown.query:
+        return "No matches" + (
+            " in titles or your own messages here"
+            if options
+            else " · Ctrl+U clears search"
+        )
+    if shown.period or shown.model:
+        return "No chats with these filters"
+    if shown.show == "favorites":
+        return "No favorites yet · Ctrl+F keeps a chat at hand"
+    if shown.show == "archived":
+        return "No archived chats"
+    if shown.show == "pending":
+        return "No pending chats" + ("" if options else " · Tab shows more")
+    return "No saved chats here" + ("" if options else " · Esc to start a chat")
+
+
+def chat_hint(shown, options, width, views=chat_library.VIEWS):
+    """Offer the longest line that fits. /help chats explains every key."""
+    if options:
+        return "↑↓ select · Enter choose · Esc close"
+    tab = "Tab " + CHAT_LISTS[following(views, shown.show)][1]
+    star = "Ctrl+F favorite"
+    box = "Ctrl+A " + ("bring back" if shown.show == "archived" else "archive")
+    more = "Ctrl+T date · Ctrl+L model"
+    clear = " · Ctrl+U clear" if shown.query else ""
+    for text in (
+        f"↑↓ select · Enter open · Esc close · {tab} · {star} · {box} · {more}{clear}",
+        f"↑↓ Enter Esc · {tab} · {star} · {box} · {more}{clear}",
+        f"Enter open · Esc close · {tab} · {star} · {box}",
+        f"Enter open · {tab} · /help chats",
+    ):
+        if cells(text) + 2 <= width:
+            return text
+    return "↑↓  Enter  Esc  Tab filter"
+
+
 def chat_lines(
-    rows, width, selected, query, pending, offset, more, scope="", options=()
+    rows,
+    width,
+    selected,
+    shown,
+    offset,
+    more,
+    scope="",
+    options=(),
+    note="",
+    views=chat_library.VIEWS,
 ):
-    title = "Pending chats" if pending else "Saved chats"
+    title, query = shown.title(), shown.query
     page = (
         f" · {offset + 1}–{offset + len(rows)}" + ("+" if more else "") if rows else ""
     )
@@ -1397,19 +1504,7 @@ def chat_lines(
     tip = "" if query else "  Type a title or words you wrote"
     yield fit(prompt + visible_query + "▏" + tip, width)
     if not rows:
-        if query:
-            message = "No matches" + (
-                " in titles or your own messages here"
-                if options
-                else " · Ctrl+U clears search"
-            )
-        elif pending:
-            message = "No pending chats" + ("" if options else " · Tab shows all")
-        else:
-            message = "No saved chats here" + (
-                "" if options else " · Esc to start a chat"
-            )
-        yield paint(fit("  " + message, width), GRAY)
+        yield paint(fit("  " + empty_message(shown, options), width), GRAY)
         for i, (_, text) in enumerate(options):
             line = fit(("› " if selected == i else "  ") + text, width)
             if selected == i:
@@ -1419,23 +1514,18 @@ def chat_lines(
         prefix = ("› " if selected == i else "  ") + f"#{row.number} "
         if width >= 64:
             prefix += row.when + "  "
+        if row.favorite:
+            prefix += "★ "
         suffix = (" · current" if row.current else "") + (
-            " · " + row.status if row.pending else ""
+            " · " + row.status if row.status else ""
         )
         label = fit(row.label, width - cells(prefix + suffix))
         line = fit(prefix + label + suffix, width)
         if selected == i:
             line = paint(line + " " * (width - cells(line)), BLUE)
         yield line
-    hint = "↑↓ select · Enter open · Esc close · Tab " + (
-        "all" if pending else "pending"
-    )
-    if options:
-        hint = "↑↓ select · Enter choose · Esc close"
-    elif query and width >= 70:
-        hint += " · Ctrl+U clear"
     yield paint(
-        fit("  " + (hint if width >= 55 else "↑↓  Enter  Esc  Tab filter"), width), GRAY
+        fit("  " + (note or chat_hint(shown, options, width, views)), width), GRAY
     )
 
 
@@ -1451,9 +1541,16 @@ def chat_scope(session, width):
 
 
 def pick_chat(store, query=""):
-    """Inline, read-only picker. Only an explicit Enter returns a session ID."""
+    """Inline picker. Only Enter opens a chat. Marks never touch the chat itself."""
     ui = _active
-    pending = pasting = False
+    pasting = False
+    shown = ChatFilter(query)
+    note = ""
+    archived = 0
+    # A conversation profile never has pending changes.
+    views = chat_library.VIEWS
+    if ui.session and ui.session.profile.chat:
+        views = tuple(name for name in views if name != "pending")
     selected = offset = 0
     loaded = None
     decoder = codecs.getincrementaldecoder("utf8")("replace")
@@ -1464,12 +1561,18 @@ def pick_chat(store, query=""):
                 if ui.bottom < 5 or ui.width < 24:
                     raise ValueError("Enlarge the terminal or use /sessions.")
                 size = min(10, ui.bottom - 4 - ui.margin)
-                target = (query, pending, offset, size)
+                target = (replace(shown), offset, size)
                 if loaded != target and not pasting:
-                    rows = store.chat_rows(query, pending, offset, size + 1)
+                    rows = shown.rows(store, offset, size + 1)
+                    archived = 0
+                    if not rows and shown.query and shown.show != "archived":
+                        archived = len(ChatFilter(shown.query, "archived").rows(store))
                     loaded = target
+                if not rows and offset:
+                    offset = max(0, offset - size)
+                    continue
                 visible = rows[:size]
-                options = [] if visible else list(empty_choices(query, pending))
+                options = [] if visible else list(empty_choices(shown, archived))
                 if len(options) >= size:
                     options = []
                 selected = max(0, min(selected, len(visible or options) - 1))
@@ -1478,12 +1581,13 @@ def pick_chat(store, query=""):
                         visible,
                         ui.width,
                         selected,
-                        query,
-                        pending,
+                        shown,
                         offset,
                         len(rows) > size,
                         chat_scope(ui.session, ui.width),
                         options,
+                        note,
+                        views,
                     )
                 )
                 frame(
@@ -1500,12 +1604,13 @@ def pick_chat(store, query=""):
                 if ui.size != shutil.get_terminal_size():
                     continue
                 k = navigation_key(key(fd, decoder))
+                note = "" if k else note
                 if k in ("\033[200~", "\033[201~"):
                     pasting = k == "\033[200~"
                 elif k in ("\x1b", "\x04"):
                     return None
-                elif k and k.isprintable() and len(query) < 160:
-                    query += k
+                elif k and k.isprintable() and len(shown.query) < 160:
+                    shown.query += k
                     selected = offset = 0
                 elif pasting:
                     continue
@@ -1516,15 +1621,34 @@ def pick_chat(store, query=""):
                     if choice == "close":
                         return None
                     if choice == "profile":
-                        return OtherProfile(query)
-                    query = "" if choice == "clear" else query
-                    pending = pending and choice != "all"
+                        return OtherProfile(shown.query)
+                    if choice == "clear":
+                        shown.query = ""
+                    else:
+                        shown = ChatFilter(
+                            shown.query, "archived" if choice == "archived" else ""
+                        )
+                    selected = offset = 0
+                elif k in ("\x01", "\x06") and visible:
+                    number = visible[selected].number
+                    mark = "favorite" if k == "\x06" else "archived"
+                    on = chat_library.toggle(store, number, mark)
+                    note = f"#{number} · {MARK_NOTES[mark][on]}"
+                    loaded = None
+                elif k == "\x14":
+                    shown.period = following(chat_library.PERIODS, shown.period)
+                    selected = offset = 0
+                elif k == "\x0c":
+                    names = chat_library.models(store)
+                    if not names:
+                        note = "Chats remember their model from version 10.2 on"
+                    shown.model = following(("", *names), shown.model)
                     selected = offset = 0
                 elif k in ("\x7f", "\b", "\x15", "\t"):
                     if k == "\t":
-                        pending = not pending
+                        shown.show = following(views, shown.show)
                     else:
-                        query = "" if k == "\x15" else query[:-1]
+                        shown.query = "" if k == "\x15" else shown.query[:-1]
                     selected = offset = 0
                 elif k in ("\033[B", "\033[6~"):
                     if selected + 1 < len(visible or options) and k == "\033[B":

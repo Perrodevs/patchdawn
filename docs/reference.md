@@ -166,7 +166,7 @@ commands, external effects or edits outside the agent's file journal.
 | Review files | `/export goal ID`, `/export diff [file]` |
 | Saved plans | `/goal [page]`, `/goal new OBJECTIVE`, `/goal draft OBJECTIVE`, `/goal template`, `/goal edit ID`, `/goal auto ID [MINUTES]`, `/goal retry ID STEP`, `/goal budget ID CALLS`, `/goal next ID`, `/goal verify ID`, `/goal show ID`, `/goal accept ID`, `/goal cancel ID` |
 | Tasks | `/tasks [page]`, `/continue [id]`, `/cancel [id]`, `/rollback [id]` |
-| Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename [name]`, `/pause [name]`, `/new` |
+| Conversations | `/chats [text]`, `/sessions [page]`, `/sessions pending`, `/sessions search text`, `/resume [number or name]`, `/rename [name]`, `/favorite [number]`, `/archive [number]`, `/fork [message]`, `/pause [name]`, `/new` |
 | Context | `/context`, `/context summary`, `/compact`, `/compact undo`, `/memory`, `/history [number]`, `/history search text` |
 | Infrastructure | `/nodes`, `/router`, `/benchmark`, `/monitor` |
 | Diagnostics | `/activity`, `/resources`, `/route [role] [reset]` |
@@ -185,7 +185,15 @@ commands, external effects or edits outside the agent's file journal.
 
 Type `/chats` to browse saved chats for this profile and project. In Companion, you only need the same profile. Unnamed chats show a preview of your first message. Search by title or a few words you wrote, even if you never named the chat. For example, try `/chats pizza`. The picker shows your profile and, when applicable, the project. Search ignores accents. Type `/rename` and answer the prompt, or use `/rename Pizza ideas` in an open conversation. Press Enter with a blank name to cancel. Use `/status` to check which chat is open. Run `/help chats` for a short walkthrough.
 
-Press Ctrl+U to clear a search, press Tab for pending changes, use arrows or Page Up and Page Down to navigate, then Enter to resume. If nothing matches, choose between clearing the search and opening another profile. Each profile keeps its own chats. Esc keeps the current conversation. In simple mode use `/sessions` and `/resume`. Titles must be unique in the project. Numeric names are reserved for IDs.
+Press Ctrl+U to clear a search, press Tab for pending changes, favorites or archived chats, use arrows or Page Up and Page Down to navigate, then Enter to resume. If nothing matches, choose between clearing the search and opening another profile. Each profile keeps its own chats. Esc keeps the current conversation. In simple mode use `/sessions` and `/resume`. Titles must be unique in the project. Numeric names are reserved for IDs.
+
+Keep a chat at hand with `/favorite` and hide one with `/archive`. Both work on the open chat or on the number you give, and typing them again undoes the change. Inside `/chats`, use Ctrl+F and Ctrl+A on the selected chat. Archiving deletes nothing. The chat leaves the list, the search and `/resume` without a number, but `/resume 3` still opens it. Chats with pending changes always appear in the pending list.
+
+Inside `/chats`, Ctrl+T switches between today, the last 7 days, the last 30 days and any date. Ctrl+L goes through the models you used here. In line mode, use `/sessions today`, `week`, `month`, `favorites`, `archived` or `model NAME`. Chats saved before 10.2.0 have no model name.
+
+`/sessions projects` lists the folders with chats in this profile. It shows names, counts and dates, never messages. Open one with `/project`.
+
+`/fork` continues in a copy of the open chat and leaves the original as it was. `/fork 4` copies messages 1 to 4, plus the reply that follows if message 4 is yours. Find the numbers in `/history`. It copies the conversation, not your files. To return files to an earlier point, use `/rewind`.
 
 ### Save a plan for this project
 

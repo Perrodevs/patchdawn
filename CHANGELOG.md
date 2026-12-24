@@ -1,5 +1,13 @@
 # PatchDawn changes
 
+## Unreleased · Your chat library (local)
+
+- Keep favorite chats at hand and archive the rest without deleting them. Use `/favorite` and `/archive`, or Ctrl+F and Ctrl+A inside `/chats`. Repeat to undo.
+- Try another idea in a copy of the chat with `/fork`. The original stays the same. `/fork 4` keeps messages 1 to 4 and the reply that follows.
+- Find chats by date, model or project. Press Ctrl+T or Ctrl+L inside `/chats`, or type `/sessions week`, `/sessions model qwen` or `/sessions projects`.
+- Chats remember the model behind each message from this version on. The name stays on this computer and is not added to what the model reads.
+- Archived chats leave the list, the search and `/resume`. Pending changes always appear in their own list.
+
 ## 10.1.0 · Say what you want (local)
 
 - Say it in your own words in `/help`, in English or Spanish. Try `/help find a chat` or `/help cambiar el fondo`. The menu shows up to three actions, what each one does and an example.
