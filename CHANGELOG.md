@@ -1,5 +1,10 @@
 # PatchDawn changes
 
+## 12.1.1 · Fairer contradictions (local)
+
+- A statement is contradicted only if one of its sources is not weak. Before, two weak pages were enough.
+- With your own SearXNG server, the permission now says that it passes your words to its search engines.
+
 ## 12.1.0 · Research Engine (local)
 
 - Research in many places with `/research quick` or `deep`. It chooses among documentation, papers, code, forums, Wikipedia and web search.

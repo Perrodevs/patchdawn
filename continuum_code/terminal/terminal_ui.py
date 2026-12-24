@@ -11,13 +11,9 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "12.1.0"
+VERSION = "12.1.1"
 # tools/version.py writes both from CHANGELOG.md.
-HIGHLIGHTS = (
-    "Research in many places with /research quick or deep.",
-    "Check a statement with /research verify.",
-    "Checked facts need independent sources with real quotes.",
-)
+HIGHLIGHTS = ("A statement is contradicted only if one of its sources is not weak.",)
 LILAC, BLUE, MUTED = 183, 117, 103
 
 

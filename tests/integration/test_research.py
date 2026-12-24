@@ -356,6 +356,7 @@ class Evidence(unittest.TestCase):
             ("fact", [0], [2], "disputed"),
             ("fact", [], [0, 1], "one against"),
             ("fact", [], [0, 2], "contradicted"),
+            ("fact", [], [2, 3], "weak against"),
             ("opinion", [0, 2], [], "opinion"),
             ("hypothesis", [0, 2], [], "hypothesis"),
         ):
@@ -712,6 +713,9 @@ class Limits(Base):
             ["searxng"], searches, settings, requests.get
         )
         self.assertEqual((host, words), (url.removeprefix("http://"), "mi faro"))
+        with redirect_stdout(io.StringIO()) as out:
+            research._permission([(_, host, words, call)], [], 6, 30, lambda _: True)
+        self.assertIn("passes the words to its search engines", out.getvalue())
         [found] = call()
         self.assertEqual((found.url, found.brief), ("https://a.example/", "resumen"))
         self.assertIn("q=mi+faro&format=json", server.asked[0])

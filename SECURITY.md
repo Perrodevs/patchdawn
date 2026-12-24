@@ -140,7 +140,7 @@ The earlier command is kept beside the current one. A rollback checks that both 
 
 **Connections.** Each name is resolved once and only the checked numeric address is contacted. If any address for that name is private, local or reserved, nothing is opened. Certificates are verified. Redirects to another site are refused. Replies are limited to 3 MB after unpacking, and each run has a limit of requests, up to four at a time and one per site. A site that answers 429 or 503 is left alone for the time it asks.
 
-**Your own server.** Only an address you save with `/research sources searxng` or `forum` may be on your computer or private network, and only that exact address. Without `https` it must be private. Its results cannot lead to other private addresses.
+**Your own server.** Only an address you save with `/research sources searxng` or `forum` may be on your computer or private network, and only that exact address. Without `https` it must be private. Its results cannot lead to other private addresses. SearXNG sends the search words on to the search engines it has turned on, and the permission says so.
 
 **Keys.** GitHub, Brave and Reddit keys are read from the environment, sent only to the site they belong to, not sent after a redirect to another host name, and hidden from output. The Reddit token is never cached.
 

@@ -365,6 +365,10 @@ def _review(session, statement, first, language):
     return found
 
 
+def _solid(indexes, sources):
+    return any(sources[i]["level"] in ("high", "medium") for i in indexes)
+
+
 def state(kind, support, against, sources):
     """Name what the evidence allows, from who supports and who denies it.
 
@@ -373,8 +377,9 @@ def state(kind, support, against, sources):
     if against and support:
         return "disputed"
     if against:
-        voices = {sources[i]["group"] for i in against}
-        return "contradicted" if len(voices) > 1 else "one against"
+        if len({sources[i]["group"] for i in against}) < 2:
+            return "one against"
+        return "contradicted" if _solid(against, sources) else "weak against"
     if kind != "fact":
         return kind
     if not support:
@@ -382,5 +387,4 @@ def state(kind, support, against, sources):
     voices = {sources[i]["group"] for i in support}
     if len(voices) < 2:
         return "single"
-    solid = any(sources[i]["level"] in ("high", "medium") for i in support)
-    return "checked" if solid else "weak"
+    return "checked" if _solid(support, sources) else "weak"

@@ -145,6 +145,8 @@ def _permission(jobs, urls, pages, requests, yes):
     for words, hosts in grouped.items():
         print(f"    {words}")
         print(f"      to {', '.join(dict.fromkeys(hosts))}")
+    if any(name == "searxng" for name, *_ in jobs):
+        print("  Your SearXNG server passes the words to its search engines.")
     if any(len(words.split()) > 2 for words in grouped):
         print("  A search without results is repeated with fewer of its words.")
     for url in urls:
@@ -669,6 +671,7 @@ VERDICTS = {
     "disputed": "Sources disagree",
     "contradicted": "Contradicted by {a} independent sources",
     "one against": "One source contradicts it · not enough to settle",
+    "weak against": "Contradicted only by weak sources · not enough to settle",
     "unknown": "Not enough evidence · nothing found that supports or denies it",
 }
 

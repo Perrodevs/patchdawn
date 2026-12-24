@@ -2,7 +2,7 @@
 
 Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or read the guide in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md). To use the simulator, open `docs/index.html` from an extracted copy of the repository.
 
-**12.1.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
+**12.1.1 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -321,14 +321,14 @@ PatchDawn Research Engine looks in several places, compares what they say and ke
 | `hackernews`, `forums` | Discussions. Discourse forums for Python, Rust, Swift, Docker, Kubernetes and Nix, and any you add with `sources forum URL` | |
 | `reddit` | Posts and comments | An approved Reddit app in `CONTINUUM_RESEARCH_REDDIT_ID` and `CONTINUUM_RESEARCH_REDDIT_SECRET`. Reddit refuses programs without one |
 | `marginalia` | Free web search with an index of small sites. It is a shared service and is sometimes slow or down | |
-| `searxng` | The whole web, through a server you run | `/research sources searxng http://127.0.0.1:8888`, with `json` in `search.formats` of its `settings.yml` |
+| `searxng` | The whole web, through a server you run. It passes your words to the search engines it has turned on, such as DuckDuckGo or Google | `/research sources searxng http://127.0.0.1:8888`, with `json` in `search.formats` of its `settings.yml` |
 | `brave` | The whole web | A key in `CONTINUUM_RESEARCH_BRAVE` |
 
 Only one web search is used at a time, in the order SearXNG, Brave, Marginalia. Keys are read from the environment and never saved.
 
 **What the report says.**
 
-- **Checked** needs two or more sources that do not depend on each other, each with its own real quote, and at least one that is not weak. It means that they agree, not that it is proven.
+- **Checked** needs two or more sources that do not depend on each other, each with its own real quote, and at least one that is not weak. A contradiction needs the same. It means that they agree, not that it is proven.
 - **Found in one source**, **Repeated, but only by weak sources** and **Not enough evidence** say what is lacking.
 - **Sources disagree** shows both quotes. **It depends** marks a quote that limits the date, version or conditions.
 - **Opinions** and **Hypotheses** are kept apart and are never checked. Words such as “may” or “I think” in a quote are enough to move a statement there.
