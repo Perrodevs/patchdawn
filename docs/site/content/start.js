@@ -112,7 +112,7 @@ Instala solo lo de la función que quieras usar. Sin eso, el resto sigue funcion
 | Probar Go | Go |
 | Probar Rust | Rust y, en Mac, las herramientas de línea de comandos de Apple |
 | Usar pytest, Jest u otro sistema de pruebas | Ese programa, instalado en tu proyecto |
-| Revisar páginas con \`/web\` | Google Chrome y Playwright. [Cómo se instala](doc:reference.md#optional-browser-verification), en inglés |
+| Revisar páginas con \`/web\` | Una Mac con Google Chrome y Playwright. [Cómo se instala](doc:reference.md#optional-browser-verification), en inglés |
 | Probar en una máquina Linux aislada con \`/container\` | Una Mac con la herramienta [container](https://github.com/apple/container) de Apple y una imagen |
 | Leer PDF con \`/library\` en Linux | El paquete \`poppler-utils\`. En Mac no hace falta nada |
 | Buscar recuerdos por significado con \`/memory semantic\` | El modelo \`text-embedding-nomic-embed-text-v1.5\` en LM Studio |
@@ -156,7 +156,7 @@ Install only what your chosen feature needs. Everything else works without it.
 | Test Go | Go |
 | Test Rust | Rust and, on a Mac, Apple’s Command Line Tools |
 | Use pytest, Jest or another test runner | That program, installed in your project |
-| Check pages with \`/web\` | Google Chrome and Playwright. [How to install it](doc:reference.md#optional-browser-verification) |
+| Check pages with \`/web\` | A Mac with Google Chrome and Playwright. [How to install it](doc:reference.md#optional-browser-verification) |
 | Test in an isolated Linux machine with \`/container\` | A Mac with Apple’s [container](https://github.com/apple/container) tool and an image |
 | Read PDF files with \`/library\` on Linux | The \`poppler-utils\` package. A Mac needs nothing |
 | Search memories by meaning with \`/memory semantic\` | The \`text-embedding-nomic-embed-text-v1.5\` model in LM Studio |

@@ -36,7 +36,7 @@ You need **macOS or [Linux](docs/reference.md#linux)** and two things. Windows i
 | Test Go | Go |
 | Test Rust | Rust and, on a Mac, Apple’s Command Line Tools |
 | Use pytest, Jest or another test runner | That program, installed in your project |
-| Check pages with `/web` | Google Chrome and [Playwright](docs/reference.md#optional-browser-verification) |
+| Check pages with `/web` | A Mac with Google Chrome and [Playwright](docs/reference.md#optional-browser-verification) |
 | Test in a small Linux machine with `/container` | A Mac with Apple’s [container](https://github.com/apple/container) tool and an image |
 | Read PDF files with `/library` on Linux | The `poppler-utils` package. A Mac needs nothing |
 | Search memories by meaning with `/memory semantic` | The `text-embedding-nomic-embed-text-v1.5` model in LM Studio |
