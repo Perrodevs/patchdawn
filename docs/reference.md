@@ -329,6 +329,8 @@ Rust and Go compile in temporary scratch space, then run the binary under a sepa
 
 Review all detected tests before approving. Python discovery includes nested test*.py files even outside packages. Empty, skipped-only and incomplete runs are not successful checks. JavaScript suites require a Node runtime supporting `--test-isolation=none`. Recheck with `/test` after manual edits. The client blocks conflicting writes. A manual override can still apply unverified work.
 
+With a pending proposal, `/test` can also show whether a Python test failed before the change and passed after it. It runs the original once and the proposal in separate restricted copies, after the same approval. `Fix verified` names the test. `Fix not demonstrated` gives the reason, for example that the tests already passed. Only the built-in unittest runner reports this, and the evidence covers those tests only.
+
 ### Optional browser verification
 
 Use a trusted Google Chrome installation in Applications. To enable browser checks, install Playwright in its own environment using a compatible Python, for example

@@ -1,12 +1,15 @@
 # PatchDawn changes
 
-## Unreleased · Your chat library (local)
+## Unreleased · Your chat library and verified fixes (local)
 
 - Keep favorite chats at hand and archive the rest without deleting them. Use `/favorite` and `/archive`, or Ctrl+F and Ctrl+A inside `/chats`. Repeat to undo.
 - Try another idea in a copy of the chat with `/fork`. The original stays the same. `/fork 4` keeps messages 1 to 4 and the reply that follows.
+- See which Python test failed before a change and passed after it. With your permission, `/test` compares the original and the proposal in separate restricted copies. A suite that already passed cannot demonstrate a fix.
 - Find chats by date, model or project. Press Ctrl+T or Ctrl+L inside `/chats`, or type `/sessions week`, `/sessions model qwen` or `/sessions projects`.
 - Chats remember the model behind each message from this version on. The name stays on this computer and is not added to what the model reads.
 - Archived chats leave the list, the search and `/resume`. Pending changes always appear in their own list.
+- Follow each retry in `/eval show`. See when a change applied but gave the wrong result and when an edit could not be applied.
+- Local models get different retry guidance for failing tests and rejected edits.
 
 ## 10.1.0 · Say what you want (local)
 

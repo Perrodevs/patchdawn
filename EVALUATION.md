@@ -75,3 +75,81 @@ Neither model improved. The small drops do not establish a regression with three
 | locate-message | 3 of 3 | 2 of 3 |
 
 Every other task passed in all six runs. The first model failed with five wrong results and two edits that did not apply. The second had seven of each. Only two models on one Mac were measured, and the tasks are small, so these numbers do not predict results on a real project.
+
+## December 24, 2026 · verified fixes, before 10.2
+
+Three tasks accounted for 15 of the 21 failures above. Those runs recorded
+only the last outcome. A fresh diagnostic run on `48c9e38` with the same
+three tasks showed why that can be misleading.
+
+- **calculator** (6 historical failures). The 7B model tried to pop an empty
+  stack twice, then sent an edit that did not match the file. The 9B model's
+  first edit triggered the credential filter. It never ran, so its correctness
+  is unknown.
+- **build-order** (5). The 7B model missed a prerequisite that appeared only
+  as a dependency and reported a cycle. Two retries made no change.
+  The 9B model passed on its first try.
+- **quoted-fields** (4). The 7B model split a quoted comma, then produced
+  invalid Python, then missed the source fragment. The 9B model passed on
+  its first try.
+
+All three 7B results ended as `edit` even though an earlier change applied
+and failed its check. Now `/eval show` lists retries in order. `check` means
+a change ran against the fixed check and failed, including syntax errors.
+`edit` means the proposed edit was rejected before execution. A response
+without edits counts as `nothing`. Only the outcome labels are added to the
+saved evaluation. Local prompts distinguish these retries and ask the model
+to trace boundary cases when implementing a Python stub.
+
+### Six held-out variants
+
+We fixed two variants per family before measuring. Each changes the prompt,
+function name and hidden examples. Each stub failed its check and each
+reference solution passed in both checkouts. The six cases are separate from
+the 30 tasks in `/eval`. Each cell shows solves out of two, from `48c9e38`
+to the candidate.
+
+| LM Studio model | calculator | build-order | quoted-fields | Total |
+|---|---:|---:|---:|---:|
+| qwen2.5-coder-7b-instruct | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 of 6 |
+| qwen/qwen3.5-9b | 0 → 0 | 1 → 2 | 1 → 1 | 2 → 3 of 6 |
+
+The 7B model did not improve. Its final failures went from five failed
+checks and one rejected edit to two failed checks, three rejected edits
+and one reply without changes. The 9B model gained `jobs` and `cells`, kept
+`courses` and lost `columns`. Its final failures went from one failed check
+and three rejected edits to two failed checks and one rejected edit.
+Every solve came on the first attempt. Neither model solved a calculator
+variant. One run per case on one Mac cannot establish a general improvement.
+
+We used the same M5 Pro with 24 GB, Python 3.15, an 8,192-token context,
+three attempts per case, at most 12 calls per case, 3,000 output tokens per
+call and a 300-second inference budget per case. The 7B model used 18 calls
+and 12 retries in each checkout. The 9B model used 13 calls and six retries
+in each. Other work ran concurrently, so we do not compare elapsed times.
+
+During these runs the added guidance reached the model after a literal `\n`
+instead of a line break. That was corrected afterwards and the comparison
+was not repeated.
+
+To repeat the comparison, use two disposable checkouts. Copy
+[the same cases](tests/acceptance/verified_cases.py) to the matching path
+in the older checkout. Load each model locally in LM Studio with the context
+above and run the corresponding command in both checkouts.
+
+```sh
+python3 -B -m tests.acceptance.verified_cases qwen2.5-coder-7b-instruct
+python3 -B -m tests.acceptance.verified_cases qwen/qwen3.5-9b
+```
+
+### What the CLI can verify
+
+With permission, `/test` compares the original and a pending proposal in
+separate restricted copies. `/team` uses its existing two runs. Only the
+built-in Python `unittest` runner reports individual test methods. The same
+test files and completed methods must run, at least one method must fail
+before the change, and the proposal must pass. A green baseline, a skipped
+case, a discovery error or an incomplete report cannot demonstrate a fix.
+The result is evidence for those tests only. The project code runs in the
+same process as its tests and can influence their output. A flaky test can
+also change its result. The comparison grants no additional write permission.

@@ -207,6 +207,23 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(), OLD)
         self.test.assert_not_called()
 
+    def test_only_matching_project_cases_can_demonstrate_a_fix(self):
+        from continuum_code.execution.runner import test
+
+        self.tests.write_text(
+            f"import runpy, unittest\ntotal = runpy.run_path({self.path.name!r})['total']\n"
+            "class Bill(unittest.TestCase):\n"
+            "    def test_amount(self):\n        self.assertEqual(total(8, 3), 24)\n"
+        )
+        self.test.side_effect = test
+        self.cmd(CMD)
+        report = self.s.history[-1]["team"]
+        self.assertIn(
+            "Fix verified · test_cuentas.Bill.test_amount", report["steps"][-1]
+        )
+        self.assertEqual(self.test.call_count, 2)
+        self.assertEqual(self.path.read_text(), OLD)
+
     def test_denied_execution_keeps_proposal(self):
         self.input.side_effect = ["s", "n"]
         self.cmd(CMD)
@@ -248,7 +265,7 @@ class TeamTests(unittest.TestCase):
         self.assertIn("Project changed", self.out.getvalue())
 
     def test_changed_project_during_baseline_stops_second_execution(self):
-        def run(*args):
+        def run(*args, **kwargs):
             self.tests.unlink()
             return True, ""
 

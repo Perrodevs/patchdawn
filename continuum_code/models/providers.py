@@ -1088,6 +1088,37 @@ def _ask_again(model, messages, limits, **options):
         return ask(model, retry, **{**options, "vary": True})
 
 
+def _coding_hint(task, context, error):
+    """Local prompts only. Use the visible excerpt, never read another file."""
+    if "The previous change failed its check." in error:
+        return (
+            "Trace the failing input against the current code. In reply briefly "
+            "identify the first wrong step. Change the logic, not the tests. "
+            "Copy a short unique before verbatim, including indentation."
+        )
+    if "The previous edits were not applied." in error:
+        return (
+            "The source is unchanged since that attempt. Use a smaller unique "
+            "before copied verbatim from the excerpt. Make after different "
+            "and preserve indentation."
+        )
+    if (
+        not error
+        and re.search(r"(?i)\b(?:implement|implementa|complete|completa)\b", task)
+        and re.search(
+            r"(?m)^def \w+\([^\n]*\):\n    (?:raise NotImplementedError|pass|return None)$",
+            context,
+        )
+    ):
+        return (
+            "For the stub, trace one input combining the rules and one boundary "
+            "case. In reply give a short algorithm and its key invariant. Keep "
+            "the implementation compact. Preserve the signature and replace only "
+            "the placeholder body, including indentation."
+        )
+    return ""
+
+
 def propose(
     model,
     files,
@@ -1161,6 +1192,13 @@ def propose(
             chat_only=chat_only,
             profile=profile,
         )
+        if local and not chat_only and context:
+            hint = _coding_hint(task, context, error)
+            if (
+                hint
+                and limits.cost(messages) + limits.tokens(hint) + 16 <= limits.capacity
+            ):
+                messages[0]["content"] += "\n" + hint
         if local and decisions and not chat_only:
             project_memory.attach(
                 messages, decisions, limits, joined(task, joined(error, suffix))
