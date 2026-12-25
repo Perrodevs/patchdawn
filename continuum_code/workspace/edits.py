@@ -311,9 +311,9 @@ def changes(files, edits, *, tests_beyond=None):
             if not new_test(name):
                 raise ValueError(f"{where} this file is protected.")
             if tests_beyond is None and name in files:
-                raise ValueError(
+                raise EditError(
                     f"{where} this file is protected. Tests that already exist stay "
-                    "as they are, so nobody can hide a failure by changing them."
+                    "as they are. Change only the code of the program."
                 )
             if tests_beyond is None:
                 raise EditError(
