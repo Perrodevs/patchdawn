@@ -14,6 +14,7 @@ from continuum_code.knowledge import answers, library, research
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import STRING, ask, obj
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact
 
 USAGE = (
@@ -73,7 +74,7 @@ def find(store, value):
         for row in sets(store):
             if row["id"] == int(value):
                 return row
-    raise ValueError("Choose a set number from /study.")
+    raise ValueError(t("Choose a set number from /study."))
 
 
 def _cards(store, number=None, due=None):
@@ -223,31 +224,36 @@ def new(session, value):
     count = int(match[1]) if match else EXAM
     topic = value[match.end() :].strip() if match else value
     if not 1 <= count <= MOST:
-        raise ValueError(f"Ask for 1 to {MOST} questions.")
+        raise ValueError(t("Ask for 1 to {maximum} questions.", maximum=MOST))
     used = [row["id"] for row in library.shelf(store) if row["used"]]
     if not used and session.interactive and not library.shelf(store):
-        print("  First choose a document with what you want to learn.")
+        print(t("  First choose a document with what you want to learn."))
         library.command(session, "add", None)
         used = [row["id"] for row in library.shelf(store) if row["used"]]
         if not used:
             return
     if not used:
-        raise ValueError("Study needs a document. Use /library add first.")
+        raise ValueError(t("Study needs a document. Use /library add first."))
     if topic:
         rows = answers.gather(session, topic)
         if not rows:
-            raise ValueError("Your documents do not mention that topic.")
+            raise ValueError(t("Your documents do not mention that topic."))
     else:
         rows = library.spread(store, [], max(12, count), used)
     texts = []
     for row in rows:
         text, trick = answers.without_orders(row["text"])
         if trick:
-            print(f"  Text aimed at the AI was left out · {redact(library.label(row))}")
+            print(
+                t(
+                    "  Text aimed at the AI was left out · {name}",
+                    name=redact(library.label(row)),
+                )
+            )
         if len(library.words(text)) > 4:
             texts.append((row, text))
     if not texts:
-        raise ValueError("There is too little text to ask about.")
+        raise ValueError(t("There is too little text to ask about."))
     language = answers.language(topic or " ".join(t for _, t in texts)[:4000])
     make(session, texts, count, language, topic)
 
@@ -257,10 +263,12 @@ def from_research(session, value):
     answers.require_local(session, "/study research")
     match = re.fullmatch(r"(\d{1,9})(?:\s+(\d{1,2}))?", value)
     if not match or not 1 <= int(match[2] or EXAM) <= MOST:
-        raise ValueError(f"Use /study research N [1 to {MOST}]. See /research.")
+        raise ValueError(
+            t("Use /study research N [1 to {maximum}]. See /research.", maximum=MOST)
+        )
     report = json.loads(research.find(session.store, match[1])["report"])
     if "version" not in report:
-        raise ValueError("That research is from an older version. Repeat it first.")
+        raise ValueError(t("That research is from an older version. Repeat it first."))
     texts, used, alone = [], set(), 0
     for state in ("checked", "single"):
         for item in report["statements"]:
@@ -287,12 +295,17 @@ def from_research(session, value):
                 texts.append((row, proof["context"]))
     if not texts:
         raise ValueError(
-            "That research has no supported facts to study. Disputed statements, "
-            "opinions and weak sources are never used."
+            t(
+                "That research has no supported facts to study. Disputed statements, opinions and weak sources are never used."
+            )
         )
     if alone:
         print(
-            f"  {alone} of {len(texts)} texts come from a single source. Cards say so."
+            t(
+                "  {single} of {total} texts come from a single source. Cards say so.",
+                single=alone,
+                total=len(texts),
+            )
         )
     make(
         session,
@@ -321,7 +334,7 @@ def make(session, texts, count, language, topic):
                 break
             chosen.append(item)
         if not chosen:
-            raise ValueError("Not enough context for one passage.")
+            raise ValueError(t("Not enough context for one passage."))
         at += len(chosen)
         known = [question["question"] for _, question, _ in made]
         found, bad = write_questions(
@@ -331,9 +344,12 @@ def make(session, texts, count, language, topic):
         for item in found:
             if not any(_same(item[1], other) for _, other, _ in made):
                 made.append(item)
-        print(f"  {len(made)}/{count} questions checked", flush=True)
+        print(
+            t("  {done}/{total} questions checked", done=len(made), total=count),
+            flush=True,
+        )
     if not made:
-        raise ValueError("No question passed the check. Try another topic or model.")
+        raise ValueError(t("No question passed the check. Try another topic or model."))
     titles = list(dict.fromkeys(row["title"] for row, *_ in made))
     title = topic or ", ".join(titles)
     now = time.time()
@@ -359,12 +375,17 @@ def make(session, texts, count, language, topic):
                 for row, text, others in made
             ],
         )
-    print(f"  ✓ Set {number} · {len(made)} questions")
+    print(t("  ✓ Set {number} · {total} questions", number=number, total=len(made)))
     if len(made) < count:
-        print("  No more good questions came out. Try a topic or another document.")
+        print(t("  No more good questions came out. Try a topic or another document."))
     if dropped:
-        print(f"  {dropped} left out because the document did not support them")
-    print("  /study review to learn them · /study exam to test yourself")
+        print(
+            t(
+                "  {count} left out because the document did not support them",
+                count=dropped,
+            )
+        )
+    print(t("  /study review to learn them · /study exam to test yourself"))
 
 
 # Practice ---------------------------------------------------------------------
@@ -397,10 +418,10 @@ def _ask(question, card, level=0):
         if said.casefold() not in ("h", "/hint", "hint", "pista"):
             return said, level
         if level < 3:
-            print("  Hint · " + redact(clean(hint(card, level))))
+            print(t("  Hint · ") + redact(clean(hint(card, level))))
             level += 1
         else:
-            print("  No more hints. Try, or press Enter to see the answer.")
+            print(t("  No more hints. Try, or press Enter to see the answer."))
 
 
 def _source(card):
@@ -410,7 +431,7 @@ def _source(card):
 
 def _wait(days):
     if not days:
-        return "again in 10 minutes"
+        return t("again in 10 minutes")
     days = round(days)
     return f"again in {days} day{'s' * (days != 1)}"
 
@@ -422,29 +443,44 @@ def review(session, value):
     if not cards:
         waiting = _cards(store, number)
         if not waiting:
-            raise ValueError("No cards yet. /library add, then /study new.")
+            raise ValueError(t("No cards yet. /library add, then /study new."))
         hours = (waiting[0]["due"] - time.time()) / 3600
-        when = f"{hours / 24:.0f} days" if hours > 36 else f"{max(1, hours):.0f} hours"
-        print(f"  Nothing to review now. The next card is ready in about {when}.")
+        when = (
+            t("{days:.0f} days", days=hours / 24)
+            if hours > 36
+            else t("{hours:.0f} hours", hours=max(1, hours))
+        )
+        print(
+            t(
+                "  Nothing to review now. The next card is ready in about {when}.",
+                when=when,
+            )
+        )
         return
-    print(f"  {len(cards)} cards to review · H for a hint · Esc to pause")
+    print(
+        t("  {count} cards to review · H for a hint · Esc to pause", count=len(cards))
+    )
     done = 0
     for card in cards:
         print(f"\n  {done + 1}/{len(cards)} · {redact(clean(card['question']))}")
-        said, hints = _ask("Your answer [Enter to see it] › ", card)
+        said, hints = _ask(t("Your answer [Enter to see it] › "), card)
         if said is None:
             break
-        print(f"  Answer · {redact(clean(card['answer']))}")
+        print(t("  Answer · {answer}", answer=redact(clean(card["answer"]))))
         _source(card)
         same = said and library.plain(said) == library.plain(card["answer"])
         if same:
-            print("  ✓ Exactly the same")
+            print(t("  ✓ Exactly the same"))
         # Needing help means the card is not that easy yet.
         best = 3 if not hints else 2
-        options = "  ".join(f"[{i}] {g}" for i, g in enumerate(GRADES[: best + 1], 1))
+        options = "  ".join(
+            f"[{i}] {t(g)}" for i, g in enumerate(GRADES[: best + 1], 1)
+        )
         while True:
             try:
-                picked = view.ask(f"How was it? {options} › ").strip()
+                picked = view.ask(
+                    t("How was it? {options} › ", options=options)
+                ).strip()
             except (KeyboardInterrupt, EOFError):
                 picked = None
                 break
@@ -458,13 +494,13 @@ def review(session, value):
         print("  " + _wait(grade_card(store, card, int(picked) - 1)))
         done += 1
     left = len(_cards(store, number, time.time()))
-    print(f"\n  {done} reviewed · {left} left for now · saved")
+    print(t("\n  {done} reviewed · {left} left for now · saved", done=done, left=left))
 
 
 def _start_exam(store, number):
     cards = _cards(store, number)
     if not cards:
-        raise ValueError("This set has no cards.")
+        raise ValueError(t("This set has no cards."))
     dice = random.Random()
     chosen = dice.sample(list(cards), min(EXAM, len(cards)))
     questions = []
@@ -498,9 +534,9 @@ def exam(session, value):
         if number is None:
             known = [s for s in sets(store) if s["cards"]]
             if not known:
-                raise ValueError("No questions yet. /library add, then /study new.")
+                raise ValueError(t("No questions yet. /library add, then /study new."))
             if len(known) > 1:
-                raise ValueError("Choose a set, for example /study exam 1.")
+                raise ValueError(t("Choose a set, for example /study exam 1."))
             number = known[0]["id"]
         started = _start_exam(store, number)
         row = store.db.execute(
@@ -508,8 +544,15 @@ def exam(session, value):
         ).fetchone()
     questions, given = json.loads(row["questions"]), json.loads(row["answers"])
     if given:
-        print(f"  Continuing your exam at question {len(given) + 1}")
-    print(f"  {len(questions)} questions · A to D · H for a hint · Esc to pause")
+        print(
+            t("  Continuing your exam at question {question}", question=len(given) + 1)
+        )
+    print(
+        t(
+            "  {count} questions · A to D · H for a hint · Esc to pause",
+            count=len(questions),
+        )
+    )
     for index in range(len(given), len(questions)):
         card_id, order = questions[index]
         card = store.db.execute(
@@ -524,9 +567,9 @@ def exam(session, value):
             print(f"    {letter}  {redact(clean(options[at]))}")
         hints, said = 0, ""
         while said not in ("a", "b", "c", "d"):
-            said, hints = _ask("A, B, C or D › ", card, hints)
+            said, hints = _ask(t("A, B, C or D › "), card, hints)
             if said is None:
-                print("\n  Exam paused. /study exam continues from here.")
+                print(t("\n  Exam paused. /study exam continues from here."))
                 return
             said = said.casefold()
         given.append(["abcd".index(said), hints])
@@ -559,16 +602,23 @@ def _finish(store, number, questions, given):
             "UPDATE study_exams SET finished=?,answers=? WHERE id=?",
             (time.time(), json.dumps(given), number),
         )
-    help_note = f" · {helped} with hints" if helped else ""
-    print(f"\n  Result · {right} of {asked}{help_note}")
+    help_note = t(" · {helped} with hints", helped=helped) if helped else ""
+    print(
+        t(
+            "\n  Result · {right} of {asked}{help_note}",
+            right=right,
+            asked=asked,
+            help_note=help_note,
+        )
+    )
     for card, chosen in missed:
         options = [card["answer"], *json.loads(card["wrong"])]
         print(f"\n  × {redact(clean(card['question']))}")
-        print(f"    You said · {redact(clean(options[chosen]))}")
-        print(f"    Correct · {redact(clean(card['answer']))}")
+        print(t("    You said · {reply}", reply=redact(clean(options[chosen]))))
+        print(t("    Correct · {answer}", answer=redact(clean(card["answer"]))))
         _source(card)
     if missed:
-        print("\n  These went back to /study review.")
+        print(t("\n  These went back to /study review."))
 
 
 def progress(store, now=None):
@@ -576,7 +626,7 @@ def progress(store, now=None):
     now = time.time() if now is None else now
     cards = _cards(store)
     if not cards:
-        yield "  No progress yet. /library add, then /study new."
+        yield t("  No progress yet. /library add, then /study new.")
         return
     done = store.db.execute(
         """SELECT r.created,r.grade FROM study_reviews r
@@ -593,15 +643,21 @@ def progress(store, now=None):
         streak, day = streak + 1, day - DAY
     long = sum(c["days"] >= 7 for c in cards)
     fresh = sum(c["days"] < 1 for c in cards)
-    yield f"  {len(cards)} cards · {long} well known · {len(cards) - long - fresh} learning · {fresh} new or missed"
+    yield t(
+        "  {cards} cards · {known} well known · {learning} learning · {new} new or missed",
+        cards=len(cards),
+        known=long,
+        learning=len(cards) - long - fresh,
+        new=fresh,
+    )
     yield f"  {len(done)} reviews · {streak} day{'s' * (streak != 1)} in a row"
     if done:
         good = sum(r["grade"] > 0 for r in done)
-        yield f"  Remembered {good} of {len(done)} times"
+        yield t("  Remembered {good} of {total} times", good=good, total=len(done))
     week = Counter(max(0, int((c["due"] - now) // DAY)) for c in cards)
     soon = [f"{'today' if d == 0 else f'+{d}'} {week[d]}" for d in range(7) if week[d]]
     if soon:
-        yield "  Next reviews · " + " · ".join(soon)
+        yield t("  Next reviews · ") + " · ".join(soon)
     exams = store.db.execute(
         """SELECT e.*,s.title FROM study_exams e JOIN study_sets s ON s.id=e.study_set
            WHERE s.scope=? AND e.finished IS NOT NULL ORDER BY e.id DESC LIMIT 5""",
@@ -617,7 +673,13 @@ def progress(store, now=None):
         ]
         right = sum(order[reply[0]] == 0 for order, reply in pairs)
         when = time.strftime("%d/%m", time.localtime(row["finished"]))
-        yield f"  Exam {when} · {clean(row['title'])} · {right} of {len(pairs)}"
+        yield t(
+            "  Exam {when} · {title} · {right} of {total}",
+            when=when,
+            title=clean(row["title"]),
+            right=right,
+            total=len(pairs),
+        )
 
 
 def command(session, arg, yes):
@@ -627,21 +689,27 @@ def command(session, arg, yes):
     if not action:
         rows = sets(store)
         if not rows:
-            print("  Nothing to study yet. Cards are made from your documents.")
+            print(t("  Nothing to study yet. Cards are made from your documents."))
             if not getattr(session, "interactive", False):
-                print("  /library add a document, then /study new.")
-            elif yes("Make the first cards now?"):
+                print(t("  /library add a document, then /study new."))
+            elif yes(t("Make the first cards now?")):
                 new(session, "")
             return
         for row in rows:
             print(
-                f"  {row['id']} · {clean(row['title'])} · {row['cards']} cards · "
-                f"{row['due']} to review · {row['known']} well known"
+                t(
+                    "  {number} · {title} · {count} cards · {due} to review · {known} well known",
+                    number=row["id"],
+                    title=clean(row["title"]),
+                    count=row["cards"],
+                    due=row["due"],
+                    known=row["known"],
+                )
             )
         if _open_exam(store, None):
-            print("  You have a paused exam · /study exam to continue")
+            print(t("  You have a paused exam · /study exam to continue"))
         if not getattr(session, "interactive", False):
-            print("  /study review · /study exam N · /study new [N] [TOPIC]")
+            print(t("  /study review · /study exam N · /study new [N] [TOPIC]"))
     elif action == "new":
         new(session, value)
     elif action == "research":
@@ -665,16 +733,26 @@ def command(session, arg, yes):
     elif action == "drop" and value.isascii() and value.isdigit():
         card = next((c for c in _cards(store) if c["id"] == int(value)), None)
         if card is None:
-            raise ValueError("Choose a card number from /study cards SET.")
-        if yes(f"Erase the card “{view.fit(clean(card['question']), 60)}”?"):
+            raise ValueError(t("Choose a card number from /study cards SET."))
+        if yes(
+            t(
+                "Erase the card “{question}”?",
+                question=view.fit(clean(card["question"]), 60),
+            )
+        ):
             with store.db as db:
                 db.execute("DELETE FROM study_reviews WHERE card=?", (card["id"],))
                 db.execute("DELETE FROM study_cards WHERE id=?", (card["id"],))
-            print("  ✓ Card erased")
+            print(t("  ✓ Card erased"))
     elif action == "remove" and value:
         row = find(store, value)
-        if yes(f"Erase {clean(row['title'])}, its cards, exams and progress?"):
+        if yes(
+            t(
+                "Erase {title}, its cards, exams and progress?",
+                title=clean(row["title"]),
+            )
+        ):
             remove(store, row["id"])
-            print("  ✓ Set erased. Your documents were not touched.")
+            print(t("  ✓ Set erased. Your documents were not touched."))
     else:
         raise ValueError(USAGE)

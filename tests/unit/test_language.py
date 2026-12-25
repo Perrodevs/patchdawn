@@ -185,6 +185,24 @@ class Spanish(unittest.TestCase):
         self.assertEqual(language.current(), "es")
         self.assertEqual(settings.tab("Apariencia"), "Appearance")
 
+    def test_switch_in_library_and_study_keeps_stored_data(self):
+        from continuum_code.knowledge import answers, library, study
+
+        store = self.store()
+        s = SimpleNamespace(store=store, model=Model("OpenAI", "example"))
+        library.command(s, "", None)
+        self.assertIn("Tu biblioteca está vacía", self.out.getvalue())
+        self.assertIn("presentaciones", self.out.getvalue())
+        self.assertIn("Aún no hay avances", next(study.progress(store)))
+        with self.assertRaisesRegex(ValueError, "Elige un modelo local con /setup"):
+            answers.require_local(s, "/library")
+        before = store.db.total_changes
+        language.command("en")
+        library.command(s, "", None)
+        self.assertIn("Your library is empty", self.out.getvalue())
+        self.assertIn("No progress yet", next(study.progress(store)))
+        self.assertEqual(store.db.total_changes, before)
+
     def test_diagnostics_without_running_a_probe(self):
         model = Model("LM Studio", "Model")
         with patch.object(checkup.providers, "models", return_value=[]):

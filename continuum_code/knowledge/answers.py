@@ -12,6 +12,7 @@ from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import LOCAL, STRING, ModelError, ask, obj
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal import picker
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact
 
 CLAIMS, PASSAGES = 5, 12
@@ -90,7 +91,9 @@ def language(text):
 
 def require_local(session, name):
     if session.model.provider not in LOCAL:
-        raise ValueError(f"Choose a local model with /setup to use {name}.")
+        raise ValueError(
+            t("Choose a local model with /setup to use {name}.", name=name)
+        )
 
 
 def numbers(text):
@@ -242,7 +245,7 @@ def grounded(session, question, passages, *, guide="", extra=None):
     """
     cut = [(name, *without_orders(text)) for name, text in passages]
     for name in dict.fromkeys(name for name, _, found in cut if found):
-        print(f"  Text aimed at the AI was left out · {redact(name)}")
+        print(t("  Text aimed at the AI was left out · {name}", name=redact(name)))
     passages = [(name, text) for name, text, _ in cut]
     budget = Budget.for_model(session.model)
     system = f"{SYSTEM}{guide} Write text and missing in {language(question)}, even "
@@ -263,7 +266,9 @@ def grounded(session, question, passages, *, guide="", extra=None):
         shown.append(block)
         places += [(index, one) for one in real]
     if not places:
-        raise ValueError("Not enough context for one passage. Load a larger context.")
+        raise ValueError(
+            t("Not enough context for one passage. Load a larger context.")
+        )
     keys = [str(n) for n in range(1, len(places) + 1)]
     request = [
         {"role": "system", "content": system},
@@ -362,21 +367,21 @@ def ask_library(session, question):
     store = session.store
     rows = [r for r in library.shelf(store) if r["used"]]
     if not rows:
-        raise ValueError("No documents in use. /library add or /library use N.")
+        raise ValueError(t("No documents in use. /library add or /library use N."))
     passages = gather(session, question)
     if not passages:
-        print("  Your documents do not mention that. Nothing was answered.")
-        print("  /library search WORDS looks for exact words.")
+        print(t("  Your documents do not mention that. Nothing was answered."))
+        print(t("  /library search WORDS looks for exact words."))
         return
     claims, dropped, missing = grounded(
         session, question, [(library.label(p), p["text"]) for p in passages]
     )
     if not claims:
-        print("  Your documents do not answer that. The closest passages are")
+        print(t("  Your documents do not answer that. The closest passages are"))
         session.citations = [p["id"] for p in passages[:3]]
         for number, row in enumerate(passages[:3], 1):
             print(f"  [{number}] {redact(library.label(row))}")
-        print("  /library cite 1 to read one")
+        print(t("  /library cite 1 to read one"))
         return
     marks = numbered(claims)
     lines = [f"  {text} [{marks[at]}]" for text, at, _ in claims]
@@ -394,7 +399,7 @@ def ask_library(session, question):
     session.citations = [passages[at]["id"] for at in marks]
     with view.output_stream():
         print("\n".join(lines))
-    print("  /library cite 1 to read a source in its place")
+    print(t("  /library cite 1 to read a source in its place"))
     session.log("user", question, kind="request")
     session.log("assistant", "\n".join(line.strip() for line in lines), kind="reply")
     session.save()
@@ -404,10 +409,12 @@ def cite(session, value):
     """Open the passage behind a number of the last answer."""
     store, found = session.store, getattr(session, "citations", [])
     if not found:
-        raise ValueError("No sources yet. Use /library ask QUESTION first.")
+        raise ValueError(t("No sources yet. Use /library ask QUESTION first."))
     if value:
         if not 1 <= int(value) <= len(found):
-            raise ValueError(f"The last answer has sources 1 to {len(found)}.")
+            raise ValueError(
+                t("The last answer has sources 1 to {last}.", last=len(found))
+            )
         view.details(list(library.around(store, found[int(value) - 1])))
         return
     rows = [
