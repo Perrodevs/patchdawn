@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v12.5.0">Download 12.5.0</a></strong>　·　
+  <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v12.5.1">Download 12.5.1</a></strong>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/en/terminal">Try the simulator</a>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/en">English guide</a>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/es" lang="es">Guía en español</a>
@@ -50,12 +50,12 @@ Without these, `/research` still reads Wikipedia, documentation, papers, Stack O
 
 ### Install
 
-Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v12.5.0/PatchDawn-12.5.0-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v12.5.0/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
+Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v12.5.1/PatchDawn-12.5.1-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v12.5.1/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt &&
-unzip PatchDawn-12.5.0-macOS.zip &&
-cd PatchDawn-12.5.0 &&
+unzip PatchDawn-12.5.1-macOS.zip &&
+cd PatchDawn-12.5.1 &&
 python3 -I install.py &&
 python3 -I install.py --check
 ```
@@ -127,7 +127,7 @@ On macOS the app checks GitHub for updates at startup. Run `PATCHDAWN_NO_UPDATE=
 
 On one Mac, across 30 coding tasks repeated three times, Qwen3.5 9B solved 83 of 90 attempts and Qwen2.5 Coder 7B solved 76. Both missed one task on every attempt. Read the [method and failures](EVALUATION.md), or run `/eval` with your model.
 
-[Release notes](https://github.com/Perrodevs/patchdawn/releases/tag/v12.5.0) cover platform limits, unsigned downloads and features still awaiting real-world testing.
+[Release notes](https://github.com/Perrodevs/patchdawn/releases/tag/v12.5.1) cover platform limits, unsigned downloads and features still awaiting real-world testing.
 
 </details>
 

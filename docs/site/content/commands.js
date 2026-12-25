@@ -211,7 +211,7 @@
     title: ["Revisa que todo funcione", "Check that everything works"],
     about: ["El modo doctor revisa el programa, tus chats, tu IA y las conexiones, y prueba los comandos en una copia aparte con datos inventados. No cambia nada tuyo. También es la primera opción de `/settings`.", "Doctor mode checks the program, your chats, your AI and the connections, and tries the commands in a separate copy with invented data. It changes nothing of yours. It is also the first row of `/settings`."],
     use: [["/doctor", ["Revisa todo. Pregunta antes de comprobar internet.", "Checks everything. It asks before checking the internet."]], ["/doctor auto on", ["Hace una revisión corta cada vez que abres PatchDawn. `/doctor auto off` la quita.", "Makes a short check each time you open PatchDawn. `/doctor auto off` stops it."]], ["/doctor details", ["El informe técnico, con versiones, servidor y memoria.", "The technical report, with versions, server and memory."]]],
-    out: "  Doctor mode · checks everything and changes nothing of yours\n  ✓ Program · PatchDawn 12.5.0 is complete.\n  ✓ Your data · 12 chats and your settings are fine.\n  ✓ AI · qwen/qwen3.5-9b answered in 0.3 seconds.\n  ✓ Privacy · Your AI is open only to this computer.\n  ✓ Safe tests · Your code can be tested in a separate copy.\n  ✓ Internet · Wikipedia and GitHub answer.\n  …\n  ✓ Chats · 15 checked, all fine.\n\n  ✓ Everything works.", sample: 1, rel: ["setup", "status", "privacy"], chat: 1,
+    out: "  Doctor mode · checks everything and changes nothing of yours\n  ✓ Program · PatchDawn 12.5.1 is complete.\n  ✓ Your data · 12 chats and your settings are fine.\n  ✓ AI · qwen/qwen3.5-9b answered in 0.3 seconds.\n  ✓ Privacy · Your AI is open only to this computer.\n  ✓ Safe tests · Your code can be tested in a separate copy.\n  ✓ Internet · Wikipedia and GitHub answer.\n  …\n  ✓ Chats · 15 checked, all fine.\n\n  ✓ Everything works.", sample: 1, rel: ["setup", "status", "privacy"], chat: 1,
     then: ["Si algo falla, verás qué hacer. Cuando hay un arreglo directo, escribe su número.", "If something fails, you see what to do. When there is a direct fix, type its number."],
     err: [["LM Studio does not answer.", ["Abre LM Studio y enciende su servidor. Después elige tu IA con `/setup`.", "Open LM Studio and start its server. Then choose your AI with `/setup`."]]], ask: ["modo doctor; chequeo; revisar todo; no conecta; diagnosticar; revisar instalación; algo no funciona; comprobar el modelo", "doctor mode; checkup; check everything; not connecting; diagnose; check installation; something is wrong; check the model"]
   });
@@ -596,7 +596,7 @@
   });
 
   /* Version described by the guide. Keep recorded examples dated separately. */
-  PD.current = "12.5.0";
+  PD.current = "12.5.1";
   var SINCE = { study: "12.0", research: "12.0", container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3", tune: "11.0", library: "11.5" };
 
   PD.byName = {};

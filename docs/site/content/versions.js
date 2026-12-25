@@ -4,7 +4,7 @@
   var A = PD.article;
   PD.releases = [
     /* version, release that carries it or "public", title, changes */
-    ["12.5.0", "public", ["Resultados que puedes comprobar", "Results you can trust"], [
+    ["12.5.1", "public", ["Resultados que puedes comprobar", "Results you can trust"], [
       ["`/proof` muestra qué cambió, qué se probó y qué falta. Si la IA dice que hizo algo y no lo hizo, PatchDawn te avisa.", "`/proof` shows what changed, what was tested and what is left. If the AI says it did something and it did not, PatchDawn tells you."],
       ["`/timeline` y `/restore` devuelven tus archivos a otro momento. «Deshaz eso» y `/redo` funcionan sin la IA.", "`/timeline` and `/restore` take your files back to any moment. “Undo that” and `/redo` work without the AI."],
       ["Menús, mensajes y errores en español. Elígelo con `/language`.", "Menus, messages and errors speak Spanish. Choose it with `/language`."],

@@ -12,7 +12,7 @@ from continuum_code.terminal.language import plural, t
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "12.5.0"
+VERSION = "12.5.1"
 # tools/version.py writes both from CHANGELOG.md.
 HIGHLIGHTS = (
     "/proof shows what changed, what was tested and what is left.",
