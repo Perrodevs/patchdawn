@@ -14,6 +14,8 @@ import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from continuum_code.execution import owned
+
 CODE = (
     "import sys; sys.path.insert(0, sys.argv[1]); "
     "from continuum_code.core.selftest import main; main()"
@@ -225,7 +227,7 @@ def run():
             text=True,
             start_new_session=True,
         )
-        finished = False
+        finished, family = False, owned.Family(child)
         try:
             for line in child.stdout:
                 row = json.loads(line)
@@ -234,11 +236,8 @@ def run():
                     break
                 yield tuple(row)
         finally:
-            if child.poll() is None and not finished:
-                try:
-                    os.killpg(child.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass  # It was already closing by itself.
+            if not finished:
+                family.stop()
             detail = child.communicate()[1].strip().splitlines()
         if not finished:
             reason = detail[-1][:200] if detail else "It closed by itself."

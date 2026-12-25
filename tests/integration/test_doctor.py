@@ -1,5 +1,6 @@
 """Doctor mode finds real problems, changes nothing and explains itself plainly."""
 
+import errno
 import io
 import os
 import subprocess
@@ -12,6 +13,7 @@ from unittest.mock import patch
 
 from continuum_code.core import app, checkup, profiles, selftest
 from continuum_code.core.checkup import BAD, INFO, LOOK, OK, Finding
+from continuum_code.execution import owned
 from continuum_code.models.providers import Model
 from continuum_code.security import network
 from continuum_code.terminal import settings
@@ -205,12 +207,12 @@ class Trial(unittest.TestCase):
             )
 
     def test_a_trial_that_closes_while_it_is_stopped_is_reported(self):
-        for error in (PermissionError, ProcessLookupError):
+        for error in (errno.EPERM, errno.ESRCH):
             with (
-                self.subTest(error=error.__name__),
+                self.subTest(error=errno.errorcode[error]),
                 patch.object(selftest, "CODE", "raise SystemExit('gone')"),
                 patch.object(selftest.subprocess.Popen, "poll", return_value=None),
-                patch.object(selftest.os, "killpg", side_effect=error),
+                patch.object(owned, "_signal", return_value=error),
             ):
                 self.assertEqual(
                     list(selftest.run()),

@@ -1,13 +1,15 @@
 """A run may only stop what it started. Every program here belongs to this test."""
 
+import errno
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from continuum_code.execution import owned
 
@@ -91,14 +93,18 @@ class Owned(unittest.TestCase):
         proc = self.start(TREE)
         family = owned.Family(proc)
         proc.stdout.readline()
-        sent, real = [], os.kill
-        with patch.object(
-            owned.os, "kill", side_effect=lambda *a: sent.append(a) or real(*a)
+        sent, real = [], owned._signal
+        with (
+            patch.object(
+                owned, "_signal", side_effect=lambda *a: sent.append(a) or real(*a)
+            ),
+            patch.object(owned.os, "killpg") as group,
         ):
             family.stop()
         known = {one.pid for one in family.known.values()}
         self.assertTrue(sent)
-        self.assertLessEqual({pid for pid, _ in sent}, known)
+        self.assertLessEqual({one.number for one, _ in sent}, family.known.keys())
+        group.assert_not_called()
         self.assertNotIn(os.getpid(), known)
         self.assertNotIn(os.getppid(), known)
 
@@ -112,25 +118,78 @@ class Owned(unittest.TestCase):
         with (
             patch.object(owned, "look_up", return_value=reused),
             patch.object(owned, "_listed", return_value=[proc.pid]),
-            patch.object(owned.os, "kill") as kill,
+            patch.object(owned, "_signal") as sent,
             patch.object(owned.os, "killpg") as group,
         ):
             self.assertFalse(family.look())
             self.assertEqual(family.alive(), [])
             family.stop()
-        kill.assert_not_called()
+        sent.assert_not_called()
         group.assert_not_called()
+
+    def test_the_system_refuses_a_signal_for_another_program(self):
+        """The pid is right and the identity is not. Both programs are of this test."""
+        proc = self.start()
+        now = owned.look_up(proc.pid)
+        other = owned.Program(
+            now.pid, now.number, now.starter, now.group, now.version + 1
+        )
+        self.assertEqual(owned._signal(other, signal.SIGKILL), errno.ESRCH)
+        self.assertIsNone(proc.poll())
+        self.assertEqual(owned._signal(now, signal.SIGKILL), 0)
+        self.assertEqual(proc.wait(5), -signal.SIGKILL)
+
+    def test_a_program_that_loads_another_is_still_the_same(self):
+        proc = self.start(
+            "import os, sys; print('x', flush=True); "
+            f"os.execv(sys.executable, [sys.executable, '-I', '-c', {WAIT!r}])"
+        )
+        family = owned.Family(proc)
+        proc.stdout.readline()
+        family.stop()
+        self.assertEqual(proc.returncode, -signal.SIGKILL)
+
+    def test_without_that_call_of_the_system(self):
+        proc = self.start(TREE)
+        family = owned.Family(proc)
+        started = [int(pid) for pid in proc.stdout.readline().split()]
+        with patch.object(owned, "_sender", return_value=None):
+            family.stop()
+        for pid in started:
+            self.assertTrue(ended(pid), pid)
+
+    def test_one_left_behind_by_a_program_that_ended_at_once(self):
+        """Its parent is gone, and the first program ended and was not collected."""
+        proc = self.start(
+            "import os, time\n"
+            "if os.fork() == 0:\n"
+            "    if os.fork() == 0:\n"
+            "        print(os.getpid(), flush=True); time.sleep(20)\n"
+            "    os._exit(0)\n"
+            "os.wait()\n"
+        )
+        with patch.object(owned.select, "kqueue", side_effect=OSError("too many")):
+            family = owned.Family(proc)
+        left = int(proc.stdout.readline())
+        owned.wait(proc, 5)
+        self.assertIsNone(proc.returncode)
+        family.stop()
+        self.assertEqual(proc.returncode, 0)
+        self.assertTrue(ended(left))
 
     def test_a_program_of_somebody_else_is_never_a_first_one(self):
         proc = self.start()
         with patch.object(owned.os, "getpid", return_value=os.getppid()):
             family = owned.Family(proc)
         self.assertEqual(family.known, {})
-        # Its own child still ends, by the number that nobody else can have yet.
-        family.stop()
-        self.assertIsNotNone(proc.returncode)
-        with patch.object(owned.os, "killpg") as group:
+        # Its own child still ends, through its own object and nothing else.
+        with (
+            patch.object(owned, "_signal") as sent,
+            patch.object(owned.os, "killpg") as group,
+        ):
             family.stop()
+        self.assertEqual(proc.returncode, -signal.SIGKILL)
+        sent.assert_not_called()
         group.assert_not_called()
 
     def test_it_only_asks_about_its_own_groups_and_children(self):
@@ -182,7 +241,7 @@ class Owned(unittest.TestCase):
                         else listed(kind, pid)
                     ),
                 ),
-                patch.object(owned.os, "kill") as sent,
+                patch.object(owned, "_signal") as sent,
             ):
                 family.look()
             self.assertEqual(other.number in family.known, counts, starter)
@@ -200,12 +259,92 @@ class Owned(unittest.TestCase):
         self.assertEqual(proc.returncode, 0)
 
 
+class Decision(unittest.TestCase):
+    """What it would do, with an invented system. No program starts or ends here."""
+
+    ME, FIRST, OTHER = 100, 911110, 911111
+
+    def family(self, starter=ME):
+        self.proc = Mock(pid=self.FIRST, returncode=None)
+        self.proc.poll.return_value = 0
+        self.there = {
+            os.getpid(): owned.Program(os.getpid(), self.ME, 1, 1),
+            self.FIRST: owned.Program(self.FIRST, 101, starter, self.FIRST),
+        }
+        for name, does in (
+            ("look_up", self.there.get),
+            (
+                "_listed",
+                lambda kind, pid: [
+                    p
+                    for p, one in self.there.items()
+                    if kind == owned._GROUP and one.group == pid and p != os.getpid()
+                ],
+            ),
+        ):
+            self.enterContext(patch.object(owned, name, side_effect=does))
+        self.enterContext(patch.object(owned.Family, "_watch"))
+        self.sent = self.enterContext(patch.object(owned, "_signal", return_value=0))
+        self.kill = self.enterContext(patch.object(owned.os, "kill"))
+        self.group = self.enterContext(patch.object(owned.os, "killpg"))
+        return owned.Family(self.proc)
+
+    def add(self, pid, number, starter, group=FIRST):
+        self.there[pid] = owned.Program(pid, number, starter, group)
+
+    def quiet(self):
+        for call in (self.sent, self.kill, self.group):
+            call.assert_not_called()
+
+    def test_a_first_program_that_is_not_ours_gets_nothing(self):
+        family = self.family(starter=2)
+        family.stop()
+        self.assertEqual(family.known, {})
+        self.quiet()
+
+    def test_a_group_number_given_to_another_program(self):
+        family = self.family()
+        del self.there[self.FIRST]
+        self.add(self.OTHER, 301, 300)
+        self.assertFalse(family.look())
+        family.stop()
+        self.quiet()
+
+    def test_a_group_counts_only_next_to_one_of_ours(self):
+        family = self.family()
+        self.add(self.OTHER, 301, 300)
+        self.assertTrue(family.look())
+        # The first one is gone. The one that was written down still proves the group.
+        del self.there[self.FIRST]
+        self.add(self.OTHER + 1, 303, 302)
+        self.assertTrue(family.look())
+        del self.there[self.OTHER], self.there[self.OTHER + 1]
+        self.add(self.OTHER + 2, 305, 304)
+        self.assertFalse(family.look())
+        family.stop()
+        self.quiet()
+
+    def test_each_one_is_looked_at_again_before_its_signal(self):
+        family = self.family()
+        self.add(self.OTHER, 301, 101)
+        family.look()
+
+        def given_away(one, number):
+            # While the first signal is sent, the other pid changes its owner.
+            self.add(self.OTHER, 999, 998, self.OTHER)
+            return 0
+
+        self.sent.side_effect = given_away
+        family.stop()
+        self.assertEqual({c.args[0].number for c in self.sent.call_args_list}, {101})
+
+
 class Source(unittest.TestCase):
     def test_nothing_goes_through_the_programs_of_the_computer(self):
         """The search that closed other programs on 24 December must not come back."""
         search = re.compile(
             r"proc_listallpids|sandbox_check|\b(?:pkill|killall|pgrep)\b"
-            r"|kill(?:pg)?\((?:0|-1),"
+            r"|killpg\(|kill\((?:0|-1),"
         )
         # Some files list names to describe the computer. Those never stop anything.
         names, stops = re.compile(r'"/bin/ps"'), re.compile(r"\bkill|\bsignal\.")

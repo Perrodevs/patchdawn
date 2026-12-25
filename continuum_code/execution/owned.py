@@ -5,16 +5,22 @@ written down when the system says that a known one started it. The system gives 
 program a number that is never used again and keeps the number of who started it, so
 another program can never be taken for one of ours. Nothing here looks through the
 other programs of the computer, and nothing is stopped by its name or its folder.
+
+When there is no proof that a program is ours, it stays open. That can leave one of
+ours running, and it never closes one of somebody else.
 """
 
 import ctypes
+import errno
 import functools
 import os
 import select
 import signal
+import subprocess
 import sys
 import threading
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 
 _GROUP, _CHILDREN = 2, 6
 _BSD, _UNIQUE = 3, 17
@@ -43,18 +49,24 @@ class _Unique(ctypes.Structure):
         ("image", ctypes.c_uint8 * 16),
         ("number", ctypes.c_uint64),
         ("starter", ctypes.c_uint64),
-        ("rest", ctypes.c_uint64 * 3),
+        ("version", ctypes.c_uint32),
+        ("before", ctypes.c_uint32),
+        ("rest", ctypes.c_uint64 * 2),
     ]
 
 
 @dataclass(frozen=True)
 class Program:
-    """`number` and `starter` are never used again. The group can change."""
+    """`number` and `starter` are never used again. The group can change.
+
+    `version` is new each time that the program loads another one in its place.
+    """
 
     pid: int
     number: int
     starter: int
     group: int
+    version: int = field(default=0, compare=False)
 
 
 @functools.cache
@@ -82,7 +94,7 @@ def look_up(pid):
         size = ctypes.sizeof(answer)
         if system[0](pid, kind, 1, ctypes.byref(answer), size) != size:
             return None
-    return Program(pid, unique.number, unique.starter, basic.group)
+    return Program(pid, unique.number, unique.starter, basic.group, unique.version)
 
 
 def _listed(kind, pid):
@@ -93,6 +105,55 @@ def _listed(kind, pid):
     return [other for other in pids[:count] if other > 1 and other != os.getpid()]
 
 
+@functools.cache
+def _sender():
+    library = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+    return getattr(library, "proc_signal_with_audittoken", None)
+
+
+def _signal(one, number):
+    """Send a signal to exactly this program. Return the error number, or 0.
+
+    The system compares the pid and the version itself. If the pid belongs to another
+    program by now, it refuses, so nothing can change between looking and sending.
+    """
+    if not (send := _sender()):
+        # A Mac without that call. The caller looked at this program just before.
+        try:
+            os.kill(one.pid, number)
+        except OSError as exc:
+            return exc.errno
+        return 0
+    sys.audit("os.kill", one.pid, number)
+    token = (ctypes.c_uint32 * 8)(0, 0, 0, 0, 0, one.pid, 0, one.version)
+    return send(ctypes.byref(token), ctypes.c_int(number))
+
+
+def ended(proc):
+    """Tell whether a child ended, without collecting it.
+
+    Until it is collected, the system gives its number to nobody else.
+    """
+    if proc.returncode is not None:
+        return True
+    if hasattr(os, "waitid"):
+        try:
+            how = os.WEXITED | os.WNOHANG | os.WNOWAIT
+            return os.waitid(os.P_PID, proc.pid, how) is not None
+        except ChildProcessError:
+            pass
+    return proc.poll() is not None
+
+
+def wait(proc, seconds):
+    """Wait for the end of a child without collecting it."""
+    limit = time.monotonic() + seconds
+    while not ended(proc):
+        if time.monotonic() >= limit:
+            raise subprocess.TimeoutExpired(proc.args, seconds)
+        time.sleep(0.01)
+
+
 class Family:
     """The programs that began with `proc`, a child started in its own group."""
 
@@ -100,7 +161,6 @@ class Family:
         self.proc = proc
         self.known = {}
         self.first = 0
-        self.first_group = True
         self.lock = threading.Lock()
         self.events = self.wake = None
         me, first = look_up(os.getpid()), look_up(proc.pid)
@@ -163,8 +223,6 @@ class Family:
         """Write down what started since the last time. Say whether there was any."""
         with self.lock:
             before = len(self.known)
-            if self.first_group and not self._keeps_group():
-                self.first_group = False
             queue = list(self.known.values())
             while queue:
                 one = queue.pop()
@@ -172,34 +230,28 @@ class Family:
                     found = look_up(pid)
                     if not found or found.number in self.known:
                         continue
-                    # The system says who started it. In the first group, which only
-                    # this run can join, the one in between may be gone already.
+                    # The system says who started it. In the first group, the one
+                    # in between may be gone already.
                     if found.starter in self.known or self._in_first_group(found):
                         self.known[found.number] = found
                         self._follow(pid)
                         queue.append(found)
             return len(self.known) > before
 
-    def _keeps_group(self):
-        """Tell whether the first group still belongs to this run.
+    def _in_first_group(self, found):
+        """Accept a member of the first group, only with one of ours in it now.
 
-        Its number stays taken while the first program or any member is there. Once
-        both are gone it may be given to another program, so it never counts again.
+        The first program began a session, and the system lets nobody from outside
+        that session into its groups. So whoever shares the group with a program of
+        this run comes from this run too. A group number that was given to another
+        program has none of ours, and then nothing in it counts.
         """
         root = self.proc.pid
-        if owner := look_up(root):
-            return owner.number in self.known
-        return bool(_listed(_GROUP, root))
-
-    def _in_first_group(self, found):
-        """A member whose starter is gone. The numbers only grow, so whoever started
-        it began after this run. The system starts its services and the apps itself,
-        and it is older than any run, so none of them can ever count.
-        """
-        return (
-            self.first_group
-            and found.group == self.proc.pid
-            and found.starter > self.first
+        if found.group != root or found.starter <= self.first:
+            return False
+        return any(
+            one and one.number in self.known and one.group == root
+            for one in map(look_up, [root, *_listed(_GROUP, root)])
         )
 
     def alive(self):
@@ -213,27 +265,32 @@ class Family:
         ]
 
     def _send(self, number):
-        for one in self.alive():
-            try:
-                os.kill(one.pid, number)
-            except (ProcessLookupError, PermissionError):
-                pass
+        """Look at each one again just before its signal."""
+        with self.lock:
+            known = list(self.known.values())
+        for one in known:
+            for _ in range(3):
+                now = look_up(one.pid)
+                if not now or now.number != one.number:
+                    break
+                # The version is old when it loaded another program in between.
+                if _signal(now, number) != errno.ESRCH:
+                    break
 
     def stop(self):
-        """End this run. A paused program cannot start another one meanwhile."""
+        """End this run. A paused program cannot start another one meanwhile.
+
+        Without a verified identity only the child itself ends, through its own
+        object. On Linux that ends its whole private space.
+        """
         try:
             if self.known:
+                self.look()
                 for _ in range(ROUNDS):
                     self._send(signal.SIGSTOP)
                     if not self.look():
                         break
                 self._send(signal.SIGKILL)
-            elif self.proc.returncode is None:
-                # Linux ends the private space with its first program. Its number
-                # cannot belong to another one until it is collected.
-                os.killpg(self.proc.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
         finally:
             if self.proc.poll() is None:
                 self.proc.kill()

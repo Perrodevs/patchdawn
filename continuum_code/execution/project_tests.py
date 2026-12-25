@@ -372,7 +372,7 @@ def _collect(proc, deadline, stop):
     os.set_blocking(descriptor, False)
     finished = False
     while True:
-        if not finished and proc.poll() is not None:
+        if not finished and owned.ended(proc):
             # A background child may keep the pipe open. Stop it, then drain.
             stop()
             finished = True
@@ -388,7 +388,7 @@ def _collect(proc, deadline, stop):
                 )
             if not block and not finished:
                 try:
-                    proc.wait(timeout=max(0, deadline - time.monotonic()))
+                    owned.wait(proc, max(0, deadline - time.monotonic()))
                 except subprocess.TimeoutExpired:
                     continue
             if not block:

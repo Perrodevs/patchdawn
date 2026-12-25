@@ -5,13 +5,13 @@ import os
 import platform
 import re
 import select
-import signal
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 
 from continuum_code.core import activity
+from continuum_code.execution import owned
 from continuum_code.security import sandbox
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
@@ -116,6 +116,7 @@ def _invoke(args, limits, cwd, env, deadline):
         stderr=subprocess.STDOUT,
         start_new_session=True,
     ) as proc:
+        family = owned.Family(proc)
         output = bytearray()
         try:
             while True:
@@ -128,12 +129,9 @@ def _invoke(args, limits, cwd, env, deadline):
                 output.extend(block)
                 if len(output) > LIMIT:
                     raise ValueError("Compiler or test output exceeded 1 MiB.")
-            proc.wait(timeout=max(0, deadline - time.monotonic()))
+            owned.wait(proc, max(0, deadline - time.monotonic()))
         finally:
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            family.stop()
     if proc.returncode and not output:
         output.extend(
             f"Sandboxed process stopped with code {proc.returncode}.".encode()
