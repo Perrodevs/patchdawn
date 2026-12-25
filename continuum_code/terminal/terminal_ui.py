@@ -6,7 +6,7 @@ import sys
 import textwrap
 import unicodedata
 
-from continuum_code.terminal import accessibility
+from continuum_code.terminal import accessibility, experience
 from continuum_code.terminal import banner as wordmark
 from continuum_code.terminal.language import plural, t
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
@@ -36,6 +36,8 @@ def fit(value, width):
 
 
 def message_hint(width):
+    if hint := experience.hint():
+        return fit(hint, width)
     for text in (
         t("Type a message, or what to do like change the theme   |   /help"),
         t("Type a message or / for commands   |   /chats   /help"),
@@ -243,7 +245,10 @@ class Terminal:
             print("     " + paint(fit(str(session.model), self.width - 6), "38;5;223"))
             print(t("  Permissions · ") + paint(t(session.mode), PURPLE))
             if getattr(session, "profile", None):
-                print(t("  Profile · ") + paint(session.profile.name, PURPLE))
+                label = (
+                    t("  AI profile · ") if experience.current() else t("  Profile · ")
+                )
+                print(label + paint(session.profile.name, PURPLE))
             return rows + 4
         self.simple_welcome(session)
 
@@ -284,6 +289,10 @@ class Terminal:
                 ("/doctor", t("Check it all")),
                 ("/help", t("First steps")),
             ]
+        if experience.current():
+            hints = experience.shortcuts(session)
+            for line in self.note_lines(experience.intro(session)):
+                print("  " + fit(line, self.width - 2))
         if self.height < 15:
             print(
                 "  " + self.ink(fit(t("/help   Show commands"), self.width - 2), LILAC)

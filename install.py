@@ -128,6 +128,7 @@ MODULES = (
     "continuum_code/locales/__init__",
     "continuum_code/locales/es",
     "continuum_code/terminal/language",
+    "continuum_code/terminal/experience",
     "continuum_code/terminal/settings",
     "continuum_code/terminal/sky_ui",
     "continuum_code/terminal/terminal_ui",

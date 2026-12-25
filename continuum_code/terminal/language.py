@@ -21,20 +21,22 @@ def _private(info):
 
 
 @lru_cache(maxsize=4)
-def _choice(folder):
+def _choice(folder, filename=FILE, choices=tuple(NAMES)):
     # Do not create a data directory just to show the picker or help.
     try:
         info = folder.lstat()
         if not (stat.S_ISDIR(info.st_mode) and _private(info)):
             return None
         flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-        path = folder / FILE
+        path = folder / filename
         if not stat.S_ISREG(path.lstat().st_mode):
             return None
         with os.fdopen(os.open(path, flags), "rb") as stream:
             info = os.fstat(stream.fileno())
             if stat.S_ISREG(info.st_mode) and _private(info) and info.st_nlink == 1:
-                return {b"es\n": "es", b"en\n": "en"}.get(stream.read(4))
+                return {(code + "\n").encode("ascii"): code for code in choices}.get(
+                    stream.read(32)
+                )
     except OSError:
         return None
     return None
@@ -110,15 +112,20 @@ def save(code):
     """One per-user choice, independent of settings export, profiles and projects."""
     if code not in (*NAMES, "auto"):
         raise ValueError(t("Use /language en, /language es or /language auto."))
+    _save_choice(FILE, code, t("Unsafe language file. Nothing changed."))
+
+
+def _save_choice(filename, code, warning):
+    """Write only a validated interface choice to a private sidecar."""
     try:
         folder = home()
     except ValueError as exc:
         raise ValueError(t(str(exc))) from exc
-    path = folder / FILE
+    path = folder / filename
     if os.path.lexists(path):
         info = path.lstat()
         if not (_private(info) and stat.S_ISREG(info.st_mode) and info.st_nlink == 1):
-            raise ValueError(t("Unsafe language file. Nothing changed."))
+            raise ValueError(warning)
     if code == "auto":
         with suppress(FileNotFoundError):
             path.unlink()

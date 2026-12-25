@@ -5,7 +5,7 @@ import select
 
 from continuum_code.core import checkup
 from continuum_code.models.providers import CLOUD, LOCAL
-from continuum_code.terminal import accessibility, banner, language
+from continuum_code.terminal import accessibility, banner, experience, language
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal.language import plural, t
 from continuum_code.terminal.preferences import VALUES
@@ -50,6 +50,11 @@ PAGES = {
             "Ask if you want to go on with the last chat of the project.",
         ),
         ("shortcut", "Ctrl+G opens settings", "Works when the message box is empty."),
+        (
+            "experience",
+            "View",
+            "Choose which commands appear first. Your AI profile and permissions stay the same.",
+        ),
         (
             "language",
             "Language",
@@ -442,6 +447,8 @@ FORMER = {
 
 def tab(name):
     name = FORMER.get(name.lower(), name).lower()
+    if name in ("view", "vista"):
+        return "View"
     if name in ("language", "idioma"):
         return "Language"
     return next(
@@ -769,6 +776,8 @@ class Menu:
         return options
 
     def value(self, key):
+        if key == "experience":
+            return experience.title()
         if key == "language":
             return language.NAMES[language.current()]
         value = self._value(key)
@@ -1292,6 +1301,8 @@ def simple(menu):
 
 
 def open_menu(session, tab, confirm, *, focus=None, page=None):
+    if tab == "View":
+        return experience.choose()
     if tab == "Language":
         return language.command()
     menu = Menu(session, tab)
@@ -1302,6 +1313,8 @@ def open_menu(session, tab, confirm, *, focus=None, page=None):
     ui = view.current()
     action = select_item(menu, ui) if ui else simple(menu)
     prefs = menu.prefs
+    if action == "experience":
+        return experience.choose()
     if action == "language":
         return language.command()
     if action.startswith("/"):
