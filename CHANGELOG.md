@@ -1,5 +1,9 @@
 # PatchDawn changes
 
+## Unreleased
+
+- Add 42 bilingual functional checks with per-turn disk evidence, private results and an isolated OpenCode editing pilot.
+
 ## 12.4.0 · Doctor mode and plain words
 
 - Doctor mode checks that everything works and says what to do.
