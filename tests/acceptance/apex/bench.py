@@ -229,9 +229,9 @@ def trial(case, source, limit):
         )
 
 
-def fingerprint():
+def fingerprint(*, control=False):
     return hashlib.sha256(
-        json.dumps([asdict(c) for c in cases()], sort_keys=True).encode()
+        json.dumps([asdict(c) for c in cases(control=control)], sort_keys=True).encode()
     ).hexdigest()
 
 
@@ -288,21 +288,25 @@ def main():
     competitor = parser.add_mutually_exclusive_group()
     competitor.add_argument("--opencode", action="store_true")
     competitor.add_argument("--paired", type=Path, metavar="OPENCODE_JSON")
-    parser.add_argument("--pilot", action="store_true")
+    subset = parser.add_mutually_exclusive_group()
+    subset.add_argument("--pilot", action="store_true")
+    subset.add_argument("--config-control", action="store_true")
     args = parser.parse_args()
     if args.repeats < 1 or args.limit < 1:
         parser.error("positive budgets required")
     if args.opencode and (args.sha256 or args.ref != BASE):
         parser.error("select one source")
     if args.paired and (
-        not args.pilot or args.only or args.paired.resolve() == args.output.resolve()
+        not (args.pilot or args.config_control)
+        or args.only
+        or args.paired.resolve() == args.output.resolve()
     ):
         parser.error(
-            "Use --paired with --pilot, separate outputs and the complete pilot"
+            "Use --paired with --pilot or --config-control, separate outputs and no --only"
         )
     if sys.platform != "darwin":
         raise SystemExit("Use the audited macOS runtime")
-    tasks = cases()
+    tasks = cases(control=args.config_control)
     if args.pilot:
         tasks = [c for c in tasks if c.key.rsplit("-", 1)[0] in opencode.PILOT]
     if args.only:
@@ -311,7 +315,7 @@ def main():
         if len(keys) != len(tasks):
             parser.error("Unknown task")
     plan = [(i, c) for i in range(1, args.repeats + 1) for c in tasks]
-    signature = fingerprint()
+    signature = fingerprint(control=args.config_control)
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp).resolve() / "src"
         path = primary() / ".coordination/apex/lmstudio.lock"
@@ -346,6 +350,8 @@ def main():
                 "suite": signature,
                 "rows": [],
             }
+            if args.config_control:
+                data["control"] = "server.json"
             if args.paired:
                 data["design"] = "alternating"
             if output.is_symlink():

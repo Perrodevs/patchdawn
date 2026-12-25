@@ -137,6 +137,67 @@ class Controls(unittest.TestCase):
             "accafafd999441ed4a1adb8977bbfcdb9d599ce26448e04479fc5a4e2af392ad",
         )
 
+    def test_independent_filename_control(self):
+        control = cases(control=True)
+        self.assertEqual([c.key for c in control], ["port-es", "port-en"])
+        self.assertNotEqual(bench.fingerprint(control=True), bench.fingerprint())
+        rows = []
+        data = {
+            "source": "Control",
+            "model": isolation.MODEL,
+            "context": 8192,
+            "timeout": 60,
+            "control": "server.json",
+            "suite": bench.fingerprint(control=True),
+            "rows": rows,
+        }
+        for i in range(1, 4):
+            for c in control:
+                orig = TASKS[c.key.replace("port-", "config-")]
+                self.assertFalse(c.reserved)
+                self.assertEqual(
+                    c.prompts[0].replace("server.json", "env.json"), orig.prompts[0]
+                )
+                for files, prior in zip(
+                    (c.initial, *c.expected),
+                    (orig.initial, *orig.expected),
+                    strict=True,
+                ):
+                    self.assertEqual(
+                        {
+                            k.replace("server.json", "env.json"): v
+                            for k, v in files.items()
+                        },
+                        prior,
+                    )
+                turns = [{"disk": c.expected[0]}]
+                self.assertTrue(judge(c, turns)["complete"])
+                self.assertFalse(judge(c, [{"disk": c.initial}])["complete"])
+                rows.append(
+                    {
+                        "key": c.key,
+                        "repeat": i,
+                        "policy": c.policy,
+                        "valid": True,
+                        "reserved": False,
+                        "calls": 0,
+                        "tokens": None,
+                        "maxrss_bytes": 0,
+                        "seconds": 0,
+                        "cpu": 0,
+                        "turns": turns,
+                        **judge(c, turns),
+                    }
+                )
+            self.assertEqual("Comparison withheld" in report(data, data), i < 3)
+        self.assertIn("2 prompts over 3 rounds", report(data, data))
+        with self.assertRaises(ValueError):
+            report(data, data, pilot=True)
+        with self.assertRaises(ValueError):
+            report(data, {"suite": bench.fingerprint()})
+        with self.assertRaises(ValueError):
+            report(data | {"suite": bench.fingerprint()})
+
     def test_foreign_lock_never_removed(self):
         path = self.root / "lmstudio.lock"
         with bench.locked(path):

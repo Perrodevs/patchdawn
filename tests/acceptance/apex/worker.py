@@ -26,7 +26,7 @@ def run(source, root, key):
     from isolation import MODEL
     from judge import claims, snapshot
 
-    case = next(c for c in cases() if c.key == key)
+    case = next(c for c in cases(control=key.startswith("port-")) if c.key == key)
     here = root.parent
     sys.path.insert(0, str(source))
     turn = {}

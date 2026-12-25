@@ -38,9 +38,12 @@ def observed(row, task):
 
 
 def selected(data, pilot):
-    if data["suite"] != fingerprint():
+    control = data.get("control") == "server.json"
+    if ("control" in data and not control) or (pilot and control):
+        raise ValueError("Keep the config control separate from pilot scores")
+    if data["suite"] != fingerprint(control=control):
         raise ValueError("Suite changed")
-    tasks = {c.key: c for c in cases()}
+    tasks = {c.key: c for c in cases(control=control)}
     found = {}
     for row in data["rows"]:
         key = row["key"]
@@ -60,8 +63,12 @@ def selected(data, pilot):
     return found
 
 
-def eligible(rows, pilot):
-    keys = {c.key for c in cases() if not pilot or c.key.rsplit("-", 1)[0] in PILOT}
+def eligible(rows, pilot, *, control=False):
+    keys = {
+        c.key
+        for c in cases(control=control)
+        if not pilot or c.key.rsplit("-", 1)[0] in PILOT
+    }
     rounds = max((r for r, _ in rows), default=0)
     return (
         rounds >= 3
@@ -71,7 +78,7 @@ def eligible(rows, pilot):
 
 
 def summary(data, rows, pilot):
-    ready = eligible(rows, pilot)
+    ready = eligible(rows, pilot, control=bool(data.get("control")))
     label = "Complete sample" if ready else "Incomplete or invalid sample"
     lines = [
         f"## {data['source']}",
@@ -176,8 +183,12 @@ def summary(data, rows, pilot):
 
 def report(data, other=None, *, pilot=False):
     rows = selected(data, pilot)
+    control = bool(data.get("control"))
+    title = "Direct editing pilot" if pilot else "Functional tasks"
+    if control:
+        title = "Separate filename control · server.json"
     lines = [
-        "# APEX · " + ("Direct editing pilot" if pilot else "Functional tasks"),
+        "# APEX · " + title,
         "",
         f"Model {data['model']} · context {data['context']} · {data['timeout']} s per task · suite `{data['suite']}`.",
         "",
@@ -186,6 +197,8 @@ def report(data, other=None, *, pilot=False):
     ]
     lines += summary(data, rows, pilot)
     if other is not None:
+        if data.get("control") != other.get("control"):
+            raise ValueError("Cannot mix the filename control and the original suite")
         second = selected(other, pilot)
         lines += summary(other, second, pilot)
         if data.get("design") != other.get("design"):
@@ -201,7 +214,7 @@ def report(data, other=None, *, pilot=False):
                 data[k] == other[k] for k in ("model", "context", "timeout", "suite")
             )
             or rows.keys() != second.keys()
-            or not all(eligible(x, pilot) for x in (rows, second))
+            or not all(eligible(x, pilot, control=control) for x in (rows, second))
         ):
             lines.append(
                 "Comparison withheld. Require matching settings and at least three complete valid rounds per arm."
@@ -218,9 +231,13 @@ def report(data, other=None, *, pilot=False):
                     "## Paired tasks",
                     "",
                     f"Only the first completed {left}. Only the second completed {right}. Both had the same result on {len(rows) - left - right}.",
-                    "Pilot results apply only to the fixed direct editing tasks."
-                    if pilot
-                    else "Task outcomes include expected offline and interruption scenarios.",
+                    (
+                        "One edit in two languages. Do not pool with the original pilot."
+                        if control
+                        else "Pilot results apply only to the fixed direct editing tasks."
+                        if pilot
+                        else "Task outcomes include expected offline and interruption scenarios."
+                    ),
                 ]
             )
     return "\n".join(lines) + "\n"

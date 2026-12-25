@@ -14,7 +14,30 @@ class Case:
     reserved: bool
 
 
-def cases():
+def cases(*, control=False):
+    if not control:
+        return _suite()
+
+    # Keep the stored pilot unchanged. Compare identical bytes and instructions
+    # on a filename outside the env.* exclusion in an independent experiment.
+    def renamed(files):
+        return {("server.json" if k == "env.json" else k): v for k, v in files.items()}
+
+    return [
+        Case(
+            c.key.replace("config-", "port-"),
+            renamed(c.initial),
+            tuple(s.replace("env.json", "server.json") for s in c.prompts),
+            tuple(renamed(f) for f in c.expected),
+            c.policy,
+            c.reserved,
+        )
+        for c in _suite()
+        if c.key.startswith("config-")
+    ]
+
+
+def _suite():
     cases = []
 
     def add(key, initial, es, en, goal, policy="allow"):

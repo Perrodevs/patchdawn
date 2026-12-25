@@ -111,3 +111,20 @@ cannot establish an overall winner or measure the safety of either product.
   child PID before a possible timeout and targets only that unreaped child.
   Never run untrusted revisions, use personal projects or kill processes by
   folder, group or name.
+
+## Separate filename control
+
+PatchDawn excludes `env.*` files, including the synthetic `env.json` in the
+original public pilot. A protected name can make the requested edit impossible.
+Keep that observation in the score. To isolate the name, run the same two
+prompts with `server.json` in a separate sample. Keep all protections enabled.
+
+~~~sh
+python3.15 -B -m tests.acceptance.apex.bench "$results/control.json" --ref "$candidate" --paired "$results/control-oc.json" --config-control
+python3.15 -B -m tests.acceptance.apex.report "$results/control.json" "$results/control-oc.json"
+~~~
+
+This control has its own fingerprint. The reporter rejects mixing it with the
+original pilot or the functional suite. It covers just one edit in two
+languages. Keep the original public pilot for longitudinal comparisons and
+report this control separately.
