@@ -104,11 +104,11 @@ def summary(data, rows, pilot):
         return f"{median(values):.2f}" if values else "unavailable"
 
     elapsed = 0
-    first = "none"
+    first = "No confirmed completion."
     for row in items:
         elapsed += row["seconds"]
         if row["valid"] and row["complete"]:
-            first = f"{elapsed:.2f} s"
+            first = f"First completion after {elapsed:.2f} s of task time."
             break
     tools = Counter(
         tool for row in valid for t in row["turns"] for tool in t.get("tools", [])
@@ -116,19 +116,39 @@ def summary(data, rows, pilot):
     offline = sum(r["policy"] == "offline" for r in valid)
     direct = sum(r["policy"] != "offline" and not r["calls"] for r in valid)
     timeouts = sum(any(t.get("error") == "timeout" for t in r["turns"]) for r in items)
+    total = len(valid)
+    completed = sum(r["complete"] for r in valid)
+    rate = f"{completed}/{total} ({completed / total:.1%})" if total else "unavailable"
+    eligible_recovery = [r["recovered"] for r in valid if r["recovered"] is not None]
+    recovery = (
+        f"{sum(eligible_recovery)}/{len(eligible_recovery)}"
+        if eligible_recovery
+        else "not applicable"
+    )
     lines.extend(
         [
             "",
-            f"Valid observations {len(valid)} of {len(items)}. First success after {first} of task time.",
+            f"Valid observations {len(valid)} of {len(items)}. {first}",
+            f"Completed {rate}. Verified {sum(r['verified'] for r in valid)}. Suspected false claims {sum(r['false_success'] for r in valid)}. Regressions {sum(r['regression'] for r in valid)}. Recovery {recovery}.",
             f"Among valid cases {len(valid) - offline - direct} recorded model activity, {direct} made no recorded model call and {offline} simulated disconnection.",
             f"Timeouts across all attempts {timeouts}. Cases lacking valid evidence {len(items) - len(valid)}.",
             f"Median latency {metric('seconds')} s, CPU {metric('cpu')} s and peak RSS {metric('maxrss_bytes', 2**20)} MiB.",
             f"Observed model responses {sum(r['calls'] for r in valid)}. Median recorded tokens {metric('tokens')} ({sum(r['tokens'] is not None for r in valid)} rows with usage).",
-            f"Tool events {sum(tools.values())}. "
-            + ", ".join(f"{k} × {v}" for k, v in sorted(tools.items())),
+            (
+                f"Tool events {sum(tools.values())}. "
+                + ", ".join(f"{k} × {v}" for k, v in sorted(tools.items()))
+            ).rstrip(),
             "",
         ]
     )
+    if not valid:
+        lines = [
+            line
+            for line in lines
+            if not line.startswith(
+                ("Median latency", "Observed model responses", "Tool events")
+            )
+        ]
     return lines
 
 

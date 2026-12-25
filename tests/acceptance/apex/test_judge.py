@@ -283,6 +283,8 @@ class Controls(unittest.TestCase):
             "suite": bench.fingerprint(),
             "rows": [],
         }
+        self.assertIn("No confirmed completion.", report(data))
+        self.assertNotIn("unavailable s", report(data))
         for i in range(1, 4):
             for c in cases():
                 data["rows"].append(
@@ -312,6 +314,7 @@ class Controls(unittest.TestCase):
             for c in cases():
                 if c.reserved:
                     self.assertNotIn(c.key, text)
+        self.assertIn("Completed 126/126 (100.0%)", text)
         self.assertIn("Comparison withheld", report(data, data | {"timeout": 59}))
         data["rows"][0]["valid"] = False
         self.assertIn("Comparison withheld", report(data, data))
