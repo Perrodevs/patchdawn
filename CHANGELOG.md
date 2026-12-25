@@ -1,6 +1,6 @@
 # PatchDawn changes
 
-## 12.5.0 · Results you can trust (local)
+## 12.5.0 · Results you can trust
 
 - `/proof` shows what changed, what was tested and what is left. It also keeps what you asked and what you allowed. Compare it with your files or save it as Markdown or JSON.
 - `/timeline` and `/restore` take your files back to any moment. See how they were, compare moments, save named points and return everything, one file or some parts. “Restore the page” and “restaura la página” work too.

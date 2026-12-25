@@ -4,6 +4,12 @@
   var A = PD.article;
   PD.releases = [
     /* version, release that carries it or "public", title, changes */
+    ["12.5.0", "public", ["Resultados que puedes comprobar", "Results you can trust"], [
+      ["`/proof` muestra qué cambió, qué se probó y qué falta. Si la IA dice que hizo algo y no lo hizo, PatchDawn te avisa.", "`/proof` shows what changed, what was tested and what is left. If the AI says it did something and it did not, PatchDawn tells you."],
+      ["`/timeline` y `/restore` devuelven tus archivos a otro momento. «Deshaz eso» y `/redo` funcionan sin la IA.", "`/timeline` and `/restore` take your files back to any moment. “Undo that” and `/redo` work without the AI."],
+      ["Menús, mensajes y errores en español. Elígelo con `/language`.", "Menus, messages and errors speak Spanish. Choose it with `/language`."],
+      ["Si repartes trabajos entre computadoras, escribe `/fleet allow` una vez para renovar sus permisos.", "If you share jobs between computers, type `/fleet allow` once to renew their permissions."]
+    ]],
     ["12.4.0", "public", ["Modo doctor y palabras sencillas", "Doctor mode and plain words"], [
       ["El modo doctor, en `/settings` o con `/doctor`, revisa el programa, tu IA, las conexiones y los comandos. Si algo falla, dice qué hacer.", "Doctor mode, in `/settings` or with `/doctor`, checks the program, your AI, the connections and the commands. If something fails, it says what to do."],
       ["Los ajustes, los comandos y `/status` se explican sin términos técnicos.", "Settings, commands and `/status` are explained without technical terms."]
