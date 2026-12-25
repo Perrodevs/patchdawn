@@ -164,7 +164,7 @@
     }).join("") + "</dl>";
     body += '<h2 id="example">' + t(["Ejemplo", "Example"]) + "</h2>" + (c.ex || []).map(function (e) { return "<p>" + PD.inline(t(e[1]), linked) + "</p>" + PD.block("pd", e[0]); }).join("");
     if (!(c.ex || []).length) body += PD.block("pd", c.use[0][0]);
-    if (c.out) body += PD.block("real", c.out);
+    if (c.out) body += PD.block(c.sample ? "out" : "real", c.out);
     if (c.then) body += "<p>" + PD.inline(t(c.then), linked) + "</p>";
     if (PD.simulates && PD.simulates(c)) body += '<p><a class="button" href="' + PD.href("terminal/" + c.name) + '">' + t(["Probar en la terminal simulada", "Try in the simulated terminal"]) + "</a></p>";
     if ((c.err || []).length) body += '<h2 id="errors">' + t(["Si algo sale mal", "If something goes wrong"]) + '</h2><dl class="errs">' + c.err.map(function (e) {

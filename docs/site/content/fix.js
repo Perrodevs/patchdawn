@@ -15,7 +15,7 @@ PatchDawn llega hasta la app que ejecuta el modelo por una dirección de tu comp
 3. En PatchDawn, repite \`/setup\` y elige el modelo de la lista.
 4. Ejecuta \`/doctor\` y busca esta línea.
 
-\`\`\`real
+\`\`\`out
   ✓ AI · qwen/qwen3.5-9b answered in 0.3 seconds.
 \`\`\`
 
@@ -32,7 +32,7 @@ PatchDawn reaches the app that runs the model through an address on your compute
 3. In PatchDawn, repeat \`/setup\` and choose the model from the list.
 4. Run \`/doctor\` and look for this line.
 
-\`\`\`real
+\`\`\`out
   ✓ AI · qwen/qwen3.5-9b answered in 0.3 seconds.
 \`\`\`
 
