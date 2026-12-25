@@ -1136,4 +1136,5 @@ MESSAGES = {
     "/library ask What does chapter 2 say?": "/library ask ¿Qué dice el capítulo 2?",
     "/research deep Is coffee healthy?": "/research deep ¿Es saludable el café?",
     "/timeline save before the redesign": "/timeline save antes del rediseño",
+    "See what was done and checked · /proof list|check|export|forget": "Consulta qué se hizo y se comprobó · /proof list|check|export|forget",
 }
