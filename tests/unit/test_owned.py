@@ -160,6 +160,37 @@ class Owned(unittest.TestCase):
         # Nobody wrote down the one that left its parent, so it was not touched.
         self.assertTrue(there(alone))
 
+    def test_what_the_system_starts_never_counts_even_in_the_same_group(self):
+        # As if the number of the group were given to somebody else. Nothing is sent.
+        proc = self.start()
+        family = owned.Family(proc)
+        real, listed = owned.look_up, owned._listed
+        for starter, counts in ((1, False), (family.first - 1, False), (2**62, True)):
+            other = owned.Program(999_999, 2**63, starter, proc.pid)
+            with (
+                patch.object(
+                    owned,
+                    "look_up",
+                    lambda pid, other=other: other if pid == 999_999 else real(pid),
+                ),
+                patch.object(
+                    owned,
+                    "_listed",
+                    lambda kind, pid: (
+                        [999_999]
+                        if (kind, pid) == (owned._GROUP, proc.pid)
+                        else listed(kind, pid)
+                    ),
+                ),
+                patch.object(owned.os, "kill") as sent,
+            ):
+                family.look()
+            self.assertEqual(other.number in family.known, counts, starter)
+            family.known.pop(other.number, None)
+            sent.assert_not_called()
+        family.stop()
+        self.assertTrue(ended(proc.pid))
+
     def test_a_program_that_ended_by_itself(self):
         proc = self.start("pass")
         family = owned.Family(proc)

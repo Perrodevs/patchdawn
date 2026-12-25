@@ -99,12 +99,14 @@ class Family:
     def __init__(self, proc):
         self.proc = proc
         self.known = {}
+        self.first = 0
         self.first_group = True
         self.lock = threading.Lock()
         self.events = self.wake = None
         me, first = look_up(os.getpid()), look_up(proc.pid)
         if me and first and first.starter == me.number and first.group == proc.pid:
             self.known[first.number] = first
+            self.first = first.number
             self._watch()
             self.look()
 
@@ -190,7 +192,15 @@ class Family:
         return bool(_listed(_GROUP, root))
 
     def _in_first_group(self, found):
-        return self.first_group and found.group == self.proc.pid
+        """A member whose starter is gone. The numbers only grow, so whoever started
+        it began after this run. The system starts its services and the apps itself,
+        and it is older than any run, so none of them can ever count.
+        """
+        return (
+            self.first_group
+            and found.group == self.proc.pid
+            and found.starter > self.first
+        )
 
     def alive(self):
         """The ones that are still there. A reused pid has another number."""
