@@ -202,6 +202,19 @@ class Trial(unittest.TestCase):
                 list(selftest.run()), [("The trial itself", 1, [["start", "gone"]])]
             )
 
+    def test_a_trial_that_closes_while_it_is_stopped_is_reported(self):
+        for error in (PermissionError, ProcessLookupError):
+            with (
+                self.subTest(error=error.__name__),
+                patch.object(selftest, "CODE", "raise SystemExit('gone')"),
+                patch.object(selftest.subprocess.Popen, "poll", return_value=None),
+                patch.object(selftest.os, "killpg", side_effect=error),
+            ):
+                self.assertEqual(
+                    list(selftest.run()),
+                    [("The trial itself", 1, [["start", "gone"]])],
+                )
+
     def test_offline_mode_lets_only_the_exact_trial_start(self):
         run = selftest.arguments()
         env = selftest.environment("/tmp")

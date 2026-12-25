@@ -226,7 +226,10 @@ def run():
                 yield tuple(row)
         finally:
             if child.poll() is None and not finished:
-                os.killpg(child.pid, signal.SIGKILL)
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass  # It was already closing by itself.
             detail = child.communicate()[1].strip().splitlines()
         if not finished:
             reason = detail[-1][:200] if detail else "It closed by itself."
