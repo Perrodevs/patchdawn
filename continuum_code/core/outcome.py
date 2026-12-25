@@ -162,6 +162,15 @@ def wants_tests(task):
     return bool(_ASKS_TESTS.search(task)) and not _NO_TESTS.search(task)
 
 
+def file_names(text):
+    """Every file name in a text, in order."""
+    return [
+        m[0].removeprefix("./")
+        for m in _NAME.finditer(text)
+        if m[0].lower() not in _PRODUCTS
+    ]
+
+
 def is_file_name(text):
     """Tell whether a word is the name of a text file, and not of a product."""
     return bool(_NAME.fullmatch(text)) and text.lower() not in _PRODUCTS

@@ -114,6 +114,7 @@ MODULES = (
     "continuum_code/models/eval_cases",
     "continuum_code/models/performance",
     "continuum_code/models/model_fit",
+    "continuum_code/models/adaptive",
     "continuum_code/models/model_rank",
     "continuum_code/models/model_router",
     "continuum_code/models/providers",

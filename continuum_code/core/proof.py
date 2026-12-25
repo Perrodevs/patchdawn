@@ -203,6 +203,7 @@ def _request(session, line):
 
 def _body(session, line, since, changed, notes):
     from continuum_code.core.app import COMMANDS
+    from continuum_code.models import adaptive
 
     told, command = session.outcome, session.answered_by
     # Look again. More commands may have run after the request itself ended.
@@ -254,6 +255,7 @@ def _body(session, line, since, changed, notes):
         "system": platform.system(),
         "command": command if command in COMMANDS else "message",
         "request": _plain(session, asked, 2000),
+        "kind": adaptive.kind(asked) if asked else "",
         "task": task,
         "state": state,
         "levels": levels,

@@ -75,8 +75,16 @@ def command(session, arg):
     print("  /router prefer · favor current model this chat · /router clear")
 
 
-def candidates(session, mode):
+def candidates(session, mode, known=None):
+    from continuum_code.models import performance
     from continuum_code.models.model_rank import Candidate
+
+    known = known or {}
+    machine = performance.machine()
+
+    def result(model):
+        found = known.get((model.provider, model.name))
+        return {"rate": found and found.rate, "why": found.why() if found else ""}
 
     # Cap local metadata requests even for an enormous model catalog.
     for provider in providers.LOCAL:
@@ -87,18 +95,35 @@ def candidates(session, mode):
             continue
         elapsed = time.monotonic() - start
         priority = getattr(session, "route_preference", None)
-        for name in sorted(
+        first = sorted(
             names,
             key=lambda x: (
                 providers.Model(provider, x) != priority,
                 providers.Model(provider, x) != session.model,
+                (provider, x) not in known,
             ),
-        )[:4]:
-            if has_secret(name):
-                continue
-            model = providers.Model(provider, name)
+        )[:4]
+        budgets = {
+            model: Budget.for_model(model)
+            for name in first
+            if not has_secret(name)
+            for model in [providers.Model(provider, name)]
+        }
+        # Only LM Studio says which of its models are in memory. When it names none,
+        # it may also be an older server that does not answer that question.
+        says = provider == "LM Studio" and any(b.detected for b in budgets.values())
+        for model, budget in budgets.items():
             yield Candidate(
-                model, Budget.for_model(model).capacity, latency=elapsed, cost=0
+                model,
+                budget.capacity,
+                latency=elapsed,
+                cost=0,
+                loaded=budget.detected if says else None,
+                # The size is an estimate. It never rules out a model already in use.
+                available=model == session.model
+                or (says and budget.detected)
+                or performance.fits(model.name, machine),
+                **result(model),
             )
     if mode == "local-only":
         return
@@ -121,18 +146,23 @@ def candidates(session, mode):
                     tools=node.tools,
                     ram=node.ram,
                     cost=node.cost,
+                    **result(model),
                 )
 
 
 def select(session, task, mode):
+    from continuum_code.models import adaptive
     from continuum_code.models.model_rank import choose
 
+    known = adaptive.seen(session.store, adaptive.kind(task))
     # Use a conservative lower bound. The provider checks the final messages,
     # including condensed history and excerpts, against the actual budget.
     required = len(task.encode()) + len(providers.system_message("").encode()) + 24
     with console_view.working("Local model inventory"):
         ranked = choose(
-            list(candidates(session, mode)),
+            adaptive.compare(
+                list(candidates(session, mode, known)), known, session.model, required
+            ),
             task,
             required,
             mode,
@@ -142,6 +172,10 @@ def select(session, task, mode):
     print(
         f"  Router · {mode} · {model.provider} · {clean(model)} · {ranked.capacity} input budget"
     )
+    reasons = [ranked.why or "not measured here · /eval run measures it"]
+    if ranked.loaded is not None:
+        reasons.append("already loaded" if ranked.loaded else "it has to load first")
+    print("  Why · " + " · ".join(reasons))
     return model
 
 

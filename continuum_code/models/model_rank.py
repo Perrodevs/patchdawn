@@ -20,6 +20,9 @@ class Candidate:
     cost: float | None = None
     ram: int | None = None
     available: bool = True
+    rate: float | None = None  # share of similar work that ended well here
+    loaded: bool | None = None  # None when the server does not say
+    why: str = ""
 
 
 _REASONING = re.compile(
@@ -64,12 +67,16 @@ def choose(
         # Each requested capability outweighs the combined secondary bonuses.
         score = 6 * int(bool(complex_task and item.reasoning))
         score += 6 * int(bool(needs_tools and item.tools))
-        score += item.model == preferred
+        # The choice of the person weighs more than a model being in memory.
+        score += 2 * (item.model == preferred)
         score += 1 / (1 + cost)
         if _known(item.latency):
             score += 1 / (1 + item.latency)
         if _known(item.ram):
             score += item.ram / (4096 + item.ram)
+        # What was seen of each model here. An unknown one counts as one half.
+        score += 10 * (0.5 if item.rate is None else item.rate)
+        score += bool(item.loaded)
         # Additional headroom matters most when close to the input limit.
         score += 1 - required / item.capacity
         return (

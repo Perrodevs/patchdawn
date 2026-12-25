@@ -316,6 +316,8 @@ Memory and speed are estimates from published file sizes and memory bandwidth. T
 
 `/tune compare A B` puts two models side by side and warns when context, attempts or PatchDawn versions differ.
 
+`/router auto` uses the same results. It stays with the loaded model unless another one did better here by more than chance, and prints the reason under **Why**. It looks at `/eval` tasks like your request and at receipts of this project that ended as verified or failed. A model that was never measured counts as neither good nor bad. In manual mode nothing changes by itself. After a request that fails, PatchDawn may name one installed model that did clearly better, once in each chat.
+
 ### Your own cases
 
 After a fix that passes its tests, `/eval case add` turns it into a case. PatchDawn runs the same tests on the old and new files in restricted copies. They must fail before and pass after. It lists the files and asks before saving. New or edited tests stay hidden from the model. A case holds up to 40 files and stays in the local database until `/eval case forget N`. Files that look like they hold a password are refused. Only the built-in test runners are supported, not an approved pytest or npm command. `/eval case run [MODEL]` tries a model on every case of the project. Results stay apart from the 30 fixed tasks.

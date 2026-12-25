@@ -216,3 +216,30 @@ News. Quick took 20 to 35 seconds, verify 15 to 35 and deep 65 to 90.
 Marginalia answered once and then timed out in every run. A real SearXNG
 2026.12.23 in a local container answered both searches tried. Brave and Reddit
 were tested only with invented replies, because they need an account.
+
+## December 24, 2026 · choice of model, not released
+
+`/router auto` was compared with itself before the change. No model was called. The
+test uses the published results of the 10.0.0 section: 30 tasks, three rounds and two
+models. For each task the router saw one round without that task, and its choice was
+scored with the task it did not see. There are four cases, because either model can be
+the loaded one and the two names were also exchanged.
+
+| Policy | Solved, four cases | Loads another model |
+|---|---:|---:|
+| Before | 318 of 360 | 180 of 360 |
+| Now | 318 of 360 | 0 of 360 |
+| Always the loaded model | 318 of 360 | 0 of 360 |
+
+The new choice solves the same and does not load a model without a reason. It does not
+solve more. The earlier one broke ties by the alphabet, so its result was 83 of 90 with
+the real names and 76 of 90 with the names exchanged. A first version followed any
+difference in the results. It reached 321 and loaded another model 86 times, so it was
+discarded: with 30 tasks the two models cannot be told apart from chance.
+
+When the difference is clear, the router does change. That was tested only with
+invented results, because these two models do not differ enough.
+
+```sh
+python3 -B -m tests.acceptance.adaptive_routing
+```

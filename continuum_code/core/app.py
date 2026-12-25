@@ -1820,11 +1820,27 @@ class Session:
         self.outcome.wanted = wanted
         for text in self.outcome.lines():
             print(text)
+        self.suggest(task)
         spent = f"  {time.monotonic() - started:.1f} s"
         if view.active():
             print(view.paint(spent + time.strftime(" · %H:%M"), view.GRAY))
         else:
             print(spent + (f" · {i + 1} attempts" if i else ""))
+
+    def suggest(self, task):
+        """Once per model, name one that did better here. Never after a success."""
+        from continuum_code.models import adaptive
+
+        told = self.__dict__.setdefault("suggested", set())
+        if (
+            self.outcome.state not in (outcome.FAILED, outcome.PARTIAL)
+            or self.model in told
+            or model_router.policy(self) != "manual"
+        ):
+            return
+        if text := adaptive.suggestion(self, task):
+            told.add(self.model)
+            print("  " + text)
 
     def say(self, reply):
         with view.output_stream():

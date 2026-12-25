@@ -13,6 +13,8 @@
 - `/proof` shows a receipt of each change: what you asked, what is on disk, what was tested, what you allowed and what is still to check. Compare it with your files or save it as Markdown or JSON.
 - A change is called verified only when tests that already existed ran its new lines.
 - If the AI says it tested, made, changed, deleted or installed something and it did not happen, PatchDawn tells you.
+- `/router auto` chooses with what each model really did on your computer and says why. It no longer loads another model when the difference can be chance.
+- After a failed request, PatchDawn can name an installed model that did clearly better. It never changes it by itself.
 - Git commands say that Git is not installed, instead of blaming your project.
 - PatchDawn now stops only the programs that each run started, by numbers that are never reused.
 - Fix `/rewind` when a file was made and deleted in between.

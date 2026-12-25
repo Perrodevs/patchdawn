@@ -351,7 +351,7 @@ def setup(session, yes):
     if use:
         rows = measured(store, provider)
         # Never load a model that this computer cannot hold just to measure it.
-        waiting = [n for n in names if n not in rows and _fits(n, mac)]
+        waiting = [n for n in names if n not in rows and fits(n, mac)]
         if waiting and not session.profile.chat:
             print(f"  Not measured yet · {', '.join(map(_name, waiting[:4]))}")
             for name in waiting[:4]:
@@ -395,7 +395,7 @@ def setup(session, yes):
         print("  ✓ Low power on · /settings to turn it off")
 
 
-def _fits(name, mac):
+def fits(name, mac):
     entry = _entry(name)
     size = entry and (entry.mlx or entry.gguf)
     needed = model_fit.needed_mb(size) if size else evaluation.size_mb(name)
