@@ -4,6 +4,7 @@ import json
 import time
 from datetime import datetime
 
+from continuum_code.memory import timeline
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
@@ -45,6 +46,24 @@ def _made(edit):
     return {"created": True} if whole and new_test(edit["name"]) else {}
 
 
+def _put_back(store, edit):
+    """Return one file to how it was. A text that nobody expected is kept."""
+    name, old, new = edit["name"], edit["old"], edit["new"]
+    for text in (new, old):
+        if text is not None:
+            remove_partial(store.root, name, text)
+    try:
+        current = _read(store.root, name)
+    except (OSError, ValueError, RuntimeError):
+        current = object()  # No longer a text file that PatchDawn may read.
+    if current == old:
+        return
+    if current != new:
+        print("  Rewind interrupted · external change preserved ·", clean(name))
+        return
+    write(store.root, name, new, old, **_made(edit))
+
+
 def recover(store):
     """Roll back an interrupted group, including a crash during rollback.
 
@@ -56,23 +75,21 @@ def recover(store):
     ).fetchone()
     if not row:
         return False
-    edits = json.loads(row["edits"])
-    for edit in reversed(edits[: row["started"]]):
-        name, old, new = edit["name"], edit["old"], edit["new"]
-        if new is not None:
-            remove_partial(store.root, name, new)
-        if old is not None:
-            remove_partial(store.root, name, old)
-        current = _read(store.root, name)
-        if current == old:
-            continue
-        if current != new:
-            print("  Rewind interrupted · external change preserved ·", clean(name))
-            continue
-        write(store.root, name, new, old, **_made(edit))
+    stuck = []
+    for edit in reversed(json.loads(row["edits"])[: row["started"]]):
+        try:
+            _put_back(store, edit)
+        except (OSError, ValueError, RuntimeError) as exc:
+            stuck.append(edit["name"])
+            print("  ▲ Not back yet ·", clean(edit["name"]), "·", clean(str(exc)))
+    if stuck:
+        # Keep the plan. The next write or the next start tries again.
+        print("  Fix the access to those files and open PatchDawn again.")
+        return False
     with store.db:
         store.db.execute("DELETE FROM rewind_intents WHERE project=?", (store.key,))
     print("  Interrupted rewind cancelled. Check /backups.")
+    print("  Your files are as they were before it · /timeline")
     return True
 
 
@@ -201,6 +218,7 @@ def _finish(store, edits, prefix, last):
             )
         db.execute("DELETE FROM rewind_last WHERE project=?", (store.key,))
         result = last["source"]
+        timeline.note_rewind(store, edits, back=True)
     else:
         tasks = []
         for edit in edits:
@@ -208,6 +226,7 @@ def _finish(store, edits, prefix, last):
                 task = store.mark_undone(number)
                 if task is not None:
                     tasks.append(task)
+        timeline.note_rewind(store, edits)
         result = _fork(store, prefix) if prefix is not None else source
         db.execute(
             "INSERT OR REPLACE INTO rewind_last VALUES(?,?,?,?,?,?,?)",
@@ -230,7 +249,6 @@ def _finish(store, edits, prefix, last):
         "UPDATE chats SET updated=? WHERE project=? AND id=?",
         (time.time(), store.key, result),
     )
-    db.execute("DELETE FROM rewind_intents WHERE project=?", (store.key,))
     return result
 
 
@@ -346,10 +364,32 @@ def _check_last(store, last):
 
 
 def _apply(store, edits, prefix, last):
+    def finish():
+        if last:
+            _check_last(store, last)
+        return _finish(store, edits, prefix, last)
+
+    return write_group(store, edits, finish)
+
+
+def write_group(store, edits, finish):
+    """Write several files as one step, or none of them. Must hold writes.lock.
+
+    The plan is saved first, so a closed program leaves nothing halfway: the next
+    start puts every file back. `finish` records the result in the same transaction
+    that forgets the plan, and only after reading every file again.
+    """
     db = store.db
     try:
         if edits:
             with db:
+                if db.execute(
+                    "SELECT 1 FROM rewind_intents WHERE project=?", (store.key,)
+                ).fetchone():
+                    raise ValueError(
+                        "An interrupted change still has files to put back. "
+                        "Nothing was written."
+                    )
                 db.execute(
                     "INSERT INTO rewind_intents VALUES(?,?,0)",
                     (store.key, json.dumps(edits)),
@@ -360,6 +400,8 @@ def _apply(store, edits, prefix, last):
                         "UPDATE rewind_intents SET started=? WHERE project=?",
                         (pos, store.key),
                     )
+                if edit["old"] == edit["new"]:
+                    continue  # Such as a file made and deleted in between.
                 write(
                     store.root,
                     edit["name"],
@@ -370,11 +412,11 @@ def _apply(store, edits, prefix, last):
         with db:
             db.execute("BEGIN IMMEDIATE")
             store.check_revision()
-            if last:
-                _check_last(store, last)
             for edit in edits:
                 validate(store.root, edit["name"], edit["new"], **_made(edit))
-            return _finish(store, edits, prefix, last)
+            result = finish()
+            db.execute("DELETE FROM rewind_intents WHERE project=?", (store.key,))
+            return result
     except BaseException:
         recover(store)
         raise

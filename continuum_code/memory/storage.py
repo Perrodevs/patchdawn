@@ -21,6 +21,7 @@ from continuum_code.memory import (
     project_memory,
     rewind,
     session_schema,
+    timeline,
 )
 from continuum_code.memory.session_schema import home
 from continuum_code.models import eval_cases, evaluation, performance
@@ -208,6 +209,7 @@ class Store:
         study.ensure_tables(self.db)
         performance.ensure_tables(self.db)
         rewind.ensure_tables(self.db)
+        timeline.ensure_tables(self.db)
         chat_library.ensure_tables(self.db)
         personal_memory.ensure_tables(self.db)
         context_panel.ensure_tables(self.db)
@@ -627,13 +629,31 @@ class Store:
             (self.key, target),
         )
         task = task.fetchone()
+        self.forget_evidence(target)
+        return task[0] if task else None
+
+    def forget_evidence(self, target):
+        """A check of a plan step stops counting when its change is taken back."""
         self.db.execute(
             """UPDATE goal_context SET evidence=NULL WHERE (goal,position) IN
             (SELECT goal,position FROM goal_steps WHERE 'task:'||task=
                 (SELECT batch FROM batches WHERE change_id=?))""",
             (target,),
         )
-        return task[0] if task else None
+
+    def record_group(self, edits, batch):
+        """Add writes that already reached the disk. Called inside a transaction."""
+        numbers = []
+        for edit in edits:
+            number = self.db.execute(
+                """INSERT INTO changes(project,chat,name,old,new,state,target)
+                   VALUES(?,?,?,?,?,'applied',NULL)""",
+                (self.key, self.id, edit["name"], edit["old"], edit["new"]),
+            ).lastrowid
+            origins.note(self, number, None)
+            self.db.execute("INSERT INTO batches VALUES(?,?)", (number, batch))
+            numbers.append(number)
+        return numbers
 
     def finish(self, number, state, target):
         with self.db:

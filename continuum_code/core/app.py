@@ -124,6 +124,7 @@ from continuum_code.workspace import (
     project_rules,
     restore,
     review_export,
+    time_machine,
 )
 from continuum_code.workspace.edits import (
     Attempts,
@@ -218,6 +219,8 @@ COMMANDS = {
     "/rewind": "Go back to before a request · /rewind N chat|files|both · /rewind undo",
     "/undo": "Undo the last change · optionally name a file",
     "/redo": "Bring back what you just undid",
+    "/timeline": "See how your files were at each moment · /timeline 3|save NAME|forget NAME|compare 3",
+    "/restore": "Return your files to an earlier moment · /restore 3 · /restore index.html",
     "/run": "Run one of your files in a separate copy · /run main.py",
     "/move": "Move or rename a file · /move old.py new.py",
     "/delete": "Delete one of your files · /undo brings it back",
@@ -2534,6 +2537,10 @@ class Session:
             self.revert(arg)
         elif cmd == "/redo":
             restore.redo(self, yes)
+        elif cmd == "/timeline":
+            time_machine.command(self, arg, yes)
+        elif cmd == "/restore":
+            time_machine.restore(self, arg, yes)
         elif cmd == "/run":
             run_file.run(self, arg, yes)
         elif cmd == "/move":

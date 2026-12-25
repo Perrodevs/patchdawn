@@ -8,6 +8,7 @@ from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, has_secret, redact
 
 KEYS = "[y] keep  [n] reject  [c] comment  [b] back  [a] keep rest  [d] reject rest"
+BACK_KEYS = "[y] restore  [n] leave  [b] back  [a] restore rest  [d] leave rest"
 MAX_COMMENT = 500
 
 
@@ -161,7 +162,7 @@ def _comment():
         print(f"  Use up to {MAX_COMMENT} characters without secrets.")
 
 
-def choose(items):
+def choose(items, *, restoring=False):
     """Ask about each part. Nothing changes until every part has an answer."""
     queue = [
         part for path, (old, new) in items.items() for part in parts(path, old, new)
@@ -175,10 +176,12 @@ def choose(items):
         console_view.details(show(part, before, after))
         if part in answers:
             print("  Your answer ·", answers[part] or "comment")
-        choice = console_view.ask(f"  {KEYS} › ").strip().lower()
+        choice = (
+            console_view.ask(f"  {BACK_KEYS if restoring else KEYS} › ").strip().lower()
+        )
         if choice in ("y", "yes", "s", "si", "sí", "n", "no"):
             answers[part] = ("reject" if choice[0] == "n" else "keep", "")
-        elif choice == "c":
+        elif choice == "c" and not restoring:
             text = _comment()
             if not text:
                 continue
@@ -191,7 +194,9 @@ def choose(items):
                 answers[rest] = ("keep" if choice == "a" else "reject", "")
             break
         else:
-            print("  Type y, n, c, b, a or d. Esc cancels and keeps the proposal.")
+            letters = "y, n, b, a or d" if restoring else "y, n, c, b, a or d"
+            kept = "changes nothing" if restoring else "keeps the proposal"
+            print(f"  Type {letters}. Esc cancels and {kept}.")
             continue
         position += 1
     return queue, answers

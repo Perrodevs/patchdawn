@@ -99,6 +99,15 @@ class Rewind(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_line("/rewind undo")
 
+    def test_a_file_made_and_deleted_in_between(self):
+        self.edit("New", "a=3\n", {"new.txt": "ok\n"})
+        self.run_line("/delete new.txt")
+        self.run_line("/rewind 2 files")
+        self.assertEqual(self.file.read_text(), "a=2\n")
+        self.assertFalse((self.root / "new.txt").exists())
+        self.run_line("/rewind undo")
+        self.assertEqual(self.file.read_text(), "a=3\n")
+
     def test_files_only_groups_multiple_versions_and_restores_tasks(self):
         self.edit("Three", "a=3\n")
         original = list(self.s.history)
