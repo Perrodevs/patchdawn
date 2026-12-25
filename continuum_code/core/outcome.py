@@ -78,19 +78,25 @@ _PRODUCTS = {
 }
 
 
-def named(task, existing=()):
-    """The new files a request asks for by name, in order."""
-    if not (start := _CREATE.search(task)):
+def named(task, existing=(), *, creating=False):
+    """The new files a request asks for by name, in order.
+
+    `creating` is for a request whose answer already creates files, so it needs no
+    word such as "create" to be read as one.
+    """
+    start = _CREATE.search(task)
+    if not start and not creating:
         return []
+    begin = 0 if creating else start.end()
     found = []
-    for match in _NAME.finditer(task, start.end()):
+    for match in _NAME.finditer(task, begin):
         name = match[0].removeprefix("./")
         if (
             name.lower() not in _PRODUCTS
             and name not in existing
             and name not in found
             and safe_name(name)
-            and not _NOT_ASKED.search(task[start.end() : match.start()])
+            and not _NOT_ASKED.search(task[begin : match.start()])
         ):
             found.append(name)
     return found

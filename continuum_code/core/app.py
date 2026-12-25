@@ -1596,6 +1596,10 @@ class Session:
                             "they are ·",
                             clean(", ".join(closed)),
                         )
+                    if not wanted and any(
+                        isinstance(e, dict) and e.get("before") == "" for e in edits
+                    ):
+                        wanted = outcome.named(task, self.files, creating=True)
                     self.complete_files(task, edits, wanted, **allowed)
                     proposed = self.complete_site(task, edits, **allowed)
             except EditError as exc:

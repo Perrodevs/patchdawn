@@ -9,6 +9,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from continuum_code.models.providers import _WORK
 from continuum_code.workspace.workspace import EXT
 
 
@@ -37,7 +38,14 @@ _AFTER = (
     r"(?:[ ,.]+(?:por favor|porfa|porfavor|please|pls|gracias|thanks|thank you|ahora|"
     r"ahora mismo|now|ya|bro))*"
 )
-_AGAIN = r"(?: (?:de nuevo|otra vez|again|ahora|now))?"
+_AGAIN = (
+    r"(?: (?:de nuevo|otra vez|again|ahora|now))?"
+    # /run and /test already show the output.
+    r"(?:,? (?:(?:y |and )?(?:dime|muestrame|ensename|tell me|show me)|a ver|y a ver|to see)"
+    r" (?:que (?:sale|imprime|dice|pasa|muestra)|el resultado|la salida|como (?:va|sale)|"
+    r"(?:the )?(?:output|result|results)|what (?:it|they) (?:prints?|says?|shows?|does?)|"
+    r"what (?:happens|comes out)))?"
+)
 _NAME = r"(?:[\"'`“][^\"'`”]+[\"'`”]|[\w./-]*\w\.[a-z][a-z0-9]{0,7})"
 _FOLDER = r"(?:[\"'`“][^\"'`”]+[\"'`”]|[\w.-]+(?:/[\w.-]+)*/?)"
 _FILE = r"(?:(?:el|la|los|las|the|mi|my) )?(?:(?:archivos?|ficheros?|files?|scripts?|programa) )?"
@@ -167,6 +175,14 @@ def _whole(patterns):
     return re.compile(rf"{_BEFORE}(?:{body}){_AFTER}")
 
 
+# "That looks bad, revert" has a comment first. "If it fails, revert" is a condition.
+_COMMENT = re.compile(
+    rf"(?P<said>[^,.;:\"'`]{{2,48}})[,.;:] ?(?P<rest>{_UNDO[0]}){_AFTER}"
+)
+_CONDITION = re.compile(
+    r"\b(?:if|when|unless|after|before|then|while|in|on|si|cuando|despues|antes|luego|"
+    r"mientras|al|en)\b"
+)
 RULES = [
     *(("undo", _whole(p)) for p in _UNDO),
     *(("redo", _whole(p)) for p in _REDO),
@@ -214,6 +230,10 @@ def read(line):
                 target += "/"
             return Intent(kind, (_cut(text, match, "source"),), target)
         return Intent(kind)
+    if (found := _COMMENT.fullmatch(plain)) and not (
+        _WORK.search(found["said"]) or _CONDITION.search(found["said"])
+    ):
+        return Intent("undo")
     return None
 
 

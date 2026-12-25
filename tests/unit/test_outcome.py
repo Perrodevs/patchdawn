@@ -33,6 +33,13 @@ class Names(unittest.TestCase):
             with self.subTest(task=task):
                 self.assertEqual(outcome.named(task), wanted)
 
+    def test_a_request_that_is_already_creating_files_needs_no_verb(self):
+        task = "Quiero una agenda, la lógica en agenda.py y los datos en datos.py"
+        self.assertEqual(outcome.named(task), [])
+        self.assertEqual(outcome.named(task, creating=True), ["agenda.py", "datos.py"])
+        task = "The report should be like old.py and read data.json"
+        self.assertEqual(outcome.named(task, creating=True), [])
+
     def test_a_file_that_exists_is_not_missing(self):
         self.assertEqual(outcome.named("create a.py and b.py", {"a.py": ""}), ["b.py"])
         self.assertEqual(outcome.lacking(["a.py", "b.py"], {"app/a.py": ""}), ["b.py"])

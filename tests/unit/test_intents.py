@@ -17,7 +17,8 @@ ASKED = {
         change it back to the way it was; undo the last change to src/a.py; can you undo
         that please?; go back to the previous version; roll that back; cancela lo que hiciste; no, quítalo,
         déjalo como antes; please put everything back; no me gusta, vuelve a lo de antes;
-        never mind, undo it; regresa todo como estaba antes
+        never mind, undo it; regresa todo como estaba antes; that looks bad, revert;
+        me equivoqué, deshaz el cambio; quedó horrible, vuelve atrás
     """,
     "redo": """
         rehaz el cambio; recupera el cambio que deshice; redo; redo that
@@ -26,7 +27,8 @@ ASKED = {
         corre las pruebas; Corre los tests; ejecuta todas las pruebas; vuelve a correr
         las pruebas; ¿pasan las pruebas?; puedes ejecutar las pruebas del proyecto?; run
         the tests; run tests; please run my unit tests again; do the tests pass?; run all
-        tests; checa si pasan los tests; check if the tests still pass
+        tests; checa si pasan los tests; check if the tests still pass; corre los tests a ver
+        qué sale
     """,
     "doctor": """
         revisa patchdawn; abre el modo doctor; comprueba que PatchDawn funcione bien;
@@ -43,7 +45,8 @@ ASKED = {
     """,
     "run": """
         ejecuta a.py; corre el archivo main.py; run main.py; run the script src/x.js;
-        python3 a.py
+        python3 a.py; corre a.py y dime qué sale; run a.py and show me the
+        output
     """,
 }
 # Work for the model, questions, and words that only look like an operation.
@@ -61,7 +64,8 @@ MODEL = """
     the header; explain how to run main.py; dime cómo se ejecuta a.py; qué hace a.py; si
     borra a.py qué pasa?; revierte la lista; no; quítalo; no me gusta; put a.py in
     b.py; cancela el pedido; reverse the list; go back to the menu when it ends; haz que
-    el juego vuelva atrás; mete el código de a.py en b.py; make sure the tests cover zero
+    el juego vuelva atrás; mete el código de a.py en b.py; make sure the tests cover zero; if it fails, revert; when the user cancels, undo; change the title, undo;
+    en el editor, deshacer; corre a.py y arregla el error
 """
 
 
