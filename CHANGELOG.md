@@ -1,5 +1,10 @@
 # PatchDawn changes
 
+## Unreleased
+
+- Choose Spanish or English from **Settings → General → Language** or with `/settings Language`. The choice is private and separate from settings, chats and model instructions.
+- The project picker, permission menu, diagnostics and offline guides follow this preference. An unsupported locale defaults to English.
+
 ## 12.4.0 · Doctor mode and plain words
 
 - Doctor mode checks that everything works and says what to do.

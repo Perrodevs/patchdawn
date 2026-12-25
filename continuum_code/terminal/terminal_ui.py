@@ -8,6 +8,7 @@ import unicodedata
 
 from continuum_code.terminal import accessibility
 from continuum_code.terminal import banner as wordmark
+from continuum_code.terminal.language import plural, t
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
@@ -36,15 +37,15 @@ def fit(value, width):
 
 def message_hint(width):
     for text in (
-        "Type a message, or what to do like change the theme   |   /help",
-        "Type a message or / for commands   |   /chats   /help",
-        "Type a message   /chats   /help   / commands",
-        "Type a message   /chats   /help",
-        "Type a message   /chats",
+        t("Type a message, or what to do like change the theme   |   /help"),
+        t("Type a message or / for commands   |   /chats   /help"),
+        t("Type a message   /chats   /help   / commands"),
+        t("Type a message   /chats   /help"),
+        t("Type a message   /chats"),
     ):
         if len(text) <= width:
             return text
-    return fit("Type a message", width)
+    return fit(t("Type a message"), width)
 
 
 class Terminal:
@@ -108,24 +109,30 @@ class Terminal:
         """Show local release highlights without taking a key or a menu row."""
         if accessibility.reader():
             # Do not read the letter again after a wrong answer.
-            return [] if noted else [f"New in {VERSION}.", *HIGHLIGHTS, ""]
+            return (
+                []
+                if noted
+                else [t("New in {version}.", version=VERSION), *map(t, HIGHLIGHTS), ""]
+            )
         if available < 1:
             return []
         width = min(self.width, 72)
         indent = " " * ((self.columns - width) // 2)
-        title = f" What's new in {VERSION} "
+        title = t(" What's new in {version} ", version=VERSION)
         inner = width - 6
         body = []
         if inner >= 32:
             for paragraph in HIGHLIGHTS:
-                lines = textwrap.wrap(paragraph, inner)
+                lines = textwrap.wrap(t(paragraph), inner)
                 # Keep each highlight whole, plus the frame, greeting and signature.
                 if len(body) + len(lines) + 4 > available:
                     break
                 body.extend(lines)
         if not body:
             summary = (
-                "New · C for chat, then /chats" if width >= 32 else "New · C for chat"
+                t("New · C for chat, then /chats")
+                if width >= 32
+                else t("New · C for chat")
             )
             return [self.ink(fit(summary, self.width), LILAC)]
 
@@ -142,30 +149,38 @@ class Terminal:
             border("╭─")
             + self.ink(title, LILAC)
             + border("─" * (width - len(title) - 3) + "╮"),
-            line("Hello there,", BLUE),
+            line(t("Hello there,"), BLUE),
         ]
         if space >= 2:
             rows.append(line())
         rows.extend(line(text) for text in body)
         if space >= 3:
             rows.append(line())
-        rows.append(line("— The PatchDawn team".rjust(inner), BLUE))
+        rows.append(line(t("— The PatchDawn team").rjust(inner), BLUE))
         rows.append(border("╰" + "─" * (width - 2) + "╯"))
         return [indent + row for row in rows] + ([""] if space else [])
 
     def picker(self, cwd, favorite=None, note=""):
         short = self.width < 48
-        work = "Code in " if short else "Work on code in "
+        work = t("Code in ") if short else t("Work on code in ")
         options = [
-            ("C", "Chat, study or research" + ("" if short else " · no folder needed")),
+            (
+                "C",
+                t("Chat, study or research")
+                + ("" if short else t(" · no folder needed")),
+            ),
             ("Enter", work + favorite.name if favorite else None),
             (
                 "F" if favorite else "Enter",
-                ("Choose a folder" if short else "Work on code · choose a folder"),
+                (
+                    t("Choose a folder")
+                    if short
+                    else t("Work on code · choose a folder")
+                ),
             ),
             ("2", work + cwd.name if cwd else None),
-            ("P", "Change how the AI behaves"),
-            ("q", "Quit"),
+            ("P", t("Change how the AI behaves")),
+            ("q", t("Quit")),
         ]
         rows = self.banner()
         notes = self.note_lines(note)
@@ -226,9 +241,9 @@ class Terminal:
             )
             print("     " + paint(fit(session.root, self.width - 6), GRAY))
             print("     " + paint(fit(str(session.model), self.width - 6), "38;5;223"))
-            print("  Permissions · " + paint(session.mode, PURPLE))
+            print(t("  Permissions · ") + paint(t(session.mode), PURPLE))
             if getattr(session, "profile", None):
-                print("  Profile · " + paint(session.profile.name, PURPLE))
+                print(t("  Profile · ") + paint(session.profile.name, PURPLE))
             return rows + 4
         self.simple_welcome(session)
 
@@ -243,34 +258,36 @@ class Terminal:
             )
         )
         count = len(session.files)
-        files = "1 text file" if count == 1 else f"{count} text files"
+        files = plural(count, "1 text file", "{count} text files")
         for label, value in (
-            ("Project", session.root.name),
-            ("Model", session.model),
-            ("Contents", files),
+            (t("Project"), session.root.name),
+            (t("Model"), session.model),
+            (t("Contents"), files),
         ):
             print("  " + self.ink(label.ljust(11), BLUE) + fit(value, self.width - 13))
         print()
         hints = [
-            ("/chats", "Open saved chats"),
-            ("/history", "Read this chat"),
-            ("/project", "Switch folder"),
-            ("/setup", "Choose your AI"),
-            ("/doctor", "Check it all"),
-            ("/profile", "How the AI acts"),
-            ("/theme", "Choose background"),
-            ("/help", "First steps"),
-            ("/help all", "All commands"),
+            ("/chats", t("Open saved chats")),
+            ("/history", t("Read this chat")),
+            ("/project", t("Switch folder")),
+            ("/setup", t("Choose your AI")),
+            ("/doctor", t("Check it all")),
+            ("/profile", t("How the AI acts")),
+            ("/theme", t("Choose background")),
+            ("/help", t("First steps")),
+            ("/help all", t("All commands")),
         ]
         if getattr(getattr(session, "profile", None), "chat", False):
             hints = [
-                ("/profile", "How the AI acts"),
-                ("/chats", "Open saved chats"),
-                ("/doctor", "Check it all"),
-                ("/help", "First steps"),
+                ("/profile", t("How the AI acts")),
+                ("/chats", t("Open saved chats")),
+                ("/doctor", t("Check it all")),
+                ("/help", t("First steps")),
             ]
         if self.height < 15:
-            print("  " + self.ink(fit("/help   Show commands", self.width - 2), LILAC))
+            print(
+                "  " + self.ink(fit(t("/help   Show commands"), self.width - 2), LILAC)
+            )
             return
         columns = 2 if self.width >= 68 and not accessibility.reader() else 1
         for i in range(0, len(hints), columns):
@@ -288,9 +305,9 @@ class Terminal:
     def modes(self, note=""):
         print()
         for label in (
-            "1  I review each change first · Isolated   [Enter]",
-            "2  The AI writes in my folder · Local",
-            "3  Only read, change nothing · Plan",
+            t("1  I review each change first · Isolated   [Enter]"),
+            t("2  The AI writes in my folder · Local"),
+            t("3  Only read, change nothing · Plan"),
         ):
             print("  " + fit(label, self.width))
         self.note(note)
@@ -311,33 +328,36 @@ class Terminal:
                 # The size may have changed since this object was created.
                 Terminal().modes(note)
 
-            return StartMenu(draw, "  Mode › ").ask().strip().lower()
+            return StartMenu(draw, t("  Mode › ")).ask().strip().lower()
         if active():
             self.modes(note)
-            return ask("  Mode › ").strip().lower()
+            return ask(t("  Mode › ")).strip().lower()
         print(
-            "\n" + self.rule("◇ How should the AI work?", "/workspace changes it later")
+            "\n"
+            + self.rule(
+                t("◇ How should the AI work?"), t("/workspace changes it later")
+            )
         )
         for key, label in [
-            ("1", "I review each change first · Isolated  [Enter]"),
-            ("2", "The AI writes in my folder · Local"),
-            ("3", "Only read, change nothing · Plan"),
+            ("1", t("I review each change first · Isolated  [Enter]")),
+            ("2", t("The AI writes in my folder · Local")),
+            ("3", t("Only read, change nothing · Plan")),
         ]:
             print("  " + self.ink(f"[{key}] ", BLUE) + fit(label, self.width - 6))
         self.note(note)
-        return line_input("  Mode › ").strip().lower()
+        return line_input(t("  Mode › ")).strip().lower()
 
     def prompt(self, mode, percent=0):
         from continuum_code.terminal.console_view import line_input
 
         left = "◇ " + (
-            "local · direct" if mode == "direct" and self.width >= 48 else mode
+            t("local · direct") if mode == "direct" and self.width >= 48 else t(mode)
         )
-        meter = f"Context ~{percent}%"
+        meter = t("Context ~{percent}%", percent=percent)
         if self.width >= 70 and not accessibility.reader():
             filled = percent // 10
             meter = (
-                " / commands · /chats  "
+                t(" / commands · /chats  ")
                 + "▪" * filled
                 + "▫" * (10 - filled)
                 + " "
@@ -347,4 +367,6 @@ class Terminal:
             meter = f"~{percent}%"
         print("\n" + self.rule(left, meter))
         # Let readline measure the editable prompt without escape sequences.
-        return line_input("  Message: " if accessibility.reader() else "  ❯ ").strip()
+        return line_input(
+            t("  Message: ") if accessibility.reader() else "  ❯ "
+        ).strip()

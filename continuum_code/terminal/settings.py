@@ -5,8 +5,9 @@ import select
 
 from continuum_code.core import checkup
 from continuum_code.models.providers import CLOUD, LOCAL
-from continuum_code.terminal import accessibility, banner
+from continuum_code.terminal import accessibility, banner, language
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import plural, t
 from continuum_code.terminal.preferences import VALUES
 from continuum_code.terminal.sky_ui import at, tint
 from continuum_code.terminal.terminal_ui import fit
@@ -50,9 +51,9 @@ PAGES = {
         ),
         ("shortcut", "Ctrl+G opens settings", "Works when the message box is empty."),
         (
-            "-",
-            "Language / English",
-            "The screens are in English. You can write to the AI in your language.",
+            "language",
+            "Language",
+            "Choose Spanish, English or the system language. Only the interface changes.",
         ),
         (
             "-",
@@ -441,7 +442,11 @@ FORMER = {
 
 def tab(name):
     name = FORMER.get(name.lower(), name).lower()
-    return next((t for t in TABS if t.lower() == name), "General")
+    if name in ("language", "idioma"):
+        return "Language"
+    return next(
+        (tab for tab in TABS if name in (tab.lower(), t(tab).lower())), "General"
+    )
 
 
 WORLDS = "PATCHDAWN WORLDS"
@@ -683,11 +688,17 @@ SUBPAGES = {
 
 def diagnostics(ui):
     if not ui:
-        return "Line interface / renderer inactive"
+        return t("Line interface / renderer inactive")
     e = ui.engine
-    return (
-        f"{ui.width}x{ui.bottom + 5} / {e.mode} / {e.hz} FPS cap / {e.frames} frames / "
-        f"{1000 * e.elapsed / max(1, e.frames):.2f} ms mean / {e.bytes} bytes"
+    return t(
+        "{cols}x{rows} / {mode} / {fps} FPS cap / {frames} frames / {ms:.2f} ms mean / {size} bytes",
+        cols=ui.width,
+        rows=ui.bottom + 5,
+        mode=t(e.mode),
+        fps=e.hz,
+        frames=e.frames,
+        ms=1000 * e.elapsed / max(1, e.frames),
+        size=e.bytes,
     )
 
 
@@ -717,13 +728,19 @@ class Menu:
         return name in self.session.available_commands() or not name.startswith("/")
 
     def rows(self):
+        return tuple((key, t(label), t(hint)) for key, label, hint in self._rows())
+
+    def _rows(self):
         if self.search is None:
             rows = SUBPAGES[self.page] if self.page else PAGES[TABS[self.tab]]
             return tuple(row for row in rows if self.usable(row[0]))
         matches = {}
         for rows in (*PAGES.values(), *map(SUBPAGES.get, PREVIEWS)):
             for row in rows:
-                if self.search.casefold() in row[1].casefold() and self.usable(row[0]):
+                if self.usable(row[0]) and any(
+                    self.search.casefold() in text.casefold()
+                    for text in (row[1], t(row[1]))
+                ):
                     matches.setdefault(row[1], row)
         return sorted(
             matches.values(), key=lambda row: row[0] != self.search.casefold()
@@ -752,6 +769,12 @@ class Menu:
         return options
 
     def value(self, key):
+        if key == "language":
+            return language.NAMES[language.current()]
+        value = self._value(key)
+        return value if key in ("/model", "/provider", "/profile") else t(value)
+
+    def _value(self, key):
         s = self.session
         if key.startswith("world:"):
             return "active" if key[6:] == self.prefs.current("theme") else "select"
@@ -762,7 +785,7 @@ class Menu:
             if key == "winter_hour":
                 return f"{v:02}:00"
             if key == "wr124_tilt":
-                return f"{v} deg"
+                return t("{angle} deg", angle=v)
             if type(v) is str and v in LABELS:
                 return LABELS[v]
             if key == "winter_cycle":
@@ -796,7 +819,11 @@ class Menu:
         if key == "/provider":
             return s.model.provider
         if key == "/mcp list":
-            return f"{len(s.mcp.tools)} tools" if s.mcp.proc else "offline"
+            return (
+                plural(len(s.mcp.tools), "{count} tool", "{count} tools")
+                if s.mcp.proc
+                else t("offline")
+            )
         if key == "-":
             return "info"
         return key if key.startswith("/") else "open"
@@ -849,7 +876,7 @@ class Menu:
             self.note = ""
         elif k == "g":
             self.prefs.scope = "project" if self.prefs.scope == "global" else "global"
-            self.note = "Project values take precedence over global defaults."
+            self.note = t("Project values take precedence over global defaults.")
             self.preview = None
         elif k in (" ", "\n", "\r") and rows:
             name, _, helptext = rows[self.row]
@@ -862,9 +889,9 @@ class Menu:
                 self.changed.add(name)
                 self.preview = None
                 self.note = (
-                    "Saved. Project override active."
+                    t("Saved. Project override active.")
                     if self.prefs.options[name] != value
-                    else "Saved"
+                    else t("Saved")
                 )
                 view.configure(self.prefs.options)
             elif name == "banner_reset":
@@ -875,7 +902,7 @@ class Menu:
                 }
                 self.prefs.update(keep, replace=True)
                 self.changed.difference_update(banner.VALUES)
-                self.note = "Banner reset for this scope."
+                self.note = t("Banner reset for this scope.")
                 view.configure(self.prefs.options)
             elif name in ENTRIES:
                 self.search = None
@@ -885,9 +912,9 @@ class Menu:
                 self.prefs.update({"theme": name[6:]})
                 self.preview = None
                 self.note = (
-                    "Saved"
+                    t("Saved")
                     if self.prefs.options["theme"] == name[6:]
-                    else "Saved. Project override active."
+                    else t("Saved. Project override active.")
                 )
                 view.configure(self.prefs.options)
             elif name == "-":
@@ -906,10 +933,10 @@ class Menu:
         # The project picker always precedes project-specific overrides.
         picker = self.prefs.layers["global"]
         effective = self.prefs.options
-        yield "Project picker  /  global", banner.render(w - 2, h + 5, picker)
+        yield t("Project picker  /  global"), banner.render(w - 2, h + 5, picker)
         scene = effective["ambient"] and effective["theme"] in THEMES
         yield (
-            "Welcome  /  current project",
+            t("Welcome  /  current project"),
             banner.render(
                 w if scene else w - 2, h if scene else h + 5, effective, scene=scene
             ),
@@ -921,7 +948,7 @@ class Menu:
         y = ui.margin + 1
         if h < 10 or w < 40:
             if self.dirty:
-                view.emit(at(y) + fit("Enlarge terminal / Esc to return", w))
+                view.emit(at(y) + fit(t("Enlarge terminal / Esc to return"), w))
             self.dirty = False
             return
         selected_key = rows[self.row][0] if rows else ""
@@ -970,26 +997,35 @@ class Menu:
             for i in range(h + 5):
                 line(i, 1, " " * w)
             title = (
-                "Find / " + self.search
+                t("Find / ") + self.search
                 if self.search is not None
-                else self.page
+                else t(self.page)
                 if self.page == WORLDS
-                else f"{TABS[self.tab]} / {self.page}"
+                else f"{t(TABS[self.tab])} / {t(self.page)}"
                 if self.page
-                else TABS[self.tab]
+                else t(TABS[self.tab])
             )
-            line(0, 2, f"SETTINGS   /   {title}   [{self.prefs.scope}]", "e9c2ff")
+            line(
+                0,
+                2,
+                t(
+                    "SETTINGS   /   {title}   [{scope}]",
+                    title=title,
+                    scope=t(self.prefs.scope),
+                ),
+                "e9c2ff",
+            )
             if preview:
-                label = "Conversation preview" if chat else "Welcome preview"
+                label = t("Conversation preview") if chat else t("Welcome preview")
                 if chat and (options["focus"] or not options["universe"]):
-                    label += "  /  sky hidden"
+                    label += t("  /  sky hidden")
                 line(0, w - panel, label, "bd99fa", panel)
             if side:
                 for i, category in enumerate(TABS):
                     line(
                         i + 2,
                         2,
-                        ("> " if i == self.tab else "  ") + category,
+                        ("> " if i == self.tab else "  ") + t(category),
                         "da88ff" if i == self.tab else "8c7ca2",
                         side - 1,
                     )
@@ -1013,7 +1049,11 @@ class Menu:
                     if top + len(lines) >= h - 4:
                         if top < h - 4:
                             line(
-                                top, column, "Enlarge for preview", "9186ba", available
+                                top,
+                                column,
+                                t("Enlarge for preview"),
+                                "9186ba",
+                                available,
                             )
                         break
                     line(top, column, title, "bcb4dc", available)
@@ -1029,20 +1069,22 @@ class Menu:
                         top += 1
                     top += 2
             if not rows:
-                line(2, side + 2, "No matching settings")
+                line(2, side + 2, t("No matching settings"))
             line(h - 4, 2, self.note, "f5b96e")
             line(
                 h - 3,
                 2,
-                rows[self.row][2] if rows else "Backspace edits the filter.",
+                rows[self.row][2] if rows else t("Backspace edits the filter."),
                 "c8b7df",
             )
             line(
                 h - 1,
                 2,
-                "Tab / Shift+Tab  categories    Up/Down  move    Enter/Space  select    /  find    g  scope    Esc  back"
+                t(
+                    "Tab / Shift+Tab  categories    Up/Down  move    Enter/Space  select    /  find    g  scope    Esc  back"
+                )
                 if w >= 104
-                else "Tab page  Enter change  / find  g scope  Esc back",
+                else t("Tab page  Enter change  / find  g scope  Esc back"),
                 "9f90b9",
             )
             self.dirty = False
@@ -1113,7 +1155,7 @@ class PermissionMenu:
         self.dirty = False
         w, h = ui.width, ui.bottom - ui.margin
         if h < 10 or w < 40:
-            view.emit(at(ui.margin + 1) + fit("Enlarge terminal / Esc to return", w))
+            view.emit(at(ui.margin + 1) + fit(t("Enlarge terminal / Esc to return"), w))
             return
         width = min(74, w - 2)
         gap = 3 if h >= 14 else 2
@@ -1128,30 +1170,32 @@ class PermissionMenu:
         ascii_only = ui.options["ascii"]
         tick = "*" if ascii_only else "✓"
         cursor = ">" if ascii_only else "›"
-        line(0, f"PERMISSIONS  /  {self.current}  /  chat only", "d3a3ff")
+        line(
+            0, t("PERMISSIONS  /  {mode}  /  chat only", mode=t(self.current)), "d3a3ff"
+        )
         for i, (name, (label, hint)) in enumerate(PERMISSIONS.items()):
             y = 2 + i * gap
             color = "ffad8c" if name == "full" else "f6eaff"
             lead = cursor if self.row == i else " "
             line(
                 y,
-                f"{lead} {i + 1}  {label}",
+                f"{lead} {i + 1}  {t(label)}",
                 color if self.row == i or name == "full" else "c6bbd7",
             )
             if name == self.current:
                 parts.extend(
                     (at(top + y, left + width - 2), tint(tick, "8de5bf", mode))
                 )
-            if width < 60:
+            if width < len(t(hint)) + 5:
                 hint = (
                     "Confirm tests and edits.",
                     "Built-in tests and edits.",
                     "Allows untested edits.",
                 )[i]
-            line(y + 1, "     " + hint, "e4a88e" if name == "full" else "a397b5")
+            line(y + 1, "     " + t(hint), "e4a88e" if name == "full" else "a397b5")
         end = 2 + 2 * gap + 2
-        line(end, "  Network approval stays on.", "b9a0d4")
-        line(end + 1, f"  Mode {cursor} Up/Down  Enter  Esc", "d3a3ff")
+        line(end, t("  Network approval stays on."), "b9a0d4")
+        line(end + 1, t("  Mode {cursor} Up/Down  Enter  Esc", cursor=cursor), "d3a3ff")
         view.frame("".join(parts) + "\033[0m")
 
 
@@ -1160,20 +1204,20 @@ def pick_permissions(session):
     ui = view.current()
     if ui:
         return select_item(menu, ui)
-    print("  Permissions / this chat only / " + session.permission)
+    print(t("  Permissions / this chat only / ") + t(session.permission))
     for i, (key, (title, hint)) in enumerate(PERMISSIONS.items(), 1):
         mark = "*" if key == session.permission else " "
-        print(f"  {mark} {i}  {title}\n       {hint}")
-    print("  Network approval stays on. Enter cancels.")
+        print(f"  {mark} {i}  {t(title)}\n       {t(hint)}")
+    print(t("  Network approval stays on. Enter cancels."))
     while True:
-        choice = view.line_input("  Mode › ").strip().lower()
+        choice = view.line_input(t("  Mode › ")).strip().lower()
         if not choice or choice in ("q", "\033"):
             return "close"
         if choice in menu.items:
             return choice
         if choice in ("1", "2", "3"):
             return menu.items[int(choice) - 1]
-        print("  Choose 1, 2 or 3.")
+        print(t("  Choose 1, 2 or 3."))
 
 
 def select_item(menu, ui):
@@ -1204,7 +1248,13 @@ def select_item(menu, ui):
 
 def simple(menu):
     while True:
-        print(f"  Settings / {menu.page or TABS[menu.tab]} / {menu.prefs.scope}")
+        print(
+            t(
+                "  Settings / {page} / {scope}",
+                page=t(menu.page or TABS[menu.tab]),
+                scope=t(menu.prefs.scope),
+            )
+        )
         rows = menu.rows()
         for i, (name, label, _) in enumerate(rows, 1):
             print(f"  {i:2}  {label}  {menu.value(name)}")
@@ -1227,7 +1277,7 @@ def simple(menu):
                     )
         print("  " + menu.note)
         # Longer text would split inside a word at 40 columns.
-        k = view.line_input("  Number, n/p page, g scope, Enter > ").strip()
+        k = view.line_input(t("  Number, n/p page, g scope, Enter > ")).strip()
         if not k:
             if menu.handle("\033"):
                 return "close"
@@ -1242,6 +1292,8 @@ def simple(menu):
 
 
 def open_menu(session, tab, confirm, *, focus=None, page=None):
+    if tab == "Language":
+        return language.command()
     menu = Menu(session, tab)
     if page:
         menu.open(page)
@@ -1250,26 +1302,34 @@ def open_menu(session, tab, confirm, *, focus=None, page=None):
     ui = view.current()
     action = select_item(menu, ui) if ui else simple(menu)
     prefs = menu.prefs
+    if action == "language":
+        return language.command()
     if action.startswith("/"):
         return session._command(action)
     if action == "export":
         if not prefs.export_file.exists() or confirm(
-            "Replace the private settings export?"
+            t("Replace the private settings export?")
         ):
             prefs.export()
-            print("  Exported", prefs.export_file)
+            print(t("  Exported"), prefs.export_file)
     elif action == "import" and confirm(
-        f"Replace {prefs.scope} preferences from settings-export.json?"
+        t(
+            "Replace {scope} preferences from settings-export.json?",
+            scope=t(prefs.scope),
+        )
     ):
         prefs.import_file()
         view.configure(prefs.options)
-        print("  Settings imported.")
+        print(t("  Settings imported."))
     elif action == "reset" and confirm(
-        f"Reset {prefs.scope} preferences? Chats and permissions are preserved."
+        t(
+            "Reset {scope} preferences? Chats and permissions are preserved.",
+            scope=t(prefs.scope),
+        )
     ):
         prefs.update({}, replace=True)
         view.configure(prefs.options)
-        print("  Defaults restored.")
+        print(t("  Defaults restored."))
     elif action == "close" and ui:
         if session.history or not ui.from_welcome:
             ui.engine.invalidate()
@@ -1303,10 +1363,10 @@ def shortcut(session, cmd, arg, confirm):
         value = {"on": True, "off": False}.get(arg.casefold())
     if value is None:
         raise ValueError(
-            "Use /theme with one of these. "
+            t("Use /theme with one of these. ")
             + ", ".join(LABELS.get(v, v) if v == WR124 else v for v in VALUES[key])
             if cmd == "/theme"
-            else f"Use {cmd} on or {cmd} off."
+            else t("Use {cmd} on or {cmd} off.", cmd=cmd)
         )
     prefs.update({key: value})
     view.configure(prefs.options)
@@ -1314,6 +1374,6 @@ def shortcut(session, cmd, arg, confirm):
         view.welcome(session, view.current().commands)
         session.hints = True
     else:
-        print(f"  {prefs.scope} / {key} = {prefs.options[key]}")
+        print(f"  {t(prefs.scope)} / {t(key)} = {t(str(prefs.options[key]))}")
     if accessibility.light() and key in ("theme", "ambient"):
-        print("  Scenes need dark colors · /settings Accessibility")
+        print(t("  Scenes need dark colors · /settings Accessibility"))

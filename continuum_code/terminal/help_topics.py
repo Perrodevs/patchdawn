@@ -1,6 +1,7 @@
 """Offline guides for the command pager and the line interface."""
 
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import t
 
 # Keep complete commands on their own lines for copying and speech output.
 TOPICS = {
@@ -662,9 +663,9 @@ def show(topic):
     """Page one topic or list known names without echoing untrusted input."""
     key = topic.strip().lower()
     if key in TOPICS:
-        console_view.details(TOPICS[key].splitlines())
+        console_view.details(t(TOPICS[key]).splitlines())
         return
-    title = "Offline help" if key in ("", "topics") else "Unknown help topic"
+    title = t("Offline help") if key in ("", "topics") else t("Unknown help topic")
     console_view.details(
-        [title, "Choose a guide.", "", *("/help " + name for name in TOPICS)]
+        [title, t("Choose a guide."), "", *("/help " + name for name in TOPICS)]
     )

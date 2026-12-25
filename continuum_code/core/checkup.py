@@ -20,6 +20,7 @@ from continuum_code.models import providers
 from continuum_code.models.providers import LOCAL, Model
 from continuum_code.security import network, sandbox
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import plural, t
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean
 
@@ -55,11 +56,13 @@ def program(session):
         if damaged:
             return Finding(
                 BAD,
-                "Program",
-                "The installed copy is damaged.",
-                "Close PatchDawn and type patchdawn rollback, or install it again.",
+                t("Program"),
+                t("The installed copy is damaged."),
+                t("Close PatchDawn and type patchdawn rollback, or install it again."),
             )
-    return Finding(OK, "Program", f"PatchDawn {VERSION} is complete.")
+    return Finding(
+        OK, t("Program"), t("PatchDawn {version} is complete.", version=VERSION)
+    )
 
 
 def data(session):
@@ -72,27 +75,35 @@ def data(session):
     except (ValueError, sqlite3.DatabaseError):
         return Finding(
             BAD,
-            "Your data",
-            "The file with your chats has an error. It was not changed.",
-            f"Copy the folder {home()} to a safe place before you go on.",
+            t("Your data"),
+            t("The file with your chats has an error. It was not changed."),
+            t(
+                "Copy the folder {folder} to a safe place before you go on.",
+                folder=home(),
+            ),
         )
     chats = db.execute("SELECT count(*) FROM chats").fetchone()[0]
     if session.preferences.blocked:
         return Finding(
             LOOK,
-            "Your data",
-            "Your chats are fine, but your settings could not be read.",
-            "Your settings file was kept. The usual values are in use.",
+            t("Your data"),
+            t("Your chats are fine, but your settings could not be read."),
+            t("Your settings file was kept. The usual values are in use."),
         )
     free = shutil.disk_usage(home()).free
     if free < SPACE:
         return Finding(
             LOOK,
-            "Your data",
-            f"Your chats are fine, but only {free / 2**30:.1f} GB of disk is free.",
-            "Free some space so chats and changes can be saved.",
+            t("Your data"),
+            t(
+                "Your chats are fine, but only {free:.1f} GB of disk is free.",
+                free=free / 2**30,
+            ),
+            t("Free some space so chats and changes can be saved."),
         )
-    return Finding(OK, "Your data", f"{chats} chats and your settings are fine.")
+    return Finding(
+        OK, t("Your data"), t("{chats} chats and your settings are fine.", chats=chats)
+    )
 
 
 def server(session):
@@ -101,31 +112,45 @@ def server(session):
     if model.provider not in LOCAL:
         return Finding(
             INFO,
-            "AI",
-            f"{clean(model.provider)} is an online service. It was not contacted.",
-            "Send a message to try it. You will see what is sent first.",
+            t("AI"),
+            t(
+                "{provider} is an online service. It was not contacted.",
+                provider=clean(model.provider),
+            ),
+            t("Send a message to try it. You will see what is sent first."),
         )
     try:
         available = providers.models(model.provider)
     except ValueError:
         return Finding(
             BAD,
-            "AI",
-            f"{model.provider} does not answer.",
-            f"Open {model.provider} and start its server. Then choose an AI.",
+            t("AI"),
+            t("{provider} does not answer.", provider=model.provider),
+            t(
+                "Open {provider} and start its server. Then choose an AI.",
+                provider=model.provider,
+            ),
             "/setup",
         )
     if model.name not in available:
         return Finding(
             BAD,
-            "AI",
-            f"{model.provider} is open, but {clean(model.name)} is not there."
+            t("AI"),
+            t(
+                "{provider} is open, but {name} is not there.",
+                provider=model.provider,
+                name=clean(model.name),
+            )
             if available
-            else f"{model.provider} is open, but it has no AI model.",
-            "Choose another AI." if available else "Download a model there first.",
+            else t(
+                "{provider} is open, but it has no AI model.", provider=model.provider
+            ),
+            t("Choose another AI.")
+            if available
+            else t("Download a model there first."),
             "/setup" if available else "/fit",
         )
-    return Finding(OK, "AI", f"{clean(model.name)} is ready.")
+    return Finding(OK, t("AI"), t("{name} is ready.", name=clean(model.name)))
 
 
 def answer(session):
@@ -143,25 +168,41 @@ def answer(session):
     except ValueError as exc:
         return Finding(
             BAD,
-            "AI",
-            f"{clean(model.name)} is there, but it did not answer.",
+            t("AI"),
+            t("{name} is there, but it did not answer.", name=clean(model.name)),
             f"{clean(exc)}"[:200],
             "/setup",
         )
     seconds = time.monotonic() - started
     if not reply.get("answer", "").strip():
         return Finding(
-            BAD, "AI", "The AI gave an empty answer.", "Try another AI.", "/setup"
+            BAD,
+            t("AI"),
+            t("The AI gave an empty answer."),
+            t("Try another AI."),
+            "/setup",
         )
     if seconds > 20:
         return Finding(
             LOOK,
-            "AI",
-            f"{clean(model.name)} answers, but it took {seconds:.0f} seconds.",
-            "A smaller AI can be faster on this computer.",
+            t("AI"),
+            t(
+                "{name} answers, but it took {seconds:.0f} seconds.",
+                name=clean(model.name),
+                seconds=seconds,
+            ),
+            t("A smaller AI can be faster on this computer."),
             "/tune",
         )
-    return Finding(OK, "AI", f"{clean(model.name)} answered in {seconds:.1f} seconds.")
+    return Finding(
+        OK,
+        t("AI"),
+        t(
+            "{name} answered in {seconds:.1f} seconds.",
+            name=clean(model.name),
+            seconds=seconds,
+        ),
+    )
 
 
 def exposed(session):
@@ -174,22 +215,27 @@ def exposed(session):
     if found:
         return Finding(
             LOOK,
-            "Privacy",
-            f"Other computers on your network could use {' and '.join(found)}.",
-            "Turn off network access in its server settings.",
+            t("Privacy"),
+            t(
+                "Other computers on your network could use {servers}.",
+                servers=t(" and ").join(found),
+            ),
+            t("Turn off network access in its server settings."),
         )
-    return Finding(OK, "Privacy", "Your AI is open only to this computer.")
+    return Finding(OK, t("Privacy"), t("Your AI is open only to this computer."))
 
 
 def isolation(session):
     if problem := sandbox.problem():
         return Finding(
             LOOK,
-            "Safe tests",
-            "This computer cannot run your code in isolation, so tests stay off.",
-            problem,
+            t("Safe tests"),
+            t("This computer cannot run your code in isolation, so tests stay off."),
+            t(problem),
         )
-    return Finding(OK, "Safe tests", "Your code can be tested in a separate copy.")
+    return Finding(
+        OK, t("Safe tests"), t("Your code can be tested in a separate copy.")
+    )
 
 
 def functions():
@@ -199,12 +245,17 @@ def functions():
             names = ", ".join(line for line, _ in failures[:4])
             yield Finding(
                 BAD,
-                area,
-                f"{len(failures)} of {tried} failed · {names}",
-                failures[0][1],
+                t(area),
+                t(
+                    "{failed} of {tried} failed · {names}",
+                    failed=len(failures),
+                    tried=tried,
+                    names=names,
+                ),
+                t(failures[0][1]),
             )
         else:
-            yield Finding(OK, area, f"{tried} checked, all fine.")
+            yield Finding(OK, t(area), t("{tried} checked, all fine.", tried=tried))
 
 
 def extras(session):
@@ -214,12 +265,12 @@ def extras(session):
 
     missing = []
     if not (web_check.PYTHON.is_file() and web_check.CHROME.is_file()):
-        missing.append("Chrome with Playwright, to check web pages")
+        missing.append(t("Chrome with Playwright, to check web pages"))
     if not node_executable(session.root):
-        missing.append("Node, to test JavaScript")
+        missing.append(t("Node, to test JavaScript"))
     if missing:
-        return Finding(INFO, "Extras", "Optional, not here · " + " · ".join(missing))
-    return Finding(OK, "Extras", "Web pages and JavaScript can be tested too.")
+        return Finding(INFO, "Extras", t("Optional, not here · ") + " · ".join(missing))
+    return Finding(OK, "Extras", t("Web pages and JavaScript can be tested too."))
 
 
 def connected(session):
@@ -230,12 +281,16 @@ def connected(session):
     tools = len(mcp_servers.names(session.store))
     machines = len(nodes.providers_list(session.store.db))
     if not tools and not machines:
-        return Finding(INFO, "Connections", "You have not connected other tools.")
+        return Finding(INFO, t("Connections"), t("You have not connected other tools."))
     return Finding(
         INFO,
-        "Connections",
-        f"{tools} tools and {machines} other computers saved. They were not contacted.",
-        "/mcp list and /nodes show them.",
+        t("Connections"),
+        t(
+            "{tools} tools and {machines} other computers saved. They were not contacted.",
+            tools=tools,
+            machines=machines,
+        ),
+        t("/mcp list and /nodes show them."),
     )
 
 
@@ -244,10 +299,12 @@ def offline():
         return Finding(
             BAD,
             "Internet",
-            "Offline mode is on, but something could still connect.",
-            "Close PatchDawn and open it again. /offline shows the details.",
+            t("Offline mode is on, but something could still connect."),
+            t("Close PatchDawn and open it again. /offline shows the details."),
         )
-    return Finding(OK, "Internet", "Offline mode is on and nothing can go out.", "", "")
+    return Finding(
+        OK, "Internet", t("Offline mode is on and nothing can go out."), "", ""
+    )
 
 
 def internet():
@@ -258,15 +315,15 @@ def internet():
         try:
             web.fetch(url, seconds=8)
         except (OSError, ValueError):
-            failed.append(name)
+            failed.append(t(name))
     if failed:
         return Finding(
             LOOK,
             "Internet",
-            "No answer from " + " or ".join(failed) + ".",
-            "Check your connection. Chatting with a local AI works without it.",
+            t("No answer from ") + t(" or ").join(failed) + ".",
+            t("Check your connection. Chatting with a local AI works without it."),
         )
-    return Finding(OK, "Internet", "Wikipedia and GitHub answer.")
+    return Finding(OK, "Internet", t("Wikipedia and GitHub answer."))
 
 
 def safely(title, check, *args):
@@ -274,7 +331,9 @@ def safely(title, check, *args):
     try:
         return check(*args)
     except Exception as exc:  # noqa: BLE001 - the doctor must not break the program
-        return Finding(LOOK, title, "This could not be checked.", clean(str(exc))[:200])
+        return Finding(
+            LOOK, title, t("This could not be checked."), clean(str(exc))[:200]
+        )
 
 
 def show(finding):
@@ -284,11 +343,11 @@ def show(finding):
 
 def run(session, yes):
     interactive = getattr(session, "interactive", False)
-    print("  Doctor mode · checks everything and changes nothing of yours")
+    print(t("  Doctor mode · checks everything and changes nothing of yours"))
     ask_web = (
         interactive
         and not network.active()
-        and yes("Also check the internet? It opens wikipedia.org and github.com.")
+        and yes(t("Also check the internet? It opens wikipedia.org and github.com."))
     )
     found = []
 
@@ -296,32 +355,35 @@ def run(session, yes):
         found.append(finding)
         show(finding)
 
-    note(safely("Program", program, session))
-    note(safely("Your data", data, session))
-    ready = safely("AI", server, session)
+    note(safely(t("Program"), program, session))
+    note(safely(t("Your data"), data, session))
+    ready = safely(t("AI"), server, session)
     if ready.mark == OK:
-        with view.working("Trying your AI"):
-            ready = safely("AI", answer, session)
+        with view.working(t("Trying your AI")):
+            ready = safely(t("AI"), answer, session)
     note(ready)
-    note(safely("Privacy", exposed, session))
-    note(safely("Safe tests", isolation, session))
+    note(safely(t("Privacy"), exposed, session))
+    note(safely(t("Safe tests"), isolation, session))
     if network.active():
         note(safely("Internet", offline))
     elif ask_web:
-        with view.working("Trying the internet"):
+        with view.working(t("Trying the internet")):
             note(safely("Internet", internet))
     else:
-        note(Finding(INFO, "Internet", "Not checked."))
-    note(safely("Connections", connected, session))
+        note(Finding(INFO, "Internet", t("Not checked.")))
+    note(safely(t("Connections"), connected, session))
     note(safely("Extras", extras, session))
-    print("  Trying the commands in a separate copy…")
+    print(t("  Trying the commands in a separate copy…"))
     try:
         for finding in functions():
             note(finding)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         note(
             Finding(
-                LOOK, "Functions", "They could not be tried.", clean(str(exc))[:200]
+                LOOK,
+                t("Functions"),
+                t("They could not be tried."),
+                clean(str(exc))[:200],
             )
         )
     finish(session, [f for f in found if f.mark in (BAD, LOOK)], interactive)
@@ -330,10 +392,10 @@ def run(session, yes):
 def finish(session, problems, interactive):
     print()
     if not problems:
-        print("  ✓ Everything works.")
+        print(t("  ✓ Everything works."))
         return
     count = len(problems)
-    print(f"  {count} thing{'s' * (count != 1)} to look at")
+    print(plural(count, "  {count} thing to look at", "  {count} things to look at"))
     for number, finding in enumerate(problems, 1):
         print(f"  {number}  {finding.title} · {finding.text}")
         if finding.advice:
@@ -344,7 +406,7 @@ def finish(session, problems, interactive):
     if not fixes or not interactive:
         return
     choice = view.ask(
-        f"Fix one now? {' or '.join(fixes)} · Enter to go back › "
+        t("Fix one now? {choices} · Enter to go back › ", choices=t(" or ").join(fixes))
     ).strip()
     if choice in fixes:
         session.command(fixes[choice])
@@ -361,24 +423,26 @@ def auto(value):
     if value == "on":
         flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
         os.close(os.open(path, flags, 0o600))
-        print("  ✓ PatchDawn checks itself each time you open it.")
-        print("  It is quick, stays on this computer and speaks only of problems.")
+        print(t("  ✓ PatchDawn checks itself each time you open it."))
+        print(t("  It is quick, stays on this computer and speaks only of problems."))
     else:
         with suppress(FileNotFoundError):
             path.unlink()
-        print("  ✓ It no longer checks itself when you open it. /doctor still works.")
+        print(
+            t("  ✓ It no longer checks itself when you open it. /doctor still works.")
+        )
 
 
 def opening(session):
     """The short check at the start. Say nothing when all is well."""
     if not automatic():
         return ""
-    checks = (("Program", program), ("Your data", data), ("AI", server))
+    checks = ((t("Program"), program), (t("Your data"), data), (t("AI"), server))
     found = [safely(title, check, session) for title, check in checks]
     problems = [f for f in found if f.mark in (BAD, LOOK)]
     if not problems:
-        return "Doctor · all well"
-    return f"Doctor · {problems[0].text} /doctor to see what to do"
+        return t("Doctor · all well")
+    return t("Doctor · {issue} /doctor to see what to do", issue=problems[0].text)
 
 
 def command(session, text, yes, details):
@@ -390,7 +454,7 @@ def command(session, text, yes, details):
     elif text in ("auto on", "auto off"):
         auto(text.split()[1])
     elif text == "auto":
-        print("  Check when opening · " + ("on" if automatic() else "off"))
-        print("  /doctor auto on or /doctor auto off")
+        print(t("  Check when opening · ") + (t("on") if automatic() else t("off")))
+        print(t("  /doctor auto on or /doctor auto off"))
     else:
-        raise ValueError(USAGE)
+        raise ValueError(t(USAGE))
