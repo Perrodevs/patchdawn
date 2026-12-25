@@ -50,6 +50,9 @@
 - Queue up to 50 jobs with a Mesh grant. Idle machines share work within your call limits. Each job can move once to another permitted machine during a run.
 - Fleet requires HTTPS or numeric loopback. Renew older grants with `/fleet allow`. A changed registration cannot inherit access.
 - Late, empty and invalid responses cannot finish a job. Remote cancellation needs [operator support](docs/node-agent.md#optional-cancellation).
+## Unreleased
+
+- Add 42 bilingual functional checks with per-turn disk evidence, private results and an isolated OpenCode editing pilot.
 
 ## 12.4.0 · Doctor mode and plain words
 
