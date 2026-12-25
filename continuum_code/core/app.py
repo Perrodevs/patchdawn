@@ -1246,11 +1246,18 @@ class Session:
                         < len(missing)
                     )
                 ]
+                try:
+                    after = changes(proposed, extra, **allowed)
+                except EditError:
+                    # A wrong change to a finished file must not cost the new one.
+                    extra = [edit for edit in extra if edit.get("before") == ""]
+                    after = changes(proposed, extra, **allowed)
                 # Changes to the first files count only when the missing one comes.
-                if outcome.lacking(missing, changes(proposed, extra, **allowed)) == (
-                    missing
-                ):
+                if outcome.lacking(missing, after) == missing:
                     continue
+            except EditError as exc:
+                print("  × Not completed ·", clean(redact(str(exc)))[:200])
+                continue
             except (ValueError, OSError) as exc:
                 # The first files are good. What lacks is said at the end.
                 print("  × Not completed ·", clean(redact(str(exc)))[:200])
@@ -1561,6 +1568,8 @@ class Session:
             if not edits and repair and i + 1 < attempts:
                 error = "The last response included no changes. Return edits with an exact nonempty before and a corrected after."
                 continue
+            if not edits and not wanted and outcome.announces(result["reply"]):
+                wanted = outcome.named(task, self.files, creating=True)
             if (
                 not edits
                 and (new_tests or outcome.lacking(wanted, self.files))

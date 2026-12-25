@@ -78,6 +78,19 @@ _PRODUCTS = {
 }
 
 
+_ANNOUNCE = re.compile(
+    r"\b(?:crear[eé]|voy a crear|generar[eé]|escribir[eé]|he creado|"
+    r"(?:I will|I['’]ll|I am going to|I['’]m going to|let me) (?:create|write|build|make)|"
+    r"(?:I have|I['’]ve|I) (?:created|written))\b",
+    re.IGNORECASE,
+)
+
+
+def announces(reply):
+    """Tell whether a reply says it creates something. It may not have done it."""
+    return bool(_ANNOUNCE.search(reply))
+
+
 def named(task, existing=(), *, creating=False):
     """The new files a request asks for by name, in order.
 

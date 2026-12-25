@@ -124,6 +124,37 @@ class Truth(Project):
 class Complete(Project):
     TASK = "Crea una app de notas con notas.py y storage.py"
 
+    def test_files_only_announced_are_asked_for(self):
+        self.replies = [
+            reply("Crearé conversor.py y tasas.py."),
+            reply(
+                "Ok", new("conversor.py", "import tasas\n"), new("tasas.py", "T = 1\n")
+            ),
+        ]
+        self.type("Necesito un conversor de monedas: conversor.py y tasas.py")
+        self.assertEqual(self.text("tasas.py"), "T = 1\n")
+        self.assertEqual(self.text("conversor.py"), "import tasas\n")
+
+    def test_an_answer_about_a_missing_file_is_not_a_request(self):
+        self.replies = [reply("No existe tasas.py en este proyecto.")]
+        self.type("¿para qué sirve tasas.py?")
+        self.assertEqual(len(self.requests), 1)
+
+    def test_a_wrong_change_does_not_cost_the_missing_file(self):
+        broken = {
+            "file": "app.py",
+            "before": "import store\n",
+            "after": "  import store\n",
+        }
+        self.replies = [
+            reply("Ok", new("app.py", "import store\nprint(store.A)\n")),
+            reply("Ok", broken, new("store.py", "A = 1\n")),
+        ]
+        said = self.type("create app.py and store.py")
+        self.assertEqual(self.text("store.py"), "A = 1\n")
+        self.assertEqual(self.text("app.py"), "import store\nprint(store.A)\n")
+        self.assertNotIn("Incomplete", said)
+
     def test_a_missing_file_is_asked_for_once(self):
         self.replies = [
             reply("Creé notas.py y storage.py", new("notas.py", "import storage\n")),
