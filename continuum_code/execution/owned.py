@@ -106,22 +106,34 @@ class Family:
         if me and first and first.starter == me.number and first.group == proc.pid:
             self.known[first.number] = first
             self._watch()
+            self.look()
 
     def _watch(self):
-        """Hear about each start at once. A program may leave its group and its parent."""
-        self.events = select.kqueue()
-        quiet, self.wake = os.pipe()
-        self.events.control(
-            [select.kevent(quiet, select.KQ_FILTER_READ, select.KQ_EV_ADD)], 0
-        )
-        self._follow(self.proc.pid)
-        self.thread = threading.Thread(
-            target=self._listen, args=(self.events, quiet), daemon=True
-        )
-        self.thread.start()
-        self.look()
+        """Hear about each start at once. A program may leave its group and its parent.
+
+        If the system refuses, what is still in the group at the end counts.
+        """
+        quiet, wake = os.pipe()
+        try:
+            events = select.kqueue()
+            events.control(
+                [select.kevent(quiet, select.KQ_FILTER_READ, select.KQ_EV_ADD)], 0
+            )
+            self.events = events
+            self._follow(self.proc.pid)
+            threading.Thread(
+                target=self._listen, args=(events, quiet), daemon=True
+            ).start()
+        except (OSError, RuntimeError):
+            self.events = None
+            os.close(quiet)
+            os.close(wake)
+        else:
+            self.wake = wake
 
     def _follow(self, pid):
+        if self.events is None:
+            return
         try:
             self.events.control(
                 [

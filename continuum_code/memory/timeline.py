@@ -156,28 +156,70 @@ def moments(store):
     return result
 
 
-def writes(store, after=START):
+def writes(store, after=START, until=None, name=None):
     """Every write later than a moment, oldest first, as (key, name, old, new)."""
     found = [
         ((row["id"], 0), row["name"], row["old"], row["new"])
         for row in store.db.execute(
-            """SELECT id,name,old,new FROM changes WHERE project=? AND id>?
-               AND state IN ('applied','undone','reverted')""",
-            (store.key, after[0]),
+            """SELECT id,name,old,new FROM changes WHERE project=? AND id>? AND id<=?
+               AND state IN ('applied','undone','reverted') AND (? IS NULL OR name=?)""",
+            (store.key, after[0], until[0] if until else 2**62, name, name),
         )
     ]
-    for row in store.db.execute(
-        "SELECT id,watermark,edits FROM rewind_log WHERE project=? AND watermark>=?",
-        (store.key, after[0]),
-    ):
-        key = row["watermark"], row["id"]
-        if key > after:
-            found += [
-                (key, edit["name"], edit["old"], edit["new"])
-                for edit in json.loads(row["edits"])
-            ]
+    found += [
+        write
+        for write in _rewinds(store)
+        if write[0] > after
+        and (until is None or write[0] <= until)
+        and name in (None, write[1])
+    ]
     # Two files of one rewind share a key, and their order does not matter.
     return sorted(found, key=lambda write: write[0])
+
+
+def _rewinds(store):
+    return [
+        ((row["watermark"], row["id"]), edit["name"], edit["old"], edit["new"])
+        for row in store.db.execute(
+            "SELECT id,watermark,edits FROM rewind_log WHERE project=? ORDER BY id",
+            (store.key,),
+        )
+        for edit in json.loads(row["edits"])
+    ]
+
+
+def _newest(store, until):
+    """The text that each file had at a moment, as far as the journal knows."""
+    found = {
+        row["name"]: ((row["id"], 0), row["new"])
+        for row in store.db.execute(
+            """SELECT id,name,new FROM changes WHERE id IN (
+               SELECT max(id) FROM changes WHERE project=? AND id<=?
+               AND state IN ('applied','undone','reverted') GROUP BY name)""",
+            (store.key, until[0]),
+        )
+    }
+    for key, name, _, new in _rewinds(store):
+        if key <= until and key > found.get(name, (START,))[0]:
+            found[name] = key, new
+    return {name: text for name, (_, text) in found.items()}
+
+
+def _next(store, after):
+    """The text that each file had just before its first write after a moment."""
+    found = {
+        row["name"]: ((row["id"], 0), row["old"])
+        for row in store.db.execute(
+            """SELECT id,name,old FROM changes WHERE id IN (
+               SELECT min(id) FROM changes WHERE project=? AND id>?
+               AND state IN ('applied','undone','reverted') GROUP BY name)""",
+            (store.key, after[0]),
+        )
+    }
+    for key, name, old, _ in _rewinds(store):
+        if key > after and (name not in found or key < found[name][0]):
+            found[name] = key, old
+    return {name: text for name, (_, text) in found.items()}
 
 
 def now(store, name):
@@ -203,13 +245,8 @@ class State:
 
 def at(store, moment):
     """The files that PatchDawn wrote, as they were right after a moment."""
-    files, later = {}, {}
-    for key, name, old, new in writes(store):
-        if key <= moment.key:
-            files[name] = new
-        elif name not in files:
-            later.setdefault(name, old)
-    return State(moment.key, _label(moment), {**later, **files})
+    files = {**_next(store, moment.key), **_newest(store, moment.key)}
+    return State(moment.key, _label(moment), files)
 
 
 def _label(moment):
@@ -224,7 +261,7 @@ def start():
 
 def last(store):
     """What PatchDawn left in each file the last time it wrote it."""
-    return {name: new for _, name, _, new in writes(store)}
+    return _newest(store, (2**62, 2**62))
 
 
 # Saved points -----------------------------------------------------------------
@@ -371,7 +408,7 @@ def opened(store, row):
         files[path] = data.decode()
     key = _point_key(row)
     # These appeared later, by the hand of PatchDawn, so they were not there.
-    for _, name, old, _ in writes(store, key):
+    for name, old in _next(store, key).items():
         if name not in files and old is None:
             files[name] = None
     return State(key, f"at the point {row['name']}", files, True)
@@ -446,7 +483,7 @@ def versions(store, name):
     except (OSError, ValueError, RuntimeError):
         raise ValueError(f"{clean(name)} cannot be read as text now.") from None
     listed = {moment.key: moment for moment in [start(), *moments(store)]}
-    every = [write for write in writes(store) if write[1] == name]
+    every = writes(store, name=name)
     states = []
     if every:
         states.append((START, None, every[0][2]))

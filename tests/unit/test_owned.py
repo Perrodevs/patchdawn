@@ -149,6 +149,17 @@ class Owned(unittest.TestCase):
         self.assertLessEqual({kind for kind, _ in asked}, {2, 6})
         self.assertLessEqual({number for _, number in asked}, known)
 
+    def test_without_notices_the_group_and_the_children_still_end(self):
+        proc = self.start(TREE)
+        with patch.object(owned.select, "kqueue", side_effect=OSError("too many")):
+            family = owned.Family(proc)
+        stay, away, alone = map(int, proc.stdout.readline().split())
+        self.addCleanup(lambda: there(alone) and os.kill(alone, 9))
+        family.stop()
+        self.assertTrue(ended(stay) and ended(away))
+        # Nobody wrote down the one that left its parent, so it was not touched.
+        self.assertTrue(there(alone))
+
     def test_a_program_that_ended_by_itself(self):
         proc = self.start("pass")
         family = owned.Family(proc)

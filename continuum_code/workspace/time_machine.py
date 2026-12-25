@@ -152,14 +152,12 @@ def _show(session, words):
         raise ValueError(f"There is no moment {number}. See /timeline.")
     moment = found[number - 1]
     print(f"  {number} · {_when(moment.at)} · {moment.title}")
-    before = timeline.at(store, found[number - 2] if number > 1 else timeline.start())
+    before = found[number - 2] if number > 1 else timeline.start()
     after = timeline.at(store, moment)
     # What another program changed in between is not part of this moment.
     first = {}
-    since = before.key
-    for key, name, old, _ in timeline.writes(store, since):
-        if key <= moment.key:
-            first.setdefault(name, old)
+    for _, name, old, _ in timeline.writes(store, before.key, moment.key):
+        first.setdefault(name, old)
     for name in moment.files:
         show_diff(name, first[name], after.files[name])
     print(f"  /restore {number} · your files right after it")

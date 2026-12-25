@@ -68,6 +68,11 @@ _CLAUSES = (
     rf"(?:cancela|cancelar|anula|anular) {_THAT}",
     r"(?:deshazlo|deshacelo|deshacerlo|reviertelo|revertirlo|cancelalo|anulalo)",
     (
+        r"(?:recuperal[oa]s?|restaural[oa]s?|restablecel[oa]s?|devuelvemel[oa]s?|"
+        r"(?:traelo|traela|traemelo|traemela) de vuelta|"
+        r"(?:restore|recover|get|give me) (?:it|them|that)(?: back)?)"
+    ),
+    (
         r"(?:deja|dejar|dejalo|dejala|dejarlo|regresa|regresalo|regresarlo|vuelve|"
         r"vuelvelo|volver|pon|ponlo|ponerlo|devuelve|devuelvelo)(?: todo)? "
         r"(?:a |tal )?como (?:estaba|antes|al principio)(?: todo)?(?: antes)?"
@@ -142,13 +147,18 @@ _RESTORE = (
     rf"{_BRING} (?:the |my ){_OLD} (?P<page>{_PAGE})",
     (
         r"(?:deja|dejar|vuelve|volver|regresa|regresar|devuelve|devolver|pon|poner|return|"
-        rf"put|take|set|bring|turn|change|roll) {_THING} (?:back )?(?:a |to )?{_AS_BEFORE}"
+        r"put|take|set|bring|turn|change|roll|quiero|queria|necesito|prefiero|"
+        rf"i (?:want|need|prefer)) {_THING} (?:back )?(?:a |to )?{_AS_BEFORE}"
     ),
     (
         r"(?:vuelve|volver|regresa|regresar|return|go back) (?:a|to) "
         r"(?P<all>(?:la version|the version|el estado|the)) "
         r"(?:original|inicial|initial)(?: version| state)?"
     ),
+)
+# "Bring it back" after an undo means the opposite of one more undo.
+_AGAIN_BACK = re.compile(
+    r"\b(?:recuper|restaur|restable|devuelvemel|de vuelta|restore|recover|(?:it|that) back)"
 )
 _FIRST = re.compile(
     r"\b(?:original\w*|inicial\w*|initial|first|al principio|del principio|"
@@ -253,13 +263,21 @@ def _whole(patterns):
     return re.compile(rf"{_BEFORE}(?:{body}){_AFTER}")
 
 
+# Only when a saved point has that name, which the store knows.
+_TO_POINT = _whole(
+    r"(?:regresa|regresar|regresame|vuelve|volver|restaura|restaurar|restablece|"
+    r"return|go back|restore|revert|roll back)(?: (?:todo|everything|my files|mis archivos))?"
+    r"(?: (?:a|al|to))?(?: (?:el|la|the))?"
+    r"(?: (?:punto(?: de \w+)?|version|(?:restore |save )?point|checkpoint))?"
+    r"(?: (?:llamad[oa]|called|named))? (?P<name>.{1,42}?)"
+)
 # "That looks bad, revert" has a comment first. "If it fails, revert" is a condition.
 _COMMENT = re.compile(
     rf"(?P<said>[^,.;:\"'`]{{2,48}})[,.;:] ?(?P<rest>{_UNDO[0]}){_AFTER}"
 )
 _CONDITION = re.compile(
     r"\b(?:if|when|unless|after|before|then|while|in|on|si|cuando|despues|antes|luego|"
-    r"mientras|al|en)\b"
+    r"mientras|al(?= \w+[aei]r)|en)\b"
 )
 RULES = [
     *(("undo", _whole(p)) for p in _UNDO),
@@ -330,10 +348,12 @@ def read(line):
                 target += "/"
             return Intent(kind, (_cut(text, match, "source"),), target)
         return Intent(kind)
-    if (found := _COMMENT.fullmatch(plain)) and not (
-        _WORK.search(found["said"]) or _CONDITION.search(found["said"])
-    ):
-        return Intent("undo")
+    if found := _COMMENT.fullmatch(plain):
+        # "Sí" with its accent is a yes. Without it, it may be a condition.
+        said = text[found.start("said") : found.end("said")].lower()
+        said = _plain(re.sub(r"\bsí\b", "ok", said))
+        if not (_WORK.search(said) or _CONDITION.search(said)):
+            return Intent("undo")
     return None
 
 
@@ -345,6 +365,25 @@ def _known(session, name):
 
 def _quoted(name):
     return f'"{name}"' if " " in name else name
+
+
+def _saved_point(session, line):
+    """The point that a message names, such as "go back to version A"."""
+    from continuum_code.memory import timeline
+
+    text = " ".join(line.split()).strip("¿¡ ").rstrip(" .!?…")
+    if len(text) > _LONGEST or len(plain := _plain(text)) != len(text):
+        return ""
+    if not (match := _TO_POINT.fullmatch(plain)):
+        return ""
+    row = timeline.find(session.store, _cut(text, match, "name"))
+    return row["name"] if row else ""
+
+
+def _just_undone(session):
+    from continuum_code.workspace import restore
+
+    return not session.pending() and bool(restore.undone(session.store))
 
 
 def _going_back(session, found):
@@ -383,12 +422,18 @@ def _going_back(session, found):
 
 def command(session, line):
     """The command for a message. Empty means the waiting proposal. None, the model."""
-    if line.startswith("/") or session.profile.chat or not (found := read(line)):
+    if line.startswith("/") or session.profile.chat:
+        return None
+    if name := _saved_point(session, line):
+        return "" if session.pending() else f"/restore {name}"
+    if not (found := read(line)):
         return None
     if found.kind == "undo":
         name = found.names[0] if found.names else ""
         if session.pending() and (not name or name in session.pending()):
             return ""
+        if not name and _AGAIN_BACK.search(_plain(line)) and _just_undone(session):
+            return "/redo"
         return f"/undo {name}".strip()
     if found.kind in ("redo", "test", "doctor", "timeline"):
         return "/" + found.kind

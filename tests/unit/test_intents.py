@@ -18,14 +18,16 @@ ASKED = {
         that please?; go back to the previous version; roll that back; cancela lo que hiciste; no, quítalo,
         déjalo como antes; please put everything back; no me gusta, vuelve a lo de antes;
         never mind, undo it; regresa todo como estaba antes; that looks bad, revert;
-        me equivoqué, deshaz el cambio; quedó horrible, vuelve atrás; restore the previous
+        me equivoqué, deshaz el cambio; quedó horrible, vuelve atrás; al final sí lo
+        necesito, recupéralo; restáuralo; restore it; restore the previous
         version of a.py
     """,
     "redo": """
         rehaz el cambio; recupera el cambio que deshice; redo; redo that
     """,
     "restore": """
-        restaura la página; Restaura la página.; restaura mi página web; restaura index.html;
+        quiero la página como estaba al principio; prefiero index.html como estaba antes;
+        I want the page back to how it was; restaura la página; Restaura la página.; restaura mi página web; restaura index.html;
         restaura el archivo index.html a como estaba; restaura la página original; recupera
         index.html; recupera la versión anterior de index.html; deja la página como estaba;
         vuelve la página a como estaba antes; regresa index.html a su versión original;
@@ -76,7 +78,7 @@ ASKED = {
 }
 # Work for the model, questions, and words that only look like an operation.
 MODEL = """
-    restaura la página de login que borramos; restaura el botón de la página; restaura los
+    al guardar falla, reviértelo; restaura la página de login que borramos; restaura el botón de la página; restaura los
     colores originales de la página; restore the header of the page; no restaures la página;
     cómo restauro la página?; how do I restore a page?; recupera los datos de la API en la
     página; restaura la página y ponla en azul; restaura la sesión del usuario; recover the

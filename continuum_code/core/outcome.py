@@ -226,13 +226,14 @@ def invented(session, since):
     from continuum_code.memory import timeline
 
     store, final, known = session.store, {}, {}
-    for (number, _), name, old, new in timeline.writes(store):
-        if number <= since:
-            known.setdefault(name, set()).update((old, new))
-        else:
-            known.setdefault(name, set()).add(old)
-            final[name] = new
+    for _, name, _, new in timeline.writes(store, (since, 2**62)):
+        final[name] = new
     final.update({name: new for name, (_, new) in session.pending().items()})
+    for name in final:
+        for (number, _), _, old, new in timeline.writes(store, name=name):
+            known.setdefault(name, set()).add(old)
+            if number <= since:
+                known[name].add(new)
     points = [timeline.opened(store, row).files for row in timeline.points(store)]
     return sorted(
         name

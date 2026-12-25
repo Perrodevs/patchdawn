@@ -375,6 +375,24 @@ class GoingBack(Project):
         self.assertIn("✓ Saved · antes del Rediseño", said)
         self.assertIn("★ antes del Rediseño", self.type("historial de cambios"))
 
+    def test_the_name_of_a_point_is_enough(self):
+        self.type("guarda un punto llamado Bonita")
+        self.change("Ugly", "ahora Ugly", "Shop</title>")
+        said = self.type("regresa a bonita")
+        self.assertIn("/restore Bonita", said)
+        self.assertIn("Shop", self.text("index.html"))
+        # Without a point of that name it is a message for the model.
+        self.replies = [reply("No sé qué es eso.")]
+        self.type("regresa a otra")
+        self.assertFalse(self.replies)
+
+    def test_bring_it_back_after_a_deletion_and_after_an_undo(self):
+        self.type("borra shop.py")
+        self.type("al final sí lo necesito, recupéralo")
+        self.assertEqual(self.text("shop.py"), SHOP)
+        self.assertIn("/redo", self.type("recupéralo"))
+        self.assertIsNone(self.text("shop.py"))
+
     def test_a_model_that_says_it_restored_and_did_not(self):
         edit = {
             "file": "index.html",
