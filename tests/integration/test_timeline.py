@@ -1,5 +1,6 @@
 """Time Machine reads the journal of writes and goes back only after checking."""
 
+import hashlib
 import io
 import os
 import random
@@ -437,6 +438,24 @@ class Points(Case):
         ):
             self.run_line("/timeline save three")
         self.assertEqual([p["name"] for p in timeline.points(self.s.store)], ["one"])
+
+    def test_a_lost_text_is_not_an_empty_file(self):
+        (self.root / "empty.txt").write_text("")
+        for change in (
+            "DELETE FROM point_texts WHERE hash=?",
+            "UPDATE point_texts SET data=x'00' WHERE hash=?",
+            "UPDATE point_texts SET data='' WHERE hash=?",
+        ):
+            with self.subTest(change=change):
+                self.run_line("/timeline save clean")
+                (self.root / "empty.txt").write_text("mine\n")
+                with self.s.store.db as db:
+                    db.execute(change, (hashlib.sha256(b"").hexdigest(),))
+                with self.assertRaisesRegex(ValueError, "damaged in empty.txt"):
+                    self.run_line("/restore clean")
+                self.assertEqual((self.root / "empty.txt").read_text(), "mine\n")
+                self.run_line("/timeline forget clean")
+                (self.root / "empty.txt").write_text("")
 
     def test_a_damaged_point_changes_nothing(self):
         self.run_line("/timeline save one")

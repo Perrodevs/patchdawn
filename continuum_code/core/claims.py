@@ -57,11 +57,12 @@ _TRIED = re.compile(
     rf"\b{_ES}(?:probad[oa]s?|ejecutad[oa]s?|testead[oa]s?|verificad[oa]s? que (?:\w+ ){{0,4}}?"
     r"(?:funciona|pasa)n?)\b"
     r"|\b(?:prob[eé]|ejecut[eé]) (?:el|la|los|las|tu|todo)\b"
-    r"|\b(?:las |todas las )?pruebas (?:ya |ahora )?(?:pasan|pasaron|han pasado)\b"
+    r"|\b(?:las |todas las )?pruebas (?:ya |ahora |todas )?(?:pasan|pasaron|han pasado|"
+    r"(?:est[aá]n )?en verde|superadas)\b"
     r"|\b(?:I['’]ve|I have|I|we) (?:\w+ )?(?:tested|ran|executed|verified that (?:\w+ ){0,4}?"
     r"(?:works?|pass(?:es)?))\b"
     r"|\b(?:has|have) been (?:\w+ )?tested\b"
-    r"|\b(?:tests|checks) (?:now |all )?(?:pass|passed|are passing)\b",
+    r"|\b(?:tests|checks) (?:now |all )?(?:pass|passed|are (?:passing|green))\b",
     re.IGNORECASE,
 )
 _OUTSIDE = re.compile(

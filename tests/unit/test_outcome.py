@@ -43,6 +43,18 @@ class Names(unittest.TestCase):
     def test_a_file_that_exists_is_not_missing(self):
         self.assertEqual(outcome.named("create a.py and b.py", {"a.py": ""}), ["b.py"])
         self.assertEqual(outcome.lacking(["a.py", "b.py"], {"app/a.py": ""}), ["b.py"])
+        for tree, missing in (
+            (["app/a.py", "app/b.py"], []),
+            (["a.py", "b.py"], []),
+            (["a.py", "app/b.py"], ["b.py"]),
+            (["x/a.py", "y/b.py"], ["a.py", "b.py"]),
+        ):
+            self.assertEqual(outcome.lacking(["a.py", "b.py"], tree), missing, tree)
+
+    def test_a_name_with_its_folder(self):
+        for text in ("Create main.py and ./sub/lib.py", "crea main.py y sub/lib.py"):
+            self.assertEqual(outcome.named(text), ["main.py", "sub/lib.py"])
+        self.assertEqual(outcome.named("create ../out.py and /etc/x.py"), [])
 
 
 class Claims(unittest.TestCase):

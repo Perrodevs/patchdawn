@@ -30,7 +30,7 @@ NOTHING = "Nothing changed"
 # Files a request names ---------------------------------------------------------
 
 _NAME = re.compile(
-    r"(?<![\w./@-])(?:[\w-]+/)*[\w-][\w.-]*\.(?:"
+    r"(?<![\w./@-])(?:\./)?(?:[\w-]+/)*[\w-][\w.-]*\.(?:"
     + "|".join(sorted(EXT, key=len, reverse=True))
     + r")\b(?![/\w-])",
     re.IGNORECASE,
@@ -176,13 +176,26 @@ def is_file_name(text):
     return bool(_NAME.fullmatch(text)) and text.lower() not in _PRODUCTS
 
 
+def displaced(names, tree):
+    """Where each name is when it is not exactly where the request says."""
+    found = {}
+    for name in names:
+        away = [path for path in tree if path.endswith("/" + name)]
+        if name not in tree and away:
+            found[name] = away[0]
+    return found
+
+
 def lacking(names, tree):
-    """Names without a file. A chosen folder counts, such as notes/app.py."""
-    return [
-        name
-        for name in names
-        if name not in tree and not any(path.endswith("/" + name) for path in tree)
-    ]
+    """Names without their file.
+
+    A folder chosen for all of them counts, such as notes/app.py and notes/data.py.
+    One file in its place and another in some folder does not.
+    """
+    away = displaced(names, tree)
+    folders = {path.removesuffix(name) for name, path in away.items()}
+    together = len(folders) == 1 and not any(name in tree for name in names)
+    return [n for n in names if n not in tree and not (together and n in away)]
 
 
 # Claims of the model -----------------------------------------------------------
@@ -204,6 +217,10 @@ _CLAIM = re.compile(
     rf"|\bI(?:['’]ve| have)?(?: \w+)? (?:{_DONE_EN})\b"
     rf"|\b(?:has|have) been(?: \w+)? (?:{_DONE_EN})\b"
     r"|\b(?:files? (?:created|changed|deleted)|archivos? (?:cread|modificad|eliminad)os?)\b"
+    r"|\b(?:tests?|checks?|pruebas?) (?:(?:now|all|are|is|ya|est[aá]n|todas?) ){0,2}"
+    r"(?:pass(?:ed|ing)?|green|en verde|pasan|pasaron|superadas?|correctas?)\b"
+    r"|\b(?:todo|everything|it|all|ya)(?: \w+)? (?:qued[oó] |est[aá] |is |has been )?(?:now )?"
+    r"(?:corregido|arreglado|resuelto|solucionado|fixed|solved|resolved)\b"
     r"|\b(?:exitosamente|successfully)\b",
     re.IGNORECASE,
 )
@@ -225,6 +242,21 @@ _RETURNED = re.compile(
     r"\b(?:original|anterior|previous|estaba|was)\b",
     re.IGNORECASE,
 )
+
+
+_ASKS_WORK = re.compile(
+    r"\b(?:revis|check|review|verif|comprueb|comprob|solv|resuelv|resolv)",
+    re.IGNORECASE,
+)
+
+
+def asks_work(task):
+    """Tell whether a request expects something to change or to be checked."""
+    from continuum_code.models import adaptive
+    from continuum_code.models.providers import _WORK
+
+    work = _WORK.search(task) or _ASKS_WORK.search(task)
+    return bool(work) and adaptive.kind(task) != "chat"
 
 
 def says_returned(reply):
@@ -286,6 +318,8 @@ class Outcome:
     wanted: list = field(default_factory=list)  # files the request named
     false: list = field(default_factory=list)  # what the AI said and did not happen
     invented: list = field(default_factory=list)  # said restored, and equal to nothing
+    away: dict = field(default_factory=dict)  # asked name -> where it really is
+    untested: bool = False  # tests were asked for and no new file has one
 
     def doubt(self, names):
         """Say which files were said to be restored and are something new."""
@@ -339,8 +373,19 @@ class Outcome:
             )
             yield f"  To return for real · /restore {clean(self.invented[0])}"
         yield from (f"  ▲ {text}" for text in self.false)
-        if self.missing:
-            yield f"  ▲ Incomplete · you asked for {_names(self.missing)} and it is missing"
+        lost = [name for name in self.missing if name not in self.away]
+        if lost:
+            yield f"  ▲ Incomplete · you asked for {_names(lost)} and it is missing"
+        for name, path in self.away.items():
+            if name in self.missing:
+                yield (
+                    f"  ▲ Not where you asked · {clean(name)} is at {clean(path)} · "
+                    "/move puts it in its place"
+                )
+            else:
+                yield f"  In a folder · {clean(path)}"
+        if self.untested:
+            yield "  ▲ You asked for tests and the new files have none that can run"
 
 
 def _names(paths, limit=4):
@@ -363,7 +408,17 @@ def _on_disk(root, name):
         return None
 
 
-def settle(session, since, missing=()):
+def _has_tests(session, final):
+    """Tell whether one of these files has a test that a runner here would find."""
+    from continuum_code.execution import project_tests
+
+    rest = {n: t for n, t in session.files.items() if n not in final}
+    now = rest | {n: t for n, t in final.items() if t is not None}
+    count = lambda tree: len(project_tests.scripts(session, tree))
+    return count(now) > count(rest)
+
+
+def settle(session, since, missing=(), tests_asked=False):
     """Read the journal and the disk to say how a request ended."""
     store = session.store
     rows = store.db.execute(
@@ -385,12 +440,13 @@ def settle(session, since, missing=()):
             written[name] = text and hashlib.sha256(text.encode()).hexdigest()
     waiting = sorted(session.pending())
     tests, entry = _tested(session, final)
+    tree = {**session.files, **{n: t for n, t in final.items() if t is not None}}
+    away = displaced(missing, tree)
     missing = [
-        name
-        for name in lacking(missing, {**session.files, **final})
-        if not (session.root / name).is_file()
+        name for name in lacking(missing, tree) if not (session.root / name).is_file()
     ]
-    if missing or differs:
+    untested = bool(tests_asked and written and not _has_tests(session, final))
+    if missing or differs or untested:
         state = PARTIAL if written or waiting else FAILED
     elif waiting:
         state = WAITING
@@ -403,7 +459,17 @@ def settle(session, since, missing=()):
         state = UNVERIFIED  # The tests passed, and they do not prove it.
     if state in (VERIFIED, UNVERIFIED) and proved["files"].state == BAD:
         state = FAILED
-    return Outcome(state, written, differs, waiting, missing, tests, levels=proved)
+    return Outcome(
+        state,
+        written,
+        differs,
+        waiting,
+        missing,
+        tests,
+        levels=proved,
+        away={n: p for n, p in away.items() if p in final},
+        untested=untested,
+    )
 
 
 # How far it was proved -----------------------------------------------------------

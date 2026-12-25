@@ -459,11 +459,25 @@ _UNABLE = re.compile(
     r"unable to|not able to|(?:do not|don['’]t) have|only (?:read|create|edit))\b",
     re.IGNORECASE,
 )
+# How a reply says it, and how a person asks for it, without accents.
 _VERBS = (
     ("delete", re.compile(r"\b(?:delet|remov|eras|elimin|borr)", re.IGNORECASE)),
     ("move", re.compile(r"\b(?:mov|renam|renombr|muev)", re.IGNORECASE)),
     ("run", re.compile(r"\b(?:run|ran|execut|ejecut|corr[ieo])", re.IGNORECASE)),
 )
+_ASKED = {
+    "delete": re.compile(
+        r"\b(?:delet|remov|eras|elimin|borr|quit|get rid|trash|bota|tira|sobra|want no "
+        r"|(?:ya no|no longer|do not|don['’]?t) (?:necesit|quier|need|want)\w* \S+\.)"
+    ),
+    "move": re.compile(
+        r"\b(?:mov|renam|renombr|muev|pasa|put|pon|llev|cambia\w* el nombre|otro nombre"
+        r"|should (?:live|be)|deberia (?:estar|llamarse)|que se llame)"
+    ),
+    "run": re.compile(
+        r"\b(?:run|execut|ejecut|corr[aeio]|prueb|start|launch|lanz|inicia|abr)"
+    ),
+}
 _IN_FOLDER = re.compile(
     r"\b(?:carpeta|directorio)\s+(?P<a>[\w./-]+)|(?P<b>[\w./-]+)\s+(?:folder|directory)\b",
     re.IGNORECASE,
@@ -475,13 +489,27 @@ _RETURN = re.compile(
 )
 
 
+_REFUSED = re.compile(
+    r"\b(?:no|not|don['’]?t|do not|never|nunca|jam[aá]s|sin|without|avoid|evita\w*|"
+    r"ni|nor|tampoco|instead of|en (?:vez|lugar) de|antes de|before)\b[^,.;:\n]{0,30}$",
+    re.IGNORECASE,
+)
+
+
+def _wanted(verb, line):
+    """Tell whether the person asks for this. A single refusal of it is a no."""
+    line = _plain(line)
+    found = list(verb.finditer(line))
+    return bool(found) and not any(_REFUSED.search(line[: m.start()]) for m in found)
+
+
 def _saved(session, line, reply, names):
     """The /restore for a file that the model says it cannot bring back."""
     from continuum_code.core import returning
     from continuum_code.memory import timeline
 
     if not _RETURN.search(reply) or not (
-        _RETURN.search(line) or returning.sounds(line)
+        _wanted(_RETURN, line) if _RETURN.search(line) else returning.sounds(line)
     ):
         return ""
     known = timeline.last(session.store)
@@ -505,7 +533,8 @@ def rescue(session, line, reply, claimed):
         return found
     here = [name for name in names if name in session.files]
     kind = next((k for k, verb in _VERBS if verb.search(reply)), "")
-    if len(here) != 1 or not kind:
+    # The words of the model never start an action. The person has to ask for it.
+    if len(here) != 1 or not kind or not _wanted(_ASKED[kind], line):
         return ""
     others = [name for name in names if name not in here]
     if kind != "move":

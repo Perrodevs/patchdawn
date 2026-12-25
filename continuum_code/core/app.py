@@ -1595,6 +1595,9 @@ class Session:
                     print("  ▲ This message changed no file and ran nothing.")
                     if outcome.says_returned(result["reply"]):
                         print("  PatchDawn can go back · /undo, /restore or /timeline")
+                elif not read_only and outcome.asks_work(task):
+                    # The fact is said whatever words the model used.
+                    print("  No file changed and nothing ran.")
                 if not read_only:
                     self.rescue = intents.rescue(self, task, result["reply"], claimed)
             self.save(
@@ -1816,7 +1819,7 @@ class Session:
                     else ""
                 )
             )
-        self.outcome = outcome.settle(self, since, wanted)
+        self.outcome = outcome.settle(self, since, wanted, bool(new_tests))
         said = next(
             (e["content"] for e in reversed(self.history) if e.get("kind") == "reply"),
             "",

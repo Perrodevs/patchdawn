@@ -76,6 +76,51 @@ class Truth(Project):
         self.assertIn("changed no file and ran nothing", said)
         self.assertEqual(self.text("shop.py"), SHOP)
 
+    def test_the_fact_is_said_whatever_words_the_model_uses(self):
+        for line, words in (
+            ("Please fix the calculation", "Done! All tests passed."),
+            ("Revisa el total", "Listo. Todo corregido, pruebas en verde."),
+            ("arregla el total", "Quedó de lujo."),
+            ("fix the total", "You are all set, enjoy."),
+            ("check the total", "Perfect now."),
+        ):
+            with self.subTest(line=line):
+                self.replies = [reply(words)]
+                self.assertRegex(
+                    self.type(line),
+                    "No file changed and nothing ran|changed no file and ran nothing",
+                )
+
+    def test_a_talk_has_no_facts_about_files(self):
+        for line in ("hola", "¿qué es una lista?", "gracias", "me gusta el azul"):
+            with self.subTest(line=line):
+                self.replies = [reply("¡Claro!")]
+                self.assertNotIn("ran nothing", said := self.type(line))
+                self.assertNotIn("No file changed", said)
+
+    def test_a_file_in_another_place_is_not_the_one_asked_for(self):
+        self.replies = [
+            reply("Created!", new("a.py", "a = 1\n"), new("wrong/b.py", "b = 1\n")),
+            *[reply("Created!")] * 4,
+        ]
+        said = self.type("Create a.py and b.py at the root")
+        self.assertIn("Not where you asked · b.py is at wrong/b.py", said)
+        self.assertEqual(self.s.outcome.state, "Partially completed")
+
+    def test_one_folder_for_all_of_them_is_said(self):
+        self.replies = [
+            reply("Listo", new("app/a.py", "a = 1\n"), new("app/b.py", "b = 1\n"))
+        ]
+        said = self.type("crea a.py y b.py")
+        self.assertIn("In a folder · app/a.py", said)
+        self.assertEqual(self.s.outcome.state, "Unverified")
+
+    def test_a_file_without_tests_is_not_a_test(self):
+        self.replies = [reply("Created tests", new("tests/notes.py", "x = 1\n"))] * 4
+        said = self.type("Write tests for shop.py")
+        self.assertIn("the new files have none that can run", said)
+        self.assertEqual(self.s.outcome.state, "Partially completed")
+
     def test_an_ordinary_answer_has_no_warning(self):
         self.replies = [reply("La función suma los precios.")]
         self.assertNotIn("changed no file", self.type("explica la función total"))
@@ -528,6 +573,24 @@ class Files(Project):
                 self.assertIsNone(self.text("shop.py"))
                 if wanted:
                     self.assertEqual(self.text(wanted), SHOP)
+
+    def test_a_refusal_never_becomes_an_action(self):
+        """The model says that it cannot do what the person asked not to do."""
+        for line, words in (
+            ("Explain shop.py. Do not delete shop.py.", "I cannot delete shop.py."),
+            ("Mejora shop.py pero no borres nada", "No puedo borrar shop.py."),
+            ("no quiero que elimines shop.py", "No puedo eliminar archivos."),
+            ("Don't rename shop.py to till.py", "I cannot rename files."),
+            ("never run shop.py", "I can't run programs."),
+            ("arregla shop.py sin moverlo a src/", "No puedo mover shop.py."),
+            ("delete shop.py? no, don't delete it", "I cannot delete files."),
+            ("what does shop.py do?", "I cannot run shop.py."),
+        ):
+            with self.subTest(line=line):
+                self.replies = [reply(words)] * 3
+                self.assertNotIn("can do that itself", self.type(line))
+                self.assertEqual(self.asked, [])
+                self.assertEqual(self.text("shop.py"), SHOP)
 
     def test_a_reply_never_chooses_the_file(self):
         (self.root / "keep.py").write_text("K = 1\n")

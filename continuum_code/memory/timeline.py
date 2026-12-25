@@ -405,16 +405,17 @@ def opened(store, row):
         ).fetchall()
     )
     for path, number in listed.items():
+        # A text that is gone is not an empty file, also when the file was empty.
         try:
             data = zlib.decompress(texts[number])
-        except (KeyError, zlib.error):
-            data = b""
-        if hashlib.sha256(data).hexdigest() != number:
+            if hashlib.sha256(data).hexdigest() != number:
+                raise ValueError(number)
+            files[path] = data.decode()
+        except (KeyError, TypeError, ValueError, zlib.error) as exc:
             raise ValueError(
                 f"The point {row['name']} is damaged in {clean(path)}. "
                 "Nothing was changed."
-            )
-        files[path] = data.decode()
+            ) from exc
     key = _point_key(row)
     # These appeared later, by the hand of PatchDawn, so they were not there.
     for name, old in _next(store, key).items():
