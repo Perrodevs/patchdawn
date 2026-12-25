@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import io
 import os
+import platform
 import re
 import secrets
 import shlex
@@ -302,9 +303,13 @@ def compile_index(temp, compiler="rustc"):
     if source.resolve() != source or not source.is_file():
         raise ValueError("Missing or linked Rust source.")
     output = temp.with_suffix(SUFFIX)
+    # Python loads it, so it needs the same processor. A Mac can run both kinds.
+    kind = platform.machine().replace("arm64", "aarch64")
+    target = [f"--target={kind}-apple-darwin"] if sys.platform == "darwin" else []
     subprocess.run(
         [
             compiler,
+            *target,
             "--edition=2021",
             "--crate-type=cdylib",
             "-C",

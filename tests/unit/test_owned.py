@@ -168,6 +168,22 @@ class Owned(unittest.TestCase):
         self.assertEqual(proc.returncode, 0)
         self.assertTrue(ended(left))
 
+    def test_a_python_without_the_call_still_leaves_the_child_uncollected(self):
+        """Python 3.12 on a Mac has no os.waitid."""
+        proc = self.start("input()", stdin=subprocess.PIPE)
+        if hasattr(os, "waitid"):
+            self.addCleanup(setattr, os, "waitid", os.waitid)
+            del os.waitid
+        self.assertIs(owned._finished(proc.pid), False)
+        self.assertFalse(owned.ended(proc))
+        proc.stdin.write("\n")
+        proc.stdin.close()
+        owned.wait(proc, 5)
+        self.assertIsNone(proc.returncode)
+        self.assertIs(owned._finished(proc.pid), True)
+        self.assertEqual(proc.wait(), 0)
+        self.assertIsNone(owned._finished(proc.pid))
+
     def test_a_program_of_somebody_else_is_never_a_first_one(self):
         proc = self.start()
         with patch.object(owned.os, "getpid", return_value=os.getppid()):

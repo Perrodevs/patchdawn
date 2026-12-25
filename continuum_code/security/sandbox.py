@@ -23,6 +23,8 @@ PRIVATE_PROCESSES = (
     '(deny sysctl-read (sysctl-name-prefix "kern.proc"))'
     "(deny process-info*)(allow process-info* (target same-sandbox))"
 )
+# Apple's own library that runs Intel programs on a newer Mac. Nothing private in it.
+ROSETTA = "/Library/Apple/usr/libexec/oah/libRosettaRuntime"
 # Programs and libraries of the distribution. None of them holds user data.
 SYSTEM = (
     "/usr",
@@ -76,6 +78,8 @@ def _linux(args, *, read=(), write=(), everything=None, fork=True):
 def wrap(profile, args, env, **grants):
     """Return the command and environment that run `args` in isolation."""
     if not LINUX:
+        if os.path.exists(ROSETTA):
+            profile += f'(allow file-read* (literal "{ROSETTA}"))'
         return [EXEC, "-p", profile, *map(str, args)], env
     # The program's variables must not affect the helper that isolates it.
     marked = {"PATCHDAWN_RUN_" + key: value for key, value in env.items()}

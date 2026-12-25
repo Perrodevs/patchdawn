@@ -127,6 +127,33 @@ def _signal(one, number):
     return send(ctypes.byref(token), ctypes.c_int(number))
 
 
+@functools.cache
+def _waiter():
+    """The call behind os.waitid. On a Mac, Python has it only since 3.13."""
+    if sys.platform != "darwin":
+        return None
+    library = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+    call = getattr(library, "waitid", None)
+    if call:
+        call.argtypes = [ctypes.c_int, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_int]
+    return call
+
+
+def _finished(pid):
+    """Ask about a child without collecting it. None if the system cannot say."""
+    how = os.WEXITED | os.WNOHANG | os.WNOWAIT
+    if hasattr(os, "waitid"):
+        try:
+            return os.waitid(os.P_PID, pid, how) is not None
+        except ChildProcessError:
+            return None
+    if not (call := _waiter()):
+        return None
+    # siginfo_t has 104 bytes. The fourth number is the pid, or 0 while it runs.
+    answer = (ctypes.c_int * 32)()
+    return None if call(os.P_PID, pid, answer, how) else answer[3] == pid
+
+
 def ended(proc):
     """Tell whether a child ended, without collecting it.
 
@@ -134,12 +161,8 @@ def ended(proc):
     """
     if proc.returncode is not None:
         return True
-    if hasattr(os, "waitid"):
-        try:
-            how = os.WEXITED | os.WNOHANG | os.WNOWAIT
-            return os.waitid(os.P_PID, proc.pid, how) is not None
-        except ChildProcessError:
-            pass
+    if (answer := _finished(proc.pid)) is not None:
+        return answer
     return proc.poll() is not None
 
 

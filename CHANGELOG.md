@@ -46,6 +46,8 @@
 - PatchDawn installs even if others can write to its command folder, and says that `patchdawn rollback` will not work there. A link to a private folder of yours is fine.
 - Each shared job gets the time you gave to its machine. A blocked job no longer makes the others wait.
 - The first trial of a model asks it to answer without a long silent reasoning.
+- On a Mac with Python 3.12, PatchDawn also ends programs that a run left behind when it finished at once. That Python lacks a system call that the check needs, so PatchDawn asks macOS itself.
+- An Intel Python or Node on a Mac with Apple silicon can run tests in the protected copy. `install.py --native` builds the Rust helper for the processor of that Python.
 
 ## 12.4.0 · Doctor mode and plain words
 

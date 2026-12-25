@@ -38,7 +38,7 @@ Run `patchdawn` to start. Press **C** and **Enter** to chat without a project. U
 
 - PatchDawn can prove that a file changed or that a test ran. It cannot prove that a change is what you wanted.
 - Checked means that sources agree, not that a statement is proven. Small models can misread a quote. Read the [method](https://github.com/Perrodevs/patchdawn/blob/v12.5.0/EVALUATION.md).
-- This release was tested on Python 3.14 and 3.15 on a Mac with Apple silicon. Python 3.12 and 3.13 and Macs with Intel are pending.
+- This release was tested on Python 3.12, 3.13, 3.14 and 3.15 on a Mac with Apple silicon, and with an Intel Python 3.13 through Rosetta. A real Intel Mac is pending.
 - Linux was tested on Debian 13 and Alpine in ARM virtual machines, with real MCP servers in isolation. Physical machines and x86-64 are pending.
 - Ollama was tested with one small model, SmolLM2 135M. It connected and answered. It is too small to write code reliably.
 - MCP remains experimental. ACP still needs a real editor test.
