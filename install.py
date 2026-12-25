@@ -6,13 +6,16 @@ import importlib.util
 import io
 import os
 import re
+import secrets
 import shlex
 import shutil
+import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
 import zipfile
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
@@ -398,8 +401,39 @@ def _short_command(short, shortcut):
         print("Shortcut · pd")
 
 
+def command_directory(path, *, created=None):
+    """Create private-write directories even on Linux with umask 0002."""
+    # The previous-command store refuses group-writable parents. Do not
+    # silently lose rollback, change permissions on shared folders or follow links.
+    folder = path.parent
+    folders = [folder]
+    if folder == Path.home() / ".local/bin":
+        folders.insert(0, folder.parent)
+    for directory in folders:
+        try:
+            directory.mkdir(mode=0o755, parents=True)
+        except FileExistsError:
+            info = directory.lstat()
+        else:
+            info = directory.lstat()
+            if created is not None:
+                created.append((directory, info))
+        if (
+            not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_mode & 0o022
+        ):
+            raise ValueError(
+                f"Cannot protect rollback in {directory}. Use a directory you own "
+                "that only you can write to. Permissions were not changed."
+            )
+
+
 def install(path, remove=False, *, native=False):
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if remove and not os.path.lexists(path.parent):
+        print("Command already absent. Sessions and backups preserved.")
+        return
+    command_directory(path)
     original = identity(path)
     legacy = False
     previous = path.with_name("continuum")
@@ -510,6 +544,154 @@ def install(path, remove=False, *, native=False):
         _short_command(short, shortcut)
 
 
+# Deliberately leave user exports, plugins, custom stores and unknown files alone.
+_DATA = re.compile(
+    r"sessions\.sqlite3(?:-shm|-wal|-journal)?|sessions-v\d+-[a-z0-9_]{8}\.sqlite3"
+    r"|settings(?:-[0-9a-f]{64})?\.json|model\.json|profiles\.json|project\.txt"
+    r"|offline|language|experience|doctor-start|writes\.lock|schema\.lock|task-\d+\.lock"
+)
+
+
+def _data_identity(info):
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_mode,
+        info.st_uid,
+        info.st_nlink,
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+    )
+
+
+def _data_files(folder):
+    found = {}
+    for name in os.listdir(folder):
+        if not _DATA.fullmatch(name):
+            continue
+        info = os.stat(name, dir_fd=folder, follow_symlinks=False)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_nlink != 1
+            or info.st_uid != os.getuid()
+        ):
+            raise ValueError(
+                "Unexpected data file. Keep this folder for manual review."
+            )
+        found[name] = _data_identity(info)
+    return found
+
+
+def _retire_entry(folder, private, name, expected):
+    # Pin the inode so that rapid reuse cannot impersonate the entry.
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+    try:
+        if expected != _data_identity(os.fstat(fd)):
+            raise ValueError("Data changed. Stopped erasing. Inspect this folder.")
+        os.rename(name, name, src_dir_fd=folder, dst_dir_fd=private)
+        try:
+            os.stat(name, dir_fd=folder, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise ValueError("Data changed during removal.")
+        moved = os.stat(name, dir_fd=private, follow_symlinks=False)
+        # A rename may change ctime even when the bytes have not changed.
+        if expected[:-1] != _data_identity(moved)[:-1]:
+            raise ValueError("Data changed during removal.")
+        os.unlink(name, dir_fd=private)
+    finally:
+        os.close(fd)
+
+
+def _retire_data(folder, root, files):
+    """Capture the actual entry first. Never unlink a public filename after a check."""
+    stage = ".removal-" + secrets.token_hex(16)
+    os.mkdir(stage, 0o700, dir_fd=folder)
+    try:
+        private = os.open(
+            stage, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW, dir_fd=folder
+        )
+        try:
+            for name in sorted(files, key=lambda name: name == "schema.lock"):
+                _retire_entry(folder, private, name, files[name])
+        finally:
+            os.close(private)
+    finally:
+        # Never recursively clean an unexpected or replaced object.
+        try:
+            os.rmdir(stage, dir_fd=folder)
+        except OSError as exc:
+            raise ValueError(
+                f"Data changed or cleanup stopped. Keep {root / stage} for review."
+            ) from exc
+
+
+def _session_database(path):
+    # Ignore unrelated or damaged stores. Read-only, no recovery or migration.
+    try:
+        url = path.as_uri() + "?mode=ro&immutable=1"
+        with closing(sqlite3.connect(url, uri=True)) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            if not db.execute(
+                "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='chats'"
+            ).fetchone():
+                return False
+            db.execute("SELECT id,project,updated,history,pending FROM chats LIMIT 0")
+            return True
+    except sqlite3.Error:
+        return False
+
+
+def offer_delete_data(ask=input):
+    """Optional second step of --remove. Never recursively delete a directory."""
+    root = Path.home() / ".local/share/continuum-code"
+    if "CONTINUUM_HOME" in os.environ:
+        print("Custom data folder preserved.")
+        return
+    if not os.path.lexists(root):
+        return
+    if root.resolve(strict=True) != root:
+        raise ValueError("Linked data folder preserved.")
+    folder = os.open(root, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(folder)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("Data folder is not private. Files preserved.")
+        files = _data_files(folder)
+        if "sessions.sqlite3" not in files or "schema.lock" not in files:
+            print("No recognizable session store. Preserved.")
+            return
+        fd = os.open(
+            "schema.lock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder
+        )
+        with os.fdopen(fd, "rb"):
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ValueError("Close PatchDawn first. Data kept.") from exc
+            if not _session_database(root / "sessions.sqlite3"):
+                print("Unrecognized session database. Files preserved.")
+                return
+            print("Chats, settings and backups in", root)
+            print("Projects and exported files will stay. This cannot be undone.")
+            try:
+                answer = ask(
+                    "Also erase PatchDawn data? Type DELETE or press Enter to keep it › "
+                )
+            except (EOFError, KeyboardInterrupt):
+                answer = ""
+            if answer.strip() != "DELETE":
+                return
+            if files != _data_files(folder) or not os.path.samestat(info, root.lstat()):
+                raise ValueError("Data changed during confirmation. Files preserved.")
+            _retire_data(folder, root, files)
+            print("Session files removed. Other files and folders were kept.")
+    finally:
+        os.close(folder)
+
+
 if __name__ == "__main__":
     if sys.platform not in ("darwin", "linux") or sys.version_info < (3, 12):
         raise SystemExit("Requires macOS or Linux and Python 3.12 or later.")
@@ -530,12 +712,21 @@ if __name__ == "__main__":
         if "--check" in sys.argv:
             check(target)
         else:
-            install(target, "--remove" in sys.argv, native="--native" in sys.argv)
+            remove = "--remove" in sys.argv
+            existed = os.path.lexists(target)
+            install(target, remove, native="--native" in sys.argv)
+            if remove and existed and sys.stdin.isatty() and sys.stdout.isatty():
+                offer_delete_data()
     except (OSError, ValueError, zipfile.BadZipFile, subprocess.SubprocessError) as exc:
         raise SystemExit(f"Could not update PatchDawn · {exc}") from exc
-    if not sys.argv[1:]:
+    if sys.argv[1:] in ([], ["--native"]):
         if str(target.parent) not in os.get_exec_path():
             print(
                 'To use the command in this terminal, run \nexport PATH="$HOME/.local/bin:$PATH"'
             )
         print("Open patchdawn, choose a folder and run /setup or /doctor.")
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            sys.path.insert(0, str(SOURCE))
+            from continuum_code.core.onboarding import offer_setup
+
+            offer_setup()

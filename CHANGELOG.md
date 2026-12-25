@@ -37,6 +37,13 @@
 
 - Choose Spanish or English from **Settings → General → Language** or with `/settings Language`. The choice is private and separate from settings, chats and model instructions.
 - The project picker, permission menu, diagnostics and offline guides follow this preference. An unsupported locale defaults to English.
+## Unreleased · Install and try a local model (local)
+
+- The new install script verifies the release before opening it.
+- Try a first reply before you save a local model.
+- Removing the command keeps chats unless you ask to erase them.
+- If a file changes during data removal, inspect the private folder shown in the warning.
+- Fix rollback for new command folders created with a shared group mask.
 
 ## 12.4.0 · Doctor mode and plain words
 
