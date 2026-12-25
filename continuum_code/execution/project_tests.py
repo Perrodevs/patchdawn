@@ -4,20 +4,18 @@ The command runs in a disposable copy. Dependency folders are linked and stay
 read-only. The approval covers an exact identity. Any change asks again.
 """
 
-import ctypes
 import json
 import os
 import re
 import select
 import shlex
-import signal
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 
 from continuum_code.core import activity
-from continuum_code.execution import compiled_tests, dependencies, runner
+from continuum_code.execution import compiled_tests, dependencies, owned, runner
 from continuum_code.security import sandbox
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
@@ -368,72 +366,6 @@ def granted(plan):
     )
 
 
-def _members(scratch, decoy):
-    """Find processes confined to this run, even after they left its group.
-
-    A sandbox is inherited and cannot be dropped. Only this run may write to its
-    own random folder while being refused the neighbouring one.
-    The check is a private macOS call. Without it only the group is stopped.
-    """
-    if sandbox.LINUX:
-        # The kernel ends all of them together with the first one.
-        return []
-
-    def ready():
-        return os.path.isdir(scratch) and os.path.isdir(decoy)
-
-    if not ready():
-        # Nobody may write to a folder that is missing, so other people's programs
-        # and those of the system would look like part of this run.
-        return []
-    try:
-        system = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
-        check, every = system.sandbox_check, system.proc_listallpids
-    except (OSError, AttributeError):
-        return []
-    check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
-    every.argtypes = [ctypes.c_void_p, ctypes.c_int]
-    pids = (ctypes.c_int * 32768)()
-    count = every(pids, ctypes.sizeof(pids))
-
-    def writes(pid, path):
-        # 1 selects a path filter. The result is 0 when the action is allowed.
-        value = ctypes.c_char_p(os.fsencode(path))
-        return check(pid, b"file-write-data", 1, value) == 0
-
-    found = [
-        pid
-        for pid in pids[: max(0, count)]
-        if pid > 1
-        and pid != os.getpid()
-        and check(pid, None, 0) == 1
-        and writes(pid, scratch)
-        and not writes(pid, decoy)
-    ]
-    return found if ready() else []
-
-
-def _stop(proc, scratch, decoy):
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass
-    for _ in range(200):
-        found = _members(scratch, decoy)
-        if not found:
-            break
-        for pid in found:
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass
-        proc.poll()
-        time.sleep(0.01)
-    if proc.poll() is None:
-        proc.kill()
-        proc.wait()
-
-
 def _collect(proc, deadline, stop):
     output = bytearray()
     descriptor = proc.stdout.fileno()
@@ -626,9 +558,8 @@ def execute(plan, files, limit=LIMIT, label="Test suite", collect=None):
         console_view.working(label),
     ):
         base = Path(temp).resolve()
-        scratch, decoy = base / "run", base / "outside"
+        scratch = base / "run"
         scratch.mkdir()
-        decoy.mkdir()
         project = _copy(plan, files, scratch)
         command, env = sandbox.wrap(
             "" if sandbox.LINUX else profile(plan, scratch),
@@ -646,14 +577,11 @@ def execute(plan, files, limit=LIMIT, label="Test suite", collect=None):
             stderr=subprocess.STDOUT,
             start_new_session=True,
         ) as proc:
+            family = owned.Family(proc)
             try:
-                output = _collect(
-                    proc,
-                    time.monotonic() + limit,
-                    lambda: _stop(proc, scratch, decoy),
-                )
+                output = _collect(proc, time.monotonic() + limit, family.stop)
             finally:
-                _stop(proc, scratch, decoy)
+                family.stop()
         if collect and not proc.returncode:
             # Every program of this run has stopped, so the copy cannot change.
             collect(project)

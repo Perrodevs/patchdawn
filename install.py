@@ -57,6 +57,7 @@ MODULES = (
     "continuum_code/execution/container",
     "continuum_code/execution/dependencies",
     "continuum_code/execution/diagnostics",
+    "continuum_code/execution/owned",
     "continuum_code/execution/project_tests",
     "continuum_code/execution/runner",
     "continuum_code/execution/run_file",

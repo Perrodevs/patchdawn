@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from continuum_code.execution import dependencies, project_tests
+from continuum_code.execution import dependencies, owned, project_tests
 from continuum_code.security import network, sandbox
 from continuum_code.terminal import console_view
 from continuum_code.workspace.workspace import clean, redact
@@ -365,8 +365,8 @@ def approved(session, name):
 
 def launch(found, request, base):
     """Start in a private folder that is deleted on disconnect."""
-    scratch, decoy = base / "run", base / "outside"
-    for folder in (scratch, decoy, scratch / "home", scratch / "tmp"):
+    scratch = base / "run"
+    for folder in (scratch, scratch / "home", scratch / "tmp"):
         folder.mkdir()
     env = {
         "HOME": str(scratch / "home"),
@@ -395,7 +395,7 @@ def launch(found, request, base):
         bufsize=0,
         start_new_session=True,
     )
-    return proc, lambda: project_tests._stop(proc, scratch, decoy)
+    return proc, owned.Family(proc).stop
 
 
 def start(session, name):

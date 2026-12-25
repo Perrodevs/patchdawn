@@ -14,22 +14,6 @@ from continuum_code.models import evaluation
 NODE = "/opt/example/bin/node"
 
 
-class Cleanup(unittest.TestCase):
-    """The cleanup may only reach its own run. Nothing is stopped here."""
-
-    def test_a_missing_folder_never_matches_other_programs(self):
-        base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        (base / "run").mkdir()
-        (base / "outside").mkdir()
-        for scratch, decoy in (
-            (base / "run", base / "missing"),
-            (base / "missing", base / "outside"),
-            (base / "run", base / "outside"),
-        ):
-            with self.subTest(scratch=scratch.name, decoy=decoy.name):
-                self.assertEqual(project_tests._members(scratch, decoy), [])
-
-
 class Project(unittest.TestCase):
     def setUp(self):
         base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()

@@ -1,9 +1,7 @@
 """Run untrusted web content in a disposable Chrome profile behind a virtual origin."""
 
 import json
-import os
 import re
-import signal
 import subprocess
 import tempfile
 import time
@@ -11,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
+from continuum_code.execution import owned
 from continuum_code.execution.web_assets import Links
 from continuum_code.security import network
 from continuum_code.workspace.workspace import clean, redact
@@ -103,45 +102,20 @@ def page_for(files, items):
     return next(iter(pages), None)
 
 
-def stop_worker(proc, tmp):
-    # Chrome runs in a separate process group. EOF lets the Playwright driver
-    # shut down its own browser. Killing both together would orphan Chrome.
+def stop_worker(proc, family):
+    # Chrome runs in a group of its own. When the worker ends, its driver can still
+    # close the browser it started. Ending both together would leave Chrome alone.
     proc.terminate()
     try:
         proc.wait(timeout=1)
     except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait()
-    for _ in range(30):
-        try:
-            os.killpg(proc.pid, 0)
-        except ProcessLookupError:
-            return
-        time.sleep(0.05)
-    # A wedged driver cannot handle EOF. Only target the browser process
-    # with this worker's private, randomly named temporary profile.
-    processes = subprocess.check_output(
-        ["/bin/ps", "-axww", "-o", "pid=,pgid=,command="], text=True, errors="replace"
-    )
-    for row in processes.splitlines():
-        fields = row.split(None, 2)
-        if len(fields) != 3:
-            continue
-        pid, group, command = fields
-        if (
-            pid == group
-            and command.startswith(str(CHROME) + " ")
-            and f" --user-data-dir={tmp}/playwright_chromiumdev_profile-" in command
-            and " --remote-debugging-pipe" in command
-        ):
-            try:
-                os.killpg(int(group), signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
         pass
+    for _ in range(30):
+        if proc.poll() is not None and not family.alive():
+            break
+        time.sleep(0.05)
+    # Whatever is left was written down when this worker, or its browser, started it.
+    family.stop()
 
 
 def inspect_web(files, page, model):
@@ -172,6 +146,7 @@ def inspect_web(files, page, model):
             start_new_session=True,
         ) as proc,
     ):
+        family = owned.Family(proc)
         try:
             from continuum_code.terminal.console_view import working
 
@@ -181,7 +156,8 @@ def inspect_web(files, page, model):
             raise ValueError("Browser timed out. Verification pending.") from exc
         finally:
             if proc.poll() is None:
-                stop_worker(proc, tmp)
+                stop_worker(proc, family)
+            family.stop()
         if proc.returncode or len(raw) > 3000000:
             raise ValueError(
                 "Browser interrupted. Check Chrome and Playwright. "
