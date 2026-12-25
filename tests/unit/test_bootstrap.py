@@ -161,6 +161,35 @@ class Download(unittest.TestCase):
         self.assertEqual(list(self.home.iterdir()), [self.home / ".local"])
         self.assertEqual(list(self.target.parent.iterdir()), [])
 
+    def test_local_release_round_trip_without_running_the_installer(self):
+        from install import MODULES, RUST_SOURCE, SOURCE
+        from package_macos import package
+
+        with tempfile.TemporaryDirectory() as tmp:
+            release = package(Path(tmp))
+            self.archive(release.read_bytes())
+            self.routes[self.sums] = release.with_name("SHA256SUMS.txt").read_bytes()
+
+        expected = {"install.py", RUST_SOURCE, *(f"{k}.py" for k in MODULES)}
+
+        def check(args, *, cwd, **kw):
+            paths = {
+                p.relative_to(cwd).as_posix() for p in cwd.rglob("*") if p.is_file()
+            }
+            self.assertEqual(paths, expected)
+            for name in expected:
+                self.assertEqual(
+                    (cwd / name).read_bytes(), (SOURCE / name).read_bytes()
+                )
+            return self.run_process.return_value
+
+        self.run_process.side_effect = check
+        bootstrap.bootstrap()
+        self.assertEqual(self.requests, [updates.API, self.tag, self.sums, self.url])
+        self.assertEqual(self.run_process.call_count, 3)
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.run_process.call_args.kwargs["cwd"].exists())
+
     def test_bad_checksum_or_archive_never_opens_zip(self):
         for path in [self.sums, self.url]:
             with self.subTest(path=path), patch.object(zipfile, "ZipFile") as opened:
