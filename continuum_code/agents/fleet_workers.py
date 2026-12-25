@@ -18,13 +18,17 @@ MAX_REPLY = 250_000
 TIMEOUT = "Fleet timed out. Remaining jobs cancelled."
 
 
-def _worker(pipe, directory, model, messages, path, output, meter):
+def _worker(pipe, directory, model, messages, path, output, meter, attempt=None):
     # No session, tool loop or project directory. The parent owns cancellation.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     with pipe, usage.capture() as counts:
         try:
             os.chdir(directory)
             task_resources.current.set(meter)
+            if attempt:
+                from continuum_code.integrations.nodes import node_transport
+
+                node_transport.fleet_id.set(attempt)
             result = providers.ask(
                 model,
                 messages,
@@ -75,7 +79,7 @@ def _receive(pipe, meter, record):
 
 def _launch(stack, request, output, meter):
     """Start one isolated worker. The stack owns everything it needs."""
-    job, model, messages, path = request
+    job, model, messages, path, *attempt = request
     ctx = multiprocessing.get_context("spawn")
     directory = stack.enter_context(
         tempfile.TemporaryDirectory(prefix="continuum-fleet-")
@@ -87,7 +91,7 @@ def _launch(stack, request, output, meter):
     with send:
         child = ctx.Process(
             target=_worker,
-            args=(send, directory, model, messages, path, output, slot),
+            args=(send, directory, model, messages, path, output, slot, *attempt),
         )
         stack.callback(_reap, child)
         # Avoid interruption between spawning and recording the PID.
@@ -129,8 +133,8 @@ def run(requests):
                     yield job, _receive(pipe, meter, record)
 
 
-def stream(pull):
-    """Yield (job_id, result) and call pull() for more whenever a machine is free.
+def stream(pull, cancelled=None, before_launch=None):
+    """Yield (job_id, result[, attempt]) and refill each free machine.
 
     One slow or silent machine never holds back the others. Its worker ends before
     its job can go anywhere else, so a late answer cannot arrive twice.
@@ -144,30 +148,55 @@ def stream(pull):
                 try:
                     output = task_resources.reserve(1, 1200)
                     node = request[1].node
-                    seconds = max(SECONDS, node.timeout) if node else SECONDS
+                    seconds = min(SECONDS, node.timeout) if node else SECONDS
                     end = time.monotonic() + task_resources.timeout(seconds)
                 except ValueError as exc:
                     # A spent limit starts nothing new. Work under way may finish.
                     stop = exc
                     break
+                if before_launch:
+                    try:
+                        end = min(end, before_launch(request))
+                    except (OSError, ValueError):
+                        yield (
+                            request[0],
+                            {"error": "Blocked before dispatch."},
+                            *request[4:],
+                        )
+                        continue
                 with ExitStack() as stack:
                     pipe, entry = _launch(stack, request, output, meter)
-                    pending[pipe] = (*entry, end, stack.pop_all())
+                    pending[pipe] = (*entry, request[4:], end, stack.pop_all())
             if not pending:
                 break
             left = min(end for *_, end, _ in pending.values()) - time.monotonic()
+            if cancelled:
+                left = min(left, 0.25)
             ready = wait(list(pending), timeout=max(0, left))
+            stops = cancelled() if cancelled else set()
             now = time.monotonic()
-            late = [p for p, (*_, end, _) in pending.items() if end <= now]
-            for pipe in ready or late:
-                job, record, _, stack = pending.pop(pipe)
+            # A ready pipe must never mask an expired job. At the boundary
+            # cancellation wins, then the hard deadline, then the response.
+            due = [
+                p
+                for p, (job, _, _, end, _) in pending.items()
+                if job in stops or end <= now
+            ]
+            for pipe in dict.fromkeys([*due, *ready]):
+                job, record, attempt, end, stack = pending.pop(pipe)
                 with stack:
-                    if ready:
-                        result = _receive(pipe, meter, record)
-                    else:
-                        result = {"error": "The machine did not answer in time."}
+                    if job in stops:
+                        result = {"error": "Cancelled by user."}
                         record(result)
-                yield job, result
+                    elif time.monotonic() >= end:
+                        result = {
+                            "error": "The machine did not answer in time.",
+                            "timeout": True,
+                        }
+                        record(result)
+                    else:
+                        result = _receive(pipe, meter, record)
+                yield (job, result, *attempt)
     finally:
         for *_, stack in pending.values():
             stack.close()

@@ -28,6 +28,12 @@ By default the server must support JSON schema and complete SSE framing. Use `st
 
 Scoring uses a task heuristic, input capacity, catalog response time, and operator-supplied node hints (`tools`, `reasoning`, `ram` in available MiB and `cost` in USD per million tokens). It considers up to four local models per provider, prioritizing your choices. These are estimates. Check availability again with `/nodes status NAME`. The normal context budget and approval still apply. Unknown external availability, a failed prompt or exhausted context never triggers a blind fallback to another server. Built-in cloud accounts remain manual. Each request runs on one server with its own model weights.
 
+## Routing, Mesh and distributed inference
+
+* Routing chooses one model server for a request.
+* [PatchDawn Mesh](fleet.md) distributes separate approved jobs across machines. Each machine runs a complete request using its own model. Mesh requires HTTPS or numeric loopback even if a catalog can otherwise be reached over a private network.
+* Distributed inference would split the computation of a single model across servers. PatchDawn does not provide this and does not pool RAM or GPU memory across machines.
+
 ## Infrastructure
 
 `/monitor` opens a passive snapshot in the terminal. It displays the last observations for this process, including discovery latency, model samples, active calls, failures and output rate when a provider reports token counts. End-to-end time includes network and prompt processing. An unknown rate means no reliable count was supplied. These readings describe client requests, not the full load on each server.

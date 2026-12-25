@@ -30,3 +30,21 @@ Example payload with an illustrative Unix timestamp in seconds. Replace it with 
 * Report used and total MiB together for each resource. Both must be integers. Total capacity ranges from 1 to 2^40 MiB and usage from zero to total.
 * CPU and GPU utilization range from 0 to 100 percent. Temperatures range from −100 to 200 °C. Active inference requests must be an integer from 0 to 2147483647.
 * Omit unavailable readings. Use zero only when measured. Unknown or repeated keys, nulls, booleans, numeric strings, nonfinite values and out-of-range readings invalidate the whole sample.
+
+## Optional cancellation
+
+This is independent of telemetry. An ordinary model server may lack the extension. PatchDawn installs no service and opens no listening port.
+
+A registered Fleet worker sends an opaque, random 32-character lowercase hexadecimal `X-PatchDawn-Request-Id` header with its chat completion. Each reassignment uses a fresh ID. On user interruption or Mesh timeout the coordinator can send `POST /continuum/cancel` relative to the same API base. The request uses the original transport policy and credential variable. The only body field is `id`.
+
+~~~json
+{"id":"00112233445566778899aabbccddeeff"}
+~~~
+
+Operators implementing the extension should bind the ID to the authenticated caller and one live generation. Cancel only that generation. Never treat an ID as a process identifier or a command. Send HTTP 200 with UTF-8 JSON, media type `application/json`, at most 1024 bytes and exactly these fields only after stopping that generation.
+
+~~~json
+{"id":"00112233445566778899aabbccddeeff","cancelled":true}
+~~~
+
+The client waits at most two seconds, or less if the node timeout is shorter. A missing endpoint, expired permission, changed registration, mismatched ID or invalid receipt leaves the remote stop unconfirmed. A positive acknowledgment is the operator's statement. The client cannot independently verify termination.

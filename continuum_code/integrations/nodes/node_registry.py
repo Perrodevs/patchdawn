@@ -148,6 +148,20 @@ def validate(node: Node) -> Node:
     return replace(node, url=_base(node.url, node.key))
 
 
+def fleet_endpoint(node: Node) -> Node:
+    """Fleet can carry project text. Never send it over plaintext LAN HTTP."""
+    node = validate(node)
+    url = urlsplit(node.url)
+    if url.scheme != "https":
+        try:
+            loopback = ipaddress.ip_address(url.hostname).is_loopback
+        except ValueError:
+            loopback = False
+        if not loopback:
+            raise ValueError("Fleet requires HTTPS or numeric loopback.")
+    return node
+
+
 def parse(arg: str) -> Node:
     if not arg.isprintable() or len(arg) > 1024:
         raise ValueError("Invalid node arguments.")
