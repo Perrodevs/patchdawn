@@ -158,7 +158,7 @@ Type what you want, such as `undo that`, `deshaz eso`, `run the tests` or `borra
 
 Each one asks first and checks the disk afterwards.
 
-After a request PatchDawn says what is on disk. `written and read back` means the file has the approved content. `checks passed` appears only when your tests ran on exactly those files. `Incomplete` names a file you asked for that is still missing. If the AI describes work that did not happen, a line below says that nothing changed.
+After a request PatchDawn says what is on disk. `written and read back` means the file has the approved content. `checks passed` appears only when your tests ran on exactly those files. `Incomplete` names a file you asked for that is still missing. `Not where you asked` means the file is in another folder. If you asked for work and nothing changed, a line says so whatever the AI answers.
 
 The AI can add a new test file when you ask for tests. It cannot change a test that already exists, or `conftest.py`. When the result includes tests it has just written, PatchDawn says so. Read them before you trust the result.
 
@@ -180,7 +180,7 @@ PatchDawn keeps the text of each file before and after every change it writes. `
 | `/restore 3 index.html parts` | Lets you choose which parts go back |
 
 - It shows the difference and asks before it writes. `/undo` takes the return back and `/redo` repeats it.
-- Lines you changed yourself stay when they are in another place. If you changed the same place, or only you changed the file, it asks about that. Say no and the file stays as you have it. Add `exact` to include your changes too.
+- Lines you changed yourself stay when they are in another place. If you changed the same place, or only you changed the file, it asks about that. Say no and the file stays as you have it. Add `exact` to include your changes too. It names the files where that happens before asking.
 - A file that only you made is never removed.
 - Several files go back together or not at all. If the program closes halfway, the next start puts every file back as it was before the return.
 - `Restored and checked on disk` appears only after reading each file again and finding the expected text. If some file stayed as it was, it says that not everything went back.

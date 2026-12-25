@@ -399,6 +399,16 @@ def _describe(edits):
     )
 
 
+def _yours(store, state, edits):
+    """Files where an exact return also replaces what the person changed."""
+    names = [edit["name"] for edit in edits]
+    return [
+        step.name
+        for step in timeline.steps(store, state, names)
+        if step.kind in (KEPT, YOURS, CLASH)
+    ]
+
+
 def restore(session, arg, yes):
     """Return files to a moment. Say it is done only after checking the disk."""
     from continuum_code.core.app import show_diff
@@ -447,6 +457,9 @@ def restore(session, arg, yes):
         ]
     for edit in edits:
         show_diff(edit["name"], edit["old"], edit["new"])
+    if "exact" in flags and (mine := _yours(store, state, edits)):
+        print(f"  ▲ This also replaces your own changes · {_names(mine)}")
+        print("  /undo brings them back. Without exact, they stay where possible.")
     if not yes(f"Go back? It will {_describe(edits)}."):
         print("  Nothing was restored.")
         return False

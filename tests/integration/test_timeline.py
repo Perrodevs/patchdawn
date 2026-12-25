@@ -173,10 +173,17 @@ class Restore(Case):
     def test_exact_replaces_them_and_undo_returns_them(self):
         mine = self.page.read_text().replace("end", "my own footer")
         self.page.write_text(mine)
+        self.answers = [False]
+        text = self.run_line("/restore 0 exact")
+        self.assertIn("▲ This also replaces your own changes · index.html\n", text)
+        self.assertEqual(self.page.read_text(), mine)
         self.run_line("/restore 0 index.html exact")
         self.assertEqual(self.page.read_text(), self.original)
         self.run_line("/undo")
         self.assertEqual(self.page.read_text(), mine)
+
+    def test_exact_without_changes_of_the_person_has_no_warning(self):
+        self.assertNotIn("your own changes", self.run_line("/restore 0 exact"))
 
     def test_an_overlapping_change_is_never_replaced_silently(self):
         mine = self.page.read_text().replace("Shop 2", "Mine")
