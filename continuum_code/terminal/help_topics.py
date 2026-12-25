@@ -77,9 +77,12 @@ Choose a project. Pick Isolated to
 review proposed edits before writing.
 /status
 
-Choose a local model and check it.
+Choose your AI.
 /setup
+Check that everything works.
 /doctor
+Check it each time you open it.
+/doctor auto on
 See which models suit this Mac.
 /fit
 Compare models with short tasks.

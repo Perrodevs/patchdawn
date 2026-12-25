@@ -214,8 +214,8 @@ class Recovery(unittest.TestCase):
         s = self.session()
         s.resume("")
         s.command("/status")
-        self.assertIn("Conflict or blocked path · a.py", self.out.getvalue())
-        self.assertIn("Pending · b.py", self.out.getvalue())
+        self.assertIn("Waiting, but your file changed · a.py", self.out.getvalue())
+        self.assertIn("Waiting for you · b.py", self.out.getvalue())
         self.assertFalse(s.store.active())
         with self.assertRaises(ValueError):
             s.command("/apply")

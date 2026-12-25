@@ -150,7 +150,7 @@
   });
   add("prefs", "keep", "settings", {
     title: ["Abre los ajustes", "Open settings"],
-    about: ["Tiene páginas para apariencia, modelos, agente, permisos, memoria, rendimiento, letrero y accesibilidad. Los permisos importantes nunca se conceden desde aquí.", "Pages for appearance, models, agent, permissions, memory, performance, banner and accessibility. Important permissions are never granted from here."],
+    about: ["La primera opción es el modo doctor, que revisa que todo funcione. Hay páginas para apariencia, IA, forma de trabajar, permisos, memoria, rendimiento, conexiones, letrero y accesibilidad. Los permisos importantes nunca se conceden desde aquí.", "The first row is doctor mode, which checks that everything works. There are pages for appearance, AI, working, permissions, memory, performance, connections, banner and accessibility. Important permissions are never granted from here."],
     use: [["/settings", ["Página General. También Ctrl+G con el mensaje vacío.", "General page. Also Ctrl+G with an empty message."]], ["/settings PÁGINA", ["Abre una página, como `Appearance`, `Banner`, `Performance` o `Accessibility`.", "Opens a page such as `Appearance`, `Banner`, `Performance` or `Accessibility`."], "/settings PAGE"]],
     ex: [["/settings Accessibility", ["Colores claros, colores seguros, texto para lector de pantalla, teclas Vim y avisos de macOS.", "Light colors, color-safe status, screen reader text, Vim keys and macOS alerts."]]],
     out: "  Settings / Accessibility / global\n   1  Interface colors  dark\n   2  Status colors  standard\n   3  Screen reader text  auto\n   4  Vim keys  off\n   5  macOS alerts  off", rel: ["theme", "profile", "ambient"], chat: 1,
@@ -200,17 +200,18 @@
     ask: ["usar chatgpt; usar claude; usar gemini; modelo en la nube; api; usar chat gpt; usar un modelo externo en vez de local", "use chatgpt; use claude; use gemini; cloud model; api; use chat gpt; external model instead of local"]
   });
   add("models", "look", "doctor", {
-    title: ["Revisa que todo esté listo", "Check that everything is ready"],
-    about: ["Comprueba la conexión con el modelo, la memoria de contexto, la carpeta y las herramientas de prueba. No envía tu proyecto. Úsalo siempre que algo falle.", "Checks the model connection, context size, folder and test tools. It does not send your project. Use it whenever something fails."],
-    use: [["/doctor", ["No lleva parámetros.", "Takes no parameters."]]],
-    out: "  LM Studio · visible listeners on loopback only\n  PatchDawn 10.0.0 · Python 3.15.2\n  Project · store · 3 files · isolated\n  Folder · writable\n  Tests · isolation available on macOS\n  Offline mode · off · /offline on refuses every outside connection\n  Local server · LM Studio · 2 chat models detected\n  ✓ Model available · qwen/qwen3.5-9b\n  Context · 8192 tokens loaded · the model allows 262144\n  Long chats will be summarized early. In LM Studio, reload the model with Context Length 16384 if memory allows.", rel: ["setup", "status", "privacy"], chat: 0,
-    err: [CHAT_ONLY], ask: ["no conecta; diagnosticar; revisar instalación; algo no funciona; comprobar el modelo", "not connecting; diagnose; check installation; something is wrong; check the model"]
+    title: ["Revisa que todo funcione", "Check that everything works"],
+    about: ["El modo doctor revisa el programa, tus chats, tu IA y las conexiones, y prueba los comandos en una copia aparte con datos inventados. No cambia nada tuyo. También es la primera opción de `/settings`.", "Doctor mode checks the program, your chats, your AI and the connections, and tries the commands in a separate copy with invented data. It changes nothing of yours. It is also the first row of `/settings`."],
+    use: [["/doctor", ["Revisa todo. Pregunta antes de comprobar internet.", "Checks everything. It asks before checking the internet."]], ["/doctor auto on", ["Hace una revisión corta cada vez que abres PatchDawn. `/doctor auto off` la quita.", "Makes a short check each time you open PatchDawn. `/doctor auto off` stops it."]], ["/doctor details", ["El informe técnico, con versiones, servidor y memoria.", "The technical report, with versions, server and memory."]]],
+    out: "  Doctor mode · checks everything and changes nothing of yours\n  ✓ Program · PatchDawn 12.4.0 is complete.\n  ✓ Your data · 12 chats and your settings are fine.\n  ✓ AI · qwen/qwen3.5-9b answered in 0.3 seconds.\n  ✓ Privacy · Your AI is open only to this computer.\n  ✓ Safe tests · Your code can be tested in a separate copy.\n  ✓ Internet · Wikipedia and GitHub answer.\n  …\n  ✓ Chats · 15 checked, all fine.\n\n  ✓ Everything works.", rel: ["setup", "status", "privacy"], chat: 1,
+    then: ["Si algo falla, verás qué hacer. Cuando hay un arreglo directo, escribe su número.", "If something fails, you see what to do. When there is a direct fix, type its number."],
+    err: [["LM Studio does not answer.", ["Abre LM Studio y enciende su servidor. Después elige tu IA con `/setup`.", "Open LM Studio and start its server. Then choose your AI with `/setup`."]]], ask: ["modo doctor; chequeo; revisar todo; no conecta; diagnosticar; revisar instalación; algo no funciona; comprobar el modelo", "doctor mode; checkup; check everything; not connecting; diagnose; check installation; something is wrong; check the model"]
   });
   add("models", "look", "fit", {
     title: ["Sugiere modelos que caben en tu computadora", "Suggest models that fit your computer"],
     about: ["Lee el chip, la memoria y el disco, y calcula cuáles modelos caben. Son estimaciones y no descarga nada. La detección funciona en macOS.", "Reads the chip, memory and disk and works out which models fit. These are estimates and nothing is downloaded. Detection works on macOS."],
     use: [["/fit", ["Para esta computadora.", "For this computer."]], ["/fit GB", ["Para otra. Por ejemplo `/fit 16` simula una Mac con 16 GB.", "For another. For example `/fit 16` previews a Mac with 16 GB."]]], ex: [["/fit 16", ["Ver qué cabría en 16 GB antes de comprar o recomendar.", "See what would fit in 16 GB before buying or recommending."]]],
-    out: "  Apple M5 Pro · 24 GB memory · 16 GPU cores · 600 GB free disk\n  Models can use about 18 GB of memory here.\n\n  Suggested · gpt-oss 20B\n    about 14 GB in use · about 60 tokens/s · 12 GB download\n\n  Other options\n    Gemma 4 12B · about 8 GB in use · about 25 tokens/s · 7 GB download\n    Qwen3.5 9B · about 8 GB in use · about 30 tokens/s · installed\n  …\n  Estimates from a list reviewed 2026-12-23. Run /eval run to measure.", rel: ["eval", "setup", "model"], chat: 0, err: [CHAT_ONLY],
+    out: "  Apple M5 Pro · 24 GB memory · 16 GPU cores · 600 GB free disk\n  Models can use about 18 GB of memory here.\n\n  Suggested · gpt-oss 20B\n    about 14 GB in use · about 60 tokens/s · 12 GB download\n\n  Other options\n    Gemma 4 12B · about 8 GB in use · about 25 tokens/s · 7 GB download\n    Qwen3.5 9B · about 8 GB in use · about 30 tokens/s · installed\n  …\n  Estimates from a list reviewed 2026-12-23. Run /eval run to measure.", rel: ["eval", "setup", "model"], chat: 1,
     ask: ["qué modelo elegir; qué modelo cabe en mi mac; cuánta ram necesito; mejor modelo", "which model to choose; which model fits my mac; how much ram; best model"]
   });
   add("models", "keep", "tune", {
@@ -243,7 +244,7 @@
   add("session", "look", "status", {
     title: ["Muestra perfil, modelo, modo y cambios pendientes", "Show profile, model, mode and pending changes"],
     about: ["Tu «¿dónde estoy?». Si te sientes perdido, empieza aquí.", "Your “where am I?”. If you feel lost, start here."], use: [["/status", ["No lleva parámetros.", "Takes no parameters."]]],
-    out: "  AI Profile · Balanced\n  Session 1 · /resume 1 to resume\n  /rename to give this chat a name\n  0 proposed · /diff · 1 reversible in project · /backups · /undo\n~/store\nisolated LM Studio qwen/qwen3.5-9b\n  /permissions · ask · this chat only\n3 text files · 0 pending\n  Context used ~15% · ~756 of 4808 input tokens · ~4052 free", rel: ["doctor", "context", "permissions"], chat: 1,
+    out: "  AI Profile · Balanced\n  Session 1 · /resume 1 to resume\n  Project · store · 3 files\n  AI · LM Studio · qwen/qwen3.5-9b\n  Your files · the AI proposes and you decide\n  Room in this chat · ~15% used · /context shows what the AI reads\n  /doctor checks that everything works", rel: ["doctor", "context", "permissions"], chat: 1,
     ask: ["dónde estoy; qué modelo uso; en qué modo estoy; estado", "where am I; which model am I using; which mode; state"]
   });
   add("session", "keep", "permissions", {
@@ -559,7 +560,7 @@
   });
 
   /* Version described by the guide. Keep recorded examples dated separately. */
-  PD.current = "12.1.1";
+  PD.current = "12.4.0";
   var SINCE = { study: "12.0", research: "12.0", container: "7.0", pick: "7.1", commit: "7.2", branch: "7.2", hook: "8.2", explain: "9.0", hints: "9.0", away: "9.1", why: "9.3", replay: "9.3", favorite: "10.2", archive: "10.2", fork: "10.2", remember: "10.3", map: "10.3", tune: "11.0", library: "11.5" };
 
   PD.byName = {};

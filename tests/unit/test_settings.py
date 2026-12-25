@@ -136,7 +136,7 @@ class SettingsTests(unittest.TestCase):
             m.handle(k)
         self.assertFalse(self.p.options["ambient"])
         m.handle("g")
-        for k in "/fps":
+        for k in "/pictures":
             m.handle(k)
         self.assertEqual(m.rows()[0][0], "fps")
         m.handle("\r")

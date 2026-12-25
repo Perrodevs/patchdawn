@@ -29,6 +29,7 @@ from continuum_code.agents.team import (
 from continuum_code.core import (
     activity,
     assistant,
+    checkup,
     desktop,
     profiles,
     task_resources,
@@ -139,17 +140,17 @@ from continuum_code.workspace.workspace import (
 )
 
 COMMANDS = {
-    "/batch": "Review or undo the latest session batch",
-    "/web": "Test a page in a local copy · /web [path.html]",
-    "/finder": "Reveal a project file in Finder",
-    "/team": "Coordinate a fix · /team pair for two files",
-    "/parallel": "Preview two local edits together in parallel",
+    "/batch": "Review or undo the last group of changes",
+    "/web": "Test a web page in a copy · /web [path.html]",
+    "/finder": "Show a file in Finder",
+    "/team": "Let AI helpers fix one thing together · /team pair for two files",
+    "/parallel": "Prepare two edits at the same time",
     "/review": "Review a proposal with another model · /review file",
-    "/agents": "Review code and design tests with local subagents",
-    "/plugins": "List project plugins",
-    "/plugin": "Install and use local extensions · /plugin demo",
-    "/mcp": "Connect tools · /mcp add|start|servers|remove · /mcp demo",
-    "/why": "See the message, tests and approval behind each line · /why FILE[:LINE]",
+    "/agents": "Let AI helpers review your code and suggest tests",
+    "/plugins": "See the tools added to this project",
+    "/plugin": "Add and use tools of your own · /plugin demo",
+    "/mcp": "Connect outside tools · /mcp add|start|servers|remove · /mcp demo",
+    "/why": "See where each line came from · /why FILE[:LINE]",
     "/replay": "Replay a saved chat step by step · /replay [CHAT]",
     "/explain": "Explain a change line by line · /explain quiz [file]",
     "/hints": "Get hints and write the code yourself · on|off",
@@ -157,70 +158,70 @@ COMMANDS = {
     "/skills": "List your skills and the SKILL.md files found",
     "/skill": "Use a skill · /skill review [file] · show|add|remove|run",
     "/theme": "Choose one of 21 worlds, with a live preview",
-    "/ambient": "Welcome scene and indicator · on or off",
-    "/effects": "Reactive lighting · on or off",
+    "/ambient": "Background scene · on or off",
+    "/effects": "Lights that follow the AI · on or off",
     "/btw": "Ask without saving · Example: /btw Why is the sky blue?",
     "/copy": "Copy the last saved reply to the clipboard",
-    "/privacy": "Inspect model destinations and local listening addresses",
-    "/profile": "AI Profiles · Balanced, Developer, Companion or custom",
+    "/privacy": "See where your messages go",
+    "/profile": "How the AI behaves · Balanced, Developer, Companion or yours",
     "/settings": "Settings and banner colors · /settings Banner",
-    "/setup": "Choose and remember a local model",
-    "/monitor": "Inspect measured node activity · /monitor NAME for hardware",
-    "/benchmark": "Measure a fixed inference · /benchmark [NODE [MODEL]]",
-    "/fit": "Find local models that suit this Mac · /fit [GB] previews another",
+    "/setup": "Choose your AI and remember it",
+    "/monitor": "See how busy your AI and other computers are · /monitor NAME",
+    "/benchmark": "Measure how fast an AI answers · /benchmark [NODE [MODEL]]",
+    "/fit": "See which AI suits this computer · /fit [GB] previews another",
     "/library": "Ask your own documents and get quotes · /library add",
     "/study": "Learn from your documents with cards and exams · /study new",
     "/research": "Compare sources on a question · the web only if you agree",
-    "/tune": "See how each model performs here · /tune setup helps you choose",
-    "/eval": "Measure local models with fixed tasks · /eval run [MODEL] [--repeat N]|show [ID]|compare ID ID|case",
-    "/doctor": "Check the server, model and test environment",
-    "/project": "Switch folders in Finder",
-    "/route": "Choose local task models · /route team|agents|parallel [reset]",
-    "/activity": "Inspect recent roles, permissions, timing and recovery",
-    "/resources": "View model budgets, elapsed time and CLI memory",
-    "/status": "Show the project, model and pending changes",
+    "/tune": "See how fast each AI is here · /tune setup helps you choose",
+    "/eval": "Test how well each AI works · /eval run [MODEL] [--repeat N]|show [ID]|compare ID ID|case",
+    "/doctor": "Doctor mode · check that everything works · /doctor auto on|off",
+    "/project": "Open another folder",
+    "/route": "Use a different AI for each task · /route team|agents|parallel [reset]",
+    "/activity": "See what happened lately and what you approved",
+    "/resources": "See the limits and the memory in use",
+    "/status": "See your project, your AI and the waiting changes",
     "/context": "See what the model reads · /context messages to pin or leave out",
     "/remember": "Save something about you · /remember I study at night",
-    "/compact": "Summarize locally · /compact undo to expand",
-    "/memory": "Project decisions, history, scopes, conflicts, search and pins",
-    "/permissions": "Approval mode · ask, auto or full project access",
+    "/compact": "Shorten a long chat · /compact undo to expand",
+    "/memory": "See the decisions of this project and pinned messages",
+    "/permissions": "Choose what needs your yes · ask, auto or full project access",
     "/map": "See how files connect · /map impact FILE before a change",
-    "/index": "Refresh the local code index or look up a symbol",
-    "/refs": "Find references by name · /refs SYMBOL",
-    "/deps": "Show dependencies · /deps [source file]",
-    "/files": "List available files",
-    "/read": "Include a file in chat · see /files for names",
-    "/rules": "Show active AGENTS.md rules · /rules PATH · /rules review",
-    "/git": "Show Git changes",
-    "/fleet": "Queue scoped roles on selected models · /fleet help",
-    "/router": "Select a chat routing policy or preview a task",
-    "/nodes": "Register, inspect or connect inference servers · /nodes help",
-    "/model": "Choose a model from the current provider",
-    "/provider": "Switch providers",
+    "/index": "Look up a name in your code",
+    "/refs": "Find where a name is used · /refs SYMBOL",
+    "/deps": "See what each file needs · /deps [source file]",
+    "/files": "See the files the AI can read",
+    "/read": "Show a file to the AI · see /files for names",
+    "/rules": "See the rules of the project · /rules PATH · /rules review",
+    "/git": "See what changed since your last Git save",
+    "/fleet": "Give a list of tasks to AI helpers · /fleet help",
+    "/router": "Let PatchDawn choose the AI for each message",
+    "/nodes": "Use an AI on another computer · /nodes help",
+    "/model": "Use another AI model",
+    "/provider": "Change where the AI comes from",
     "/commit": "Save files to Git after you review them · optionally name files",
     "/branch": "Git branches · /branch new NAME|goal ID|copy NAME",
-    "/plan": "Enable read-only mode",
-    "/workspace": "Editing permissions · /workspace list for connected projects",
-    "/languages": "Detect runtimes and test files without running code",
-    "/container": "Optional Linux container for tests · use IMAGE [-- COMMAND]|off",
-    "/test": "Run tests in a restricted copy · /test setup [COMMAND]|show|forget",
-    "/check": "Find type and lint errors in a copy · /check setup|show|fix|forget",
-    "/offline": "Refuse every outside connection · /offline on|off",
-    "/diff": "Review proposals · optionally specify a file",
-    "/pick": "Keep, reject or comment on each part · optionally specify a file",
-    "/apply": "Apply proposals · optionally specify a file",
-    "/discard": "Discard proposals · optionally specify a file",
-    "/rewind": "Preview or restore a turn · /rewind N chat|files|both · /rewind undo",
-    "/undo": "Undo the last change · optionally specify a file",
-    "/backups": "List reversible changes in this project",
-    "/pause": "Save pending changes and start a chat · /pause [name]",
-    "/goal": "Plan and run one step · /goal new|draft|template|edit|show|budget|accept|next|auto|verify|retry|link|cancel",
+    "/plan": "Only read · the AI changes nothing",
+    "/workspace": "Choose who writes to your files · /workspace list for connected projects",
+    "/languages": "See which tests this computer can run",
+    "/container": "Run tests inside Linux, optional · use IMAGE [-- COMMAND]|off",
+    "/test": "Run your tests in a separate copy · /test setup [COMMAND]|show|forget",
+    "/check": "Find mistakes in your code · /check setup|show|fix|forget",
+    "/offline": "Block every outside connection · /offline on|off",
+    "/diff": "See the proposed changes · optionally name a file",
+    "/pick": "Keep, reject or comment on each part · optionally name a file",
+    "/apply": "Write the proposed changes to your files · optionally name a file",
+    "/discard": "Reject the proposed changes · optionally name a file",
+    "/rewind": "Go back to before a request · /rewind N chat|files|both · /rewind undo",
+    "/undo": "Undo the last change · optionally name a file",
+    "/backups": "See the changes you can undo",
+    "/pause": "Put changes aside and start a chat · /pause [name]",
+    "/goal": "Make a plan and do it step by step · /goal new|draft|template|edit|show|budget|accept|next|auto|verify|retry|link|cancel",
     "/away": "Run several plans while you are away · add PLAN|start [HOURS]|review",
-    "/export": "Save a private review file · /export goal ID · /export diff [file]",
-    "/tasks": "List tasks and checkpoints · /tasks [page]",
-    "/continue": "Resume a task in isolation · /continue [id]",
+    "/export": "Save the changes or a plan to a file · /export goal ID · /export diff [file]",
+    "/tasks": "See unfinished work · /tasks [page]",
+    "/continue": "Go on with unfinished work · /continue [id]",
     "/cancel": "Stop a task and keep saved work · /cancel [id]",
-    "/rollback": "Review and undo one task’s writes · /rollback [id]",
+    "/rollback": "Undo what one task wrote · /rollback [id]",
     "/rename": "Give this chat a name · /rename Study notes",
     "/favorite": "Keep a chat at hand · Again to undo · /favorite 3",
     "/archive": "Hide a chat without deleting it · Again to bring it back",
@@ -232,6 +233,14 @@ COMMANDS = {
     "/new": "Start a new chat",
     "/help": "Get started · Say what you want · /help find a chat",
     "/exit": "Save and exit",
+}
+# What each permission lets the AI do, in the words of /status.
+WRITING = {
+    "ask": "the AI proposes and you decide",
+    "local": "the AI may write after your yes",
+    "auto": "tested changes are written without asking",
+    "full": "the AI may write in the whole project",
+    "plan": "the AI only reads",
 }
 MARKS = {"/favorite": "favorite", "/archive": "archived"}
 MARKED = {
@@ -408,6 +417,40 @@ class Session:
                 "full project" if self.permission == "full" else "auto"
             )
         return self.mode
+
+    def technical_report(self):
+        """What /doctor details prints, for people who want every value."""
+        from continuum_code.integrations.nodes import infrastructure
+
+        self.report_omissions()
+        infrastructure.diagnose(self)
+        for provider, port in LOCAL.items():
+            print("  " + provider + " · " + assistant.listeners(port))
+        print("  /privacy · inspect configured model destinations")
+
+        from continuum_code.workspace import native_index
+
+        print(
+            "  Index tokenizer ·",
+            "Rust with Python fallback" if native_index.backend() else "Python",
+        )
+        doctor(self)
+        theme = self.preferences.options["theme"]
+        print("  Folder path ·", clean(self.root))
+        print(
+            f"  {settings.LABELS.get(theme, theme)} / {settings.diagnostics(view.current())}"
+        )
+        if self.store.backup_path:
+            print("  Session backup ·", self.store.backup_path.name)
+        print(
+            "  Local browser ·",
+            "available"
+            if web_ready()
+            else "off in offline mode"
+            if network.active()
+            else "Playwright or Chrome missing. See README.",
+        )
+        mcp_command(self, "list", yes)
 
     def permissions(self, arg):
         if self.pending():
@@ -1795,6 +1838,8 @@ class Session:
             notes.append(
                 "Offline mode is on · /doctor to test it · /offline off to end it"
             )
+        if checked := checkup.opening(self):
+            notes.append(checked)
         if self.store.id is None and not view.active() and self.store.unfinished():
             notes.append("/tasks     Review unfinished tasks · /continue [id]")
         if self.store.id is None and self.store.latest_id() is not None:
@@ -2126,7 +2171,7 @@ class Session:
                 return self.converse(line)
             if name not in profiles.CHAT_COMMANDS:
                 raise ValueError(
-                    "Chat only · Switch to Balanced or Developer with /profile to use project tools."
+                    "Chat only · This needs a project. Choose Balanced with /profile."
                 )
         if name == "/btw":
             if not value.strip():
@@ -2156,11 +2201,7 @@ class Session:
         if cmd in ("/theme", "/ambient", "/effects"):
             return settings.shortcut(self, cmd, arg, yes)
         elif cmd == "/settings":
-            tab = next(
-                (name for name in settings.TABS if name.lower() == arg.lower()),
-                "General",
-            )
-            return settings.open_menu(self, tab, yes)
+            return settings.open_menu(self, settings.tab(arg), yes)
         elif cmd == "/memory":
             action, _, value = arg.partition(" ")
             if not action:
@@ -2202,37 +2243,25 @@ class Session:
                 print("  Conversation only · no project access ·", clean(self.model))
                 print("  " + usage.summary(self.store))
                 return
-            activity.recovery(self)
-            if self.store.backup_path:
-                print(
-                    "  Session migration · saved private backup ·",
-                    self.store.backup_path.name,
-                )
+            print("  Project ·", clean(self.root.name), "·", len(self.files), "files")
+            print("  AI ·", self.model.provider, "·", clean(self.model))
+            print("  Your files ·", WRITING[self.permission])
             if network.active():
-                print("  Offline mode · on · only the local model server is allowed")
-            print("  /activity for roles and permissions · /resources for limits")
-            print(
-                f"  {settings.LABELS.get(self.preferences.options['theme'], self.preferences.options['theme'])} / {settings.diagnostics(view.current())}"
-            )
-            print("  " + usage.summary(self.store))
+                print("  Offline mode · on · only the AI on this computer is allowed")
+            activity.recovery(self)
             for name, (old, _) in self.pending().items():
                 try:
                     validate(self.root, name, old)
                 except (OSError, ValueError, RuntimeError):
-                    print("  Conflict or blocked path ·", clean(name))
+                    print("  Waiting, but your file changed ·", clean(name))
                 else:
-                    print("  Pending ·", clean(name))
-            print(clean(self.root))
-            print(self.mode_label, self.model.provider, clean(self.model))
-            print(f"  /permissions · {self.permission} · this chat only")
+                    print("  Waiting for you ·", clean(name))
+            print("  " + usage.summary(self.store))
+            full = self.context_status()
             print(
-                len(self.files),
-                "text files ·",
-                len(self.pending()),
-                "pending",
+                f"  Room in this chat · ~{full}% used · /context shows what the AI reads"
             )
-            self.context_status(True)
-            mcp_command(self, "list", yes)
+            print("  /doctor checks that everything works")
         elif cmd == "/mcp":
             mcp_command(self, arg, yes)
         elif cmd in ("/index", "/refs", "/deps"):
@@ -2313,30 +2342,7 @@ class Session:
         elif cmd == "/eval":
             evaluation.command(self, arg, yes)
         elif cmd == "/doctor":
-            from continuum_code.integrations.nodes import infrastructure
-
-            self.report_omissions()
-            infrastructure.diagnose(self)
-            for provider, port in LOCAL.items():
-                print("  " + provider + " · " + assistant.listeners(port))
-            print("  /privacy · inspect configured model destinations")
-
-            from continuum_code.workspace import native_index
-
-            print(
-                "  Index tokenizer ·",
-                "Rust with Python fallback" if native_index.backend() else "Python",
-            )
-            doctor(self)
-            print(
-                "  Local browser ·",
-                "available"
-                if web_ready()
-                else "off in offline mode"
-                if network.active()
-                else "Playwright or Chrome missing. See README.",
-            )
-            mcp_command(self, "list", yes)
+            checkup.command(self, arg, yes, self.technical_report)
         elif cmd == "/setup":
             print("  [1] LM Studio     [2] Ollama (experimental)")
             choice = view.ask("Local server [Enter to cancel] › ").strip()

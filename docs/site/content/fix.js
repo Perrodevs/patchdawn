@@ -16,7 +16,7 @@ PatchDawn llega hasta la app que ejecuta el modelo por una dirección de tu comp
 4. Ejecuta \`/doctor\` y busca esta línea.
 
 \`\`\`real
-  ✓ Model available · qwen/qwen3.5-9b
+  ✓ AI · qwen/qwen3.5-9b answered in 0.3 seconds.
 \`\`\`
 
 ## Todavía no aparece {#still}
@@ -33,7 +33,7 @@ PatchDawn reaches the app that runs the model through an address on your compute
 4. Run \`/doctor\` and look for this line.
 
 \`\`\`real
-  ✓ Model available · qwen/qwen3.5-9b
+  ✓ AI · qwen/qwen3.5-9b answered in 0.3 seconds.
 \`\`\`
 
 ## It is still missing {#still}

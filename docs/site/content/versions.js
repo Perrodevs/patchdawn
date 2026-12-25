@@ -4,6 +4,17 @@
   var A = PD.article;
   PD.releases = [
     /* version, release that carries it or "public", title, changes */
+    ["12.4.0", "public", ["Modo doctor y palabras sencillas", "Doctor mode and plain words"], [
+      ["El modo doctor, en `/settings` o con `/doctor`, revisa el programa, tu IA, las conexiones y los comandos. Si algo falla, dice qué hacer.", "Doctor mode, in `/settings` or with `/doctor`, checks the program, your AI, the connections and the commands. If something fails, it says what to do."],
+      ["Los ajustes, los comandos y `/status` se explican sin términos técnicos.", "Settings, commands and `/status` are explained without technical terms."]
+    ]],
+    ["12.3", "12.4.0", ["Pide lo que quieras", "Say what you want"], [
+      ["Escribe «cambia el tema» o «quiero estudiar mis apuntes». PatchDawn propone la función y pregunta antes de abrirla.", "Write “change the theme” or “I want to study my notes”. PatchDawn offers the function and asks before opening it."],
+      ["Un comando sin su palabra ahora pregunta qué falta.", "A command without its word now asks for it."]
+    ]],
+    ["12.2", "12.4.0", ["Investigar es más fácil", "Easier research"], [
+      ["`/research` responde primero y dice cuánto puedes confiar en la respuesta.", "`/research` answers first and says how far to trust it."]
+    ]],
     ["12.1.1", "public", ["Investiga con varias fuentes", "Research with many sources"], [
       ["`/research quick`, `deep` y `verify` buscan en documentación, artículos científicos, foros y Wikipedia. Cada búsqueda muestra antes las palabras y sitios exactos.", "`/research quick`, `deep` and `verify` search documentation, papers, forums and Wikipedia. Each search first shows the exact words and sites."],
       ["Separa lo que confirman fuentes independientes de opiniones, hipótesis y desacuerdos. Si falta evidencia, lo dice.", "It keeps what independent sources confirm apart from opinions, hypotheses and disagreements. If evidence is lacking, it says so."],

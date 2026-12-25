@@ -61,7 +61,7 @@
       if (w[1] === "--version") return s.out("PatchDawn " + PD.current);
       if (w[1]) return s.note(["Aquí solo puedes usar «pd» y «pd --version».", "Here you can only use “pd” and “pd --version”."]);
       s.place = "picker"; s.out(LOGO, "logo");
-      return s.out("\n∞  PatchDawn ───────────────────────────────── " + PD.current + "\n  [Enter]  Choose project in Finder\n" + (s.dir !== "~" ? "  [2]      Use " + s.dir.split("/").pop() + "\n" : "") + "  [C]      Companion · chat without a project\n  [P]      AI Profiles\n  [q]      Quit");
+      return s.out("\n∞  PatchDawn ───────────────────────────────── " + PD.current + "\n  [C]      Chat, study or research · no folder needed\n  [Enter]  Work on code · choose a folder\n" + (s.dir !== "~" ? "  [2]      Work on code in " + s.dir.split("/").pop() + "\n" : "") + "  [P]      Change how the AI behaves\n  [q]      Quit");
     }
     if (c === "pwd") return s.out("/Users/you" + s.dir.slice(1));
     if (c === "ls") return s.out(s.dir === "~" ? "Desktop     Documents   Downloads   store" : Object.keys(s.files).join("   "));
@@ -95,11 +95,11 @@
   };
   P.welcome = function () {
     var s = this, chat = s.chatOnly();
-    s.out("\n∞  PatchDawn ──────────────────────────── LM Studio · " + PD.current + "\n  Project    " + (chat ? "Companion" : s.project) + "\n  Model      " + s.model + "\n  Contents   " + (chat ? 0 : Object.keys(s.files).length) + " text files\n\n" + (chat ? "  /profile   AI Profiles        /chats     Open saved chats\n  /model     Choose a model     /help      First steps" : "  /chats     Open saved chats   /history   Read this chat\n  /setup     Set up model       /doctor    Check connection\n  /theme     Choose background  /help      First steps") + (s.saved().length ? "\n  /resume    Resume the last session · /chats to browse" : ""));
+    s.out("\n∞  PatchDawn ──────────────────────────── LM Studio · " + PD.current + "\n  Project    " + (chat ? "Companion" : s.project) + "\n  Model      " + s.model + "\n  Contents   " + (chat ? 0 : Object.keys(s.files).length) + " text files\n\n" + (chat ? "  /profile   How the AI acts    /chats     Open saved chats\n  /doctor    Check it all       /help      First steps" : "  /chats     Open saved chats   /history   Read this chat\n  /setup     Choose your AI     /doctor    Check it all\n  /theme     Choose background  /help      First steps") + (s.saved().length ? "\n  /resume    Resume the last session · /chats to browse" : ""));
   };
   P.modes = function (then) {
     var s = this;
-    s.out("\n◇ Workspace ──────────────\n  [1] Isolated  · Review with /diff and confirm with /apply  [Enter]\n  [2] Local     · Create and edit files directly in your folder\n  [3] Plan      · Read-only");
+    s.out("\n◇ How should the AI work? ──────────────\n  [1] I review each change first · Isolated  [Enter]\n  [2] The AI writes in my folder · Local\n  [3] Only read, change nothing · Plan");
     s.ask("  Mode ›", function (a) { s.mode = a === "2" ? "direct" : a === "3" ? "plan" : "isolated"; if (then) then(); });
   };
 
@@ -272,7 +272,7 @@
       });
     },
     model: function (s) { s.out("  1  " + MODELS[0] + "\n  2  " + MODELS[1]); s.ask("Model [Enter to cancel] ›", function (b) { if (MODELS[b - 1]) { s.model = MODELS[b - 1]; s.did.push({ model: s.model }); s.out("  Active model · LM Studio " + s.model); } }); },
-    doctor: function (s) { s.out("  LM Studio · visible listeners on loopback only\n  PatchDawn " + PD.current + " · Python 3.14.0\n  Project · store · " + Object.keys(s.files).length + " files · " + s.mode + "\n  Folder · writable\n  Tests · isolation available on macOS\n  Offline mode · " + (s.offline ? "on · tried just now" : "off · /offline on refuses every outside connection") + "\n" + (s.server ? "  ✓ Model available · " + s.model + "\n  Context · 8192 tokens loaded · the model allows 262144" : "  × Current model unavailable. Load a model and run /setup.")); },
+    doctor: function (s) { s.out("  Doctor mode · checks everything and changes nothing of yours\n  ✓ Program · PatchDawn " + PD.current + " is complete.\n  ✓ Your data · " + s.saved().length + " chats and your settings are fine.\n" + (s.server ? "  ✓ AI · " + s.model + " answered in 0.3 seconds." : "  × AI · LM Studio does not answer.") + "\n  ✓ Privacy · Your AI is open only to this computer.\n  ✓ Safe tests · Your code can be tested in a separate copy.\n  · Internet · Not checked.\n  ✓ Chats · 15 checked, all fine.\n\n" + (s.server ? "  ✓ Everything works." : "  1 thing to look at\n  1  AI · LM Studio does not answer.\n     Open LM Studio and start its server. Then choose an AI.\n     /setup")); },
     chats: function (s, a) {
       var all = s.saved();
       s.out("  Profile " + s.profile + (s.chatOnly() ? "" : " · Project " + s.project));

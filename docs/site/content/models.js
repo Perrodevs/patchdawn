@@ -183,7 +183,7 @@ PatchDawn reserva espacio para la respuesta. Con una ventana de 8,192 tokens, ap
 3. Fija lo importante con \`/memory pin 3\`, donde 3 es el número de un mensaje tuyo.
 4. Aumenta la ventana en LM Studio al cargar el modelo, en *Context Length*. Usa más memoria.
 
-\`/doctor\` te dice cuánto está cargado y cuánto permite el modelo.
+\`/doctor details\` te dice cuánto está cargado y cuánto permite el modelo.
 
 \`\`\`real
   Context · 8192 tokens loaded · the model allows 262144
@@ -213,7 +213,7 @@ PatchDawn reserves room for the reply. With a window of 8,192 tokens it sets asi
 3. Pin what matters with \`/memory pin 3\`, where 3 is the number of one of your messages.
 4. Increase the window in LM Studio when loading the model, under *Context Length*. It uses more memory.
 
-\`/doctor\` tells you how much is loaded and how much the model allows.
+\`/doctor details\` tells you how much is loaded and how much the model allows.
 
 \`\`\`real
   Context · 8192 tokens loaded · the model allows 262144

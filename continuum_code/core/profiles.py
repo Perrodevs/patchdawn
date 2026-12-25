@@ -34,6 +34,8 @@ CHAT_COMMANDS = frozenset(
         "/study",
         "/research",
         "/tune",
+        "/fit",
+        "/doctor",
         "/provider",
         "/new",
         "/resume",

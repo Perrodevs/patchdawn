@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v12.1.1">Download 12.1.1</a></strong>　·　
+  <strong><a href="https://github.com/Perrodevs/patchdawn/releases/tag/v12.4.0">Download 12.4.0</a></strong>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/en/terminal">Try the simulator</a>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/en">English guide</a>　·　
   <a href="https://perrodevs.github.io/patchdawn/#/es" lang="es">Guía en español</a>
@@ -50,12 +50,12 @@ Without these, `/research` still reads Wikipedia, documentation, papers, Stack O
 
 ### Install
 
-Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v12.1.1/PatchDawn-12.1.1-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v12.1.1/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
+Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v12.4.0/PatchDawn-12.4.0-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v12.4.0/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt &&
-unzip PatchDawn-12.1.1-macOS.zip &&
-cd PatchDawn-12.1.1 &&
+unzip PatchDawn-12.4.0-macOS.zip &&
+cd PatchDawn-12.4.0 &&
 python3 -I install.py &&
 python3 -I install.py --check
 ```
@@ -65,6 +65,8 @@ Run `patchdawn` (or `pd`), press **C** and **Enter**, then type `/setup` to choo
 > Quiz me on the rings of Saturn. Ask one question at a time and give me a hint if I get stuck.
 
 **You do not need the commands.** Write “change the theme” or “I want to study my notes” and PatchDawn offers to open it. It always asks first.
+
+**Something fails?** Open `/settings` and choose **Doctor mode**. It checks everything and tells you what to do.
 
 **Forgot a command?** Type `/help find a chat about Saturn`. In the full-screen menu, press **Enter** to fill in `/chats Saturn` and **Enter** again to search. This works offline in English and Spanish, even if you never named the chat.
 
@@ -123,7 +125,7 @@ On macOS the app checks GitHub for updates at startup. Run `PATCHDAWN_NO_UPDATE=
 
 On one Mac, across 30 coding tasks repeated three times, Qwen3.5 9B solved 83 of 90 attempts and Qwen2.5 Coder 7B solved 76. Both missed one task on every attempt. Read the [method and failures](EVALUATION.md), or run `/eval` with your model.
 
-[Release notes](https://github.com/Perrodevs/patchdawn/releases/tag/v12.1.1) cover platform limits, unsigned downloads and features still awaiting real-world testing.
+[Release notes](https://github.com/Perrodevs/patchdawn/releases/tag/v12.4.0) cover platform limits, unsigned downloads and features still awaiting real-world testing.
 
 </details>
 

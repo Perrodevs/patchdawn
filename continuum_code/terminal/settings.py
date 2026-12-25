@@ -3,6 +3,7 @@
 import codecs
 import select
 
+from continuum_code.core import checkup
 from continuum_code.models.providers import CLOUD, LOCAL
 from continuum_code.terminal import accessibility, banner
 from continuum_code.terminal import console_view as view
@@ -28,30 +29,40 @@ from continuum_code.worlds.wr124 import wr124
 PAGES = {
     "General": (
         (
+            "/doctor",
+            "Doctor mode",
+            "Check that everything works. It tries the commands in a copy and says what to do.",
+        ),
+        (
+            "doctor",
+            "Check when I open PatchDawn",
+            "A quick check each time you open it. It stays on this computer.",
+        ),
+        (
             "startup",
-            "Startup mode",
-            "Ask each time, or start in Isolated or Plan. Direct always needs consent.",
+            "When I open a project",
+            "Ask me, let the AI propose changes, or only read.",
         ),
         (
             "restore",
-            "Offer to resume",
-            "Ask about the last saved chat when opening a project.",
+            "Offer my last chat",
+            "Ask if you want to go on with the last chat of the project.",
         ),
-        ("shortcut", "Ctrl+G settings", "Open settings from an empty composer."),
+        ("shortcut", "Ctrl+G opens settings", "Works when the message box is empty."),
         (
             "-",
             "Language / English",
-            "Other interface languages are unavailable. Chat supports your model's languages.",
+            "The screens are in English. You can write to the AI in your language.",
         ),
         (
             "-",
-            "Confirmations / required",
-            "Approvals cannot be disabled or restored from preferences.",
+            "Always asks first",
+            "PatchDawn asks before important steps. That cannot be turned off here.",
         ),
         (
             "-",
-            "Keyboard shortcuts",
-            "Tab completes commands. Ctrl+U clears input. Esc interrupts a model call.",
+            "Useful keys",
+            "Tab completes a command. Ctrl+U clears the box. Esc stops the AI.",
         ),
     ),
     "Appearance": (
@@ -158,247 +169,212 @@ PAGES = {
         ),
         ("color", "Color depth", "Automatic, truecolor, 256, 16 or monochrome."),
     ),
-    "Models & Providers": (
+    "AI": (
+        ("/setup", "Choose my AI", "Pick an AI on this computer and remember it."),
         (
             "/profile",
-            "AI Profiles",
-            "Choose or create a profile. Save a local model with /profile model.",
+            "How the AI behaves",
+            "Choose or create a style, for example only for chatting.",
         ),
         (
             "/model",
-            "Active model",
-            "Choose an available model on the current provider.",
+            "Use another AI now",
+            "Choose among the ones available. Only until you close.",
         ),
-        ("/setup", "Local default", "Select and remember a local model on this Mac."),
+        (
+            "/fit",
+            "Which AI suits my computer",
+            "See which ones fit in its memory and how fast they are.",
+        ),
+        (
+            "/tune",
+            "Why is it slow",
+            "See how fast each AI answers here and what helps.",
+        ),
         (
             "/provider",
-            "Switch provider",
-            "Select a provider for this session. External requests require approval.",
+            "Use an online AI",
+            "Your messages leave this computer. You approve each one first.",
         ),
         (
             "/route",
-            "Task models",
-            "Choose a local model per role with /route team, /route agents or /route parallel.",
-        ),
-        ("-", "Available local servers", ", ".join(LOCAL)),
-        ("-", "External providers", ", ".join(CLOUD)),
-        (
-            "/doctor",
-            "Local availability",
-            "Check the selected local server without a project upload.",
+            "Different AI for each task",
+            "Choose which AI reviews, writes or tests.",
         ),
         (
             "/context",
-            "Context limits",
-            "Inspect the detected or estimated model window and reserve.",
+            "How much it can read",
+            "See how much of the chat the AI has in mind.",
         ),
-        (
-            "-",
-            "Reasoning / hybrid",
-            "Unavailable. No automatic routing between local and cloud models.",
-        ),
+        ("-", "On this computer", ", ".join(LOCAL)),
+        ("-", "Online, optional", ", ".join(CLOUD)),
     ),
-    "Agent": (
+    "Working": (
         (
             "/workspace",
-            "Workspace mode",
-            "Choose Plan, Isolated or explicitly authorize direct changes.",
+            "Who writes to my files",
+            "Review each change first, or let the AI write directly.",
         ),
-        ("/plan", "Plan only", "Switch to read-only planning."),
+        ("/plan", "Only read", "The AI can read and explain, but not change anything."),
         (
             "attempts",
-            "Chat attempts",
-            "Maximum attempts for ordinary proposals and their authorized checks. 1 disables outer retries.",
+            "Tries for each request",
+            "If a test fails, how many times the AI may try again.",
         ),
         (
             "model_calls",
-            "Model calls",
-            "Maximum inference requests per command, including retries and vision. Parallel edits reserve two.",
+            "Questions to the AI",
+            "The most times one command may ask the AI.",
         ),
         (
             "output_cap",
-            "Output tokens per call",
-            "Lower the requested output maximum. Smaller limits may truncate edits.",
+            "Longest answer",
+            "A lower number is faster, but long changes may be cut.",
         ),
         (
             "model_seconds",
-            "Inference window (s)",
-            "0 keeps existing timeouts. Starts on first inference, limits new calls and socket waits.",
+            "Time limit in seconds",
+            "0 means no extra limit for each command.",
         ),
         (
             "client_mb",
-            "CLI peak limit (MiB)",
-            "0 disables this check. Stop new calls if this process peak reaches the limit. Excludes model server RAM.",
+            "Memory limit in MB",
+            "0 means no limit. It does not count the memory of the AI.",
         ),
         (
             "workers",
-            "Agent concurrency",
-            "Auto runs up to two agents based on RAM, CPUs and memory pressure. Single queues one at a time. Low power also queues them.",
+            "Work in parallel",
+            "Auto uses up to two helpers if this computer can. Single uses one.",
         ),
-        (
-            "/resources",
-            "Resource diagnostics",
-            "Inspect limits, CLI peak memory and the last inference window.",
-        ),
-        (
-            "/tasks",
-            "Recovery",
-            "Inspect interrupted work and safe continuation options.",
-        ),
+        ("/resources", "Limits and memory in use", "See what the last command used."),
+        ("/tasks", "Unfinished work", "See what was interrupted and go on with it."),
         (
             "/skills",
-            "Execution strategies",
-            "Inspect reusable procedures and their effects.",
-        ),
-        (
-            "-",
-            "Tool behavior",
-            "Tools retain independent approvals, timeouts and execution limits.",
+            "Saved instructions",
+            "Ready steps such as review or explain, and your own.",
         ),
     ),
-    "Permissions & Security": (
+    "Permissions": (
         (
             "/permissions",
-            "Approval mode",
-            "Ask, approve for me or full project access. Only for this chat.",
+            "What needs my yes",
+            "Ask always, less often, or allow the whole project. Only for this chat.",
         ),
-        (
-            "/project",
-            "Project folder",
-            "Select another project using Finder. Pending edits must be resolved first.",
-        ),
+        ("/project", "Open another folder", "Choose the project you want to work on."),
         (
             "/files",
-            "Accessible files",
-            "List the current text snapshot after exclusions and secret checks.",
+            "What the AI can see",
+            "Files of this project. Secrets are left out.",
         ),
+        ("/privacy", "Where my messages go", "See if anything leaves this computer."),
         (
-            "-",
-            "Terminal / restricted",
-            "No general shell. Approved tests run in a restricted copy.",
-        ),
-        (
-            "-",
-            "Network / approval",
-            "External inference requires destination and context review every time.",
+            "/offline",
+            "Offline mode",
+            "See if connections are blocked. Turn it on with /offline on.",
         ),
         (
             "/plugins",
-            "External tools",
-            "Inspect project extensions. Running a tool has its own permission checks.",
+            "Added tools",
+            "See the tools of this project. Each one asks before it runs.",
         ),
+        ("-", "Safe tests", "Your code runs in a separate copy without internet."),
         (
             "-",
-            "Approvals / required",
-            "Settings cannot grant access to files, commands, servers or credentials.",
+            "Settings give no permission",
+            "No option here opens files, passwords or connections.",
         ),
     ),
-    "Memory & Context": (
+    "Memory": (
+        (
+            "/remember",
+            "What it knows about me",
+            "See, correct or delete the facts it remembers.",
+        ),
+        ("/chats", "My chats", "Find a chat by its name or by words you wrote."),
+        ("/history", "This chat", "Read its messages again."),
         (
             "memory",
-            "Project memory",
-            "Pause project recall and skip new decisions until re-enabled. Chat history stays local.",
+            "Remember this project",
+            "Keep the decisions you make here. Chats are always kept.",
         ),
         (
             "/memory project",
-            "Project decisions",
-            "Inspect local decisions and their sources.",
+            "Decisions of this project",
+            "See what was decided and where it came from.",
         ),
-        ("/context", "Context budget", "Review active context and omitted content."),
-        ("/history", "Chat history", "Inspect saved messages from this conversation."),
-        ("/chats", "Saved chats", "Search titles and your messages in this profile."),
+        ("/context", "What the AI has in mind", "See which messages it reads now."),
         (
             "/memory",
-            "Pins and summaries",
-            "Inspect summary sources, pins and omissions.",
+            "Pinned messages",
+            "Messages the AI always keeps in mind, and summaries.",
         ),
         (
             "/rules",
-            "Repository instructions",
-            "Review active AGENTS.md files. Content grants no permissions.",
+            "Rules of the project",
+            "Read the AGENTS.md files that guide the AI.",
         ),
-        (
-            "-",
-            "Privacy",
-            "History stays in local SQLite. Review every external transfer.",
-        ),
+        ("-", "Privacy", "Your chats stay on this computer."),
     ),
     "Performance": (
+        ("low_power", "Save battery", "Fewer movements and simpler light."),
+        ("motion", "Move the background", "Turn it off for a still picture."),
         (
-            "fps",
-            "Maximum FPS",
-            "Upper bound. SSH and low power cap the scene at 6 FPS.",
+            "pause_busy",
+            "Stay still while working",
+            "Stop the scene while the AI works.",
         ),
         (
             "adaptive",
-            "Adaptive FPS",
-            "Reduce redraw rate for expensive frames and high output volume.",
+            "Slow down if needed",
+            "Draw less often when this computer is busy.",
         ),
-        ("quality", "Render quality", "Standard removes the secondary turbulent wave."),
-        ("particles", "Orbital particles", "Also available in Appearance."),
-        ("low_power", "Low power", "Reduce motion rate and simplify the light field."),
-        ("motion", "Animate", "Pause motion while keeping the still scene."),
-        (
-            "pause_busy",
-            "Freeze during work",
-            "Freeze the chat scene during tool and model waits.",
-        ),
-        (
-            "stats",
-            "Renderer diagnostics",
-            "View actual frame cost, output size and capabilities.",
-        ),
+        ("quality", "Detail", "Standard draws a simpler scene."),
+        ("particles", "Number of particles", "Fewer particles need less work."),
+        ("fps", "Pictures per second", "The most it may draw. Fewer save battery."),
+        ("stats", "Drawing speed", "How fast this window draws the scene."),
     ),
-    "Integrations": (
+    "Connections": (
+        (
+            "/doctor",
+            "Check that everything works",
+            "Doctor mode looks at the AI, the internet and each function.",
+        ),
         (
             "/mcp list",
-            "MCP connection",
-            "Inspect the active local server and available tools.",
+            "Connected tools",
+            "See the tool in use and what it offers. It uses MCP.",
         ),
-        ("/plugins", "Project plugins", "Review installed integrations."),
-        (
-            "/provider",
-            "Model providers",
-            "Select from the built-in local and external providers.",
-        ),
-        ("/doctor", "Diagnostics", "Inspect tools and local server availability."),
+        ("/plugins", "Tools of this project", "See what is installed."),
+        ("/nodes", "Other computers", "Use an AI that runs on another machine."),
+        ("/provider", "Online AI", "Choose a company. You approve each message first."),
     ),
     "Advanced": (
         (
+            "/doctor details",
+            "Technical report",
+            "Versions, server, memory and tools, with every value.",
+        ),
+        (
             "/activity",
-            "Recent activity",
-            "Review roles, confirmations and recovery. Kept in memory for eight actions.",
+            "What happened lately",
+            "The last eight actions and what you approved.",
         ),
-        (
-            "stats",
-            "Renderer diagnostics",
-            "Inspect the current terminal and measured render costs.",
-        ),
-        (
-            "/status",
-            "Harness and session",
-            "Inspect project, provider, usage and outstanding changes.",
-        ),
-        (
-            "-",
-            "Logs / debug",
-            "Persistent debug logging unavailable. Diagnostics exclude credentials.",
-        ),
-        ("-", "Experimental", "No experimental switches are available in this build."),
+        ("/status", "Status", "Project, AI and changes that are waiting."),
+        ("stats", "Drawing speed", "How fast this window draws the scene."),
         (
             "export",
-            "Export preferences",
-            "Write only effective, validated preferences to settings-export.json in private storage.",
+            "Save my settings to a file",
+            "It goes to settings-export.json in the private folder.",
         ),
         (
             "import",
-            "Import preferences",
-            "Replace the selected scope with the private settings-export.json after confirmation.",
+            "Load settings from that file",
+            "It asks first and replaces the current ones.",
         ),
         (
             "reset",
-            "Restore defaults",
-            "Clear this scope after confirmation. Chat history and model credentials remain intact.",
+            "Back to the usual settings",
+            "It asks first. Your chats and your AI stay the same.",
         ),
     ),
     "Banner": (
@@ -453,6 +429,21 @@ PAGES = {
     ),
 }
 TABS = list(PAGES)
+# Names used before 12.4 still open their page.
+FORMER = {
+    "models & providers": "AI",
+    "agent": "Working",
+    "permissions & security": "Permissions",
+    "memory & context": "Memory",
+    "integrations": "Connections",
+}
+
+
+def tab(name):
+    name = FORMER.get(name.lower(), name).lower()
+    return next((t for t in TABS if t.lower() == name), "General")
+
+
 WORLDS = "PATCHDAWN WORLDS"
 STELLAR = "Stellar Genesis"
 # Rows that open a page, and the world each page previews.
@@ -462,6 +453,9 @@ LABELS = {
     WR124: wr124.TITLE,
     MILKY: milky_way.TITLE,
     "Original": "Original PatchDawn",
+    "ask": "ask me",
+    "isolated": "propose changes",
+    "plan": "only read",
     "static": "Static Observatory",
     "orbit": "Cinematic Orbit",
     "drift": "Stellar Drift",
@@ -717,13 +711,19 @@ class Menu:
             "SELECT 1 FROM decision_opt_out WHERE project=?", (store.key,)
         ).fetchone()
 
+    def usable(self, key):
+        """A chat without a project leaves out what needs one."""
+        name = key.split()[0]
+        return name in self.session.available_commands() or not name.startswith("/")
+
     def rows(self):
         if self.search is None:
-            return SUBPAGES[self.page] if self.page else PAGES[TABS[self.tab]]
+            rows = SUBPAGES[self.page] if self.page else PAGES[TABS[self.tab]]
+            return tuple(row for row in rows if self.usable(row[0]))
         matches = {}
         for rows in (*PAGES.values(), *map(SUBPAGES.get, PREVIEWS)):
             for row in rows:
-                if self.search.casefold() in row[1].casefold():
+                if self.search.casefold() in row[1].casefold() and self.usable(row[0]):
                     matches.setdefault(row[1], row)
         return sorted(
             matches.values(), key=lambda row: row[0] != self.search.casefold()
@@ -781,6 +781,10 @@ class Menu:
             return "reset"
         if key == "memory":
             return "on" if self.memory else "off"
+        if key == "/doctor":
+            return "start"
+        if key == "doctor":
+            return "on" if checkup.automatic() else "off"
         if key == "/permissions":
             return s.permission
         if key == "/workspace":
@@ -890,6 +894,8 @@ class Menu:
                 self.note = helptext
             elif name == "stats":
                 self.note = diagnostics(view.current())
+            elif name == "doctor":
+                return "/doctor auto " + ("off" if checkup.automatic() else "on")
             elif name == "memory":
                 return "/memory off" if self.memory else "/memory on"
             else:

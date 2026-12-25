@@ -50,6 +50,7 @@ MENU = {
     "/undo": "undo the last change written to my files",
     "/commit": "save the work with a git commit",
     "/export": "save a review of the changes or a plan to a file",
+    "/doctor": "check that this program works, or find out what fails in it",
     "/help": "learn how to use this program and what it can do",
     "/exit": "close this program",
 }

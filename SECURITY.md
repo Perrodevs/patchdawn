@@ -83,6 +83,10 @@ New chat entries mask common credential patterns and current provider keys of at
 
 Exact proposals and undo data must retain source bytes for recovery. Protect local session storage and its backups. These filters do not provide encryption or a guarantee against all secrets.
 
+## Doctor mode
+
+`/doctor` tries the commands in a separate process with its own temporary home, data folder and project. That process always starts in offline mode, so it refuses outside connections, and it receives only the path, language and temporary folder of the environment. Its folder is deleted at the end. In offline mode the network guard accepts that one command line, only when it carries the offline setting too. The main process sends the local AI one fixed question. After a yes it opens fixed addresses at en.wikipedia.org and api.github.com, which see your network address. It does not contact online AI services, connected tools or nodes.
+
 ## Local storage and limits
 
 Schema changes take private, unencrypted SQLite backups in the session directory. See [the migration guide](UPGRADING.md) for compatibility, retention and downgrade steps. Activity traces are memory-only and contain fixed role and action names, elapsed times and outcomes. The session database continues to hold the underlying chat and usage records. Resource limits are admission checks. They cannot terminate a remote job already accepted by a provider.

@@ -128,6 +128,17 @@ def _program(path, args):
     return path in TOOLS or (path == "/usr/bin/open" and args[1:2] == ["-R"])
 
 
+def _trial(event, args):
+    """Accept only the trial of doctor mode, which starts in offline mode too."""
+    from continuum_code.core import selftest
+
+    return (
+        event == "subprocess.Popen"
+        and list(args[1]) == selftest.arguments()
+        and (args[3] or {}).get("CONTINUUM_OFFLINE") == "1"
+    )
+
+
 def _audit(event, args):
     # Called for every import and file too, so leave at once when unrelated.
     if event not in EVENTS or getattr(_setting, "busy", False):
@@ -149,7 +160,7 @@ def _audit(event, args):
             if event == "socket.getaddrinfo" and _local(*args[:2]):
                 return
             raise OfflineError(OFF + "Name lookup refused. Nothing was sent.")
-        if event in PROGRAMS and _program(args[0], args[1]):
+        if event in PROGRAMS and (_program(args[0], args[1]) or _trial(event, args)):
             return
         raise OfflineError(OFF + "This program could connect, so it did not start.")
     finally:

@@ -1,5 +1,16 @@
 # PatchDawn changes
 
+## 12.4.0 · Doctor mode and plain words
+
+- Doctor mode checks that everything works and says what to do.
+- Find it first in `/settings`, or type `/doctor`. Nothing of yours changes.
+- Settings and commands are explained without technical terms.
+- It tries the commands in a separate copy with invented data, without internet. It asks before checking the internet.
+- `/doctor auto on` makes a short check each time you open PatchDawn.
+- `/doctor details` keeps the technical report. `/doctor` and `/fit` now work in a chat without a project.
+- `/status` says in words who writes to your files. Settings hide what the current profile cannot use.
+- Settings pages have simpler names. The old names still open them.
+
 ## 12.3.0 · Say what you want (local)
 
 - Write what you want and PatchDawn offers the function that does it.

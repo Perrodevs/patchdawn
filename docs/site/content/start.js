@@ -239,9 +239,9 @@ Si \`pd\` abre otra cosa, usa el nombre completo, \`patchdawn\`.
 
 \`\`\`out
 ∞  PatchDawn ───────────────────────────────── ${PD.current}
-  [Enter]  Choose project in Finder
-  [C]      Companion · chat without a project
-  [P]      AI Profiles
+  [C]      Chat, study or research · no folder needed
+  [Enter]  Work on code · choose a folder
+  [P]      Change how the AI behaves
   [q]      Quit
 
   Project ›
@@ -329,9 +329,9 @@ If \`pd\` opens something else, use the full name, \`patchdawn\`.
 
 \`\`\`out
 ∞  PatchDawn ───────────────────────────────── ${PD.current}
-  [Enter]  Choose project in Finder
-  [C]      Companion · chat without a project
-  [P]      AI Profiles
+  [C]      Chat, study or research · no folder needed
+  [Enter]  Work on code · choose a folder
+  [P]      Change how the AI behaves
   [q]      Quit
 
   Project ›

@@ -94,7 +94,7 @@ class Community(unittest.TestCase):
             ),
             redirect_stdout(io.StringIO()) as output,
         ):
-            self.s.command("/doctor")
+            self.s.command("/doctor details")
         self.assertIn("127.0.0.1", output.getvalue())
         self.assertIn("/setup", output.getvalue())
         self.assertEqual(self.s.history, [])
@@ -102,7 +102,7 @@ class Community(unittest.TestCase):
     def test_doctor_cloud_does_not_contact_provider(self):
         self.s.model = Model("OpenAI", "model")
         with patch("continuum_code.models.providers.request") as request:
-            self.s.command("/doctor")
+            self.s.command("/doctor details")
         request.assert_not_called()
 
     def test_fake_telemetry_removed(self):

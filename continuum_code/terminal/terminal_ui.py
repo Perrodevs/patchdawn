@@ -11,12 +11,12 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "12.3.0"
+VERSION = "12.4.0"
 # tools/version.py writes both from CHANGELOG.md.
 HIGHLIGHTS = (
-    "Write what you want and PatchDawn offers the function that does it.",
-    "It asks before it opens anything.",
-    "A command without its word now asks for it.",
+    "Doctor mode checks that everything works and says what to do.",
+    "Find it first in /settings, or type /doctor.",
+    "Settings and commands are explained without technical terms.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 
@@ -255,18 +255,18 @@ class Terminal:
             ("/chats", "Open saved chats"),
             ("/history", "Read this chat"),
             ("/project", "Switch folder"),
-            ("/setup", "Set up model"),
-            ("/doctor", "Check connection"),
-            ("/profile", "Switch profiles"),
+            ("/setup", "Choose your AI"),
+            ("/doctor", "Check it all"),
+            ("/profile", "How the AI acts"),
             ("/theme", "Choose background"),
             ("/help", "First steps"),
             ("/help all", "All commands"),
         ]
         if getattr(getattr(session, "profile", None), "chat", False):
             hints = [
-                ("/profile", "AI Profiles"),
+                ("/profile", "How the AI acts"),
                 ("/chats", "Open saved chats"),
-                ("/model", "Choose a model"),
+                ("/doctor", "Check it all"),
                 ("/help", "First steps"),
             ]
         if self.height < 15:
@@ -288,9 +288,9 @@ class Terminal:
     def modes(self, note=""):
         print()
         for label in (
-            "1  Isolated · review before applying   [Enter]",
-            "2  Local · authorize direct edits",
-            "3  Plan · read-only",
+            "1  I review each change first · Isolated   [Enter]",
+            "2  The AI writes in my folder · Local",
+            "3  Only read, change nothing · Plan",
         ):
             print("  " + fit(label, self.width))
         self.note(note)
@@ -316,15 +316,12 @@ class Terminal:
             self.modes(note)
             return ask("  Mode › ").strip().lower()
         print(
-            "\n"
-            + self.rule(
-                "◇ Workspace", "/workspace to switch · /permissions for approvals"
-            )
+            "\n" + self.rule("◇ How should the AI work?", "/workspace changes it later")
         )
         for key, label in [
-            ("1", "Isolated  · Review with /diff and confirm with /apply  [Enter]"),
-            ("2", "Local     · Create and edit files directly in your folder"),
-            ("3", "Plan      · Read-only"),
+            ("1", "I review each change first · Isolated  [Enter]"),
+            ("2", "The AI writes in my folder · Local"),
+            ("3", "Only read, change nothing · Plan"),
         ]:
             print("  " + self.ink(f"[{key}] ", BLUE) + fit(label, self.width - 6))
         self.note(note)

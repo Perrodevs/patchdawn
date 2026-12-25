@@ -2,7 +2,7 @@
 
 Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or read the guide in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md). To use the simulator, open `docs/index.html` from an extracted copy of the repository.
 
-**12.3.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
+**12.4.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -31,7 +31,7 @@ The installer uses the selected Python interpreter and works offline. To make th
 
 1. Press **C** and Enter to chat without a project, or **P** to pick an AI profile. Press **F** to choose a project in Finder. **2** opens the current folder when eligible. **Enter** opens your last project or the picker.
 2. In a project, press **Enter** for Isolated mode. TON 618 appears after setup. The first message moves the disk to the right and dims it behind the conversation. Select `/theme WR 124` for a star inside a living nebula, `/theme Milky Way` for a drifting star field, `/theme Winter Wonderland` for a snowy valley that follows the time of day, or `/theme Original` for the lavender infinity. Run `/theme` to browse all 21 worlds. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
-3. Start LM Studio at `127.0.0.1:1234` with a JSON-capable chat model such as `qwen/qwen3.5-9b`, or Ollama at `127.0.0.1:11434`. Run `/setup` to remember a local server and model, then check `/status`. In a project, `/doctor` also checks the connection. You can explore commands and run the example tests without a model.
+3. Start LM Studio at `127.0.0.1:1234` with a JSON-capable chat model such as `qwen/qwen3.5-9b`, or Ollama at `127.0.0.1:11434`. Run `/setup` to remember a local server and model, then check `/status`. `/doctor` checks that everything works. You can explore commands and run the example tests without a model.
 4. Type `/` and use the arrows to browse. **Enter** runs your selection from the unfiltered list or an exact command. For partial names, keywords and typos, **Enter** fills in the suggestion first. Review it, add arguments if needed, then press **Enter** to run. **Tab** fills without running, **Esc** closes the menu and **Ctrl+U** clears back to the start. During inference Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
 
 Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history` to see messages in the open chat. Try `/history 1` for its first message or `/history search pizza` to find a word. The shell returns on exit. Emulator scrollback and outer window padding depend on your terminal.
@@ -61,7 +61,8 @@ Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift
 | `/settings Banner` | Preview both PatchDawn banners. Choose Auto, Small, Large or Line, switch lettering, pick a gradient or reverse it. Use **g** for global or project scope. The project picker always uses global settings. Reset banner affects only the current scope. |
 | `/settings Appearance` | Tune the sky, disk size, brightness, jets and transitions. Focus Mode hides the scene during chat and gives the text more room. |
 | `/settings Performance` | Inspect frame cost, tune the FPS ceiling or enable low power. |
-| `/status` and `/doctor` | Inspect the renderer and session, then check provider and tool availability. |
+| `/status` | See your project, your AI and the changes that wait for you. |
+| `/doctor` | Doctor mode checks the whole program. Also the first row of `/settings`. |
 
 The default chat uses 70% scale and the 30% brightness preset. Turn off **Persistent Singularity** for just the star field and dust. Turn off **Persistent Universe** to remove the entire background in conversations. The preview on the right shows the selected scene when space allows.
 
@@ -110,7 +111,7 @@ Installed packages are code from other people. Read [the limits](../SECURITY.md#
 
 ### Approvals for this chat
 
-Open `/permissions` or Settings → Permissions & Security. Use the arrow keys or Tab, Enter to select and Esc to cancel. The line interface accepts numbers. Check the active mode with `/status`.
+Open `/permissions` or Settings → Permissions. Use the arrow keys or Tab, Enter to select and Esc to cancel. The line interface accepts numbers. Check the active mode with `/status`.
 
 | Shortcut | Approval policy |
 |---|---|
@@ -124,13 +125,23 @@ Full applies only to the current project and chat. Browser checks, protected pat
 
 Use trusted projects and keep an independent backup. Read [Security and privacy](../SECURITY.md) before granting permissions. Team, parallel and plugin proposals stay pending until you approve them.
 
+## Doctor mode
+
+Open `/settings` and choose **Doctor mode**, or type `/doctor`. It checks the program, your chats and settings, your AI with one short question, whether other computers could use your AI, isolated tests and optional programs. It then tries the commands in a separate copy with invented data and an offline connection. Each problem comes with what to do, and some can be fixed by typing their number.
+
+- Your files, chats and settings are not changed. The trial never sees them.
+- It asks before it checks the internet. With a yes it opens a fixed page of wikipedia.org and api.github.com. Online AI services, connected tools and other computers are listed and never contacted.
+- `/doctor auto on` makes a short check of the program, your data and the AI server each time you open PatchDawn. It sends nothing out. `/doctor auto off` stops it.
+- `/doctor details` prints the technical report.
+- Some commands are only opened, because what they do needs your AI, a window or a longer job. `/benchmark`, `/finder`, `/project` and `/exit` are not run. A clean result means these checks passed. It does not measure how good the answers of your AI are.
+
 ## Diagnostics and local connections
 
 Use `/check setup` to review the available tools and approve them for the current project. PatchDawn uses installed Ruff, TypeScript and Cargo tools on temporary copies. It compares results against the original and annotates new issues in `/diff`. An incomplete check does not count as a pass. Review build scripts and macros before authorizing Cargo.
 
 - `/check` checks the current proposal or project. `/check fix` requests a correction for the first affected file.
 - `/check show` displays approvals. `/check forget` withdraws them.
-- `/offline on` restricts PatchDawn to the local model endpoints at 127.0.0.1 on ports 1234 and 11434. This preference persists across windows using the same data folder. `/offline` and `/doctor` show live checks. Restart older versions before relying on the setting.
+- `/offline on` restricts PatchDawn to the local model endpoints at 127.0.0.1 on ports 1234 and 11434. This preference persists across windows using the same data folder. `/offline` and `/doctor details` show live checks. Restart older versions before relying on the setting.
 - `/offline off` requires confirmation. Set `CONTINUUM_OFFLINE=1` to keep the mode on for the process.
 
 This control covers the harness and its supported execution paths. It cannot control what an independent model server does with its own network access. Browser checks, remote nodes and hosted models are unavailable in offline mode.
@@ -540,7 +551,7 @@ The test suite ran on Debian 13 and Alpine 3.25 on ARM in virtual machines. Neit
 
 ## Troubleshooting and maintenance
 
-Run `/doctor` if a model is missing or busy. Check the server, port, loaded model and structured JSON support. Use `/setup` to switch to a working local model. A short context window may require a smaller change or `/compact`. `/doctor` compares the context your server loaded with what the model allows. `/resources` separates the time a model spends reading the prompt from the time it spends writing.
+Run `/doctor` if anything fails. It says what to do. Check the server, port, loaded model and structured JSON support. Use `/setup` to switch to a working local model. A short context window may require a smaller change or `/compact`. `/doctor details` compares the context your server loaded with what the model allows. `/resources` separates the time a model spends reading the prompt from the time it spends writing.
 
 If a proposed edit does not match your file, PatchDawn repairs only clear slips: lost indentation, joined blank lines or `./` before a path. It never chooses between two possible places. Python and JSON that stop being valid are sent back to the model with the reason, within your attempt limit.
 
@@ -568,5 +579,5 @@ Switch with `/profile Companion`, `/profile Developer` or a custom name. Switchi
 - With a local project profile, mention `@src/app.py`, `@src/app.py#40-80` or `@"file name.py"` to select the source excerpts for this turn. Only existing, visible snapshot entries qualify. The selection does not erase earlier chat context, approved project rules or decisions.
 - `/btw question` asks a one-off question without sending files or history. The answer is visible for this session and is not saved to the conversation. `/copy` copies the last saved answer to the macOS clipboard.
 - `/profile learn` lets you type and approve a single preference, such as “Give one example first”. Use `/profile show` to inspect it or `/profile forget` to clear it. Nothing is learned from chats automatically.
-- `/privacy` shows local model listeners and configured model destinations without contacting them. A listening address is not a test of network reachability. `/doctor` also checks whether model ports listen beyond localhost.
+- `/privacy` shows local model listeners and configured model destinations without contacting them. A listening address is not a test of network reachability. `/doctor` also warns if another computer could use your AI.
 - `/eval compare ID ID` breaks down the current suite by task category and flags losses even when the overall score stays the same.

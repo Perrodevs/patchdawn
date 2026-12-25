@@ -45,7 +45,7 @@ KEYWORDS = {
     "/setup": "configurar instalacion conectar ollama studio",
     "/model": "modelo modelos cambiar models",
     "/provider": "proveedor servidores",
-    "/doctor": "diagnostico conexion connection",
+    "/doctor": "diagnostico conexion connection chequeo revision checkup repair",
     "/status": "estado informacion",
     "/permissions": "permisos acceso approvals",
     "/privacy": "privacidad",

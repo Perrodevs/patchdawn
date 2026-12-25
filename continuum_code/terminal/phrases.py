@@ -308,7 +308,11 @@ ASKS = {
         external; Switch providers; cambiar de donde viene la ia; where the ai comes
         from; change the ai service
     """,
+    "/effects": """
+        Lights that follow the AI; luces que siguen a la ia; reactive lights
+    """,
     "/doctor": """
+        Doctor mode; modo doctor; Check that everything works; revisa que todo funcione; chequeo de la app; autochequeo; hazte un chequeo; run a full check; self check; revisate; check yourself; comprobar todas las funciones;
         no conecta; no responde el modelo; algo no funciona; revisar la conexion;
         diagnosticar; por que no contesta; se perdio la conexion; lleva mucho
         pensando; lost connection; port refused; it has been thinking for a long
@@ -682,6 +686,7 @@ ASKS = {
         un nombre; Find where a name is used; Find references by name
     """,
     "/deps": """
+        See what each file needs;
         que archivos dependen de otros; dependencias; que importa este archivo;
         which files depend on others; dependencies; what does this file import;
         Muestra que archivos dependen de otros; Show which files depend on others;
@@ -944,12 +949,14 @@ ASKS = {
         are away add PLAN start [HOURS] review
     """,
     "/tasks": """
+        See unfinished work; ver trabajo sin terminar;
         tareas pendientes; que quedo sin terminar; se cerro a la mitad; pending
         tasks; what is unfinished; it closed halfway; Lista las tareas y su estado;
         List tasks and their state; List tasks and checkpoints; ver tareas y puntos
         de control; ver todas mis tareas; see all my tasks; checkpoints
     """,
     "/continue": """
+        Go on with unfinished work; seguir un trabajo sin terminar;
         continuar una tarea interrumpida; continue an interrupted task; resume after
         a crash; Sigue una tarea interrumpida; Resume a task in isolation
     """,
@@ -974,6 +981,7 @@ ASKS = {
         notes to a file
     """,
     "/fleet": """
+        Give a list of tasks to AI helpers;
         usar varias computadoras; repartir el trabajo entre equipos; que ayude mi
         otra computadora; use several computers; share work with another computer;
         use my second machine; usar mis dos computadoras; que las dos trabajen; both
@@ -991,6 +999,7 @@ ASKS = {
         roles to an ai; register a server; inference servers
     """,
     "/monitor": """
+        See how busy your AI and other computers are;
         ver la actividad del servidor; see server activity; Observa la actividad de
         los servidores; Watch server activity; Inspect measured node activity; que
         tan ocupado esta cada servidor; how busy each part is; hardware activity;
@@ -1004,6 +1013,7 @@ ASKS = {
         models to roles
     """,
     "/router": """
+        Let PatchDawn choose the AI for each message;
         que elija el modelo automaticamente; choose the model automatically; Define
         como se elige el modelo del chat; Set how the chat model is chosen; Select a
         chat routing policy or preview a task; reglas para elegir modelo; policy to
@@ -1027,11 +1037,13 @@ ASKS = {
         run my own command after applying; run my formatter
     """,
     "/plugins": """
+        See the tools added to this project;
         ver complementos instalados; extensiones; installed add-ons; extensions;
         Lista los complementos del proyecto; List the project’s plugins; List
         project plugins
     """,
     "/plugin": """
+        Add and use tools of your own; anadir una herramienta propia;
         instalar un complemento; install a plugin; Instala y usa un complemento;
         Install and use a plugin; Install and use local extensions
     """,
