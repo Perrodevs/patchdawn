@@ -810,6 +810,13 @@ ASKS = {
         I deleted; Regresa tus archivos a un momento anterior; Return your files to an
         earlier moment
     """,
+    "/proof": """
+        recibo de lo que hizo; comprobante de los cambios; ver que se comprobo; prueba
+        de lo que hizo la IA; que probaste de verdad; esta comprobado; exportar el
+        recibo; receipt of the work; proof of what it did; what was really checked;
+        show me the evidence; was this verified; export the receipt; Mira que se hizo
+        y que se comprobo; See what was done and checked
+    """,
     "/run": """
         ejecutar un archivo; correr mi programa; ejecuta este script; ver que imprime
         mi programa; run a file; run my program; execute this script; see what my

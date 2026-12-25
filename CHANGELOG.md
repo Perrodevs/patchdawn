@@ -10,6 +10,10 @@
 - A return is all or nothing, even if the program closes halfway. It asks before replacing what you changed yourself, and says it is done only after checking the disk.
 - If the AI says it restored a file and it did not, PatchDawn tells you and offers the saved version.
 - “I liked the old version” shows the saved one first. Say no and the AI reads your message.
+- `/proof` shows a receipt of each change: what you asked, what is on disk, what was tested, what you allowed and what is still to check. Compare it with your files or save it as Markdown or JSON.
+- A change is called verified only when tests that already existed ran its new lines.
+- If the AI says it tested, made, changed, deleted or installed something and it did not happen, PatchDawn tells you.
+- Git commands say that Git is not installed, instead of blaming your project.
 - PatchDawn now stops only the programs that each run started, by numbers that are never reused.
 - Fix `/rewind` when a file was made and deleted in between.
 - `/run`, `/move` and `/delete` work with your files after your yes. You can also ask in plain words.

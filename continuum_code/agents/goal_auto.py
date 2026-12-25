@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass
 
 from continuum_code.agents import goals
-from continuum_code.core import task_resources
+from continuum_code.core import task_resources, witness
 from continuum_code.memory import project_memory
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.workspace import project_rules
@@ -124,6 +124,7 @@ def _step(session, pos, step, before, runners, decisions):
         passed, log = project_tests.run(
             session, tree, test, limit=task_resources.timeout(project_tests.LIMIT)
         )
+        witness.tests(passed, log, f"step {pos} · " + ", ".join(found))
         if passed and diagnostics.approved(session.store):
             outcome = diagnostics.assess(session, before, tree)
             diagnostics.show(outcome)

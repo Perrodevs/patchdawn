@@ -128,8 +128,8 @@ def _render(session, kind, value):
     return document
 
 
-def _save(folder, kind, document):
-    fd, path = tempfile.mkstemp(prefix=f"review-{kind}-", suffix=".md", dir=folder)
+def _save(folder, kind, document, suffix=".md"):
+    fd, path = tempfile.mkstemp(prefix=f"review-{kind}-", suffix=suffix, dir=folder)
     try:
         with os.fdopen(fd, "wb") as stream:
             os.fchmod(fd, stat.S_IRUSR | stat.S_IWUSR)

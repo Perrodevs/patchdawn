@@ -17,7 +17,7 @@ from continuum_code.agents.subagents import (
     messages_for,
     reply_text,
 )
-from continuum_code.core import activity, task_resources
+from continuum_code.core import activity, task_resources, witness
 from continuum_code.core import tasks as journal
 from continuum_code.execution import project_tests
 from continuum_code.execution.runner import Reached, fix_evidence, test
@@ -438,7 +438,8 @@ class Team:
             print(f"  {label} · {names}", flush=True)
             report = Reached(compare=True) if compare else None
             run = functools.partial(test, reached=report) if report else test
-            passed, _ = project_tests.run(self.session, files, run)
+            passed, log = project_tests.run(self.session, files, run)
+            witness.tests(passed, log, f"{label.lower()} · {names}")
             self.guard(project=True)
             self.baseline_done = True
             outcome = "passed" if passed else "failed or incomplete"

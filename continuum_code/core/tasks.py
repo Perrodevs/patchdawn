@@ -92,7 +92,7 @@ def execute(
                         + (f" Review /goal show {link['goal']}." if link else "")
                     )
                 update(store, number, "running")
-            session.task_id = number
+            session.task_id = session.last_task = number
             session.task_action = None
             try:
                 with goals.metered(store, number):

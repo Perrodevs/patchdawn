@@ -3,6 +3,8 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from continuum_code.core import witness
+
 ledger = ContextVar("usage", default=None)
 
 
@@ -16,7 +18,7 @@ def capture():
         ledger.reset(token)
 
 
-def record(result):
+def record(result, provider="", model=""):
     entries = ledger.get()
     if entries is None:
         return
@@ -44,6 +46,13 @@ def record(result):
         received += (cached or 0) + (
             count(info.get("cache_creation_input_tokens")) or 0
         )
+    witness.note(
+        "calls",
+        provider=str(provider),
+        model=str(model)[:120],
+        received=received,
+        generated=generated,
+    )
     entries.append(
         [received, generated, cached, int(received is None or generated is None)]
     )

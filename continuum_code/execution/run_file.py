@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+from continuum_code.core import witness
 from continuum_code.execution.runner import node_executable, restricted
 from continuum_code.security import sandbox
 from continuum_code.terminal import console_view
@@ -135,6 +136,9 @@ def run(session, name, yes):
     else:
         state = f"It finished · exit status 0 · {spent}"
     print("  " + ("×" if stopped or code else "✓"), clean(name), "·", state)
+    witness.note(
+        "runs", what="run " + name, passed=not stopped and code == 0, detail=state
+    )
     if "EOFError" in text or "EOF when reading" in text:
         print("  It asks for typed answers, and here nobody can type them.")
         print(f"  Run it yourself in another window · python3 {clean(name)}")

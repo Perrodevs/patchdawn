@@ -366,7 +366,7 @@ def chat(node, model_name, messages, schema, limit):
             _check_content(result["choices"][0]["message"]["content"], schema)
         except (ValueError, TypeError, RecursionError):
             raise ValueError("Invalid or sensitive node response.") from None
-        usage.record(result)
+        usage.record(result, "Node " + node.name, data.get("model", ""))
         return result
     finally:
         task_resources.record_latency(started)

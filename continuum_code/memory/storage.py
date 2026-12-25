@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 from continuum_code.agents import away, goal_templates, goals
+from continuum_code.core import proof
 from continuum_code.execution import project_tests
 from continuum_code.integrations import open_skills
 from continuum_code.integrations.mcp import mcp_servers
@@ -210,6 +211,7 @@ class Store:
         performance.ensure_tables(self.db)
         rewind.ensure_tables(self.db)
         timeline.ensure_tables(self.db)
+        proof.ensure_tables(self.db)
         chat_library.ensure_tables(self.db)
         personal_memory.ensure_tables(self.db)
         context_panel.ensure_tables(self.db)

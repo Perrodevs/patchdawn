@@ -30,14 +30,17 @@ from continuum_code.core import (
     activity,
     assistant,
     checkup,
+    claims,
     desktop,
     intents,
     outcome,
     profiles,
+    proof,
     returning,
     task_resources,
     tasks,
     usage,
+    witness,
 )
 from continuum_code.core.onboarding import doctor, preferred_model, remember_model
 from continuum_code.execution import diagnostics, project_tests, run_file
@@ -221,6 +224,7 @@ COMMANDS = {
     "/undo": "Undo the last change · optionally name a file",
     "/redo": "Bring back what you just undid",
     "/timeline": "See how your files were at each moment · /timeline 3|save NAME|forget NAME|compare 3",
+    "/proof": "See what was done and checked · /proof list|check|export|forget",
     "/restore": "Return your files to an earlier moment · /restore 3 · /restore index.html",
     "/run": "Run one of your files in a separate copy · /run main.py",
     "/move": "Move or rename a file · /move old.py new.py",
@@ -297,13 +301,15 @@ end try
 
 
 def yes(question):
-    return view.approval(question + " [y/N] ").strip().lower() in (
+    agreed = view.approval(question + " [y/N] ").strip().lower() in (
         "y",
         "yes",
         "s",
         "sí",
         "si",
     )
+    witness.note("answers", question=question, yes=agreed)
+    return agreed
 
 
 def choose_project():
@@ -730,6 +736,12 @@ class Session:
         """Run the approved checks, which the caller has already authorized."""
         outcome = diagnostics.assess(self, self.base, self.files)
         self.diagnosed = fingerprint(self.files), outcome
+        witness.note(
+            "checks",
+            what=", ".join(outcome.tools) or "checks",
+            passed=not outcome.errors and not outcome.incomplete,
+            detail="incomplete" if outcome.incomplete else "",
+        )
         diagnostics.show(outcome, everything=everything)
         return outcome
 
@@ -1072,6 +1084,9 @@ class Session:
                     else test
                 )
                 passed, log = project_tests.run(self, self.files, run)
+                witness.tests(
+                    passed, log, ", ".join(project_tests.suites(self, self.files))
+                )
             else:
                 passed, log = True, ""
             if page:
@@ -1092,6 +1107,12 @@ class Session:
                 auth["web_failed"] = ok is False
                 auth["incomplete"] = ok is None
                 print("  Web ·", clean(report)[:520])
+                witness.note(
+                    "checks",
+                    what="page " + page,
+                    passed=ok is True,
+                    detail="incomplete" if ok is None else "",
+                )
                 passed = passed and ok is True
                 log += "\n" + report
             if auth and auth.get("checks") and (outcome := self.diagnose()).errors:
@@ -1138,6 +1159,10 @@ class Session:
                 self.history[-1].update(
                     pending_test=passed, tested_snapshot=before, web_page=page
                 )
+                if own:
+                    self.history[-1]["own_tests"] = own
+                if evidence:
+                    self.history[-1]["fix"] = evidence
                 if reached.missed is not None:
                     self.history[-1]["uncovered"] = reached.missed
                     if passed and any(reached.missed.values()):
@@ -1620,6 +1645,7 @@ class Session:
             except EditError as exc:
                 if self.model.provider not in LOCAL or i + 1 >= attempts:
                     raise
+                witness.note("errors", text=str(exc).partition("\n")[0])
                 print("  ×", clean(str(exc)).partition("\n")[0])
                 print("  Retrying without writing.")
                 note = tried.STALLED if tried.repeated(self.files, edits) else ""
@@ -1789,6 +1815,9 @@ class Session:
         )
         if not read_only and outcome.says_returned(said):
             self.outcome.doubt(outcome.invented(self, since))
+        if not read_only and (self.outcome.written or self.outcome.waiting):
+            self.outcome.deny(claims.review(self, said, self.outcome))
+        self.outcome.wanted = wanted
         for text in self.outcome.lines():
             print(text)
         spent = f"  {time.monotonic() - started:.1f} s"
@@ -2248,6 +2277,7 @@ class Session:
             activity.track(self, action),
             usage.capture() as calls,
             task_resources.measure(self),
+            proof.record(self, line),
         ):
             try:
                 return self._command(line)
@@ -2259,6 +2289,8 @@ class Session:
         if line.startswith("/") and not (line := easy.complete(self, line)):
             print("  Nothing was done.")
             return None
+        if line.startswith("/"):
+            self.answered_by = line.split()[0]
         result = None
         if line not in easy.ONLY_NEXT or not self.interactive:
             result = self._dispatch(line)
@@ -2296,7 +2328,11 @@ class Session:
             return self._command(text)
         elif returning.offer(self, line, restore.reject, yes):
             return
-        elif not line.startswith("/") and (text := easy.offer(self, line, yes)):
+        elif (
+            not line.startswith("/")
+            and self.__dict__.get("declined_return") != line
+            and (text := easy.offer(self, line, yes))
+        ):
             if text == "/exit":
                 raise EOFError
             return self._command(text)
@@ -2372,6 +2408,8 @@ class Session:
             task_resources.configure(self, arg, pick_model)
         elif cmd == "/activity":
             activity.show(self)
+        elif cmd == "/proof":
+            proof.command(self, arg, yes)
         elif cmd == "/resources":
             task_resources.describe(self)
         elif cmd == "/status":

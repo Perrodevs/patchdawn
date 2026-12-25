@@ -8,6 +8,7 @@ import json
 import time
 from pathlib import Path
 
+from continuum_code.core import witness
 from continuum_code.execution import dependencies, diagnostics, project_tests
 from continuum_code.terminal import console_view
 from continuum_code.workspace import restore
@@ -126,6 +127,9 @@ def _run(session, row, names):
                 found[name] = data.decode()
 
     code, output = project_tests.execute(plan, tree, LIMIT, "Hook", collect)
+    witness.note(
+        "runs", what="hook " + _text(row), passed=code == 0, detail=f"exit {code}"
+    )
     if code:
         console_view.details(ends(output, 1500).splitlines())
         raise ValueError(f"Exit status {code}. The applied files stay as they are.")

@@ -100,6 +100,8 @@ PROJECT = {
         ("/timeline compare Trial", "shop.py"),
         ("/restore Trial", "Restored and checked"),
         ("/timeline forget Trial", "Removed"),
+        ("/proof", "checked on disk"),
+        ("/proof check", "as it was saved"),
         ("/rewind", "fix the total"),
         ("fix the total", "Proposal"),
         ("/export diff", "return a"),

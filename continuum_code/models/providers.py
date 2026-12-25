@@ -226,7 +226,7 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
                         f"Invalid response from {provider}. Check the server."
                     ) from None
                 reading = _reading_time(result, first, started)
-                usage.record(result)
+                usage.record(result, provider, (data or {}).get("model", ""))
                 if chat and provider in LOCAL:
                     observations.timing(
                         provider,
@@ -244,7 +244,7 @@ def request(provider, path, data=None, headers=None, *, approved_destination=Non
         try:
             result = parse_json(payload.decode("utf-8"))
             if data and path != "/api/show" and isinstance(result, dict):
-                usage.record(result)
+                usage.record(result, provider, (data or {}).get("model", ""))
                 reading = _reading_time(result, None, started)
                 if chat and provider in LOCAL:
                     observations.timing(

@@ -190,6 +190,31 @@ PatchDawn keeps the text of each file before and after every change it writes. `
 
 Each project keeps up to 30 points and 50 MB of them, and refuses a new one instead of deleting an old one. Files that may hold keys are left out of points. Protected files, such as existing tests, can be compared and not written. The history covers text and not file permissions. It cannot know the changes that other programs made to files PatchDawn did not write or save in a point.
 
+## Receipts of what was done and checked
+
+Each time PatchDawn writes a file or runs something, it keeps a receipt in this project. The history of changes, the disk, the checks it ran and your answers fill it. What the AI says never does.
+
+| Command | What it does |
+|---|---|
+| `/proof` | Shows the latest receipt |
+| `/proof list` | Lists the latest 20 |
+| `/proof 12` | Opens one |
+| `/proof check 12` | Compares the receipt with your files now |
+| `/proof export 12` | Saves a Markdown copy in the PatchDawn data folder. Add `json` for a structured one |
+| `/proof forget 12` | Deletes it. `/proof forget all` deletes those of this project |
+
+A receipt answers three different questions:
+
+1. **Files.** Is each file on disk as it was written? PatchDawn reads it again, and checks the syntax of Python, JSON and TOML.
+2. **It runs.** Did tests that already existed pass with these exact files, and did they reach the new lines? If the AI wrote the tests now, or the tests do not show which lines they ran, it says `partly`.
+3. **It is what you asked.** Only you can tell. PatchDawn answers it alone when the request has one exact result, such as `/undo` or `/restore`.
+
+The result is `Verified` only when the first two are proved, or when the exact result is on disk. Receipts keep names, dates and a SHA-256 number for each text, never the text of a file. Your request is kept with keys and folders of your computer removed. If something still looks like a key, the receipt is not saved. Each project keeps the newest 300.
+
+Each receipt has a digest and the digest of the one before. This finds changes made by mistake. Someone who can edit your data folder could also rewrite the receipts. To check an exported JSON without PatchDawn, compare `digest` with the SHA-256 of `body` written as JSON with sorted keys, no spaces and UTF-8 text.
+
+If the AI says that it tested, installed, made, changed or deleted something and that did not happen, PatchDawn says so after the request, and the receipt keeps it.
+
 ## Rewind a conversation or its files
 
 Run `/rewind` in a saved chat. Each number marks the moment **before** a request.
@@ -220,7 +245,7 @@ commands, external effects or edits outside the agent's file journal.
 | Git | `/git`, `/commit [files]`, `/branch`, `/branch new NAME`, `/branch goal ID`, `/branch copy NAME` |
 | Optional container | `/container`, `/container use IMAGE [-- COMMAND]`, `/container off` |
 | Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
-| Review and recover | `/diff [file]`, `/pick [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/redo`, `/timeline`, `/timeline N`, `/timeline save NAME`, `/timeline forget NAME`, `/timeline compare N [N] [file]`, `/restore N [file]`, `/restore [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
+| Review and recover | `/diff [file]`, `/pick [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/redo`, `/timeline`, `/timeline N`, `/timeline save NAME`, `/timeline forget NAME`, `/timeline compare N [N] [file]`, `/restore N [file]`, `/restore [file]`, `/proof [N]`, `/proof list`, `/proof check [N]`, `/proof export [N] [json]`, `/proof forget N \| all`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
 | Project rules | `/rules`, `/rules PATH`, `/rules review` |
 | Model choice and measurements | `/tune`, `/tune setup`, `/tune best`, `/tune compare MODEL MODEL`, `/fit [GB]`, `/eval case [add\|run\|show\|forget]`, `/eval run [MODEL] [--repeat N]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |

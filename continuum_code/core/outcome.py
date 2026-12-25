@@ -4,9 +4,13 @@ Nothing here reads what the model says it did as proof. The result comes from th
 journal of writes, the pending proposal and the bytes on disk.
 """
 
+import ast
 import hashlib
+import json
 import re
+import tomllib
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from continuum_code.workspace.workspace import (
     EXT,
@@ -158,6 +162,11 @@ def wants_tests(task):
     return bool(_ASKS_TESTS.search(task)) and not _NO_TESTS.search(task)
 
 
+def is_file_name(text):
+    """Tell whether a word is the name of a text file, and not of a product."""
+    return bool(_NAME.fullmatch(text)) and text.lower() not in _PRODUCTS
+
+
 def lacking(names, tree):
     """Names without a file. A chosen folder counts, such as notes/app.py."""
     return [
@@ -264,6 +273,9 @@ class Outcome:
     missing: list = field(default_factory=list)
     tests: bool | None = None  # None when nothing ran on the final files
     told: bool = False  # the person already knows that the proposal waits
+    levels: dict = field(default_factory=dict)  # what was proved, and how far
+    wanted: list = field(default_factory=list)  # files the request named
+    false: list = field(default_factory=list)  # what the AI said and did not happen
     invented: list = field(default_factory=list)  # said restored, and equal to nothing
 
     def doubt(self, names):
@@ -271,6 +283,12 @@ class Outcome:
         self.invented = names
         if names and self.state == VERIFIED:
             # Tests that pass do not prove that an old version is back.
+            self.state = UNVERIFIED
+
+    def deny(self, claims):
+        """Say what the AI told and did not happen."""
+        self.false = claims
+        if claims and self.state == VERIFIED:
             self.state = UNVERIFIED
 
     def lines(self):
@@ -287,11 +305,22 @@ class Outcome:
                 False: "checks failed",
                 None: "not tested",
             }[self.tests]
+            runs = self.levels.get("runs")
+            if runs and runs.state == PARTLY:
+                checked += ", but " + runs.why
             mark = "✓" if self.state == VERIFIED else "●"
             yield (
                 f"  {mark} {count} file{'' if count == 1 else 's'} written and read "
                 f"back · {checked}"
             )
+        files = self.levels.get("files")
+        if (
+            self.written
+            and files
+            and files.state == BAD
+            and "syntax error" in files.why
+        ):
+            yield f"  ▲ {files.why}"
         if self.changed_since:
             yield f"  ▲ Not as written on disk · {_names(self.changed_since)}"
         if self.invented:
@@ -300,6 +329,7 @@ class Outcome:
                 "it again and it is not equal to any version saved before"
             )
             yield f"  To return for real · /restore {clean(self.invented[0])}"
+        yield from (f"  ▲ {text}" for text in self.false)
         if self.missing:
             yield f"  ▲ Incomplete · you asked for {_names(self.missing)} and it is missing"
 
@@ -345,7 +375,7 @@ def settle(session, since, missing=()):
         else:
             written[name] = text and hashlib.sha256(text.encode()).hexdigest()
     waiting = sorted(session.pending())
-    tests = _tested(session, final)
+    tests, entry = _tested(session, final)
     missing = [
         name
         for name in lacking(missing, {**session.files, **final})
@@ -359,7 +389,128 @@ def settle(session, since, missing=()):
         state = {True: VERIFIED, False: FAILED, None: UNVERIFIED}[tests]
     else:
         state = NOTHING
-    return Outcome(state, written, differs, waiting, missing, tests)
+    proved = levels(final, written, differs, missing, tests, entry)
+    if state == VERIFIED and proved["runs"].state != GOOD:
+        state = UNVERIFIED  # The tests passed, and they do not prove it.
+    if state in (VERIFIED, UNVERIFIED) and proved["files"].state == BAD:
+        state = FAILED
+    return Outcome(state, written, differs, waiting, missing, tests, levels=proved)
+
+
+# How far it was proved -----------------------------------------------------------
+
+GOOD, PARTLY, BAD, NONE = "proved", "partly", "failed", "not checked"
+_RUNS = {
+    *(
+        [
+            ".py",
+            ".js",
+            ".mjs",
+            ".cjs",
+            ".jsx",
+            ".ts",
+            ".tsx",
+            ".rs",
+            ".go",
+            ".sh",
+            ".html",
+            ".htm",
+            ".vue",
+            ".svelte",
+        ]
+    ),
+    *(
+        [
+            ".c",
+            ".cc",
+            ".cpp",
+            ".h",
+            ".java",
+            ".kt",
+            ".swift",
+            ".rb",
+            ".php",
+            ".sql",
+            ".cs",
+            ".lua",
+        ]
+    ),
+}
+
+
+@dataclass
+class Level:
+    state: str
+    why: str
+
+
+def syntax(name, text):
+    """The problem of a text that this program can read as code, "" or None."""
+    kind = Path(name).suffix.lower()
+    try:
+        if kind == ".py":
+            ast.parse(text)
+        elif kind == ".json":
+            json.loads(text)
+        elif kind == ".toml":
+            tomllib.loads(text)
+        else:
+            return None
+    except (ValueError, SyntaxError, RecursionError, MemoryError) as exc:
+        line = getattr(exc, "lineno", None)
+        return "syntax error" + (f" in line {line}" if line else "")
+    return ""
+
+
+def levels(final, written, differs, missing, tests, entry):
+    """Three different questions. One that was not asked is never a yes.
+
+    files: is it on disk as it was written? runs: did something run it?
+    meaning: is it what the person wanted? No program can answer the last one, unless
+    a test that failed before passes now.
+    """
+    entry = entry or {}
+    broken = {n: found for n in written if (found := syntax(n, final[n] or ""))}
+    for name in [n for n in broken if final[n] is None]:
+        del broken[name]  # A deleted file has no syntax.
+    if differs:
+        files = Level(BAD, "The disk is not as it was written")
+    elif missing:
+        files = Level(BAD, "Something you asked for is missing")
+    elif broken:
+        name, found = next(iter(broken.items()))
+        files = Level(BAD, f"{name} has a {found}")
+    elif written:
+        files = Level(GOOD, "Written and read back")
+    else:
+        files = Level(NONE, "Nothing was written")
+    code = [n for n in final if Path(n).suffix.lower() in _RUNS and not new_test(n)]
+    seen = entry.get("uncovered") or {}
+    count = sum(map(len, seen.values()))
+    if tests is False:
+        runs = Level(BAD, "the checks failed")
+    elif not any(Path(n).suffix.lower() in _RUNS for n in final):
+        # Tests that pass say nothing about a text or a style.
+        runs = Level(NONE, "there is nothing to run in these files")
+    elif tests is None:
+        runs = Level(NONE, "nothing ran these files")
+    elif entry.get("own_tests"):
+        runs = Level(PARTLY, "the AI wrote tests of them now")
+    elif entry.get("web_page"):
+        runs = Level(PARTLY, "they only opened the page")
+    elif count:
+        runs = Level(PARTLY, f"{count} new line{'' if count == 1 else 's'} never ran")
+    elif any(name not in seen for name in code if final[name] is not None):
+        runs = Level(PARTLY, "they do not show which lines they ran")
+    else:
+        runs = Level(GOOD, "the checks passed with these exact files")
+    fix = entry.get("fix", "")
+    meaning = (
+        Level(PARTLY, fix.removeprefix("Fix verified · "))
+        if tests and fix.startswith("Fix verified")
+        else Level(NONE, "only you can tell if it is what you wanted")
+    )
+    return {"files": files, "runs": runs, "meaning": meaning}
 
 
 def _tested(session, final):
@@ -368,5 +519,9 @@ def _tested(session, final):
 
     check = latest_check(session.history) if final else None
     if not check or not check[1] or check[1] != fingerprint(session.files):
-        return None
-    return check[0]
+        return None, None
+    entry = next(
+        (e for e in reversed(session.history) if e.get("tested_snapshot") == check[1]),
+        None,
+    )
+    return check[0], entry
