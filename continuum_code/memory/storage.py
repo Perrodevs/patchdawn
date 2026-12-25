@@ -27,7 +27,7 @@ from continuum_code.memory import (
 )
 from continuum_code.memory.session_schema import home
 from continuum_code.models import eval_cases, evaluation, performance
-from continuum_code.terminal.language import t
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace import hooks, learn, project_rules
 from continuum_code.workspace.workspace import (
     clean,
@@ -115,15 +115,15 @@ class ChatSummary:
     parent: int = 0
 
     def shortcut(self):
-        marks = "favorite" if self.favorite else ""
+        marks = t("favorite") if self.favorite else ""
         suffix = "".join(" · " + text for text in (marks, self.status) if text)
         return f"/resume {self.number} · {self.when} · {self.label}{suffix}"
 
     @property
     def status(self):
-        parts = [f"{self.pending} pending"] if self.pending else []
+        parts = [t("{count} pending", count=self.pending)] if self.pending else []
         if self.parent:
-            parts.append(f"branch of #{self.parent}")
+            parts.append(t("branch of #{parent}", parent=self.parent))
         return " · ".join(parts)
 
 
@@ -329,24 +329,30 @@ class Store:
         lines = []
         for row in rows:
             if paged and len(lines) == 20:
-                lines.append(f"  More conversations · /sessions {page + 1}")
+                lines.append(
+                    t("  More conversations · /sessions {value}", value=page + 1)
+                )
                 break
             marker = "›" if row.current else " "
             lines.append(f"{marker} {row.shortcut()}")
         if lines:
             return lines
         if show == "favorites":
-            return ["  No favorites yet. Open a chat and type /favorite to keep it."]
+            return [t("  No favorites yet. Open a chat and type /favorite to keep it.")]
         if show == "archived":
-            return ["  No archived chats. Type /archive in a chat you no longer need."]
+            return [
+                t("  No archived chats. Type /archive in a chat you no longer need.")
+            ]
         if model:
             return [
-                "  No chats with that model. Chats remember it from version 10.2 on."
+                t("  No chats with that model. Chats remember it from version 10.2 on.")
             ]
         if arg:
-            return ["  No matching sessions. Use /chats to browse without a filter."]
+            return [t("  No matching sessions. Use /chats to browse without a filter.")]
         return [
-            "  No matching sessions here. Send a message to start a chat or switch with /profile."
+            t(
+                "  No matching sessions here. Send a message to start a chat or switch with /profile."
+            )
         ]
 
     def project_lines(self):
@@ -359,7 +365,7 @@ class Store:
             lines.append(f"{marker} {clean(root.name)} · {chats} · {when}")
             lines.append(f"      {clean(str(root))}")
         lines.append(
-            "  Type /project and choose one of these folders to see its chats."
+            t("  Type /project and choose one of these folders to see its chats.")
         )
         return lines
 
@@ -415,7 +421,7 @@ class Store:
                     continue
                 label = (title + " · " if title else "") + match
             else:
-                label = title or next(_requests(row["history"], ""), "Untitled")
+                label = title or next(_requests(row["history"], ""), t("Untitled"))
             when = time.strftime("%d/%m %H:%M", time.localtime(row["updated"]))
             count = len(json.loads(row["pending"]))
             if offset:
@@ -704,7 +710,9 @@ class Store:
                 traces.settle(self, row["id"], row["name"], row["old"], row["new"])
             except OSError as exc:
                 # The next start tries again. Until then the journal keeps it.
-                print(t("  ▲ Not back yet ·"), clean(row["name"]), "·", clean(str(exc)))
+                print(
+                    t("  ▲ Not back yet ·"), clean(row["name"]), "·", clean(said(exc))
+                )
                 continue
             try:
                 text = read(self.root, row["name"])

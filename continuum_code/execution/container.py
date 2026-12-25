@@ -20,6 +20,7 @@ from continuum_code.core import activity
 from continuum_code.execution import project_tests, runner
 from continuum_code.security.network import CONTAINERS, WATCH
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, ends, redact, safe_name
 
 USAGE = "Use /container, /container use IMAGE [-- COMMAND] or /container off."
@@ -123,14 +124,16 @@ def _command_text(row):
 def status(session):
     row = choice(session.store)
     path = tool()
-    yield "Container tests · " + (f"on · {row['image']}" if row else "off")
-    yield "  Tool      " + (path or "not installed. It is optional, from Apple")
+    yield t("Container tests · ") + (
+        t("on · {image}", image=row["image"]) if row else t("off")
+    )
+    yield t("  Tool      ") + (path or t("not installed. It is optional, from Apple"))
     if path:
-        yield "  Service   " + ("running" if running() else "stopped")
+        yield t("  Service   ") + (t("running") if running() else t("stopped"))
     if row:
-        yield "  Command   " + (_command_text(row) or "the built-in test runner")
-        yield "  Image     " + row["digest"]
-    yield "  " + USAGE.removeprefix("Use ")
+        yield t("  Command   ") + (_command_text(row) or t("the built-in test runner"))
+        yield t("  Image     ") + row["digest"]
+    yield "  " + said(USAGE).removeprefix("Use ").removeprefix("Usa ")
 
 
 def use(session, text, yes):
@@ -144,24 +147,29 @@ def use(session, text, yes):
         raise ValueError(USAGE)
     found = digest(image)
     lines = [
-        "Container for this project's tests",
-        f"  Project   {session.root}",
-        f"  Tool      {tool()}",
-        f"  Image     {image}",
+        t("Container for this project's tests"),
+        t("  Project   ") + str(session.root),
+        t("  Tool      ") + str(tool()),
+        t("  Image     ") + image,
         f"            {found}",
-        "  Command   " + (shlex.join(argv) or "the built-in test runner"),
-        f"  Limits    {CPUS} processors, {MEMORY} memory, {LIMIT // 60} minutes",
+        t("  Command   ") + (shlex.join(argv) or t("the built-in test runner")),
+        t(
+            "  Limits    {cpus} processors, {memory} memory, {value} minutes",
+            cpus=CPUS,
+            memory=MEMORY,
+            value=LIMIT // 60,
+        ),
         "",
-        "  Each run gets its own Linux virtual machine without a network.",
-        "  It sees a temporary copy of the project's text files and nothing",
-        "  else on this Mac. The machine is deleted at the end.",
+        t("  Each run gets its own Linux virtual machine without a network."),
+        t("  It sees a temporary copy of the project's text files and nothing"),
+        t("  else on this Mac. The machine is deleted at the end."),
         "",
-        "  The image must already contain the language and its packages.",
-        "  Programs built for macOS do not work inside it.",
+        t("  The image must already contain the language and its packages."),
+        t("  Programs built for macOS do not work inside it."),
     ]
     console_view.details([clean(redact(line)) for line in lines])
-    if not yes("Run this project's tests in this container? Each task still asks."):
-        print("  Not approved. Nothing changed.")
+    if not yes(t("Run this project's tests in this container? Each task still asks.")):
+        print(t("  Not approved. Nothing changed."))
         return
     if digest(image) != found:
         raise ValueError("Image changed during confirmation. Nothing approved.")
@@ -172,7 +180,7 @@ def use(session, text, yes):
         )
     # An earlier permission named another way to run the tests.
     session.verified = None
-    print("  ✓ Container on. Try it with /test")
+    print(t("  ✓ Container on. Try it with /test"))
 
 
 def command(session, text, yes):
@@ -184,14 +192,14 @@ def command(session, text, yes):
         use(session, value.strip(), yes)
     elif text == "off":
         if not choice(session.store):
-            print("  Container tests are already off.")
-        elif yes("Stop using the container? Tests go back to the macOS sandbox."):
+            print(t("  Container tests are already off."))
+        elif yes(t("Stop using the container? Tests go back to the macOS sandbox.")):
             with session.store.exclusive(), session.store.db as db:
                 db.execute(
                     "DELETE FROM test_containers WHERE project=?", (session.store.key,)
                 )
             session.verified = None
-            print("  Container off.")
+            print(t("  Container off."))
     else:
         raise ValueError(USAGE)
 
@@ -288,7 +296,7 @@ def execute(row, files, argv, limit):
         tempfile.TemporaryDirectory(
             prefix="continuum-tests-", ignore_cleanup_errors=True
         ) as temp,
-        console_view.working("Container tests"),
+        console_view.working(t("Container tests")),
         _watched(path, name),
     ):
         base = Path(temp).resolve()
@@ -324,8 +332,10 @@ def execute(row, files, argv, limit):
                     gone = False
                 if not gone:
                     print(
-                        f"  ▲ Could not confirm that {name} stopped. Check it with "
-                        "container list --all"
+                        t(
+                            "  ▲ Could not confirm that {name} stopped. Check it with container list --all",
+                            name=name,
+                        )
                     )
         if not cidfile.exists():
             reason = ends(redact(clean(output.decode(errors="replace"))), 400).strip()
@@ -362,7 +372,14 @@ def run(session, files, *, reached=None, limit=LIMIT):
         return False, "No supported tests."
     results = []
     for name in names:
-        print(f"  › {name} · container {row['image']} · no network", flush=True)
+        print(
+            t(
+                "  › {name} · container {image} · no network",
+                name=name,
+                image=row["image"],
+            ),
+            flush=True,
+        )
         try:
             if argv:
                 code, output = execute(row, files, argv, limit)

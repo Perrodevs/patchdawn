@@ -19,6 +19,7 @@ from continuum_code.models.providers import ask as ask_model
 from continuum_code.security import sandbox
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
@@ -200,7 +201,7 @@ def programs(root, hooks):
     for name in hooks:
         path = folder / name
         if path.is_file() and os.access(path, os.X_OK):
-            yield f"hook {name} · {path}"
+            yield t("hook {name} · {path}", name=name, path=path)
     rows = git(
         root, "config", "--null", "--show-scope", "--get-regexp", CONFIGURED,
         okay=(0, 1),
@@ -208,14 +209,21 @@ def programs(root, hooks):
     for scope, row in zip(rows[::2], rows[1::2]):
         name, _, value = row.partition("\n")
         # Git LFS is the usual filter. Its settings come from its own installer.
-        yield f"{name} · {scope} setting · {value[:120]}"
+        yield t(
+            "{name} · {scope} setting · {value}",
+            name=name,
+            scope=scope,
+            value=value[:120],
+        )
 
 
 def _print_programs(found):
     for line in found:
-        print("  Runs ·", clean(redact(line)))
+        print(t("  Runs ·"), clean(redact(line)))
     if found:
-        print("  These run as you, outside the test sandbox, without network access.")
+        print(
+            t("  These run as you, outside the test sandbox, without network access.")
+        )
 
 
 def _marks(root, names):
@@ -313,7 +321,7 @@ def _suggest(session, diff, fallback):
     try:
         reply = ask_model(session.model, messages, review_only=True)["reply"]
     except (OSError, ValueError, KeyError, TypeError):
-        print("  No suggestion from the local model.")
+        print(t("  No suggestion from the local model."))
         return fallback
     line = clean(str(reply)).strip().partition("\n")[0].strip(" `\"'.")
     return line if 3 <= len(line) <= 100 and not has_secret(line) else fallback
@@ -329,38 +337,50 @@ def commit(session, text, yes):
     changed = status(repo)
     names = _chosen(session, repo, changed, text)
     if not names:
-        print("  No files written by PatchDawn are waiting for a commit.")
+        print(t("  No files written by PatchDawn are waiting for a commit."))
         if changed:
-            print(f"  {len(changed)} other changed file(s) · name them after /commit")
+            print(
+                t(
+                    "  {changed} other changed file(s) · name them after /commit",
+                    changed=len(changed),
+                )
+            )
         return
     _check(root, names, changed)
     marks = _marks(root, names)
     diff = _diff(repo, names, changed)
     console_view.details(clean(redact(line)) for line in diff.splitlines())
-    print("  Branch ·", clean(repo.branch))
+    print(t("  Branch ·"), clean(repo.branch))
     for name in names:
         print(
-            "  " + ("New      ·" if changed[name] == "??" else "Changed  ·"),
+            "  " + (t("New      ·") if changed[name] == "??" else t("Changed  ·")),
             clean(name),
         )
-    print("  Each file goes in whole, including edits you made yourself.")
+    print(t("  Each file goes in whole, including edits you made yourself."))
     if others := len(changed) - len(names):
-        print(f"  {others} other changed file(s) stay as they are.")
+        print(t("  {others} other changed file(s) stay as they are.", others=others))
     if session.pending():
-        print("  Pending proposals are not included.")
+        print(t("  Pending proposals are not included."))
     message = _suggest(session, diff, _plain_message(names, changed))
-    print("  Message ·", message)
-    typed = console_view.ask("  Enter to use it, or write another message › ").strip()
+    print(t("  Message ·"), message)
+    typed = console_view.ask(
+        t("  Enter to use it, or write another message › ")
+    ).strip()
     message = typed or message
     if has_secret(message):
         raise GitError("The message may contain a secret. Nothing committed.")
     found = list(programs(root, COMMIT_HOOKS))
     _print_programs(found)
     if not yes(
-        f"Commit {len(names)} file{'s' * (len(names) != 1)} to {repo.branch}"
-        + (" and run the programs above?" if found else "?")
+        t(
+            "Commit {names} file{value} to {branch}",
+            names=len(names),
+            value="s" * (len(names) != 1),
+            branch=repo.branch,
+        )
+        + (t(" and run the programs above?") if found else "?")
     ):
-        print("  Nothing committed.")
+        print(t("  Nothing committed."))
         return
     if (
         repository(root) != repo
@@ -373,7 +393,7 @@ def commit(session, text, yes):
     new = [name for name in names if changed[name] == "??"]
     done = False
     try:
-        with console_view.working("Git"):
+        with console_view.working(t("Git")):
             if new:
                 git(root, "add", "--", *new, write=True)
             git(
@@ -386,18 +406,18 @@ def commit(session, text, yes):
             # A hook may refuse the commit. Leave the staging area as it was.
             git(root, "rm", "--cached", "--quiet", "--force", "--", *new, write=True)
     summary = git(root, "show", "--stat", "--format=%h %s", "HEAD").strip()
-    print("  ✓ Committed ·", clean(redact(summary.partition("\n")[0])))
+    print(t("  ✓ Committed ·"), clean(redact(summary.partition("\n")[0])))
     committed = set(
         git(root, "show", "--name-only", "--relative", "--no-renames", "-z", "--format=", "HEAD")
         .strip("\0\n")
         .split("\0")
     )  # fmt: skip
     if committed != set(names):
-        print("  ▲ A hook changed which files are in the commit · check git show")
+        print(t("  ▲ A hook changed which files are in the commit · check git show"))
     session.refresh()
     session.log("assistant", f"Committed {len(names)} files to {repo.branch}")
     session.save()
-    print("  Nothing was uploaded.")
+    print(t("  Nothing was uploaded."))
 
 
 def _slug(text):
@@ -438,11 +458,11 @@ def _list(repo):
         repo.root, "for-each-ref", "--sort=-committerdate", "--count=30",
         "--format=%(refname:short)", "refs/heads",
     ).splitlines()  # fmt: skip
-    print("  Branch ·", clean(repo.branch or "none, detached HEAD"))
+    print(t("  Branch ·"), clean(repo.branch or t("none, detached HEAD")))
     for name in names:
         if name != repo.branch:
             print("   ", clean(name))
-    print("  /branch new NAME · /branch goal ID · /branch copy NAME")
+    print(t("  /branch new NAME · /branch goal ID · /branch copy NAME"))
 
 
 def branch(session, text, yes, open_project):
@@ -470,7 +490,7 @@ def branch(session, text, yes, open_project):
     if session.pending() and action != "copy":
         raise GitError("Use /pause, /apply or /discard first.")
     if action == "switch" and name == repo.branch:
-        print("  Already on", clean(name))
+        print(t("  Already on"), clean(name))
         return
     if action == "copy":
         return _copy(session, repo, name, yes, open_project)
@@ -478,14 +498,23 @@ def branch(session, text, yes, open_project):
     _print_programs(found)
     waiting = len(status(repo))
     if waiting:
-        print(f"  {waiting} uncommitted file(s) come along unchanged.")
+        print(
+            t("  {waiting} uncommitted file(s) come along unchanged.", waiting=waiting)
+        )
     question = (
-        f"Create branch {name} from {repo.branch or 'this commit'}?"
+        t(
+            "Create branch {name} from {value}?",
+            name=name,
+            value=repo.branch or t("this commit"),
+        )
         if action == "new"
-        else f"Switch to {name}? Files that differ between branches will change."
+        else t(
+            "Switch to {name}? Files that differ between branches will change.",
+            name=name,
+        )
     )
     if not yes(question):
-        print("  Branch unchanged.")
+        print(t("  Branch unchanged."))
         return
     if repository(root) != repo or list(programs(root, SWITCH_HOOKS)) != found:
         raise GitError("The repository changed. Run /branch again.")
@@ -498,7 +527,7 @@ def branch(session, text, yes, open_project):
     session.reset()
     session.log("assistant", "Switched to branch " + name)
     session.save()
-    print("  ✓ Branch ·", clean(name))
+    print(t("  ✓ Branch ·"), clean(name))
 
 
 def _copy(session, repo, name, yes, open_project):
@@ -506,12 +535,12 @@ def _copy(session, repo, name, yes, open_project):
     if os.path.lexists(folder):
         raise GitError(f"{folder} already exists. Choose another name.")
     found = list(programs(repo.root, SWITCH_HOOKS))
-    print("  New folder ·", clean(folder))
-    print("  It starts from the last commit. Uncommitted files stay here only.")
-    print("  Installed packages and other ignored files are not copied.")
+    print(t("  New folder ·"), clean(folder))
+    print(t("  It starts from the last commit. Uncommitted files stay here only."))
+    print(t("  Installed packages and other ignored files are not copied."))
     _print_programs(found)
-    if not yes(f"Create this working copy on branch {name}?"):
-        print("  No copy created.")
+    if not yes(t("Create this working copy on branch {name}?", name=name)):
+        print(t("  No copy created."))
         return
     if (
         repository(repo.root) != repo
@@ -519,14 +548,14 @@ def _copy(session, repo, name, yes, open_project):
         or list(programs(repo.root, SWITCH_HOOKS)) != found
     ):
         raise GitError("The repository changed. Run /branch again.")
-    with console_view.working("Git"):
+    with console_view.working(t("Git")):
         git(
             repo.root, "worktree", "add", "--quiet", "-b", name, "--",
             str(folder), "HEAD", write=True,
         )  # fmt: skip
-    print("  ✓ Copy ready ·", clean(folder))
-    print("  To remove it later, run git worktree remove in Terminal.")
+    print(t("  ✓ Copy ready ·"), clean(folder))
+    print(t("  To remove it later, run git worktree remove in Terminal."))
     if session.pending():
-        print("  Finish the pending proposal here, then open it with /project.")
-    elif yes("Open the copy now?"):
+        print(t("  Finish the pending proposal here, then open it with /project."))
+    elif yes(t("Open the copy now?")):
         open_project(folder / repo.prefix)

@@ -18,7 +18,7 @@ from continuum_code.core import outcome, witness
 from continuum_code.memory import timeline
 from continuum_code.memory.session_schema import home
 from continuum_code.terminal import console_view as view
-from continuum_code.terminal.language import plain, saved, t
+from continuum_code.terminal.language import plain, said, saved, t
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean, has_secret, read, redact
 
@@ -110,7 +110,7 @@ def record(session, line):
                 if session.store is store:
                     _finish(session, line, since, waiting, notes, started, clock)
             except (OSError, ValueError, RuntimeError, store.db.Error) as exc:
-                print(t("  Receipt not saved ·"), clean(str(exc))[:120])
+                print(t("  Receipt not saved ·"), clean(said(exc))[:120])
 
 
 def _finish(session, line, since, waiting, notes, started, clock):

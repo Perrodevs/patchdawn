@@ -149,8 +149,9 @@ def inspect_web(files, page, model):
         family = owned.Family(proc)
         try:
             from continuum_code.terminal.console_view import working
+            from continuum_code.terminal.language import t
 
-            with working("Browser"):
+            with working(t("Browser")):
                 raw, err = proc.communicate(payload, timeout=35)
         except subprocess.TimeoutExpired as exc:
             raise ValueError("Browser timed out. Verification pending.") from exc

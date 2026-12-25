@@ -21,6 +21,23 @@ PINNED = b"session-snapshot-v1"
 SUFFIX = "dylib" if sys.platform == "darwin" else "so"
 
 
+def t(english, **fields):
+    """Translate if possible. This file also runs alone, or beside a broken version."""
+    try:
+        from continuum_code.terminal.language import t as translate
+    except (ImportError, SyntaxError, NameError, AttributeError, OSError, ValueError):
+        return english.format(**fields) if fields else english
+    return translate(english, **fields)
+
+
+def said(problem):
+    try:
+        from continuum_code.terminal.language import said as translate
+    except (ImportError, SyntaxError, NameError, AttributeError, OSError, ValueError):
+        return str(problem)
+    return translate(problem)
+
+
 def place(target):
     return target.with_name(NAME)
 
@@ -154,8 +171,11 @@ def rollback(target, confirm):
     before = target.read_bytes(), saved.read_bytes()
     now, then = version(target), version(saved)
     if not confirm(
-        f"Go from PatchDawn {now or 'unknown'} back to {then or 'an earlier version'}? "
-        "Your chats, settings and projects stay where they are."
+        t(
+            "Go from PatchDawn {value} back to {value2}? Your chats, settings and projects stay where they are.",
+            value=now or t("unknown"),
+            value2=then or t("an earlier version"),
+        )
     ):
         return False
     if (target.read_bytes(), saved.read_bytes()) != before:
@@ -171,7 +191,7 @@ def rollback(target, confirm):
 def command():
     """Run `patchdawn rollback` from the terminal."""
     if not sys.stdin.isatty() or not sys.stdout.isatty():
-        print("Run patchdawn rollback in a terminal.", file=sys.stderr)
+        print(t("Run patchdawn rollback in a terminal."), file=sys.stderr)
         return 2
 
     def confirm(question):
@@ -180,13 +200,18 @@ def command():
     target = Path.home() / ".local/bin/patchdawn"
     try:
         if not rollback(target, confirm):
-            print("Nothing changed.")
+            print(t("Nothing changed."))
             return 0
     except (EOFError, KeyboardInterrupt):
-        print("\nNothing changed.")
+        print(t("\nNothing changed."))
         return 0
     except (OSError, ValueError) as exc:
-        print(f"Could not go back · {exc}", file=sys.stderr)
+        print(t("Could not go back · {exc}", exc=said(exc)), file=sys.stderr)
         return 1
-    print(f"Ready · PatchDawn {version(target)} · open windows keep their version")
+    print(
+        t(
+            "Ready · PatchDawn {target} · open windows keep their version",
+            target=version(target),
+        )
+    )
     return 0

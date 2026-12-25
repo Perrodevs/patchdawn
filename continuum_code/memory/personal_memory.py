@@ -10,6 +10,7 @@ from dataclasses import replace
 
 from continuum_code.models.providers import LOCAL
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, has_secret, redact
 
 EVERYWHERE = "*"
@@ -94,7 +95,7 @@ def hint(session, text):
     if (match := ASKED.fullmatch(text)) and session.model.provider in LOCAL:
         fact = " ".join(clean(redact(match[1])).split())
         if len(fact) <= LENGTH:
-            print("  Only this chat knows that. To keep it for other chats, type")
+            print(t("  Only this chat knows that. To keep it for other chats, type"))
             print(f"  /remember {fact}")
 
 
@@ -125,22 +126,31 @@ def _when(stamp):
 def lines(store, model, budget):
     """List every fact with where it came from and who can see it."""
     rows = facts(store)
-    state = "on" if enabled(store) else "off in this profile · kept but not used"
-    yield f"  Personal memory · {state}"
+    state = t("on") if enabled(store) else t("off in this profile · kept but not used")
+    yield t("  Personal memory · {state}", state=state)
     if not rows:
-        yield "  Nothing saved. Only you add facts. Try /remember I study at night"
+        yield t("  Nothing saved. Only you add facts. Try /remember I study at night")
         return
     used = {row["id"] for row in fitting(store, budget)}
     for row in rows:
-        where = "every profile" if row["scope"] == EVERYWHERE else "this profile"
+        where = t("every profile") if row["scope"] == EVERYWHERE else t("this profile")
         yield f"  #{row['id']} {clean(row['fact'])}"
-        origin = f"chat {row['chat']}" if row["chat"] else "a new chat"
+        origin = t("chat {chat}", chat=row["chat"]) if row["chat"] else t("a new chat")
         edited = f" · edited {_when(row['edited'])}" if row["edited"] else ""
-        left = "" if row["id"] in used or not enabled(store) else " · does not fit now"
-        yield f"     {where} · {_when(row['created'])} from {origin}{edited}{left}"
+        left = (
+            "" if row["id"] in used or not enabled(store) else t(" · does not fit now")
+        )
+        yield t(
+            "     {where} · {created} from {origin}{edited}{left}",
+            where=where,
+            created=_when(row["created"]),
+            origin=origin,
+            edited=edited,
+            left=left,
+        )
     if model.provider not in LOCAL:
-        yield "  Not sent · the current model is an outside service"
-    yield "  /remember edit N TEXT · forget N · share N · on|off"
+        yield t("  Not sent · the current model is an outside service")
+    yield t("  /remember edit N TEXT · forget N · share N · on|off")
 
 
 def _add(session, text):
@@ -156,9 +166,20 @@ def _add(session, text):
             "INSERT INTO personal_memory(scope,fact,chat,created) VALUES(?,?,?,?)",
             (store.profile, fact, store.id, time.time()),
         ).lastrowid
-    print(f"  Saved #{number} · only in profile {clean(session.profile.name)}")
+    print(
+        t(
+            "  Saved #{number} · only in profile {name}",
+            number=number,
+            name=clean(session.profile.name),
+        )
+    )
     print(f"  {fact}")
-    print(f"  /remember share {number} for every profile · /remember forget {number}")
+    print(
+        t(
+            "  /remember share {number} for every profile · /remember forget {number}",
+            number=number,
+        )
+    )
 
 
 def command(session, arg, approve, budget):
@@ -175,9 +196,9 @@ def command(session, arg, approve, budget):
                     "INSERT INTO personal_memory_off VALUES(?)", (store.profile,)
                 )
         print(
-            "  Personal memory · on"
+            t("  Personal memory · on")
             if arg == "on"
-            else "  Personal memory · off in this profile. Your facts stay saved."
+            else t("  Personal memory · off in this profile. Your facts stay saved.")
         )
         return
     match = re.fullmatch(
@@ -192,24 +213,32 @@ def command(session, arg, approve, budget):
     number = row["id"]
     if action == "edit":
         fact = _valid(text)
-        print(f"  Before · {clean(row['fact'])}\n  After  · {fact}")
+        print(
+            t(
+                "  Before · {fact}\n  After  · {fact2}",
+                fact=clean(row["fact"]),
+                fact2=fact,
+            )
+        )
         with store.exclusive(), store.db as db:
             db.execute(
                 "UPDATE personal_memory SET fact=?, edited=? WHERE id=?",
                 (fact, time.time(), number),
             )
-        print(f"  #{number} updated")
+        print(t("  #{number} updated", number=number))
     elif action == "forget":
         shared = row["scope"] == EVERYWHERE
         print(f"  #{number} {clean(row['fact'])}")
-        where = "every profile" if shared else "this profile"
-        if not approve(f"Forget this in {where}? It cannot be recovered."):
-            print("  Kept.")
+        where = t("every profile") if shared else t("this profile")
+        if not approve(
+            t("Forget this in {where}? It cannot be recovered.", where=where)
+        ):
+            print(t("  Kept."))
             return
         with store.exclusive(), store.db as db:
             db.execute("DELETE FROM personal_memory WHERE id=?", (number,))
-        print("  Forgotten · no new message will include it")
-        print("  Replies in older chats may still mention it.")
+        print(t("  Forgotten · no new message will include it"))
+        print(t("  Replies in older chats may still mention it."))
     else:
         # Sharing shows the fact to profiles that could not see it before.
         scope = EVERYWHERE if action == "share" else store.profile
@@ -217,5 +246,9 @@ def command(session, arg, approve, budget):
             db.execute("UPDATE personal_memory SET scope=? WHERE id=?", (scope, number))
         print(
             f"  #{number} · "
-            + ("every profile can use it" if action == "share" else "only this profile")
+            + (
+                t("every profile can use it")
+                if action == "share"
+                else t("only this profile")
+            )
         )

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact
 
 
@@ -361,15 +362,22 @@ def condense(history, budget, available, manual=False):
     omitted, partial = omissions(history)
     print(
         "  ✓ "
-        + ("Manual summary" if manual else "Context at 100% · automatic summary")
-        + f" · ~{before} → ~{after} tokens"
-        + f"\n  Partial view · {len(omitted)} omitted · {len(partial)} partial · /memory omitted"
+        + (t("Manual summary") if manual else t("Context at 100% · automatic summary"))
+        + t(" · ~{before} → ~{after} tokens", before=before, after=after)
+        + t(
+            "\n  Partial view · {omitted} omitted · {partial} partial · /memory omitted",
+            omitted=len(omitted),
+            partial=len(partial),
+        )
         + (
-            f"\n  {note['dropped']} older instructions left out · /memory pins keeps one"
+            t(
+                "\n  {dropped} older instructions left out · /memory pins keeps one",
+                dropped=note["dropped"],
+            )
             if note["dropped"]
             else ""
         )
-        + "\n  /context summary · originals in /history · /compact undo"
+        + t("\n  /context summary · originals in /history · /compact undo")
     )
     return True
 
@@ -387,14 +395,23 @@ def show_summary(history):
     """Show only the local text of the latest checkpoint, never agent metadata."""
     current = active(history)
     if not current or not current[0].get("checkpoint"):
-        print("  No summary yet. Use /compact for a long conversation.")
+        print(t("  No summary yet. Use /compact for a long conversation."))
         return
     covered = checkpoint_index(history)
-    print(f"  Summary #{covered + 1} · partial view of entries 1–{covered}")
+    print(
+        t(
+            "  Summary #{value} · partial view of entries 1–{covered}",
+            value=covered + 1,
+            covered=covered,
+        )
+    )
     print("  " + clean(redact(current[0]["content"])))
     later = sum(not item.get("checkpoint") for item in history[covered + 1 :])
     print(
-        f"  Later entries · {later} · /memory for sources · /history to list messages · /chats for saved chats"
+        t(
+            "  Later entries · {later} · /memory for sources · /history to list messages · /chats for saved chats",
+            later=later,
+        )
     )
 
 
@@ -423,15 +440,19 @@ def search_history(history, query):
             excerpt = " ".join(text[start : start + 140].split())
             print(f"  /history {i + 1} · {item['role']} · {excerpt}")
     print(
-        f"  Matching entries · {count}"
-        + (" · showing the latest 10" if count > 10 else "")
+        t("  Matching entries · {count}", count=count)
+        + (t(" · showing the latest 10") if count > 10 else "")
     )
     if not count:
         if not history:
-            print("  This chat has no messages yet. Use /chats to open a saved chat.")
+            print(
+                t("  This chat has no messages yet. Use /chats to open a saved chat.")
+            )
         else:
             print(
-                "  No matches in this chat. Try another word or use /chats to search saved chats."
+                t(
+                    "  No matches in this chat. Try another word or use /chats to search saved chats."
+                )
             )
 
 
@@ -465,22 +486,32 @@ def memory_view(history, arg):
     index = checkpoint_index(history)
     pins = [n for n, item in enumerate(history, 1) if item.get("pinned")]
     print(
-        f"  Chat memory · {len(pins)} pinned · /memory pins · /memory pin N · /memory unpin N"
+        t(
+            "  Chat memory · {pins} pinned · /memory pins · /memory pin N · /memory unpin N",
+            pins=len(pins),
+        )
     )
     if action == "pins":
         rows = [(n, "pinned") for n in pins]
     elif index < 0:
         print(
-            "  Full history active. No summary yet. Use /history or /memory search text."
+            t(
+                "  Full history active. No summary yet. Use /history or /memory search text."
+            )
         )
         return
     elif "sources" not in history[index]:
-        print("  Older summary has no source map. Use /history or /compact undo.")
+        print(t("  Older summary has no source map. Use /history or /compact undo."))
         return
     else:
         omitted, partial = omissions(history)
         print(
-            f"  Summary #{index + 1} · {len(omitted)} omitted · {len(partial)} partial · /memory omitted · /compact undo"
+            t(
+                "  Summary #{value} · {omitted} omitted · {partial} partial · /memory omitted · /compact undo",
+                value=index + 1,
+                omitted=len(omitted),
+                partial=len(partial),
+            )
         )
         if action == "omitted":
             rows = [(n, "omitted") for n in omitted] + [(n, "partial") for n in partial]
@@ -489,16 +520,24 @@ def memory_view(history, arg):
                 (n, label + ("" if full else " (partial)"))
                 for n, label, full in history[index]["sources"]
             ]
-            print("  Sources in summary order · /context summary · /memory search text")
+            print(
+                t("  Sources in summary order · /context summary · /memory search text")
+            )
     start = (page - 1) * 10
     if start >= len(rows):
-        print("  No entries on this page.")
+        print(t("  No entries on this page."))
     for n, label in rows[start : start + 10]:
         item = history[n - 1]
         text = " ".join(clean(redact(item["content"])).split())
         print(f"  /history {n} · {label} · {item['role']} · {text[:90]}")
     if len(rows) > start + 10:
-        print(f"  /memory {action or 'sources'} {page + 1} for more")
+        print(
+            t(
+                "  /memory {value} {value2} for more",
+                value=action or "sources",
+                value2=page + 1,
+            )
+        )
 
 
 def memory_change(history, action, value=""):
@@ -508,7 +547,10 @@ def memory_change(history, action, value=""):
         if index < 0:
             raise ValueError("No active summary to undo.")
         updated = dict(history[index], expanded=True)
-        notice = f"Expanded summary #{index + 1}. Originals restored. The next request may need a new summary."
+        notice = t(
+            "Expanded summary #{value}. Originals restored. The next request may need a new summary.",
+            value=index + 1,
+        )
     else:
         if not re.fullmatch(r"[1-9][0-9]{0,8}", value) or int(value) > len(history):
             raise ValueError(
@@ -530,13 +572,19 @@ def memory_change(history, action, value=""):
             if item.get("pinned"):
                 raise ValueError("That request is already pinned.")
             updated = dict(item, pinned=True)
-            notice = f"Pinned /history {value} for this chat. No permissions granted."
+            notice = t(
+                "Pinned /history {value} for this chat. No permissions granted.",
+                value=value,
+            )
         else:
             if not item.get("pinned"):
                 raise ValueError("That request is not pinned.")
             updated = item.copy()
             del updated["pinned"]
-            notice = f"Unpinned /history {value}. Existing history and summaries are unchanged."
+            notice = t(
+                "Unpinned /history {value}. Existing history and summaries are unchanged.",
+                value=value,
+            )
     result = history.copy()
     result[index] = updated
     return result, notice

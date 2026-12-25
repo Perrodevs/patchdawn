@@ -9,6 +9,7 @@ from continuum_code.integrations.nodes import node_registry
 from continuum_code.memory.context_window import Budget
 from continuum_code.models import providers
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, has_secret
 
 MODES = ("manual", "auto", "local-only", "economy")
@@ -41,7 +42,7 @@ def command(session, arg):
     if action == "preview" and rest.strip():
         mode = policy(session)
         if mode == "manual":
-            print("  Manual ·", session.model.provider, clean(session.model))
+            print(t("  Manual ·"), session.model.provider, clean(session.model))
         else:
             select(session, rest, mode)
         return
@@ -67,12 +68,12 @@ def command(session, arg):
         session.route_preference = None
     elif action:
         raise ValueError("Use /router manual, auto, local-only or economy.")
-    print("  Routing ·", policy(session), "· project setting")
+    print(t("  Routing ·"), policy(session), t("· project setting"))
     pref = getattr(session, "route_preference", None)
     if pref:
-        print("  Preferred this chat ·", pref.provider, clean(pref))
-    print("  /router manual | auto | economy | local-only · /router preview TASK")
-    print("  /router prefer · favor current model this chat · /router clear")
+        print(t("  Preferred this chat ·"), pref.provider, clean(pref))
+    print(t("  /router manual | auto | economy | local-only · /router preview TASK"))
+    print(t("  /router prefer · favor current model this chat · /router clear"))
 
 
 def candidates(session, mode, known=None):
@@ -158,7 +159,7 @@ def select(session, task, mode):
     # Use a conservative lower bound. The provider checks the final messages,
     # including condensed history and excerpts, against the actual budget.
     required = len(task.encode()) + len(providers.system_message("").encode()) + 24
-    with console_view.working("Local model inventory"):
+    with console_view.working(t("Local model inventory")):
         ranked = choose(
             adaptive.compare(
                 list(candidates(session, mode, known)), known, session.model, required
@@ -170,12 +171,20 @@ def select(session, task, mode):
         )
     model = ranked.model
     print(
-        f"  Router · {mode} · {model.provider} · {clean(model)} · {ranked.capacity} input budget"
+        t(
+            "  Router · {mode} · {provider} · {model} · {capacity} input budget",
+            mode=mode,
+            provider=model.provider,
+            model=clean(model),
+            capacity=ranked.capacity,
+        )
     )
-    reasons = [ranked.why or "not measured here · /eval run measures it"]
+    reasons = [ranked.why or t("not measured here · /eval run measures it")]
     if ranked.loaded is not None:
-        reasons.append("already loaded" if ranked.loaded else "it has to load first")
-    print("  Why · " + " · ".join(reasons))
+        reasons.append(
+            t("already loaded") if ranked.loaded else t("it has to load first")
+        )
+    print(t("  Why · ") + " · ".join(reasons))
     return model
 
 

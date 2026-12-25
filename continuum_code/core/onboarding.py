@@ -12,7 +12,7 @@ from continuum_code.memory.context_window import Budget
 from continuum_code.memory.storage import home
 from continuum_code.models.providers import LOCAL, Model, models, request, usable_model
 from continuum_code.security import network, sandbox
-from continuum_code.terminal.language import t
+from continuum_code.terminal.language import said, t
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean
 
@@ -244,7 +244,13 @@ def context_report(model):
 
 
 def doctor(session):
-    print(f"  PatchDawn {VERSION} · Python {sys.version.split()[0]}")
+    print(
+        t(
+            "  PatchDawn {version} · Python {value}",
+            version=VERSION,
+            value=sys.version.split()[0],
+        )
+    )
     print(
         t("  Project ·"),
         clean(session.root.name),
@@ -264,7 +270,7 @@ def doctor(session):
         else t("isolation available on ") + desktop.NAME,
     )
     print(
-        "  JavaScript ·",
+        t("  JavaScript ·"),
         t("Node detected")
         if node_executable(session.root)
         else t("Optional Node runtime missing"),
@@ -282,7 +288,7 @@ def doctor(session):
     try:
         available = models(model.provider)
     except ValueError as exc:
-        print("  ×", clean(exc))
+        print("  ×", clean(said(exc)))
         print(
             t(
                 "  Start the server for {provider} at 127.0.0.1, port {port}. Then use /setup.",

@@ -8,6 +8,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from continuum_code.core import telemetry
+from continuum_code.terminal.language import t
 
 ROLES = ("team", "agents", "parallel")
 plan_charge = ContextVar("plan_charge", default=None)
@@ -86,15 +87,15 @@ def timeout(default):
 def plan_workers(options, hardware):
     memory, cores, pressure = hardware
     if options["workers"] == "single":
-        return 1, "single agent mode"
+        return 1, t("single agent mode")
     if options["low_power"]:
-        return 1, "low power"
+        return 1, t("low power")
     if memory is None or cores is None:
-        return 1, "hardware details unavailable"
+        return 1, t("hardware details unavailable")
     if memory < 16384 or cores < 4:
-        return 1, "limited hardware"
+        return 1, t("limited hardware")
     if pressure is not None and pressure != 1:
-        return 1, "memory pressure"
+        return 1, t("memory pressure")
     return 2, "automatic"
 
 
@@ -133,40 +134,84 @@ def measure(session):
 def describe(session):
     p = session.preferences.options
     print(
-        f"  Per command · {p['model_calls']} model calls · up to {p['output_cap']} output tokens each"
+        t(
+            "  Per command · {model_calls} model calls · up to {output_cap} output tokens each",
+            model_calls=p["model_calls"],
+            output_cap=p["output_cap"],
+        )
     )
-    window = f"{p['model_seconds']} s" if p["model_seconds"] else "off"
-    peak = f"{p['client_mb']} MiB" if p["client_mb"] else "off"
-    print(f"  Inference window · {window} · CLI peak budget · {peak}")
-    print(f"  CLI peak · {peak_mb():.1f} MiB · excludes model servers and workers")
+    window = f"{p['model_seconds']} s" if p["model_seconds"] else t("no limit")
+    peak = f"{p['client_mb']} MiB" if p["client_mb"] else t("no limit")
+    print(
+        t(
+            "  Inference window · {window} · CLI peak budget · {peak}",
+            window=window,
+            peak=peak,
+        )
+    )
+    print(
+        t(
+            "  CLI peak · {value:.1f} MiB · excludes model servers and workers",
+            value=peak_mb(),
+        )
+    )
     hardware = telemetry.hardware()
     workers, reason = plan_workers(p, hardware)
     ram, cores, _ = hardware
     gpu = telemetry.gpu_percent()
-    system_ram = f"{ram / 1024:g} GiB" if ram else "unavailable"
-    load = f"{gpu:g}%" if gpu is not None else "unavailable"
+    system_ram = f"{ram / 1024:g} GiB" if ram else t("unavailable")
+    load = f"{gpu:g}%" if gpu is not None else t("unavailable")
     print(
-        f"  System RAM · {system_ram} · logical CPUs {cores or 'unavailable'} · GPU now {load} (system-wide)"
+        t(
+            "  System RAM · {system_ram} · logical CPUs {value} · GPU now {load} (system-wide)",
+            system_ram=system_ram,
+            value=cores or "unavailable",
+            load=load,
+        )
     )
-    print(f"  /parallel · up to {workers} concurrent · {reason}")
+    print(
+        t(
+            "  /parallel · up to {workers} concurrent · {reason}",
+            workers=workers,
+            reason=t(reason),
+        )
+    )
     meter = session.last_meter
     if meter:
         print(
-            f"  Last inference window · {meter.used}/{meter.calls} calls reserved · {meter.elapsed:.2f} s through command end"
+            t(
+                "  Last inference window · {used}/{calls} calls reserved · {elapsed:.2f} s through command end",
+                used=meter.used,
+                calls=meter.calls,
+                elapsed=meter.elapsed,
+            )
         )
         print(
-            f"  CLI CPU · {meter.cli_cpu:.3f} s over {meter.duration:.2f} s wall time · parent process only"
+            t(
+                "  CLI CPU · {cli_cpu:.3f} s over {duration:.2f} s wall time · parent process only",
+                cli_cpu=meter.cli_cpu,
+                duration=meter.duration,
+            )
         )
         times = meter.latencies
         if times:
             print(
-                f"  Model requests · {len(times)} · mean {sum(times) / len(times):.2f} s · max {max(times):.2f} s"
+                t(
+                    "  Model requests · {times} · mean {value:.2f} s · max {times2:.2f} s",
+                    times=len(times),
+                    value=sum(times) / len(times),
+                    times2=max(times),
+                )
             )
         if meter.reading or meter.writing:
             print(
-                f"  Time split · reading the prompt {meter.reading:.1f} s · writing {meter.writing:.1f} s"
+                t(
+                    "  Time split · reading the prompt {reading:.1f} s · writing {writing:.1f} s",
+                    reading=meter.reading,
+                    writing=meter.writing,
+                )
             )
-    print("  Adjust limits in /settings Agent. Server limits may be lower.")
+    print(t("  Adjust limits in /settings Agent. Server limits may be lower."))
 
 
 def configure(session, arg, pick):
@@ -185,7 +230,7 @@ def configure(session, arg, pick):
             providers = list(LOCAL)
             for i, provider in enumerate(providers, 1):
                 print(f"  {i}  {provider}")
-            option = ask("Local server [Enter to cancel] › ").strip()
+            option = ask(t("Local server [Enter to cancel] › ")).strip()
             if option not in map(str, range(1, len(providers) + 1)):
                 return
             provider = providers[int(option) - 1]
@@ -201,11 +246,13 @@ def configure(session, arg, pick):
         label = (
             f"{model.provider} · {clean(model.name)}"
             if model
-            else "current model (local only)"
+            else t("current model (local only)")
         )
         print(f"  /{role} · {label}")
     print(
-        "  /route team|agents|parallel [reset] · this project until exit · no fallback"
+        t(
+            "  /route team|agents|parallel [reset] · this project until exit · no fallback"
+        )
     )
 
 

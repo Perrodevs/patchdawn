@@ -14,6 +14,7 @@ from continuum_code.core import activity
 from continuum_code.security import sandbox
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, ends, redact, safe_name
 
 JS_TEST = re.compile(
@@ -336,19 +337,26 @@ def languages(files, project):
         "typescript": node,
         **{name: compiled_tests.executable(name, project) for name in ("rust", "go")},
     }
-    print("  Test adapters · discovery only · /test asks before running")
+    print(t("  Test adapters · discovery only · /test asks before running"))
     for suite, tool in tools.items():
         print(
-            f"  {suite} · {len(selected.get(suite, []))} test files · {clean(tool) if tool else 'tool not found'}"
+            t(
+                "  {suite} · {count} test files · {tool}",
+                suite=suite,
+                count=len(selected.get(suite, [])),
+                tool=clean(tool) if tool else t("tool not found"),
+            )
         )
     print(
-        "  TypeScript requires Node with native type stripping. No packages are installed."
+        t(
+            "  TypeScript requires Node with native type stripping. No packages are installed."
+        )
     )
 
 
 def _stopped(reason):
     """A run past its limit is a failed check that the model can still correct."""
-    print("  ×", reason)
+    print("  ×", said(reason))
     activity.note("tests failed")
     return False, "FAILED · " + reason + " Check for an endless loop or prints."
 
@@ -537,7 +545,7 @@ def run_suite(files, runner, project=None, *, reached=None):
     else:
         exe = os.path.realpath(sys.executable)
     args, token = arguments(files, runner, exe, reached)
-    print("  ›", runner, "· restricted temporary copy", flush=True)
+    print("  ›", runner, t("· restricted temporary copy"), flush=True)
     code, output, stopped = restricted(files, args, exe, "Test suite")
     if stopped:
         return _stopped(stopped)

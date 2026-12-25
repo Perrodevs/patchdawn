@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from continuum_code.execution.runner import is_python_test
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal import picker
+from continuum_code.terminal.language import t
 from continuum_code.workspace import source_symbols
 from continuum_code.workspace.workspace import clean, is_masked, redact
 
@@ -168,7 +169,7 @@ def _python(found, files, name, text):
             and not is_test(name)
             and not name.startswith("tests/")
         ):
-            found.entries.append((name, node.lineno, "runs as a script"))
+            found.entries.append((name, node.lineno, t("runs as a script")))
     found.routes += _python_routes(name, tree)
 
 
@@ -292,12 +293,12 @@ def build(files, index):
         if stem in ("main.go", "main.rs", "manage.py", "index.html") and not any(
             entry[0] == name for entry in found.entries
         ):
-            found.entries.append((name, 1, "usual starting file"))
+            found.entries.append((name, 1, t("usual starting file")))
     try:
         package = json.loads(files.get("package.json", "{}"))
         main = package.get("main") if isinstance(package, dict) else None
         if isinstance(main, str) and (path := _near(files, "package.json", main)):
-            found.entries.append((path, 1, "main in package.json"))
+            found.entries.append((path, 1, t("main in package.json")))
     except ValueError:
         found.unread.append("package.json")
     return found
@@ -361,7 +362,7 @@ def folders(files, found):
     """Files and links by folder, two levels deep."""
 
     def place(name):
-        return "/".join(name.split("/")[:-1][:2]) or "(top folder)"
+        return "/".join(name.split("/")[:-1][:2]) or t("(top folder)")
 
     count, out = defaultdict(int), defaultdict(set)
     for name in files:
@@ -376,7 +377,7 @@ def folders(files, found):
 def _more(rows):
     yield from rows[:SHOWN]
     if len(rows) > SHOWN:
-        yield f"    … and {len(rows) - SHOWN} more"
+        yield t("    … and {value} more", value=len(rows) - SHOWN)
 
 
 def _mark(certain):
@@ -386,11 +387,16 @@ def _mark(certain):
 def overview(files, found):
     total = sum(len(targets) for targets in found.links.values())
     guesses = sum(not sure for t in found.links.values() for sure in t.values())
-    yield f"  Project map · {len(files)} files · {total} links · {guesses} guessed"
+    yield t(
+        "  Project map · {files} files · {total} links · {guesses} guessed",
+        files=len(files),
+        total=total,
+        guesses=guesses,
+    )
     if found.entries:
-        yield "  Where it starts"
+        yield t("  Where it starts")
         yield from _more([f"    {n}:{line} · {why}" for n, line, why in found.entries])
-    yield "  Folders"
+    yield t("  Folders")
     yield from _more(
         [
             f"    {name} · {count} file{'s' * (count != 1)}"
@@ -403,21 +409,27 @@ def overview(files, found):
         key=lambda row: (-row[0], row[1]),
     )
     if central:
-        yield "  Most used files"
-        yield from (f"    {name} · used by {count}" for count, name in central[:8])
+        yield t("  Most used files")
+        yield from (
+            t("    {name} · used by {count}", name=name, count=count)
+            for count, name in central[:8]
+        )
     loops = cycles(found)
     yield (
-        f"  Routes {len(found.routes)} · /map routes    "
-        f"Loops {len(loops)} · /map cycles"
+        t(
+            "  Routes {routes} · /map routes    Loops {loops} · /map cycles",
+            routes=len(found.routes),
+            loops=len(loops),
+        )
     )
     if found.unread:
-        yield "  Could not read · " + ", ".join(found.unread[:6])
-    yield "  /map FILE for its links · /map impact FILE or SYMBOL before a change"
+        yield t("  Could not read · ") + ", ".join(found.unread[:6])
+    yield t("  /map FILE for its links · /map impact FILE or SYMBOL before a change")
 
 
 def card(name, files, index, found):
     """Everything about one file."""
-    yield f"  {name} · {len(files[name].splitlines())} lines"
+    yield t("  {name} · {count} lines", name=name, count=len(files[name].splitlines()))
     symbols = index.entries.get(name, (None, [], False))[1]
     defined = [(line, word) for kind, word, line in symbols if kind == "definition"]
     top = {
@@ -426,24 +438,24 @@ def card(name, files, index, found):
         if not files[name].splitlines()[line - 1][:1].isspace()
     }
     if top:
-        yield "  Defines"
+        yield t("  Defines")
         yield from _more([f"    {line} · {word}" for line, word in top.items()])
     for label, links in (
-        ("Uses", found.links.get(name)),
-        ("Used by", found.users.get(name)),
+        (t("Uses"), found.links.get(name)),
+        (t("Used by"), found.users.get(name)),
     ):
-        yield f"  {label}" + ("" if links else " · no project files found")
+        yield f"  {label}" + ("" if links else t(" · no project files found"))
         if links:
             yield from _more([f"    {n}{_mark(links[n])}" for n in sorted(links)])
     if found.outside.get(name):
-        yield "  From outside · " + ", ".join(sorted(found.outside[name])[:20])
+        yield t("  From outside · ") + ", ".join(sorted(found.outside[name])[:20])
 
 
 def impact(target, files, index, found):
     """Separate what imports prove from what only shares a name."""
     if target in files:
         starts, uses = [target], {}
-        yield f"  If you change {target}"
+        yield t("  If you change {target}", target=target)
     else:
         rows = list(index.matches(target))
         starts = sorted({path for path, kind, *_ in rows if kind == "definition"})
@@ -461,15 +473,15 @@ def impact(target, files, index, found):
         for path, kind, _, line in rows:
             if kind == "reference" and path not in starts:
                 uses[path].append(line)
-        yield f"  If you change {target}"
-        yield "  Defined in " + ", ".join(starts)
+        yield t("  If you change {target}", target=target)
+        yield t("  Defined in ") + ", ".join(starts)
         if len(starts) > 1:
-            yield "  Several files define it. The links below cover all of them."
+            yield t("  Several files define it. The links below cover all of them.")
     near = reach(found, starts)
     direct = sorted(n for n, (steps, _) in near.items() if steps == 1)
     if uses:
         named = [n for n in sorted(uses) if n in near and near[n][0] == 1]
-        yield "  Imports the file and names it" + ("" if named else " · none")
+        yield t("  Imports the file and names it") + ("" if named else t(" · none"))
         yield from _more(
             [
                 f"    {n}:{', '.join(map(str, uses[n][:5]))}{_mark(near[n][1])}"
@@ -479,29 +491,32 @@ def impact(target, files, index, found):
         direct = [n for n in direct if n not in named]
         stray = [n for n in sorted(uses) if n not in near]
         if stray:
-            yield "  Same name, no import found · may be unrelated"
+            yield t("  Same name, no import found · may be unrelated")
             yield from _more([f"    {n}:{uses[n][0]} · guess" for n in stray])
-    yield "  Uses it directly" + ("" if direct else " · none found")
+    yield t("  Uses it directly") + ("" if direct else t(" · none found"))
     yield from _more([f"    {n}{_mark(near[n][1])}" for n in direct if not is_test(n)])
     far = sorted(
         (steps, n) for n, (steps, _) in near.items() if steps > 1 and not is_test(n)
     )
     if far:
-        yield "  Reached through other files"
+        yield t("  Reached through other files")
         yield from _more(
             [f"    {n} · {steps} steps{_mark(near[n][1])}" for steps, n in far]
         )
     tests = sorted(n for n in near if is_test(n))
-    yield "  Tests that reach it" + ("" if tests else " · none found")
+    yield t("  Tests that reach it") + ("" if tests else t(" · none found"))
     yield from _more([f"    {n}{_mark(near[n][1])}" for n in tests])
-    yield "  Dynamic imports and configuration can hide other uses."
+    yield t("  Dynamic imports and configuration can hide other uses.")
 
 
 def route_lines(found):
     if not found.routes:
-        yield "  No routes recognized. Flask, FastAPI, Django, Express and Next.js."
+        yield t("  No routes recognized. Flask, FastAPI, Django, Express and Next.js.")
         return
-    yield f"  Routes · {len(found.routes)} · read from the shape of the code"
+    yield t(
+        "  Routes · {routes} · read from the shape of the code",
+        routes=len(found.routes),
+    )
     order = sorted(found.routes, key=lambda row: (row[1], row[0]))
     yield from _more(
         [
@@ -514,9 +529,9 @@ def route_lines(found):
 def cycle_lines(found):
     groups = cycles(found)
     if not groups:
-        yield "  No loops. No file ends up needing itself."
+        yield t("  No loops. No file ends up needing itself.")
         return
-    yield f"  Loops · {len(groups)} · these files need each other"
+    yield t("  Loops · {groups} · these files need each other", groups=len(groups))
     yield from _more(["    " + " ↔ ".join(group[:8]) for group in groups])
 
 
@@ -527,27 +542,32 @@ def browse(files, index, found):
         name = trail[-1]
         if not name:
             title, rows = (
-                "Project map",
+                t("Project map"),
                 [
                     (n, f"{n} · uses {len(found.links.get(n, ()))}")
                     if not found.users.get(n)
                     else (
                         n,
-                        f"{n} · uses {len(found.links.get(n, ()))} · used by {len(found.users[n])}",
+                        t(
+                            "{n} · uses {count} · used by {count2}",
+                            n=n,
+                            count=len(found.links.get(n, ())),
+                            count2=len(found.users[n]),
+                        ),
                     )
                     for n in sorted(files)
                 ],
             )
         else:
             title, rows = name, [("", "Details")]
-            for label, links in (("uses", found.links), ("used by", found.users)):
+            for label, links in (("uses", found.links), (t("used by"), found.users)):
                 here = links.get(name, {})
                 rows += [(n, f"{label} {n}{_mark(here[n])}") for n in sorted(here)]
         chosen = picker.choose(
             title,
             rows,
             search=True,
-            hint="Enter follow · type to filter · Esc back",
+            hint=t("Enter follow · type to filter · Esc back"),
         )
         if chosen is None:
             trail.pop()
@@ -556,7 +576,7 @@ def browse(files, index, found):
         else:
             view.details(safe(card(name, files, index, found)))
             try:
-                view.ask("  Enter to go back › ", pager=True)
+                view.ask(t("  Enter to go back › "), pager=True)
             except KeyboardInterrupt:
                 continue
 
@@ -576,7 +596,7 @@ def command(session, arg):
     if not arg:
         view.details(safe(overview(files, found)))
         if view.current_composer():
-            print("  /map browse to walk from file to file")
+            print(t("  /map browse to walk from file to file"))
     elif arg == "browse":
         if view.current_composer() is None:
             raise ValueError("Use /map FILE here. Browsing needs the full screen.")

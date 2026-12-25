@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from contextlib import redirect_stdout
+from dataclasses import asdict, replace
 from email.message import Message
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
@@ -14,7 +15,7 @@ from unittest.mock import MagicMock, Mock, patch
 from continuum_code.agents import fleet_machines as mesh
 from continuum_code.agents import fleet_queue as queue
 from continuum_code.agents import fleet_workers as workers
-from continuum_code.core import app
+from continuum_code.core import app, checkup
 from continuum_code.integrations.nodes import node_registry, node_transport
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import Model
@@ -298,6 +299,59 @@ class Mesh(unittest.TestCase):
         self.catalog.assert_not_called()
         self.assertFalse(self.history)
         self.assertEqual(self.states(), [("queued", "")])
+
+    def test_one_answer_renews_every_expired_permission(self):
+        """The same machine and files come back, and nothing else does."""
+        nodes = [self.machine("alpha"), self.machine("beta", "other.py")]
+        self.add()
+        for node in nodes:
+            node_registry.remove(self.store.db, node.name)
+            node_registry.register(self.store.db, node)
+        self.yes.return_value = False
+        self.assertIn("Files · src", self.cmd("allow"))
+        self.assertEqual(len(mesh.outdated(self.s)), 2)
+        self.yes.return_value = True
+        self.yes.reset_mock()
+        self.assertIn("Renewed · alpha, beta", self.cmd("allow"))
+        self.yes.assert_called_once()
+        self.assertEqual(mesh.outdated(self.s), [])
+        paths = {k: v[1] for k, v in mesh.allowed(self.store).items()}
+        self.assertEqual(paths, {"alpha": ("src",), "beta": ("other.py",)})
+        with self.assertRaisesRegex(ValueError, "Name the files or folders"):
+            self.cmd("allow")
+        self.catalog.assert_not_called()
+        self.cmd("share")
+        self.assertEqual(self.states()[0][0], "done")
+
+    def test_a_changed_machine_is_explained_and_never_renewed(self):
+        node = self.machine()
+        node_registry.remove(self.store.db, node.name)
+        node_registry.register(self.store.db, replace(node, url="https://evil.test/v1"))
+        text = self.cmd("allow")
+        self.assertIn("Node registration changed.", text)
+        self.assertIn("/nodes connect alpha", text)
+        self.assertNotIn("Renewed", text)
+        self.assertEqual(len(mesh.outdated(self.s)), 1)
+        self.assertIn("Receives no jobs", self.cmd("machines"))
+
+    def test_an_old_permission_over_plain_http_says_what_to_do(self):
+        """A permission saved by an older version, before HTTP was refused."""
+        node = self.machine("lan", scope="", base="http://192.168.1.50:1234/v1")
+        model = json.dumps(asdict(self.s.model))
+        queue.ensure_machines(self.store.db)
+        with self.store.db as db:
+            db.execute(
+                "INSERT INTO fleet_machines VALUES(?,?,?,?)",
+                (self.store.key, node.name, model, '["src"]'),
+            )
+        for text in (self.cmd("allow"), self.cmd("machines")):
+            self.assertIn("https://", text)
+            self.assertIn("SSH tunnel", text)
+        self.assertEqual(len(mesh.outdated(self.s)), 1)
+        finding = checkup.connected(self.s)
+        self.assertEqual(finding.mark, checkup.LOOK)
+        self.assertIn("lan", finding.text)
+        self.assertIn("/fleet allow", finding.fix)
 
     def test_changed_node_after_heartbeat_gets_no_payload(self):
         node = self.machine()

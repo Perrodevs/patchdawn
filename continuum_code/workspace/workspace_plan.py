@@ -9,6 +9,7 @@ from graphlib import CycleError, TopologicalSorter
 from continuum_code.agents.team import fingerprint, latest_check
 from continuum_code.core import tasks
 from continuum_code.memory.storage import Store
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, has_secret, snapshot, validate
 
 USAGE = "/workspace plan ALIAS:CHAT ALIAS:CHAT … · /workspace check|diff|apply|apply-verified|recover|rollback ID"
@@ -144,10 +145,20 @@ def _plan(session, args):
             (session.store.key, json.dumps(parts)),
         ).lastrowid
     print(
-        f"  Plan {number} · dependency order · /workspace check {number} · /workspace diff {number}"
+        t(
+            "  Plan {number} · dependency order · /workspace check {number} · /workspace diff {number}",
+            number=number,
+        )
     )
     for p in parts:
-        print(f"  {p['alias']} · chat {p['chat']} · {clean(', '.join(p['files']))}")
+        print(
+            t(
+                "  {alias} · chat {chat} · {value}",
+                alias=p["alias"],
+                chat=p["chat"],
+                value=clean(", ".join(p["files"])),
+            )
+        )
 
 
 def _written(store, number, part):
@@ -244,11 +255,15 @@ def _check(session, number, parts):
 
     order = " → ".join(p["alias"] for p in parts)
     print(
-        f"  Plan {number} · {clean(order)} · saved evidence only · no tests or writes"
+        t(
+            "  Plan {number} · {order} · saved evidence only · no tests or writes",
+            number=number,
+            order=clean(order),
+        )
     )
     editable = session.mode != "plan"
     if not editable:
-        print("  Plan mode · writes disabled")
+        print(t("  Plan mode · writes disabled"))
     ready = verified = reversible = True
     applied = pending = 0
     members = _members(session)
@@ -256,15 +271,22 @@ def _check(session, number, parts):
         _validate_order(session, parts)
     except ValueError as exc:
         ready = False
-        print("  Blocked ·", clean(str(exc)))
+        print(t("  Blocked ·"), clean(said(exc)))
     if any("requires" not in p for p in parts):
         verified = False
-        print("  Legacy plan · create a new plan for verified application.")
+        print(t("  Legacy plan · create a new plan for verified application."))
     for part in parts:
         checked_rollback = False
         alias = part["alias"]
         access = members.get(alias, {}).get("access", "detached")
-        print(f"  {alias} · {access} · chat {part['chat']}")
+        print(
+            t(
+                "  {alias} · {access} · chat {chat}",
+                alias=alias,
+                access=access,
+                chat=part["chat"],
+            )
+        )
         if access != "edit":
             editable = False
         try:
@@ -281,7 +303,9 @@ def _check(session, number, parts):
                 and session.pending()
             ):
                 editable = False
-                print("    Use /pause to preserve the current proposal before writing.")
+                print(
+                    t("    Use /pause to preserve the current proposal before writing.")
+                )
             if store.db.execute(
                 "SELECT 1 FROM changes WHERE project=? AND state='writing'",
                 (store.key,),
@@ -293,38 +317,54 @@ def _check(session, number, parts):
             count = sum(row["state"] == "applied" for row in written)
             applied += count
             print(
-                f"    {count}/{len(part['files'])} applied · {clean(', '.join(part['files']))}"
+                t(
+                    "    {count}/{files} applied · {value}",
+                    count=count,
+                    files=len(part["files"]),
+                    value=clean(", ".join(part["files"])),
+                )
             )
             if count:
                 try:
                     _changes(store, number, part, True)
                 except (ValueError, OSError) as exc:
                     reversible = False
-                    print("    Rollback blocked ·", clean(str(exc)))
+                    print(t("    Rollback blocked ·"), clean(said(exc)))
             checked_rollback = True
             if len(written) != count:
                 ready = False
                 print(
-                    f"    {len(written) - count} rolled back · plan cannot be replayed"
+                    t(
+                        "    {value} rolled back · plan cannot be replayed",
+                        value=len(written) - count,
+                    )
                 )
                 continue
             note, edits = _changes(store, number, part, False)
-            print(f"    {note} · {len(edits)} pending")
+            print(t("    {note} · {edits} pending", note=said(note), edits=len(edits)))
             pending += len(edits)
             verified &= note == "tests passed"
         except (OSError, ValueError) as exc:
             reversible &= checked_rollback
             ready = False
-            print("    Blocked ·", clean(str(exc)))
+            print(t("    Blocked ·"), clean(said(exc)))
     if not editable:
-        print("  Every project needs edit access outside Plan mode.")
+        print(t("  Every project needs edit access outside Plan mode."))
     if editable and ready and pending:
         if not verified:
-            print("  Verified apply unavailable. Check tests in the original projects.")
+            print(
+                t("  Verified apply unavailable. Check tests in the original projects.")
+            )
         action = "apply-verified" if verified else "recover" if applied else "apply"
-        print(f"  Review remaining changes · /workspace {action} {number}")
+        print(
+            t(
+                "  Review remaining changes · /workspace {action} {number}",
+                action=action,
+                number=number,
+            )
+        )
     if editable and reversible and applied:
-        print(f"  Review reversal · /workspace rollback {number}")
+        print(t("  Review reversal · /workspace rollback {number}", number=number))
 
 
 def _sync(session, stores):
@@ -406,11 +446,15 @@ def _execute(session, number, parts, stores, preview, undo, strict=False):
                     if not undo and not store.applied_event():
                         raise ValueError("Unconfirmed write. Inspect /backups.")
                     print(
-                        f"  {alias} · {'reverted' if undo else 'applied'} · {clean(name)}"
+                        f"  {alias} · {said('reverted' if undo else 'applied')} · {clean(name)}"
                     )
         except BaseException:
             print(
-                f"  Interrupted · /workspace {'apply-verified' if strict else 'recover'} {number} · /workspace rollback {number}"
+                t(
+                    "  Interrupted · /workspace {value} {number} · /workspace rollback {number}",
+                    value="apply-verified" if strict else "recover",
+                    number=number,
+                )
             )
             raise
         finally:
@@ -438,13 +482,13 @@ def command(session, arg, yes):
     if action == "plan":
         if args:
             return _plan(session, args)
-        print("  " + USAGE)
+        print("  " + said(USAGE))
         for row in db.execute(
             "SELECT id,parts FROM workspace_plans WHERE owner=? ORDER BY id DESC LIMIT 20",
             (session.store.key,),
         ):
             print(
-                "  Plan",
+                t("  Plan"),
                 row["id"],
                 "·",
                 clean(" → ".join(p["alias"] for p in json.loads(row["parts"]))),
@@ -484,7 +528,13 @@ def command(session, arg, yes):
         active = []
         for alias, (note, edits) in preview.items():
             print(
-                f"  {alias} · {clean(stores[alias].root)} · {note} · {len(edits)} files"
+                t(
+                    "  {alias} · {root} · {note} · {edits} files",
+                    alias=alias,
+                    root=clean(stores[alias].root),
+                    note=note,
+                    edits=len(edits),
+                )
             )
             for name, old, new, _ in edits:
                 show_diff(name, old, new)
@@ -494,8 +544,14 @@ def command(session, arg, yes):
             return
         for alias in active:
             if not yes(
-                f"{'Roll back' if undo else 'Apply'} plan {number} in {alias} · {preview[alias][0]}?"
+                t(
+                    "{value} plan {number} in {alias} · {value2}?",
+                    value=t("Roll back") if undo else t("Apply"),
+                    number=number,
+                    alias=alias,
+                    value2=preview[alias][0],
+                )
             ):
-                print("  Declined. No writes started.")
+                print(t("  Declined. No writes started."))
                 return
         _execute(session, number, parts, stores, preview, undo, strict)

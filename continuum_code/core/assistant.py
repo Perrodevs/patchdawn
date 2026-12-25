@@ -9,6 +9,7 @@ from continuum_code.core import desktop
 from continuum_code.integrations.nodes import node_registry
 from continuum_code.models import providers
 from continuum_code.security import network
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, redact
 
 
@@ -24,7 +25,7 @@ def copy_reply(history):
     if not text:
         raise ValueError("No saved reply to copy.")
     desktop.copy(redact(clean(text)))
-    print("  Copied the last reply.")
+    print(t("  Copied the last reply."))
 
 
 def listeners(port):
@@ -60,14 +61,20 @@ def listeners(port):
 
 
 def privacy(session):
-    yield "  Model connections · offline mode " + ("on" if network.active() else "off")
-    yield f"  Active · {clean(session.model.provider)} · {clean(session.model.name)}"
-    yield "  Local models receive the prompt, preferences and chat history."
+    yield t("  Model connections · offline mode ") + (
+        t("on") if network.active() else t("off")
+    )
+    yield t(
+        "  Active · {provider} · {name}",
+        provider=clean(session.model.provider),
+        name=clean(session.model.name),
+    )
+    yield t("  Local models receive the prompt, preferences and chat history.")
     if not session.profile.chat:
-        yield "  Project profiles may include relevant source, rules and decisions."
+        yield t("  Project profiles may include relevant source, rules and decisions.")
     for name, port in providers.LOCAL.items():
-        yield f"  {name} · 127.0.0.1:{port} · {listeners(port)}"
-    yield "  External requests require approval. Review the actual message preview."
+        yield f"  {name} · 127.0.0.1:{port} · {said(listeners(port))}"
+    yield t("  External requests require approval. Review the actual message preview.")
     for name, (_, key) in providers.CLOUD.items():
         if not os.getenv(key) and name != session.model.provider:
             continue
@@ -75,8 +82,13 @@ def privacy(session):
             dest, _ = providers.endpoint(name)
             yield f"  {name} · {clean(dest.hostname)}"
         except ValueError:
-            yield f"  {name} · endpoint unavailable"
+            yield t("  {name} · endpoint unavailable", name=name)
     for node in node_registry.nodes(session.store.db).values():
         dest = urlsplit(node.url)
-        yield f"  Node {clean(node.name)} · {dest.scheme}://{clean(dest.hostname)}"
-    yield "  This lists model destinations, not an audit of plugins or other apps."
+        yield t(
+            "  Node {name} · {scheme}://{hostname}",
+            name=clean(node.name),
+            scheme=dest.scheme,
+            hostname=clean(dest.hostname),
+        )
+    yield t("  This lists model destinations, not an audit of plugins or other apps.")

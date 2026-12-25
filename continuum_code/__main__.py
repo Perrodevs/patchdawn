@@ -159,6 +159,9 @@ def run():
         pin_library(original, snapshot)
         from continuum_code.core.app import main, yes
         from continuum_code.core.updates import startup
+        from continuum_code.terminal.language import t
+
+        restart = t("Update installed. Open PatchDawn again.")
 
         # An editor owns the pipes, so it cannot answer an update question.
         if sys.argv[1:] == ["acp"] or not startup(original, snapshot, yes):
@@ -168,7 +171,7 @@ def run():
     try:
         os.execv(sys.executable, [sys.executable, "-I", str(original)])
     except (OSError, ValueError):
-        print("Update installed. Open PatchDawn again.", file=sys.stderr)
+        print(restart, file=sys.stderr)
         return 1
 
 

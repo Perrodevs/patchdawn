@@ -18,6 +18,7 @@ from pathlib import Path
 from continuum_code.agents import goal_auto, goals
 from continuum_code.core import desktop, task_resources
 from continuum_code.memory import project_memory
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace import project_rules
 from continuum_code.workspace.workspace import clean, redact
 
@@ -156,7 +157,7 @@ def add(session, number):
             "INSERT OR IGNORE INTO away_plans(project,goal,state) VALUES(?,?,'queued')",
             (store.key, number),
         )
-    print(f"  Added · {clean(goal['goal'])[:80]} · /away start")
+    print(t("  Added · {value} · /away start", value=clean(goal["goal"])[:80]))
 
 
 def _limits(text):
@@ -244,13 +245,19 @@ def _advance(session, row, tree, meter, floor):
             raise _Pause("The time ended.") from exc
         reason = clean(redact(str(exc)))[:400]
         _set(store, number, state="stopped", reason=f"Step {pos} · {reason}")
-        print(f"  × Plan {number} stopped · {reason}")
+        print(
+            t(
+                "  × Plan {number} stopped · {reason}",
+                number=number,
+                reason=said(reason),
+            )
+        )
         # The next plan starts without this one, which the user must look at.
         return None
     finally:
         task_resources.plan_charge.reset(charge)
     _set(store, number, state="finished")
-    print(f"  ✓ Plan {number} finished in memory")
+    print(t("  ✓ Plan {number} finished in memory", number=number))
     return tree
 
 
@@ -279,25 +286,38 @@ def start(session, text, yes):
         if goal["state"] not in ("draft", "active"):
             raise ValueError(f"Plan {row['goal']} ended. /away remove {row['goal']}")
         left = goal["call_limit"] - goal["calls_used"]
-        print(f"  Plan {goal['id']} · {clean(goal['goal'])[:80]} · {left} calls left")
+        print(
+            t(
+                "  Plan {id} · {value} · {left} calls left",
+                id=goal["id"],
+                value=clean(goal["goal"])[:80],
+                left=left,
+            )
+        )
         for pos, step in enumerate(steps, 1):
             if states[pos] != "done":
                 paths |= set(step.paths)
                 print(f"    {pos}. {clean(step.text)[:90]} · {', '.join(step.paths)}")
     # Both stop here when an approved command is out of date.
     if tests := project_tests.describe_suites(session, session.files):
-        print("  Tests ·", tests)
+        print(t("  Tests ·"), tests)
     if diagnostics.approved(store):
         diagnostics.current(session, session.files)
-        print("  Checks ·", diagnostics.names(store))
+        print(t("  Checks ·"), diagnostics.names(store))
     if session.interactive:
         rules = project_rules.Rules(session.files, store, yes)
         rules.review(rules.applicable(paths))
-    awake = " This Mac stays awake until it ends." if desktop.MAC else ""
+    awake = t(" This Mac stays awake until it ends.") if desktop.MAC else ""
     if not yes(
-        f"Run {len(queue)} plan(s) with local model {clean(session.model)} for up to "
-        f"{hours:g} h and {calls} calls, and pause at {floor}% battery? Your files "
-        f"stay unchanged until you review.{awake}"
+        t(
+            "Run {queue} plan(s) with local model {model} for up to {hours:g} h and {calls} calls, and pause at {floor}% battery? Your files stay unchanged until you review.{awake}",
+            queue=len(queue),
+            model=clean(session.model),
+            hours=hours,
+            calls=calls,
+            floor=floor,
+            awake=awake,
+        )
     ):
         return
     options = session.preferences.options
@@ -328,9 +348,9 @@ def start(session, text, yes):
         meter.elapsed = time.monotonic() - meter.started
         session.last_meter = meter
     if reason:
-        print("  ▲", reason)
+        print("  ▲", said(reason))
     if session.scan_project() != original:
-        print("  ▲ The project changed meanwhile. Affected plans will run again.")
+        print(t("  ▲ The project changed meanwhile. Affected plans will run again."))
     summary(session)
 
 
@@ -342,22 +362,29 @@ def summary(session):
     found = rows(store)
     if not found:
         asks = getattr(session, "interactive", False)
-        print("  No plans in the queue." + ("" if asks else " " + USAGE))
+        print(t("  No plans in the queue.") + ("" if asks else " " + said(USAGE)))
         return
-    print("  Away · nothing was applied")
+    print(t("  Away · nothing was applied"))
     for row in found:
         goal, steps, states = goals.inspect_steps(store, row["goal"])
         ready = len(json.loads(row["steps"]))
         left = sum(states[pos] != "done" for pos in range(1, len(steps) + 1))
         print(
-            f"  Plan {row['goal']} · {clean(goal['goal'])[:60]} · {LABELS[row['state']]}"
-            f" · {ready}/{left} steps · {goal['calls_used']} calls"
-            f" · {row['seconds'] / 60:.0f} min"
+            t(
+                "  Plan {goal} · {value} · {value2} · {ready}/{left} steps · {calls_used} calls · {value3:.0f} min",
+                goal=row["goal"],
+                value=clean(goal["goal"])[:60],
+                value2=said(LABELS[row["state"]]),
+                ready=ready,
+                left=left,
+                calls_used=goal["calls_used"],
+                value3=row["seconds"] / 60,
+            )
         )
         if row["reason"]:
-            print("    " + clean(row["reason"]))
+            print("    " + clean(said(row["reason"])))
     if any(json.loads(row["steps"]) for row in found):
-        print("  /away review shows each change before anything is written")
+        print(t("  /away review shows each change before anything is written"))
 
 
 def review(session, yes):
@@ -378,8 +405,10 @@ def review(session, yes):
         if row["base"] != fingerprint(session.files) or row["plan"] != _plan(steps):
             _set(store, number, state="queued", steps="[]", reason="")
             print(
-                f"  Plan {number} was checked with other files. It has to run again. "
-                "Use /away start"
+                t(
+                    "  Plan {number} was checked with other files. It has to run again. Use /away start",
+                    number=number,
+                )
             )
             continue
         lines, tree = [], session.files
@@ -391,16 +420,31 @@ def review(session, yes):
                     step["position"], step["prompt"], before, tree, step["runners"]
                 )
             )
-            lines.append(f"Plan {number} · step {step['position']}")
+            lines.append(
+                t(
+                    "Plan {number} · step {position}",
+                    number=number,
+                    position=step["position"],
+                )
+            )
             for name, (old, new) in sorted(step["items"].items()):
                 lines += diff_lines(name, old, new)
         view.details(lines)
         done = ", ".join(str(step["position"]) for step in saved)
         if not yes(
-            f"Apply steps {done} of plan {number}, {clean(goal['goal'])[:80]}? "
-            "Their tests passed in a copy."
+            t(
+                "Apply steps {done} of plan {number}, {value}? Their tests passed in a copy.",
+                done=done,
+                number=number,
+                value=clean(goal["goal"])[:80],
+            )
         ):
-            print(f"  Kept for later. /away remove {number} deletes the result.")
+            print(
+                t(
+                    "  Kept for later. /away remove {number} deletes the result.",
+                    number=number,
+                )
+            )
             break
         if goal["state"] == "draft":
             goals.accept(store, number)
@@ -411,7 +455,12 @@ def review(session, yes):
             _remove(store, number)
             continue
         _set(store, number, steps="[]", base="")
-        print(f"  Plan {number} still has steps. Finish it with /goal show {number}.")
+        print(
+            t(
+                "  Plan {number} still has steps. Finish it with /goal show {number}.",
+                number=number,
+            )
+        )
         break
 
 
@@ -433,9 +482,14 @@ def command(session, text, yes):
                 return add(session, int(value))
             if not any(row["goal"] == int(value) for row in rows(session.store)):
                 raise ValueError("This plan is not in the queue.")
-            if yes(f"Remove plan {value} from the queue, with its saved result?"):
+            if yes(
+                t(
+                    "Remove plan {value} from the queue, with its saved result?",
+                    value=value,
+                )
+            ):
                 _remove(session.store, int(value))
-                print("  Removed. The plan itself stays in /goal.")
+                print(t("  Removed. The plan itself stays in /goal."))
             return None
         if action == "start":
             return start(session, value, yes)

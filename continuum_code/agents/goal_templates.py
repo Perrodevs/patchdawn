@@ -6,6 +6,7 @@ import sqlite3
 import time
 
 from continuum_code.agents import goals
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, has_secret, redact
 
 USAGE = "/goal template · /goal template show|delete NAME · /goal template use NAME OBJECTIVE · /goal template save ID NAME"
@@ -83,13 +84,18 @@ def load(store, name):
 
 
 def outline(name, steps):
-    lines = [f"Template {name} · creates a draft · no files, permissions or calls"]
+    lines = [
+        t(
+            "Template {name} · creates a draft · no files, permissions or calls",
+            name=name,
+        )
+    ]
     for pos, step in enumerate(steps, 1):
         lines.append(f"  {pos}. {step.text}")
         if step.paths:
-            lines.append("     Files · " + ", ".join(step.paths))
+            lines.append(t("     Files · ") + ", ".join(step.paths))
         if step.deps:
-            lines.append("     Depends on · " + ", ".join(map(str, step.deps)))
+            lines.append(t("     Depends on · ") + ", ".join(map(str, step.deps)))
     return "\n".join(clean(redact(line)) for line in lines)
 
 
@@ -107,9 +113,10 @@ def save(store, number, name, yes):
     exists = store.db.execute(
         "SELECT 1 FROM goal_templates WHERE name=?", (name,)
     ).fetchone()
-    question = (
-        f"{'Replace' if exists else 'Save'} template {name}? This text becomes "
-        "available in all your projects. File paths are not saved."
+    question = t(
+        "{value} template {name}? This text becomes available in all your projects. File paths are not saved.",
+        value=t("Replace") if exists else t("Save"),
+        name=name,
     )
     if not yes(question):
         return
@@ -131,7 +138,7 @@ def save(store, number, name, yes):
                 )
             except sqlite3.IntegrityError:
                 raise ValueError("Template saved elsewhere. Review it first.") from None
-    print(f"  Template saved · /goal template use {name} OBJECTIVE")
+    print(t("  Template saved · /goal template use {name} OBJECTIVE", name=name))
 
 
 def use(store, name, objective):
@@ -147,13 +154,13 @@ def command(store, value, yes):
     action, _, rest = value.partition(" ")
     rest = rest.strip()
     if not action:
-        print("  Templates ·", USAGE)
+        print(t("  Templates ·"), said(USAGE))
         for name, steps in BUILT_IN.items():
-            print(f"  {name} · built-in · {len(steps)} steps")
+            print(t("  {name} · built-in · {steps} steps", name=name, steps=len(steps)))
         for row in store.db.execute(
             "SELECT name FROM goal_templates ORDER BY name LIMIT ?", (LIMIT,)
         ).fetchall():
-            print("  " + clean(redact(row["name"])), "· saved")
+            print("  " + clean(redact(row["name"])), t("· saved"))
     elif action == "show":
         print(outline(rest, load(store, rest)))
     elif action == "use":
@@ -161,7 +168,10 @@ def command(store, value, yes):
         number = use(store, name, objective)
         print(goals.show(store, number))
         print(
-            f"  Saved as draft · /goal edit {number} to adjust · /goal accept {number}"
+            t(
+                "  Saved as draft · /goal edit {number} to adjust · /goal accept {number}",
+                number=number,
+            )
         )
     elif action == "save":
         number, _, name = rest.partition(" ")
@@ -176,9 +186,11 @@ def command(store, value, yes):
             "SELECT 1 FROM goal_templates WHERE name=?", (rest,)
         ).fetchone():
             raise ValueError("Template not found. Use /goal template.")
-        if yes(f"Delete template {rest}? Existing plans keep their steps."):
+        if yes(
+            t("Delete template {rest}? Existing plans keep their steps.", rest=rest)
+        ):
             with store.exclusive(), store.db:
                 store.db.execute("DELETE FROM goal_templates WHERE name=?", (rest,))
-            print("  Template deleted.")
+            print(t("  Template deleted."))
     else:
         raise ValueError("Use " + USAGE)

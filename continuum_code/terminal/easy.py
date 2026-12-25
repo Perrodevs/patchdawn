@@ -11,6 +11,7 @@ from continuum_code.models.providers import STRING, obj
 from continuum_code.models.providers import ask as ask_model
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal import discovery
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, redact
 
 # Actions about the program itself, in the words the local model reads. Those it
@@ -181,7 +182,9 @@ def interactive(session):
 
 def ask(question):
     try:
-        return view.ask(f"  {question} Enter to go back › ").strip()
+        return view.ask(
+            t("  {question} Enter to go back › ", question=question)
+        ).strip()
     except KeyboardInterrupt:
         return ""
 
@@ -217,12 +220,12 @@ def after(session, line):
     print()
     for number, (label, _) in enumerate(steps, 1):
         print(f"  {number}  {label}")
-    answer = ask("Number?")
+    answer = ask(t("Number?"))
     if not answer:
         return ""
     if answer.isascii() and answer.isdigit() and 1 <= int(answer) <= len(steps):
         return steps[int(answer) - 1][1]
-    print(f"  Choose a number from 1 to {len(steps)}. Nothing was done.")
+    print(t("  Choose a number from 1 to {steps}. Nothing was done.", steps=len(steps)))
     return ""
 
 
@@ -311,10 +314,16 @@ def offer(session, line, yes):
         return ""
     if not sure:
         # A guess never stops the message. It only leaves the way to do it.
-        print(f"  If you meant PatchDawn · {text.strip()} · {MENU[text]}")
+        print(
+            t(
+                "  If you meant PatchDawn · {value} · {value2}",
+                value=text.strip(),
+                value2=MENU[text],
+            )
+        )
         return ""
-    print(f"  PatchDawn can do that · {MENU[text]}")
-    if yes(f"Use {text.strip()}? No sends your message to the AI."):
+    print(t("  PatchDawn can do that · {value}", value=MENU[text]))
+    if yes(t("Use {value}? No sends your message to the AI.", value=text.strip())):
         return text.strip()
     # The person meant the model. Do not insist in this chat.
     declined.add(text)
@@ -324,15 +333,16 @@ def offer(session, line, yes):
 def explain(text):
     """Turn a line of syntax into a short list of things to type."""
     text = clean(text)
+    shown = clean(said(text))
     if not text.startswith("Use /"):
-        return ["  × " + text[:450]]
+        return ["  × " + shown[:450]]
     forms = re.split(r",? or (?=/)|, (?=/)", text[4:].rstrip("."))
     # "Use /apply or /discard first" is advice. Forms of one command are syntax.
     if len(forms) < 2 or len({discovery.command(form) for form in forms[:2]}) > 1:
-        return ["  × " + text[:450]]
+        return ["  × " + shown[:450]]
     name = discovery.command(forms[0])
     return [
-        "  × That needs something else. You can type",
+        t("  × That needs something else. You can type"),
         *(f"    {form.strip()}" for form in forms[:12]),
-        f"  /help {name[1:]} explains it",
+        t("  /help {value} explains it", value=name[1:]),
     ]

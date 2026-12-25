@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from continuum_code.terminal.language import t
+
 MAC = sys.platform == "darwin"
 NAME = "macOS" if MAC else "Linux"
 COPY = (
@@ -22,7 +24,9 @@ def pick(question, script, failure):
     if not MAC:
         from continuum_code.terminal import console_view
 
-        value = console_view.ask(f"{question} (full path, empty to cancel) ").strip()
+        value = console_view.ask(
+            t("{question} (full path, empty to cancel) ", question=question)
+        ).strip()
         return os.path.expanduser(value) if value else ""
     result = subprocess.run(
         ["/usr/bin/osascript", "-e", script],

@@ -11,6 +11,7 @@ from pathlib import Path
 from continuum_code.core import witness
 from continuum_code.execution import dependencies, diagnostics, project_tests
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace import restore
 from continuum_code.workspace.workspace import clean, ends, has_secret, redact
 
@@ -46,12 +47,12 @@ def _plan(session, request):
             "ruff",
             argv,
             program,
-            "installed Ruff",
+            t("installed Ruff"),
             {"command": argv, "executable": dependencies._program(program)},
             executables=(program,),
             env={"RUFF_NO_CACHE": "true"},
             extras=extra,
-            notes=("Not copied · " + ", ".join(omitted),) if omitted else (),
+            notes=(t("Not copied · ") + ", ".join(omitted),) if omitted else (),
         )
     return dependencies.resolve(session.root, session.files, words)
 
@@ -70,17 +71,21 @@ def add(session, text, yes):
         raise ValueError(USAGE)
     plan = _plan(session, request)
     lines = [
-        "Hook · runs after you apply changes",
+        t("Hook · runs after you apply changes"),
         *project_tests.details(session, plan),
         "  Files       "
-        + ("added at the end of the command" if FILES in request else "not passed"),
+        + (
+            t("added at the end of the command")
+            if FILES in request
+            else t("not passed")
+        ),
         "",
-        "  It runs offline in a temporary copy, for up to 2 minutes. If it",
-        "  changes the files you applied, you see the diff and decide.",
+        t("  It runs offline in a temporary copy, for up to 2 minutes. If it"),
+        t("  changes the files you applied, you see the diff and decide."),
     ]
     console_view.details([clean(redact(line)) for line in lines])
-    if not yes("Run this command after every /apply in this project?"):
-        print("  Not added. Nothing ran.")
+    if not yes(t("Run this command after every /apply in this project?")):
+        print(t("  Not added. Nothing ran."))
         return
     again = _plan(session, request)
     if project_tests._identity(again) != project_tests._identity(plan):
@@ -96,7 +101,7 @@ def add(session, text, yes):
                 json.dumps(project_tests._identity(plan)),
             ),
         )
-    print("  ✓ Hook added")
+    print(t("  ✓ Hook added"))
 
 
 def _run(session, row, names):
@@ -147,17 +152,17 @@ def after_apply(session, names, yes):
             present = [n for n in names if (session.root / n).is_file()]
             if not present:
                 return
-            print("  › hook ·", _text(row))
+            print(t("  › hook ·"), _text(row))
             changed = _run(session, row, present)
             if not changed:
-                print("  ✓ No further changes")
+                print(t("  ✓ No further changes"))
                 continue
             if any(has_secret(new) for _, new in changed.values()):
                 raise ValueError("The result seems to contain a key. Not applied.")
             for name, (old, new) in changed.items():
                 show_diff(name, old, new)
-            if not yes("Apply the hook's changes too?"):
-                print("  Kept without the hook's changes")
+            if not yes(t("Apply the hook's changes too?")):
+                print(t("  Kept without the hook's changes"))
                 continue
             for name, (old, new) in changed.items():
                 session.store.approval = "You approved what your hook changed"
@@ -172,12 +177,12 @@ def after_apply(session, names, yes):
                 for tree in (session.base, session.files):
                     if tree.get(name) == old:
                         tree[name] = new
-                print("  ✓ Applied", clean(name))
+                print(t("  ✓ Applied"), clean(name))
             session.undo = list(session.store.active())
             session.save()
-            print("  The tests did not see this last change · /test to repeat them")
+            print(t("  The tests did not see this last change · /test to repeat them"))
         except (OSError, ValueError) as exc:
-            print("  ▲ Hook ·", clean(redact(str(exc))))
+            print(t("  ▲ Hook ·"), clean(redact(said(exc))))
 
 
 def command(session, text, yes):
@@ -187,11 +192,20 @@ def command(session, text, yes):
         found = rows(session.store)
         for row in found:
             state = "on" if row["enabled"] else "off"
-            print(f"  {row['id']} · {state} · after apply · {_text(row)}")
+            print(
+                t(
+                    "  {id} · {state} · after apply · {row}",
+                    id=row["id"],
+                    state=said(state),
+                    row=_text(row),
+                )
+            )
         if not found:
-            print("  No hooks. A hook is a command that runs after you apply changes.")
+            print(
+                t("  No hooks. A hook is a command that runs after you apply changes.")
+            )
         if not getattr(session, "interactive", False):
-            print("  " + USAGE)
+            print("  " + said(USAGE))
     elif action == "add" and value:
         add(session, value, yes)
     elif action == "run" and not value:

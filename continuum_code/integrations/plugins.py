@@ -10,6 +10,7 @@ from continuum_code.core import desktop
 from continuum_code.integrations.procedures import NAME
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import LOCAL, ask
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.placing import parent_fd
 from continuum_code.workspace.workspace import (
     clean,
@@ -154,9 +155,9 @@ end try
 
 def select_manifest():
     return desktop.pick(
-        "Plugin file",
+        t("Plugin file"),
         PICK,
-        "Could not open Finder. Use /plugin install with an absolute path.",
+        t("Could not open Finder. Use /plugin install with an absolute path."),
     )
 
 
@@ -207,18 +208,35 @@ def lookup(store, name):
 def check_plugins(store, name):
     """Inspect installed snapshots only. Never read a project file or contact a server."""
     rows = [stored_row(store, name)] if name else entries(store)
-    print(f"  Host API {API} · project snapshots · no execution or permission grants")
+    print(
+        t(
+            "  Host API {api} · project snapshots · no execution or permission grants",
+            api=API,
+        )
+    )
     if not rows:
-        print("  No plugins installed.")
+        print(t("  No plugins installed."))
     for row in rows:
         try:
             doc = contract(row)
         except ValueError as exc:
-            print(f"  {clean(row['name'])} · incompatible · {exc}")
+            print(
+                t(
+                    "  {name} · incompatible · {exc}",
+                    name=clean(row["name"]),
+                    exc=said(exc),
+                )
+            )
             continue
         state = "enabled" if row["enabled"] else "disabled"
         print(
-            f"  {doc['name']} {doc['version']} · compatible · API {doc['api']} · {state}"
+            t(
+                "  {name} {version} · compatible · API {api} · {state}",
+                name=doc["name"],
+                version=doc["version"],
+                api=doc["api"],
+                state=said(state),
+            )
         )
         for key, op in doc["commands"].items():
             kind = op["type"]
@@ -248,15 +266,23 @@ def complete(store, prefix):
 
 
 def describe(doc, source):
-    print(f"  {doc['name']} · {doc['version']} · API {doc['api']} · {clean(source)}")
-    print("  Declared permissions ·", ", ".join(doc["permissions"]))
+    print(
+        t(
+            "  {name} · {version} · API {api} · {source}",
+            name=doc["name"],
+            version=doc["version"],
+            api=doc["api"],
+            source=said(clean(source)),
+        )
+    )
+    print(t("  Declared permissions ·"), ", ".join(doc["permissions"]))
     for key, op in doc["commands"].items():
         print(f"  {key} ·", json.dumps(op, ensure_ascii=False))
 
 
 def install(store, source, doc, confirm):
     describe(doc, source)
-    if not confirm("Install a disabled copy for this project only?"):
+    if not confirm(t("Install a disabled copy for this project only?")):
         return
     if source != "bundled demo" and manifest(Path(source)) != doc:
         raise ValueError("Plugin manifest changed. Inspect it before installing again.")
@@ -274,7 +300,7 @@ def install(store, source, doc, confirm):
             raise ValueError(
                 "Plugin already installed. Check /plugins before removing it."
             )
-    print("  ✓ Installed · enable with /plugin enable", doc["name"])
+    print(t("  ✓ Installed · enable with /plugin enable"), doc["name"])
 
 
 def file_identity(root, path):
@@ -320,20 +346,27 @@ def run(session, row, doc, command, path, confirm):
             raise ValueError("Plugin file changed. Review it before retrying.")
 
     print(
-        f"  {doc['name']} {doc['version']} · API {doc['api']} · {command} · {clean(row['source'])}"
+        t(
+            "  {name} {version} · API {api} · {command} · {source}",
+            name=doc["name"],
+            version=doc["version"],
+            api=doc["api"],
+            command=command,
+            source=said(clean(row["source"])),
+        )
     )
-    print("  File on disk ·", json.dumps(path, ensure_ascii=False))
-    print("  Permissions ·", ", ".join(sorted(PERMISSIONS[kind])))
-    print("  Operation ·", json.dumps(op, ensure_ascii=False))
+    print(t("  File on disk ·"), json.dumps(path, ensure_ascii=False))
+    print(t("  Permissions ·"), ", ".join(sorted(PERMISSIONS[kind])))
+    print(t("  Operation ·"), json.dumps(op, ensure_ascii=False))
     if kind == "review":
-        print("  Local destination ·", session.model.provider, clean(session.model))
+        print(t("  Local destination ·"), session.model.provider, clean(session.model))
     question = {
         "find": "Search this file for these terms?",
         "replace": "Prepare a proposal with all replacements for review in /diff?",
         "review": "Send this file and instruction to the local model for read-only review?",
     }[kind]
-    if not confirm(question):
-        print("  Operation cancelled.")
+    if not confirm(t(question)):
+        print(t("  Operation cancelled."))
         return
     with store.exclusive():
         recheck()
@@ -348,7 +381,7 @@ def run(session, row, doc, command, path, confirm):
                 count += 1
                 if count <= 30:
                     print(f"  {n:4} │ {clean(line)[:200]}")
-        print(f"  {count} matching lines · showing up to 30")
+        print(t("  {count} matching lines · showing up to 30", count=count))
     elif kind == "review":
         if len(text.encode()) > 8000:
             raise ValueError("Review supports up to 8000 bytes. Select a shorter file.")
@@ -376,14 +409,14 @@ def run(session, row, doc, command, path, confirm):
             recheck()
             if read(root, path) != text:
                 raise ValueError("Plugin file changed. Nothing sent.")
-        print("  ◇ Querying", clean(model), "…", flush=True)
+        print(t("  ◇ Querying"), clean(model), "…", flush=True)
         answer = ask(model, messages, review_only=True)
-        print("  Local review ·", redact(clean(answer["reply"])))
+        print(t("  Local review ·"), redact(clean(answer["reply"])))
     else:
         validate(session.root, path, text)
         count = text.count(op["before"])
         if not count:
-            print("  No matches. No proposal generated.")
+            print(t("  No matches. No proposal generated."))
             return
         if count > 500:
             raise ValueError("Too many replacements. Maximum 500 per proposal.")
@@ -400,7 +433,7 @@ def plugin_command(session, arg, confirm):
         check_plugins(store, rest)
         return
     if action in ("", "list"):
-        print("  Local plugins ·", clean(session.root.name), "· API", API)
+        print(t("  Local plugins ·"), clean(session.root.name), t("· API"), API)
         for row in entries(store):
             try:
                 doc = contract(row)
@@ -408,7 +441,7 @@ def plugin_command(session, arg, confirm):
                 print(
                     " ",
                     clean(row["name"]),
-                    "· incompatible · /plugin remove to uninstall",
+                    t("· incompatible · /plugin remove to uninstall"),
                 )
                 continue
             print(
@@ -416,14 +449,16 @@ def plugin_command(session, arg, confirm):
                 doc["name"],
                 doc["version"],
                 "·",
-                "enabled" if row["enabled"] else "disabled",
+                t("enabled") if row["enabled"] else t("disabled"),
                 "·",
                 ", ".join(doc["commands"]),
             )
-        print("  /plugin demo · /plugin install [JSON path] · /plugin show name")
-        print("  /plugin enable name · /plugin disable name · /plugin remove name")
+        print(t("  /plugin demo · /plugin install [JSON path] · /plugin show name"))
+        print(t("  /plugin enable name · /plugin disable name · /plugin remove name"))
         print(
-            "  /plugin run name command file · /plugin check [name] for compatibility and permissions"
+            t(
+                "  /plugin run name command file · /plugin check [name] for compatibility and permissions"
+            )
         )
         return
     if action in ("install", "demo"):
@@ -444,15 +479,17 @@ def plugin_command(session, arg, confirm):
         raise ValueError("Unknown action. See /plugins.")
     if action in ("remove", "disable"):
         row = stored_row(store, rest)
-        print(" ", clean(rest), "·", clean(row["source"]))
+        print(" ", clean(rest), "·", said(clean(row["source"])))
     else:
         row, doc = lookup(store, rest)
         describe(doc, row["source"])
     if action == "show":
-        print("  Status ·", "enabled" if row["enabled"] else "disabled")
+        print(t("  Status ·"), t("enabled") if row["enabled"] else t("disabled"))
         return
     verb = {"enable": "Enable", "disable": "Disable", "remove": "Remove"}[action]
-    if action != "disable" and not confirm(f"{verb} {rest} in this project?"):
+    if action != "disable" and not confirm(
+        t("{verb} {rest} in this project?", verb=t(verb), rest=rest)
+    ):
         return
     where = " WHERE project=? AND name=? AND manifest=? AND enabled=? AND source=?"
     params = (store.key, rest, row["manifest"], row["enabled"], row["source"])
@@ -467,6 +504,12 @@ def plugin_command(session, arg, confirm):
         if not result.rowcount:
             raise ValueError("Plugin changed in another terminal. Check /plugins.")
     label = {"enable": "Enabled", "disable": "Disabled", "remove": "Removed"}[action]
-    print(f"  ✓ {label} · {rest}")
+    print(f"  ✓ {t(label)} · {rest}")
     if action == "enable":
-        print(f"  /plugin run {rest} {next(iter(doc['commands']))} file")
+        print(
+            t(
+                "  /plugin run {rest} {value} file",
+                rest=rest,
+                value=next(iter(doc["commands"])),
+            )
+        )

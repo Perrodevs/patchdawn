@@ -21,6 +21,7 @@ from urllib.parse import unquote, urlsplit
 from continuum_code.security import network
 from continuum_code.terminal import accessibility
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import said, t
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean, redact
 
@@ -221,10 +222,14 @@ class Editor:
             )
         self.counter += 1
         call = f"question-{self.counter}"
-        title = clean(redact(SGR.sub("", question).replace("[y/N]", ""))).strip()
+        title = clean(
+            redact(SGR.sub("", question).replace(t(" [y/N] ").strip(), ""))
+        ).strip()
         session = self.sessions[self.active]
         pending = session.pending()
-        edits = pending and re.search(r"(?i)\b(?:apply|undo|discard)\b", title)
+        edits = pending and re.search(
+            r"(?i)\b(?:apply|undo|discard|aplicar|deshacer|descartar|revertir)\b", title
+        )
         content = [{"type": "content", "content": {"type": "text", "text": title}}]
         for name, (old, new) in pending.items():
             path = str(session.root / name)
@@ -249,7 +254,7 @@ class Editor:
                 "params": {
                     "sessionId": self.active,
                     "toolCall": tool,
-                    "options": OPTIONS,
+                    "options": [dict(one, name=t(one["name"])) for one in OPTIONS],
                 },
             }
         )
@@ -343,7 +348,7 @@ class Editor:
             "modes": {
                 "currentModeId": "ask",
                 "availableModes": [
-                    {"id": mode, "name": name, "description": about}
+                    {"id": mode, "name": t(name), "description": t(about)}
                     for mode, (name, about) in MODES.items()
                 ],
             },
@@ -372,14 +377,19 @@ class Editor:
         self.active = key
         try:
             if command and command not in self.commands(session):
-                print(f"{clean(command)[:40]} is not available here. Use pd instead.")
+                print(
+                    t(
+                        "{value} is not available here. Use pd instead.",
+                        value=clean(command)[:40],
+                    )
+                )
             else:
                 session.command(text)
         except KeyboardInterrupt:
             self.cancelled = True
-            print("Stopped. Finished work is kept.")
+            print(t("Stopped. Finished work is kept."))
         except (OSError, ValueError, TypeError, sqlite3.Error) as exc:
-            print("✗", clean(redact(str(exc))))
+            print("✗", clean(redact(said(exc))))
         finally:
             sys.stdout.flush()
             if session.mode != mode:
@@ -460,8 +470,10 @@ def main():
     network.guard()
     if sys.stdin.isatty():
         print(
-            "This mode is for editors. Add `patchdawn acp` as an agent in one that "
-            "supports the Agent Client Protocol. To chat here, type patchdawn.",
+            t(
+                "This mode is for editors. Add `patchdawn acp` as an agent in one that "
+                "supports the Agent Client Protocol. To chat here, type patchdawn."
+            ),
             file=sys.stderr,
         )
         return 2

@@ -17,6 +17,7 @@ from pathlib import Path
 from continuum_code.execution import compiled_tests
 from continuum_code.execution.runner import node_executable
 from continuum_code.security.exclusions import Exclusions
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import has_credential, has_secret
 
 SCRIPT = "package.json"
@@ -391,7 +392,7 @@ def _node(root, files, request, extra):
             if hook + name in manifest.get("scripts", {})
         ]
         if hooks:
-            notes.append("Hooks not run · " + ", ".join(hooks))
+            notes.append(t("Hooks not run · ") + ", ".join(hooks))
         argv = None
         if not SHELL_SYNTAX.search(text):
             argv = _split(text)
@@ -402,7 +403,7 @@ def _node(root, files, request, extra):
             env = {}
             argv = ("/bin/sh", "-c", text)
     else:
-        source, argv = "typed by you", list(request)
+        source, argv = t("typed by you"), list(request)
     if argv[0] == "node":
         argv = (node, *argv[1:])
     elif argv[0] != "/bin/sh":
@@ -417,7 +418,7 @@ def _node(root, files, request, extra):
         Path(node),
         source,
         {
-            "test script": trail,
+            t("test script"): trail,
             "dependencies": listing,
             "tool": digest(_bytes(target) or b"") if target else "",
         },
@@ -581,7 +582,7 @@ def _python(root, request):
         "python",
         argv,
         exe,
-        "project virtual environment",
+        t("project virtual environment"),
         {
             "dependencies": listing,
             "tool": digest(_bytes(target) or b"") if target else "",
@@ -700,8 +701,11 @@ def _cargo(root, request):
         listing = {path.name: checksum for _, _, path, checksum in crates}
         if missing:
             notes.append(
-                f"{len(missing)} locked crates are not downloaded · {missing[0]} · "
-                "usually for other systems. Cargo stops if one is needed"
+                t(
+                    "{missing} locked crates are not downloaded · {value} · usually for other systems. Cargo stops if one is needed",
+                    missing=len(missing),
+                    value=missing[0],
+                )
             )
     toolchain = cargo.parent.parent
     runtime = _homebrew(cargo) or (toolchain / "bin", toolchain / "lib")
@@ -787,18 +791,20 @@ def resolve(root, files, request):
         plan = _python(root, request)
     notes = plan.notes
     if omitted:
-        notes += ("Not copied, excluded or possibly sensitive · " + ", ".join(omitted),)
+        notes += (
+            t("Not copied, excluded or possibly sensitive · ") + ", ".join(omitted),
+        )
     if missing := [p for p in plan.runtime if not p.exists()]:
         plan = replace(plan, runtime=tuple(p for p in plan.runtime if p not in missing))
     return replace(
         plan,
         extras=extra,
         notes=notes,
-        source=plan.source if request is None else "typed or detected command",
+        source=plan.source if request is None else t("typed or detected command"),
         identity={
             "command": [list(plan.argv), sorted(plan.env.items())],
             "executable": _program(plan.executable),
-            "readable folders": [str(p) for p in (*plan.folders, *plan.runtime)],
+            t("readable folders"): [str(p) for p in (*plan.folders, *plan.runtime)],
             "lockfiles": _locks(root),
             **plan.identity,
         },

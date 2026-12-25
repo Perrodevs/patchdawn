@@ -11,6 +11,7 @@ from continuum_code.agents.review import check_sensitive
 from continuum_code.models.providers import LOCAL, ask
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact, safe_name
 
 USAGE = "Use /explain [FILE] or /explain quiz [FILE]."
@@ -68,12 +69,16 @@ def hints_command(session, arg):
     elif arg:
         raise ValueError("Use /hints on or /hints off.")
     if hints(store):
-        print("  Hints · on in this project. PatchDawn guides and you write the code.")
         print(
-            "  Ask again after you edit a file. /hints off to let it propose changes."
+            t("  Hints · on in this project. PatchDawn guides and you write the code.")
+        )
+        print(
+            t(
+                "  Ask again after you edit a file. /hints off to let it propose changes."
+            )
         )
     else:
-        print("  Hints · off · /hints on to get guidance instead of edits")
+        print(t("  Hints · off · /hints on to get guidance instead of edits"))
 
 
 def _change(session, name):
@@ -85,13 +90,13 @@ def _change(session, name):
         name = next(iter(pending))
     if name in pending:
         old, new = session.review(name)[name]
-        return name, "not applied yet", old, new
+        return name, t("not applied yet"), old, new
     row = next(
         (r for r in session.store.active() if not name or r["name"] == name), None
     )
     if row is None:
         raise ValueError("No change to explain. " + USAGE)
-    return row["name"], f"applied · change {row['id']}", row["old"], row["new"]
+    return row["name"], t("applied · change {id}", id=row["id"]), row["old"], row["new"]
 
 
 def _evidence(old, new):
@@ -120,7 +125,12 @@ def explain(session, arg):
     if Exclusions(session.root).blocked(name):
         raise ValueError("This file is now excluded.")
     if new is None:
-        print(f"  {clean(name)} was removed. There are no new lines to explain.")
+        print(
+            t(
+                "  {name} was removed. There are no new lines to explain.",
+                name=clean(name),
+            )
+        )
         return
     shown, changed, removed = _evidence(old, new)
     if len(shown) > LINES:
@@ -176,15 +186,17 @@ def explain(session, arg):
             "",
         ]
     if removed:
-        lines.append(f"{removed} line(s) removed. /diff shows them.")
+        lines.append(t("{removed} line(s) removed. /diff shows them.", removed=removed))
     left = len(changed) - len(ideas)
     if left > 0:
-        lines.append(f"{left} changed line(s) have no explanation here.")
-    lines.append(f"Written by {clean(session.model.name)}. It can be wrong.")
+        lines.append(t("{left} changed line(s) have no explanation here.", left=left))
+    lines.append(
+        t("Written by {name}. It can be wrong.", name=clean(session.model.name))
+    )
     view.details(lines)
     if not quiz:
         return
-    print("  A question, only if you want one. Nothing is scored or saved.")
+    print(t("  A question, only if you want one. Nothing is scored or saved."))
     print("  " + text(answer["question"]))
-    if view.ask("Your answer [Enter to skip] › ").strip():
-        print("  One possible answer ·", text(answer["answer"]))
+    if view.ask(t("Your answer [Enter to skip] › ")).strip():
+        print(t("  One possible answer ·"), text(answer["answer"]))

@@ -16,6 +16,7 @@ from pathlib import Path
 from continuum_code.core import task_resources
 from continuum_code.execution import dependencies, project_tests
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import plural, said, t
 from continuum_code.workspace.workspace import clean, redact
 
 ACTIONS = ("setup", "show", "forget", "fix")
@@ -123,11 +124,11 @@ def _ruff(root, files):
         "ruff",
         argv,
         program,
-        "installed Ruff, which reads the code and does not run it",
+        t("installed Ruff, which reads the code and does not run it"),
         {"command": argv, "executable": dependencies._program(program)},
         executables=(program,),
         extras=extra,
-        notes=("Not copied · " + ", ".join(omitted),) if omitted else (),
+        notes=(t("Not copied · ") + ", ".join(omitted),) if omitted else (),
     )
 
 
@@ -214,23 +215,27 @@ def window(session, runs):
 
 
 def describe(session, plans):
-    lines = ["Project checks", f"  Project     {session.root}"]
+    lines = [t("Project checks"), t("  Project     {root}", root=session.root)]
     for tool, plan in plans.items():
         lines += ["", LABELS[tool], *project_tests.details(session, plan)]
     lines += [
         "",
-        f"  Limits      {LIMIT // 60} minutes per tool",
+        t("  Limits      {value} minutes per tool", value=LIMIT // 60),
         "",
-        "  Each tool runs in a temporary copy, the only place it can write. No",
-        "  network and no access to the rest of your home folder. Nothing is",
-        "  installed and no file of yours is corrected.",
+        t("  Each tool runs in a temporary copy, the only place it can write. No"),
+        t("  network and no access to the rest of your home folder. Nothing is"),
+        t("  installed and no file of yours is corrected."),
     ]
     if plans.keys() - {"ruff"}:
         lines += [
             "",
-            "  TypeScript runs from your installed packages. cargo check also runs the",
-            "  build scripts and macros of the project and its packages. Approve only",
-            "  packages you trust.",
+            t(
+                "  TypeScript runs from your installed packages. cargo check also runs the"
+            ),
+            t(
+                "  build scripts and macros of the project and its packages. Approve only"
+            ),
+            t("  packages you trust."),
         ]
     return [clean(redact(line)) for line in lines]
 
@@ -248,15 +253,18 @@ def _resolve_all(session):
 def setup(session, yes):
     plans, missing = _resolve_all(session)
     for line in missing:
-        print("  Not available ·", clean(redact(line)))
+        print(t("  Not available ·"), clean(redact(line)))
     if not plans:
-        print("  No checks to approve. Nothing is installed for you.")
+        print(t("  No checks to approve. Nothing is installed for you."))
         return
     console_view.details(describe(session, plans))
     if not yes(
-        f"Approve {', '.join(LABELS[t] for t in plans)} for the project? Each task still asks before running."
+        t(
+            "Approve {value} for the project? Each task still asks before running.",
+            value=", ".join(LABELS[t] for t in plans),
+        )
     ):
-        print("  Not approved. Nothing ran.")
+        print(t("  Not approved. Nothing ran."))
         return
     again, _ = _resolve_all(session)
     identities = {t: project_tests._identity(p) for t, p in plans.items()}
@@ -282,7 +290,9 @@ def setup(session, yes):
             ],
         )
     session.verified = None
-    print("  ✓ Approved. New errors now appear with each proposal. Run /check anytime.")
+    print(
+        t("  ✓ Approved. New errors now appear with each proposal. Run /check anytime.")
+    )
 
 
 # Results ----------------------------------------------------------------------
@@ -409,7 +419,9 @@ def assess(session, base, files):
 
     plans = current(session, files)
     tools = tuple(LABELS[t] for t in plans)
-    print("  ›", ", ".join(tools), "· restricted temporary copy · offline", flush=True)
+    print(
+        "  ›", ", ".join(tools), t("· restricted temporary copy · offline"), flush=True
+    )
     findings, unknown, absent = _run(session.root, plans, files)
     hidden = silenced(base, files)
     # The key covers the tools, so an approval renewed later is not mixed up.
@@ -440,41 +452,54 @@ def assess(session, base, files):
     )
 
 
-def _plural(number, noun):
-    return f"{number} {noun}" + ("" if number == 1 else "s")
-
-
 def lines(outcome, *, everything=False):
     """Describe a result for the terminal."""
     parts = []
     if outcome.errors:
-        parts.append(_plural(len(outcome.errors), "new error"))
+        parts.append(
+            plural(len(outcome.errors), "{count} new error", "{count} new errors")
+        )
     elif not everything:
-        parts.append("no new errors")
+        parts.append(t("no new errors"))
     if outcome.warnings:
-        parts.append(_plural(len(outcome.warnings), "new warning"))
+        parts.append(
+            plural(len(outcome.warnings), "{count} new warning", "{count} new warnings")
+        )
     if everything or outcome.existing:
-        count = _plural(len(outcome.existing), "problem")
-        parts.append(count + (" in the project" if everything else " already there"))
+        count = plural(len(outcome.existing), "{count} problem", "{count} problems")
+        parts.append(
+            count + (t(" in the project") if everything else t(" already there"))
+        )
     if outcome.fixed:
-        parts.append(f"{outcome.fixed} fixed")
+        parts.append(t("{count} fixed", count=outcome.fixed))
     if outcome.errors:
         mark = "×"
     else:
         mark = "·" if outcome.incomplete or (everything and outcome.existing) else "✓"
-    yield f"{mark} Checks · {', '.join(outcome.tools)} · " + " · ".join(parts)
+    yield t(
+        "{mark} Checks · {tools} · ", mark=mark, tools=", ".join(outcome.tools)
+    ) + " · ".join(parts)
     for tool, reason in outcome.incomplete:
-        yield f"  Incomplete · {LABELS[tool]} · {reason}"
+        yield t(
+            "  Incomplete · {value} · {reason}", value=LABELS[tool], reason=said(reason)
+        )
     for name in outcome.absent[:SHOWN]:
-        yield f"  Not checked · {name} is left out of the copy (exclusion or possible credential)"
+        yield t(
+            "  Not checked · {name} is left out of the copy (exclusion or possible credential)",
+            name=name,
+        )
     shown = outcome.existing if everything else outcome.errors + outcome.warnings
     limit = len(shown) if everything else SHOWN
     for finding in shown[:limit]:
         yield ("  × " if finding.error else "  · ") + finding.text()
     if len(shown) > limit:
-        yield f"  … {len(shown) - limit} more in /diff"
+        yield t("  … {value} more in /diff", value=len(shown) - limit)
     for name, line in outcome.silenced[:SHOWN]:
-        yield f"  Review · {name}:{line} adds a comment that hides a check"
+        yield t(
+            "  Review · {name}:{line} adds a comment that hides a check",
+            name=name,
+            line=line,
+        )
 
 
 def show(outcome, *, everything=False):
@@ -528,8 +553,14 @@ def annotate(diff, findings):
 def ask(session, yes, runs=1):
     """Request permission once per task, after confirming nothing changed."""
     current(session, session.files)
-    times = f" up to {runs} times" if runs > 1 else ""
-    return yes(f"Run {names(session.store)} in a restricted copy{times} for this task?")
+    times = t(" up to {runs} times", runs=runs) if runs > 1 else ""
+    return yes(
+        t(
+            "Run {store} in a restricted copy{times} for this task?",
+            store=names(session.store),
+            times=times,
+        )
+    )
 
 
 def command(session, text, yes):
@@ -538,32 +569,32 @@ def command(session, text, yes):
     if text == "setup":
         return setup(session, yes)
     if not approved(session.store):
-        print("  No approved checks. Use /check setup.")
+        print(t("  No approved checks. Use /check setup."))
         return
     if text == "show":
         console_view.details(describe(session, current(session, session.files)))
         return
     if text == "forget":
-        if yes(f"Forget {names(session.store)} for this project?"):
+        if yes(t("Forget {store} for this project?", store=names(session.store))):
             with session.store.exclusive(), session.store.db as db:
                 db.execute(
                     "DELETE FROM check_tools WHERE project=?", (session.store.key,)
                 )
             session.verified = None
-            print("  Forgotten. Project files unchanged.")
+            print(t("  Forgotten. Project files unchanged."))
         return
     pending = bool(session.pending())
     if text == "fix" and pending:
         raise ValueError("Resolve pending proposals with /apply or /discard first.")
     if not ask(session, yes):
-        print("  Not run.")
+        print(t("  Not run."))
         return
     outcome = session.diagnose(everything=not pending)
     if text != "fix":
         return
     errors = [f for f in outcome.existing if f.error]
     if not errors:
-        print("  No errors to fix.")
+        print(t("  No errors to fix."))
         return
     first = [f for f in errors if f.path == errors[0].path]
     session.run(

@@ -9,11 +9,38 @@ import tempfile
 from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
+from string import Formatter
 from xml.parsers.expat import ExpatError
 
 from continuum_code.memory.session_schema import home, location
 
 FILE = "language"
+# What a person has to write in place of each word of a syntax line.
+WORDS = {
+    "ARGUMENTS": "DATOS",
+    "CALLS": "CONSULTAS",
+    "COMMAND": "COMANDO",
+    "DECISION": "DECISIÓN",
+    "FILE": "ARCHIVO",
+    "FOLDER": "CARPETA",
+    "HOURS": "HORAS",
+    "IMAGE": "IMAGEN",
+    "MINUTES": "MINUTOS",
+    "MODEL": "MODELO",
+    "NAME": "NOMBRE",
+    "NUMBER": "NÚMERO",
+    "OBJECTIVE": "OBJETIVO",
+    "PART": "PARTE",
+    "PATH": "RUTA",
+    "QUESTION": "PREGUNTA",
+    "STEP": "PASO",
+    "SYMBOL": "SÍMBOLO",
+    "TASK": "TAREA",
+    "TEXT": "TEXTO",
+    "[file]": "[archivo]",
+    "[folder]": "[carpeta]",
+    "[page]": "[página]",
+}
 NAMES = {"en": "English", "es": "Español"}
 
 
@@ -117,6 +144,62 @@ def saved(text, templates):
         if match := re.fullmatch(pattern, text):
             return t(template, **match.groupdict())
     return t(text)
+
+
+@lru_cache(maxsize=1)
+def _errors():
+    """Every template with fields, the most specific first."""
+    from continuum_code.locales.es_errors import ERRORS
+
+    found = []
+    for english in ERRORS:
+        pieces = [piece for piece, *_ in Formatter().parse(english)]
+        if len(pieces) > 1 or "{" in english:
+            pattern = re.sub(r"\\\{(\d+)\\\}", r"(?P<f\1>.*)", re.escape(english))
+            # Two fields together · the first one is a sentence, or nothing.
+            pattern = re.sub(r"\.\*\)(?=\(\?P)", r"(?:.*\\. )?)", pattern)
+            size = sum(map(len, pieces))
+            found.append((size, [p for p in pieces if p.strip()], pattern, english))
+    return sorted(found, key=lambda one: -one[0])
+
+
+def said(text, depth=2):
+    """Show an error or a saved reason in the chosen language.
+
+    The program keeps these texts in English, because the AI reads some of them
+    and saved results compare them. Only call this for a text about to be shown.
+    """
+    text = str(text)
+    if current() != "es" or not text.strip() or len(text) > 2000:
+        return text
+    if text != text.strip():
+        inner = text.strip()
+        return text.replace(inner, said(inner, depth))
+    from continuum_code.locales.es import MESSAGES
+    from continuum_code.locales.es_errors import ERRORS
+
+    if exact := ERRORS.get(text) or MESSAGES.get(text):
+        return exact
+    if not depth:
+        return text
+    if "\n" not in text and re.match(r"Use /|/[a-z]+ [a-zA-Z\[]", text):
+        # The forms of a command, such as "Use /a FILE or /b."
+        shown = re.sub(r",? or (?=/)", " o ", re.sub(r"^Use", "Usa", text))
+        words = re.compile(r"\b[A-Z]{2,}\b|\[(?:page|file|folder)\]")
+        return words.sub(lambda word: WORDS.get(word[0], word[0]), shown)
+    for _, pieces, pattern, english in _errors():
+        if all(piece in text for piece in pieces) and (
+            match := re.fullmatch(pattern, text, re.DOTALL)
+        ):
+            values = {k[1:]: said(v, depth - 1) for k, v in match.groupdict().items()}
+            return re.sub(
+                r"\{(\d+)\}",
+                lambda field, values=values: values[field[1]],
+                ERRORS[english],
+            )
+    if " · " in text:
+        return " · ".join(said(part, depth - 1) for part in text.split(" · "))
+    return text
 
 
 def plural(count, one, many, /, **fields):

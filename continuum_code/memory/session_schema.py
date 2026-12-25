@@ -204,17 +204,23 @@ def downgrade(folder, confirm):
 
 
 def main():
+    from continuum_code.terminal.language import t  # It imports this module.
+
     if len(sys.argv) != 1 or not sys.stdin.isatty() or not sys.stdout.isatty():
         raise ValueError("Run session_schema.py in an interactive terminal.")
     folder = home()
-    print("Close all PatchDawn sessions before switching back to 2.2.3.")
-    print("Store", ascii(str(folder)))
-    print("This saves a backup, keeps all rows and removes only the three new indexes.")
+    print(t("Close all PatchDawn sessions before switching back to 2.2.3."))
+    print(t("Store"), ascii(str(folder)))
+    print(
+        t("This saves a backup, keeps all rows and removes only the three new indexes.")
+    )
     saved = downgrade(
         folder, lambda: input("Type DOWNGRADE to switch to schema 2 › ") == "DOWNGRADE"
     )
     print(
-        "Cancelled." if not saved else f"Schema 2 ready. Private backup · {saved.name}"
+        t("Cancelled.")
+        if not saved
+        else t("Schema 2 ready. Private backup · {name}", name=saved.name)
     )
 
 

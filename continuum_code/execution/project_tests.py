@@ -129,44 +129,50 @@ def details(session, plan):
         return str(path)
 
     lines = [
-        f"  Command     {command_text(plan)}",
+        t("  Command     {command}", command=command_text(plan)),
         f"  From        {plan.source}",
         f"  Executable  {plan.executable}",
         "  Shell       "
         + (
             "/bin/sh reads this script, with basic file tools such as cp and rm"
             if plan.shell
-            else "none, arguments are passed exactly as shown"
+            else t("none, arguments are passed exactly as shown")
         ),
     ]
     lines += [f"  Read-only   {folder(path)}" for path in plan.folders]
     if plan.crates:
         lines.append(
-            f"  Copied      {len(plan.crates)} crates from Cargo's cache, checked "
-            "against Cargo.lock"
+            t(
+                "  Copied      {crates} crates from Cargo's cache, checked against Cargo.lock",
+                crates=len(plan.crates),
+            )
         )
     if not plan.folders and not plan.crates:
-        lines.append("  Read-only   no dependency folders")
+        lines.append(t("  Read-only   no dependency folders"))
     lines += [f"  Runtime     {folder(path)}" for path in plan.runtime]
     if plan.extras:
-        lines.append("  Also copied " + ", ".join(sorted(plan.extras)))
+        lines.append(t("  Also copied ") + ", ".join(sorted(plan.extras)))
     return lines + ["  Note        " + note for note in plan.notes]
 
 
 def describe(session, plan):
     lines = [
-        "Project test command",
-        f"  Project     {session.root}",
+        t("Project test command"),
+        t("  Project     {root}", root=session.root),
         *details(session, plan),
-        f"  Limits      {LIMIT // 60} minutes and {OUTPUT // 1024**2} MiB of output per run",
+        t(
+            "  Limits      {value} minutes and {value2} MiB of output per run",
+            value=LIMIT // 60,
+            value2=OUTPUT // 1024**2,
+        ),
         "",
-        "  Runs in a temporary copy, the only place it can write. No network, not",
-        "  even localhost. No access to the rest of your home folder. Nothing is",
-        "  installed. Everything it starts is stopped at the end.",
+        t("  Runs in a temporary copy, the only place it can write. No network, not"),
+        t("  even localhost. No access to the rest of your home folder. Nothing is"),
+        t("  installed. Everything it starts is stopped at the end."),
         "",
-        "  This runs the project and its installed packages, including native code,",
-        "  under your account and inside the limits above. Approve only packages",
-        "  you trust.",
+        t("  This runs the project and its installed packages, including native code,"),
+        t("  under your account and inside the limits above. Approve only packages"),
+        t("  you trust."),
     ]
     return [clean(redact(line)) for line in lines]
 
@@ -178,17 +184,21 @@ def setup(session, text, yes):
     else:
         found = dependencies.detect(root, files)
         if not found:
-            print("  No test command detected. Type one, such as /test setup pytest -q")
+            print(
+                t("  No test command detected. Type one, such as /test setup pytest -q")
+            )
             return
         request, *others = found
     plan = dependencies.resolve(root, files, request)
     console_view.details(describe(session, plan))
     for other in others:
-        print("  Also detected ·", clean("/test setup " + shlex.join(other)))
+        print(t("  Also detected ·"), clean("/test setup " + shlex.join(other)))
     if not yes(
-        "Approve this test command for the project? Each task still asks before running it."
+        t(
+            "Approve this test command for the project? Each task still asks before running it."
+        )
     ):
-        print("  Not approved. Nothing ran.")
+        print(t("  Not approved. Nothing ran."))
         return
     again = dependencies.resolve(root, files, request)
     if _identity(again) != _identity(plan):
@@ -206,20 +216,25 @@ def setup(session, text, yes):
         )
     # An earlier permission named other tests.
     session.verified = None
-    print("  ✓ Approved. Run it with /test.")
+    print(t("  ✓ Approved. Run it with /test."))
 
 
 def forget(session, yes):
     row = approved(session.store)
     if not row:
-        print("  No approved test command.")
-    elif yes(f"Forget {clean(row['command'])}? Built-in tests are used again."):
+        print(t("  No approved test command."))
+    elif yes(
+        t(
+            "Forget {command}? Built-in tests are used again.",
+            command=clean(row["command"]),
+        )
+    ):
         with session.store.exclusive(), session.store.db as db:
             db.execute(
                 "DELETE FROM test_commands WHERE project=?", (session.store.key,)
             )
         session.verified = None
-        print("  Forgotten. Project files unchanged.")
+        print(t("  Forgotten. Project files unchanged."))
 
 
 def command(session, text, yes):
@@ -231,7 +246,7 @@ def command(session, text, yes):
         if approved(session.store):
             console_view.details(describe(session, current(session, session.files)))
         else:
-            print("  No approved test command. Use /test setup.")
+            print(t("  No approved test command. Use /test setup."))
     elif action == "forget" and not value:
         forget(session, yes)
     else:
@@ -276,11 +291,18 @@ def describe_suites(session, files):
     if container.choice(session.store):
         row = container.current(session.store)
         what = container._command_text(row) or runner.describe_suites(files)
-        return f"{what} in container {row['image']} (no network)"
+        return t(
+            "{what} in container {image} (no network)", what=what, image=row["image"]
+        )
     if not approved(session.store):
         return runner.describe_suites(files)
     plan = current(session, files)
-    return f"{LABEL} {command_text(plan)} (up to {LIMIT // 60} min each, offline)"
+    return t(
+        "{label} {plan} (up to {value} min each, offline)",
+        label=LABEL,
+        plan=command_text(plan),
+        value=LIMIT // 60,
+    )
 
 
 def window(session, runs):
@@ -627,11 +649,11 @@ def run(session, files, builtin, *, limit=LIMIT):
     if not approved(session.store):
         return builtin(files, session.root)
     plan = current(session, files)
-    print("  ›", LABEL, "· restricted temporary copy · offline", flush=True)
+    print("  ›", LABEL, t("· restricted temporary copy · offline"), flush=True)
     try:
         code, text = execute(plan, files, limit)
     except LimitReached as exc:
-        print("  ×", exc)
+        print("  ×", said(exc))
         activity.note("tests failed")
         return False, f"{LABEL} · {exc}"
     row, number = approved(session.store), count(plan.kind, text)
@@ -641,10 +663,11 @@ def run(session, files, builtin, *, limit=LIMIT):
         print(text[-1800:])
     elif not passed:
         print(text[-350:])
-    print("  " + summary)
+    print("  " + said(summary))
     activity.note("tests passed" if passed else "tests failed")
     return passed, (ends(text, 1700) + "\n" + summary).strip()
 
 
 # This module needs the shared limits above.
 from continuum_code.execution import container
+from continuum_code.terminal.language import said, t

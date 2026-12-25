@@ -603,6 +603,13 @@ Add jobs and share them.
 /fleet add reviewer | FILE | GOAL
 /fleet share
 
+If a permission expired, renew it.
+/fleet allow
+Files only travel encrypted. Use an
+https:// address, or this tunnel in
+another terminal and 127.0.0.1:18080.
+ssh -N -L 18080:127.0.0.1:1234 PC
+
 See what each computer received.
 /fleet data
 Take a permission back.

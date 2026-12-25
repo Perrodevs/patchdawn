@@ -80,6 +80,14 @@ def summary(store):
     ).fetchone()
     if received is None and generated is None:
         return t("Tokens · no usage reported")
-    note = " (partial)" if partial else ""
-    cache = f" · cached tokens included {cached}" if cached is not None else ""
-    return f"Tokens{note} · total {(received or 0) + (generated or 0)} · input {received or 0} · output {generated or 0}{cache}"
+    received, generated = received or 0, generated or 0
+    text = t(
+        "Tokens{note} · total {total} · input {received} · output {generated}",
+        note=t(" (partial)") if partial else "",
+        total=received + generated,
+        received=received,
+        generated=generated,
+    )
+    if cached is not None:
+        text += t(" · cached tokens included {cached}", cached=cached)
+    return text

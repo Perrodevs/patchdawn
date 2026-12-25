@@ -12,6 +12,7 @@ from continuum_code.memory import personal_memory
 from continuum_code.models import providers
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal import picker
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace import project_rules
 from continuum_code.workspace.workspace import clean, redact
 
@@ -80,12 +81,12 @@ def parts(session):
     count = limits.tokens
     bare = replace(profile, prompt="", preference="")
     base = providers.profile_system(bare, chat)
-    found = [Part("rules", "PatchDawn rules", count(base), base)]
+    found = [Part("rules", t("PatchDawn rules"), count(base), base)]
     if profile.instructions:
         found.append(
             Part(
                 "profile",
-                f"Profile {clean(profile.name)}",
+                t("Profile ") + clean(profile.name),
                 count(profile.instructions),
                 profile.instructions,
             )
@@ -93,7 +94,7 @@ def parts(session):
     personal = personal_memory.text_for(session.store, session.model, limits)
     if personal:
         found.append(
-            Part("personal", "About you", count(personal), personal, "/remember")
+            Part("personal", t("About you"), count(personal), personal, "/remember")
         )
     if local and not chat:
         files = sources(session)
@@ -103,25 +104,33 @@ def parts(session):
         if guide:
             context, seen = providers.excerpts(files, "", "", limits, guide=guide)
             found.append(
-                Part("project", "Project rules", count(guide), guide, ", ".join(sent))
+                Part(
+                    "project", t("Project rules"), count(guide), guide, ", ".join(sent)
+                )
             )
         hidden = left_out(session.store)
-        note = f"{len(seen)} of {len(files)} files · changes with your message"
+        note = t(
+            "{seen} of {files} files · changes with your message",
+            seen=len(seen),
+            files=len(files),
+        )
         if hidden:
-            note += f" · {len(hidden)} left out"
-        found.append(Part("files", "Project files", count(context), context, note))
+            note += t(" · {hidden} left out", hidden=len(hidden))
+        found.append(Part("files", t("Project files"), count(context), context, note))
     summary, pins, rest = _messages(session.history)
     for key, label, items in (
-        ("summary", "Summary", summary),
-        ("pinned", "Pinned", pins),
-        ("messages", "Messages", rest),
+        ("summary", t("Summary"), summary),
+        ("pinned", t("Pinned"), pins),
+        ("messages", t("Messages"), rest),
     ):
         if items or key == "messages":
-            note = f"{len(items)}" if key != "summary" else "/history has the originals"
+            note = (
+                f"{len(items)}" if key != "summary" else t("/history has the originals")
+            )
             found.append(Part(key, label, limits.cost(items), _dialogue(items), note))
     out = [i for i in session.history if i.get("excluded")]
     if out:
-        found.append(Part("excluded", "Left out", 0, _dialogue(out), f"{len(out)}"))
+        found.append(Part("excluded", t("Left out"), 0, _dialogue(out), f"{len(out)}"))
     return limits, found
 
 
@@ -160,11 +169,11 @@ def message_rows(session):
         if item.get("checkpoint"):
             continue
         state = (
-            "left out"
+            t("left out")
             if item.get("excluded")
             else "pinned"
             if item.get("pinned")
-            else "in use"
+            else t("in use")
             if id(item) in live
             else "summarized"
         )
@@ -197,17 +206,23 @@ def _change(session, action, value):
             history[index]["excluded"] = True
         changed += 1
     if not changed:
-        print("  Nothing to change there.")
+        print(t("  Nothing to change there."))
         return
     covered = window.checkpoint_index(history)
     if covered >= first - 1:
         # The summary quotes the old choice. Build a new one when it is needed.
         history[covered] = dict(history[covered], expanded=True)
     session.save_memory(history)
-    label = "left out of" if action == "exclude" else "back in"
-    print(f"  {changed} message(s) {label} the context · the chat keeps everything")
+    label = t("left out of") if action == "exclude" else t("back in")
+    print(
+        t(
+            "  {changed} message(s) {label} the context · the chat keeps everything",
+            changed=changed,
+            label=label,
+        )
+    )
     if covered >= first - 1:
-        print("  The summary was opened again so it does not repeat them.")
+        print(t("  The summary was opened again so it does not repeat them."))
 
 
 def _files(session, action, name):
@@ -229,10 +244,14 @@ def _files(session, action, name):
                 (store.key, name),
             )
     if action == "exclude":
-        print(f"  {clean(name)} · left out of chat requests in this project")
-        print("  Tests and /team still use it. To hide a file, list it in .agentignore")
+        print(
+            t("  {name} · left out of chat requests in this project", name=clean(name))
+        )
+        print(
+            t("  Tests and /team still use it. To hide a file, list it in .agentignore")
+        )
     else:
-        print(f"  {clean(name)} · back in the context")
+        print(t("  {name} · back in the context", name=clean(name)))
 
 
 def choose_messages(session):
@@ -241,12 +260,12 @@ def choose_messages(session):
     while True:
         listed = list(message_rows(session))
         chosen = picker.choose(
-            "Messages in this chat",
+            t("Messages in this chat"),
             listed,
             actions={"p": "pin", "x": "exclude"},
-            hint="Enter read · p pin · x leave out · again to undo · Esc back"
+            hint=t("Enter read · p pin · x leave out · again to undo · Esc back")
             if view.current_composer().width >= 66
-            else "Esc back · p pin · x leave out",
+            else t("Esc back · p pin · x leave out"),
             start=start,
         )
         if chosen is None or chosen[1] is None:
@@ -257,15 +276,15 @@ def choose_messages(session):
         try:
             if action == "open":
                 view.details(clean(redact(item["content"])).splitlines())
-                view.ask("  Enter to go back › ", pager=True)
+                view.ask(t("  Enter to go back › "), pager=True)
             elif action == "pin":
                 pin(session, "unpin" if item.get("pinned") else "pin", str(number))
             else:
                 action = "include" if item.get("excluded") else "exclude"
                 _change(session, action, str(number))
         except ValueError as error:
-            print("  ×", clean(error))
-            view.ask("  Enter to go back › ", pager=True)
+            print("  ×", clean(said(error)))
+            view.ask(t("  Enter to go back › "), pager=True)
 
 
 def pin(session, action, value):
@@ -286,14 +305,19 @@ def panel(session):
         limits, found = parts(session)
         used = sum(part.tokens for part in found)
         listed = list(rows(session, wide=view.current_composer().width >= 70))
-        title = f"Context · ~{used} of {limits.capacity} · {window.percentage(used, limits.capacity)}%"
+        title = t(
+            "Context · ~{used} of {capacity} · {used2}%",
+            used=used,
+            capacity=limits.capacity,
+            used2=window.percentage(used, limits.capacity),
+        )
         chosen = picker.choose(
             title,
             listed,
             actions={"m": "messages", "c": "compact"},
-            hint="Enter read · m choose messages · c summarize · Esc close"
+            hint=t("Enter read · m choose messages · c summarize · Esc close")
             if view.current_composer().width >= 60
-            else "Esc close · Enter read · m · c",
+            else t("Esc close · Enter read · m · c"),
             start=start,
         )
         if chosen is None:
@@ -304,11 +328,11 @@ def panel(session):
             choose_messages(session)
         elif action == "compact":
             session.context_status(False, True)
-            view.ask("  Enter to go back › ", pager=True)
+            view.ask(t("  Enter to go back › "), pager=True)
         else:
             try:
                 show_part(session, key)
-                view.ask("  Enter to go back › ", pager=True)
+                view.ask(t("  Enter to go back › "), pager=True)
             except KeyboardInterrupt:
                 continue
 
@@ -322,7 +346,7 @@ def command(session, arg):
         if view.current_composer():
             return choose_messages(session)
         if not session.history:
-            print("  This chat has no messages yet.")
+            print(t("  This chat has no messages yet."))
         return view.details("  " + text for _, text in message_rows(session))
     if action == "show" and value:
         return show_part(session, value.casefold())

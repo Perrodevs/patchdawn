@@ -267,7 +267,7 @@ commands, external effects or edits outside the agent's file journal.
 | Origin of each line | `/why FILE`, `/why FILE:LINE`, `/replay [CHAT]` |
 | Learn | `/explain [FILE]`, `/explain quiz [FILE]`, `/hints on`, `/hints off` |
 | Unattended plans | `/away`, `/away add PLAN`, `/away start [HOURS] [calls=N] [battery=N]`, `/away review`, `/away remove PLAN` |
-| Several computers | `/fleet allow FOLDER`, `/fleet machines`, `/fleet share`, `/fleet data [MACHINE]`, `/fleet deny MACHINE` |
+| Several computers | `/fleet allow FOLDER`, `/fleet allow` to renew expired permissions, `/fleet machines`, `/fleet share`, `/fleet data [MACHINE]`, `/fleet deny MACHINE` |
 | Your own commands | `/hook`, `/hook add COMMAND {files}`, `/hook run`, `/hook on N`, `/hook off N`, `/hook remove N` |
 | Agents | `/fleet`, `/team`, `/team pair`, `/team last`, `/parallel`, `/agents` |
 | Extensions | `/skills`, `/skill NAME [task]`, `/skill show NAME [file]`, `/skill run NAME SCRIPT`, `/plugins`, `/plugin`, `/mcp` |

@@ -5,6 +5,7 @@ import select
 import shutil
 
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import t
 
 
 def frame_lines(title, rows, selected, offset, size, width, hint, query=None):
@@ -13,12 +14,12 @@ def frame_lines(title, rows, selected, offset, size, width, hint, query=None):
     where = f" · {offset + 1}–{offset + len(page)} of {len(rows)}" if rows else ""
     yield view.paint(view.fit("  " + title + where, width), view.PURPLE)
     if query is not None:
-        tip = "" if query else "  Type to filter"
+        tip = "" if query else t("  Type to filter")
         while query and view.cells("  Search › " + query + "▏") > width:
             query = query[1:]
-        yield view.fit("  Search › " + query + "▏" + tip, width)
+        yield view.fit(t("  Search › ") + query + "▏" + tip, width)
     if not page:
-        yield view.paint(view.fit("  Nothing here", width), view.GRAY)
+        yield view.paint(view.fit(t("  Nothing here"), width), view.GRAY)
     for i, (_, text) in enumerate(page):
         line = view.fit(("› " if offset + i == selected else "  ") + text, width)
         if offset + i == selected:
@@ -37,7 +38,7 @@ def choose(title, rows, *, actions=None, hint="", search=False, start=0):
     if ui is None:
         return None
     actions = {} if search else dict(actions or {})
-    hint = hint or "Enter open · Esc close"
+    hint = hint or t("Enter open · Esc close")
     decoder = codecs.getincrementaldecoder("utf8")("replace")
     query, pasting = "", False
     selected, offset = start, 0

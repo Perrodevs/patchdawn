@@ -17,6 +17,7 @@ from pathlib import Path
 
 from continuum_code.execution import dependencies, project_tests
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, ends, has_secret, redact
 
 PROJECT = (".agents/skills", ".claude/skills", ".github/skills")
@@ -316,8 +317,8 @@ def state(session, found):
     except ValueError as exc:
         return f"unavailable · {exc}"
     if saved is None:
-        return "needs review"
-    return "approved" if saved == package.digest else "changed · review it again"
+        return t("needs review")
+    return "approved" if saved == package.digest else t("changed · review it again")
 
 
 def _kind(package, name):
@@ -327,7 +328,7 @@ def _kind(package, name):
         text = package.files[name].decode()
     except UnicodeDecodeError:
         return "binary"
-    return "text · hidden characters" if hidden(text) else "text"
+    return t("text · hidden characters") if hidden(text) else "text"
 
 
 def describe(package):
@@ -338,45 +339,52 @@ def describe(package):
         f"Skill {package.found.label}",
         "  About     " + fields["description"],
         f"  Folder    {package.found.path}",
-        f"  Version   {package.digest[:16]} · all {len(package.files)} files",
-        "  Asks for  "
+        t(
+            "  Version   {value} · all {files} files",
+            value=package.digest[:16],
+            files=len(package.files),
+        ),
+        t("  Asks for  ")
         + (
-            fields["allowed-tools"] + " · not granted"
+            fields["allowed-tools"] + t(" · not granted")
             if fields.get("allowed-tools")
-            else "no tools"
+            else t("no tools")
         ),
     ]
     known = ("name", "description", "allowed-tools")
     lines += [f"  Header    {k}: {v}" for k, v in fields.items() if k not in known]
     if scripts:
         lines.append(
-            f"  Scripts   {len(scripts)} · only you can run one, with /skill run"
+            t(
+                "  Scripts   {scripts} · only you can run one, with /skill run",
+                scripts=len(scripts),
+            )
         )
     if COMMENT.search(text):
-        lines.append("  ▲ Has comments that web pages hide. They are shown below.")
+        lines.append(t("  ▲ Has comments that web pages hide. They are shown below."))
     links = {link.split("/")[2] for link in LINK.findall(text)}
     if links:
-        lines.append("  ▲ Mentions " + ", ".join(sorted(links)[:8]))
+        lines.append(t("  ▲ Mentions ") + ", ".join(sorted(links)[:8]))
     lines += ["", "  Files"]
     lines += [
         f"    {name} · {len(data):,} bytes · {_kind(package, name)}"
         for name, data in sorted(package.files.items())
     ]
-    lines += ["", "  Instructions the model will receive", ""]
+    lines += ["", t("  Instructions the model will receive"), ""]
     lines += ["  │ " + line for line in package.body.split("\n")]
     lines += [
         "",
-        "  A skill is text written by someone else. It cannot change",
-        "  permissions, read other files or connect. Its edits always wait",
-        "  for your review.",
+        t("  A skill is text written by someone else. It cannot change"),
+        t("  permissions, read other files or connect. Its edits always wait"),
+        t("  for your review."),
     ]
     return [clean(redact(line)) for line in lines]
 
 
 def approve(session, package, yes):
     console_view.details(describe(package))
-    if not yes(f"Trust this exact version of {package.found.label}?"):
-        print("  Not approved. Nothing was sent to a model.")
+    if not yes(t("Trust this exact version of {label}?", label=package.found.label)):
+        print(t("  Not approved. Nothing was sent to a model."))
         return False
     if read(package.found).digest != package.digest:
         raise ValueError("Skill changed during confirmation. Nothing approved.")
@@ -390,7 +398,7 @@ def approve(session, package, yes):
                 package.digest,
             ),
         )
-    print(f"  ✓ Approved · {package.found.label}")
+    print(t("  ✓ Approved · {label}", label=package.found.label))
     return True
 
 
@@ -401,7 +409,7 @@ def ready(session, found, yes):
     if saved == package.digest:
         return package
     if saved:
-        print("  ▲ This skill changed since you approved it.")
+        print(t("  ▲ This skill changed since you approved it."))
     return package if approve(session, package, yes) else None
 
 
@@ -417,7 +425,11 @@ def show(session, found, name=""):
     package = read(found)
     if name:
         text = package.text(name)
-        note = f" · {hidden(text)} hidden characters removed" if hidden(text) else ""
+        note = (
+            t(" · {text} hidden characters removed", text=hidden(text))
+            if hidden(text)
+            else ""
+        )
         lines = [f"{found.label} / {name}{note}", ""]
         lines += ["  │ " + line for line in text.split("\n")]
         console_view.details([clean(redact(line)) for line in lines])
@@ -428,14 +440,16 @@ def show(session, found, name=""):
 
 def forget(session, found, yes):
     if _saved(session, found) is None:
-        print("  This skill is not approved.")
-    elif yes(f"Withdraw your approval of {found.label}? Its files stay."):
+        print(t("  This skill is not approved."))
+    elif yes(
+        t("Withdraw your approval of {label}? Its files stay.", label=found.label)
+    ):
         with session.store.db as db:
             db.execute(
                 "DELETE FROM open_skills WHERE scope=? AND path=?",
                 (_owner(session, found), str(found.path)),
             )
-        print("  Approval withdrawn.")
+        print(t("  Approval withdrawn."))
 
 
 def use(session, found, text, yes):
@@ -458,10 +472,15 @@ def use(session, found, text, yes):
         raise ValueError(f"The skill and its files exceed {BODY} characters.")
     if request:
         parts.append("User request · " + request)
-    print(f"  ◇ {found.label} · edits wait for your review")
+    print(t("  ◇ {label} · edits wait for your review", label=found.label))
     others = [n for n in package.files if n not in {"SKILL.md", *names}]
     if others and not names:
-        print(f"  Not sent · {len(others)} other file(s). Add one with +FILE")
+        print(
+            t(
+                "  Not sent · {others} other file(s). Add one with +FILE",
+                others=len(others),
+            )
+        )
     session.run("\n\n".join(parts), read_only=session.mode == "plan")
 
 
@@ -470,7 +489,7 @@ def restrict(session, task):
     if task.startswith(MARK) and session.mode == "direct":
         session.mode = "isolated"
         session.verified = None
-        print("  Permissions set to ask, because this skill comes from someone else")
+        print(t("  Permissions set to ask, because this skill comes from someone else"))
 
 
 # Scripts ----------------------------------------------------------------------
@@ -526,23 +545,33 @@ def run_script(session, found, name, arguments, yes):
             plan.extras["skill/" + path] = data.decode()
         except UnicodeDecodeError:
             skipped += 1
-    lines = [f"Script {found.label} / {name}", ""]
+    lines = [t("Script {label} / {name}", label=found.label, name=name), ""]
     lines += ["  │ " + line for line in source.split("\n")]
     lines += [
         "",
         "  Runs   " + shlex.join(plan.argv),
-        f"  In     a temporary copy of the project, for up to {SCRIPT_LIMIT} seconds",
-        "  Can't  connect, read your other files or change the project",
-        "  Its output is shown to you and not sent to a model.",
+        t(
+            "  In     a temporary copy of the project, for up to {script_limit} seconds",
+            script_limit=SCRIPT_LIMIT,
+        ),
+        t("  Can't  connect, read your other files or change the project"),
+        t("  Its output is shown to you and not sent to a model."),
     ]
     if count := hidden(source):
-        lines.append(f"  ▲ The script has {count} hidden character(s), removed above.")
+        lines.append(
+            t(
+                "  ▲ The script has {count} hidden character(s), removed above.",
+                count=count,
+            )
+        )
     if skipped:
-        lines.append(f"  Left out {skipped} file(s) that are not text")
+        lines.append(
+            t("  Left out {skipped} file(s) that are not text", skipped=skipped)
+        )
     console_view.details([clean(redact(line)) for line in lines])
-    if not yes("Run this script once?"):
-        print("  Not run.")
+    if not yes(t("Run this script once?")):
+        print(t("  Not run."))
         return
     code, output = project_tests.execute(plan, files, SCRIPT_LIMIT, "Skill script")
     console_view.details(ends(output, 6000).splitlines())
-    print(f"  {'✓' if code == 0 else '×'} Exit status {code}")
+    print(t("  {value} Exit status {code}", value="✓" if code == 0 else "×", code=code))

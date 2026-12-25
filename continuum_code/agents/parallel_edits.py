@@ -22,6 +22,7 @@ from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import LOCAL, ask, models, usable_model
 from continuum_code.security.exclusions import canonical
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import (
     PROTECTED,
     clean,
@@ -38,11 +39,11 @@ USAGE = "Use /parallel file A | goal A | file B | goal B"
 
 def tasks(arg, command="/parallel"):
     if not arg:
-        print("  Two local tasks · one replacement per task · Enter to cancel")
+        print(t("  Two local tasks · one replacement per task · Enter to cancel"))
         parts = []
         for label in ("A", "B"):
             for field in ("File", "Goal"):
-                value = console_view.ask(f"  {field} {label} › ").strip()
+                value = console_view.ask(f"  {t(field)} {label} › ").strip()
                 if not value:
                     return []
                 parts.append(value)
@@ -184,7 +185,10 @@ def _run_batch(model, prompts, indices, results):
                 if len(running) == 2:
                     console_view.event("EXECUTING", "Waiting for agent " + "BA"[index])
                 if not console_view.active():
-                    print(f"  Agent {label} · response received", flush=True)
+                    print(
+                        t("  Agent {label} · response received", label=label),
+                        flush=True,
+                    )
                 pipe.close()
                 del running[pipe]
     finally:
@@ -231,7 +235,7 @@ def replacement(name, source, result, changes):
 def combine(name, source, a, b):
     # Both offsets refer to the same original. Never search in another agent's output.
     if a.proposed == b.proposed:
-        print("  Identical proposals · keeping one copy.")
+        print(t("  Identical proposals · keeping one copy."))
         return a.proposed
     first, second = sorted((a, b), key=lambda r: r.start)
     start, end, left, _ = first
@@ -266,15 +270,22 @@ def parallel_command(session, arg, confirm, changes, show_diff):
         return
     task_resources.preflight(2)
     print(
-        f"  {model.provider} · {model.name} · two isolated copies · {SECONDS} s · Ctrl+C cancels both"
+        t(
+            "  {provider} · {name} · two isolated copies · {seconds} s · Ctrl+C cancels both",
+            provider=model.provider,
+            name=model.name,
+            seconds=SECONDS,
+        )
     )
     for label, (name, goal) in zip("AB", jobs):
         print(f"  {label} · {name} · {goal}")
     print(
-        "  Each agent receives only its complete file and goal. No history, tools or direct writes."
+        t(
+            "  Each agent receives only its complete file and goal. No history, tools or direct writes."
+        )
     )
-    if not confirm("Send both tasks to the local model?"):
-        print("  Cancelled before querying the model.")
+    if not confirm(t("Send both tasks to the local model?")):
+        print(t("  Cancelled before querying the model."))
         return
     start = time.monotonic()
     try:
@@ -300,9 +311,18 @@ def parallel_command(session, arg, confirm, changes, show_diff):
             )
             if meter := task_resources.current.get():
                 meter.workers = workers
-            progress = "A and B running" if workers == 2 else "A running · B queued"
-            print(f"  {progress} · {reason} · waiting for local server", flush=True)
-            with console_view.working("Parallel edits"):
+            progress = (
+                t("A and B running") if workers == 2 else t("A running · B queued")
+            )
+            print(
+                t(
+                    "  {progress} · {reason} · waiting for local server",
+                    progress=progress,
+                    reason=said(reason),
+                ),
+                flush=True,
+            )
+            with console_view.working(t("Parallel edits")):
                 edits = isolated_edits(model, jobs, base, changes, session.root)
     except DeadlineReached as exc:
         raise ValueError("Timed out. Both tasks cancelled.") from exc
@@ -318,7 +338,7 @@ def parallel_command(session, arg, confirm, changes, show_diff):
                 updates[name] = combine(name, base[name], *edits)
             except ValueError:
                 for label, edit in zip("AB", edits):
-                    print(f"  Agent {label} · individual proposal")
+                    print(t("  Agent {label} · individual proposal", label=label))
                     show_diff(name, base[name], edit.proposed)
                 raise
         # Recheck combined size, controls and possible secrets before persisting.
@@ -346,8 +366,10 @@ def parallel_command(session, arg, confirm, changes, show_diff):
             step="proposal",
         )
         session.base, session.files, session.history = base, proposed, history
-    print(f"  Combined preview · {time.monotonic() - start:.1f} s")
+    print(t("  Combined preview · {value:.1f} s", value=time.monotonic() - start))
     session.diff()
     print(
-        "  Original unchanged · /test to verify · /apply to accept · /discard to drop"
+        t(
+            "  Original unchanged · /test to verify · /apply to accept · /discard to drop"
+        )
     )

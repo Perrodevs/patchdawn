@@ -10,7 +10,7 @@ import re
 from continuum_code.core import intents, outcome
 from continuum_code.memory import timeline
 from continuum_code.terminal import console_view as view
-from continuum_code.terminal.language import t
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean
 
 _LONGEST = 160
@@ -168,7 +168,7 @@ def offer(session, line, reject, yes):
     try:
         session._command(command)
     except (OSError, ValueError, RuntimeError) as exc:
-        print("  ×", clean(str(exc))[:300])
+        print("  ×", clean(said(exc))[:300])
     if outcome.mark(session.store) != before:
         return True
     print(t("  The AI reads your message now."))

@@ -391,10 +391,14 @@ def ask_library(session, question):
         quotes = dict.fromkeys(q for _, where, q in claims if where == at)
         lines += [f"      “{redact(quote)}”" for quote in quotes]
     if missing:
-        lines.append(f"  Not in your documents · {missing}")
+        lines.append(t("  Not in your documents · {missing}", missing=missing))
     if dropped:
         lines.append(
-            f"  {dropped} statement{'s' * (dropped != 1)} left out, not said by its source"
+            t(
+                "  {dropped} statement{value} left out, not said by its source",
+                dropped=dropped,
+                value="s" * (dropped != 1),
+            )
         )
     session.citations = [passages[at]["id"] for at in marks]
     with view.output_stream():
@@ -426,6 +430,6 @@ def cite(session, value):
         print("\n".join("  " + text for _, text in rows))
         return
     start = 0
-    while chosen := picker.choose("Sources of the last answer", rows, start=start):
+    while chosen := picker.choose(t("Sources of the last answer"), rows, start=start):
         start = chosen[1] - 1
         library.pause(library.around(store, found[start]))

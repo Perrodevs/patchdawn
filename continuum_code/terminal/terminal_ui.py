@@ -15,9 +15,9 @@ LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
 VERSION = "12.4.0"
 # tools/version.py writes both from CHANGELOG.md.
 HIGHLIGHTS = (
-    "Doctor mode checks that everything works and says what to do.",
-    "Find it first in /settings, or type /doctor.",
-    "Settings and commands are explained without technical terms.",
+    "/proof shows what changed, what was tested and what is left.",
+    "/timeline and /restore take your files back to any moment.",
+    "Menus, messages and errors speak Spanish. Set it in /language.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 

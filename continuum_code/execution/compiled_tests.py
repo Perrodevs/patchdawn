@@ -15,6 +15,7 @@ from continuum_code.execution import owned
 from continuum_code.security import sandbox
 from continuum_code.security.sandbox import PRIVATE_PROCESSES
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, ends, redact, safe_name
 
 CLT = Path("/Library/Developer/CommandLineTools")
@@ -196,7 +197,7 @@ def run(files, suite, project=None):
         return False, "Rust requires the installed Apple Command Line Tools."
     with (
         tempfile.TemporaryDirectory(prefix="continuum-build-") as d,
-        console_view.working("Test suite"),
+        console_view.working(t("Test suite")),
     ):
         root = Path(d).resolve()
         source = root / "source"

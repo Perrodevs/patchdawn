@@ -148,17 +148,22 @@ def validate(node: Node) -> Node:
     return replace(node, url=_base(node.url, node.key))
 
 
+def unencrypted(node: Node) -> bool:
+    """Tell if text for this node would cross a network in the clear."""
+    url = urlsplit(node.url)
+    if url.scheme == "https":
+        return False
+    try:
+        return not ipaddress.ip_address(url.hostname).is_loopback
+    except ValueError:
+        return True
+
+
 def fleet_endpoint(node: Node) -> Node:
     """Fleet can carry project text. Never send it over plaintext LAN HTTP."""
     node = validate(node)
-    url = urlsplit(node.url)
-    if url.scheme != "https":
-        try:
-            loopback = ipaddress.ip_address(url.hostname).is_loopback
-        except ValueError:
-            loopback = False
-        if not loopback:
-            raise ValueError("Fleet requires HTTPS or numeric loopback.")
+    if unencrypted(node):
+        raise ValueError("Fleet requires HTTPS or numeric loopback.")
     return node
 
 

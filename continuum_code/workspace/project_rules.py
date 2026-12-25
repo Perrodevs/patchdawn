@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 
 from continuum_code.security.exclusions import Exclusions, canonical
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, has_secret, is_masked, redact
 
 USAGE = "Use /rules, /rules PATH or /rules review."
@@ -39,7 +40,7 @@ def folder(name):
 
 
 def scope(name):
-    return folder(name) + "/" if folder(name) else "all files"
+    return folder(name) + "/" if folder(name) else t("all files")
 
 
 def governs(rule, path):
@@ -182,8 +183,12 @@ class Rules:
             changed = bool(row and row["digest"])
             view.details(self._preview(name, row["content"] if changed else None))
             accepted = self.approve(
-                f"Use {'the changed' if changed else 'these'} rules from "
-                f"{clean(name)} as guidance for {clean(scope(name))}?"
+                t(
+                    "Use {value} rules from {name} as guidance for {value2}?",
+                    value=t("the changed") if changed else t("these"),
+                    name=clean(name),
+                    value2=clean(scope(name)),
+                )
             )
             self._save(name, accepted)
 
@@ -191,7 +196,12 @@ class Rules:
         from continuum_code.core.app import diff_lines
 
         text = self.found[name]
-        yield f"  Project rules · {clean(name)} · {len(text.encode())} bytes · {clean(scope(name))}"
+        yield t(
+            "  Project rules · {name} · {count} bytes · {value}",
+            name=clean(name),
+            count=len(text.encode()),
+            value=clean(scope(name)),
+        )
         hidden = [
             str(n)
             for n, line in enumerate(text.split("\n"), 1)
@@ -199,12 +209,12 @@ class Rules:
         ]
         if hidden:
             yield (
-                "  Warning · invisible control characters on lines "
+                t("  Warning · invisible control characters on lines ")
                 + ", ".join(hidden[:12])
-                + ". Inspect the original before accepting."
+                + t(". Inspect the original before accepting.")
             )
         if old is not None:
-            yield "  Changed since you accepted it"
+            yield t("  Changed since you accepted it")
             # Redact whole texts first. A multiline secret would survive line by line.
             yield from diff_lines(name, redact(old), redact(text))
             return
@@ -212,7 +222,11 @@ class Rules:
         for line in lines[:PREVIEW]:
             yield "  │ " + line[:160] + ("…" if len(line) > 160 else "")
         if len(lines) > PREVIEW:
-            yield f"  {len(lines) - PREVIEW} more lines · /read {clean(name)}"
+            yield t(
+                "  {value} more lines · /read {name}",
+                value=len(lines) - PREVIEW,
+                name=clean(name),
+            )
 
     def prompt(self, paths, room, tokens):
         """Return the prompt block, the files in it and notices about omissions."""
@@ -277,8 +291,10 @@ def _unusable(session, rules, paths):
         name = (PurePosixPath(parent) / NAME).as_posix()
         if canonical(name) not in used and os.path.lexists(session.root / name):
             yield (
-                f"  {clean(name)} · never sent · empty, excluded, linked, "
-                "too large or possible credential"
+                t(
+                    "  {name} · never sent · empty, excluded, linked, too large or possible credential",
+                    name=clean(name),
+                )
             )
 
 
@@ -299,9 +315,18 @@ def _describe(rules, names):
             if n != name and folder(n) != folder(name) and governs(n, folder(name))
         ]
         yield (
-            f"  {clean(name)} · {len(rules.found[name].encode())} bytes · "
-            f"{clean(scope(name))} · {STATES[states[name]]}"
-            + (f" · overrides {clean(', '.join(general))}" if general else "")
+            t(
+                "  {name} · {count} bytes · {value} · {value2}",
+                name=clean(name),
+                count=len(rules.found[name].encode()),
+                value=clean(scope(name)),
+                value2=said(STATES[states[name]]),
+            )
+            + (
+                t(" · overrides {value}", value=clean(", ".join(general)))
+                if general
+                else ""
+            )
         )
 
 
@@ -311,7 +336,7 @@ def command(session, arg, yes):
     if arg == "review":
         waiting = [n for n, state in rules.states().items() if state != "accepted"]
         if not waiting:
-            print("  No project rules waiting for review.")
+            print(t("  No project rules waiting for review."))
             return
         rules.review(waiting, again=True)
         arg = ""
@@ -320,9 +345,9 @@ def command(session, arg, yes):
             [
                 *(_describe(rules, rules.found) if rules.found else ()),
                 *_unusable(session, rules, session.files),
-                "  Guidance for local models only. Rules never grant permissions."
+                t("  Guidance for local models only. Rules never grant permissions.")
                 if rules.found
-                else "  No active AGENTS.md files in this project.",
+                else t("  No active AGENTS.md files in this project."),
                 "  " + USAGE,
             ]
         )
@@ -337,7 +362,7 @@ def command(session, arg, yes):
     ):
         raise ValueError(USAGE)
     if Exclusions(session.root).blocked(path):
-        print("  Excluded path. Neither the file nor its rules are sent.")
+        print(t("  Excluded path. Neither the file nor its rules are sent."))
         return
     names = rules.applicable([path])
     accepted = rules.accepted()
@@ -345,11 +370,11 @@ def command(session, arg, yes):
     inside = path + "/file" if (session.root / path).is_dir() else path
     view.details(
         [
-            f"  {clean(path)} · general to specific",
+            t("  {path} · general to specific", path=clean(path)),
             *_describe(rules, names),
             *_unusable(session, rules, [inside]),
-            f"  On conflict {clean(active[-1])} wins."
+            t("  On conflict {value} wins.", value=clean(active[-1]))
             if active
-            else "  No accepted rules apply.",
+            else t("  No accepted rules apply."),
         ]
     )

@@ -14,6 +14,7 @@ from continuum_code.agents import goals
 from continuum_code.core import task_resources, witness
 from continuum_code.memory import project_memory
 from continuum_code.security.exclusions import Exclusions
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace import project_rules
 from continuum_code.workspace.edits import (
     Attempts,
@@ -69,7 +70,13 @@ def _step(session, pos, step, before, runners, decisions):
     for attempt in range(1, attempts + 1):
         left = task_resources.timeout(3600)
         print(
-            f"  Step {pos} · attempt {attempt}/{attempts} · {left / 60:.0f} min left",
+            t(
+                "  Step {pos} · attempt {attempt}/{attempts} · {value:.0f} min left",
+                pos=pos,
+                attempt=attempt,
+                attempts=attempts,
+                value=left / 60,
+            ),
             flush=True,
         )
         result = propose(
@@ -132,7 +139,13 @@ def _step(session, pos, step, before, runners, decisions):
                 error = failure_note(diagnostics.note(outcome.errors, tree))
                 continue
         if passed:
-            print(f"  ✓ Step {pos} verified in memory · {fingerprint(tree)[3:11]}")
+            print(
+                t(
+                    "  ✓ Step {pos} verified in memory · {value}",
+                    pos=pos,
+                    value=fingerprint(tree)[3:11],
+                )
+            )
             return Result(pos, prompt, before, tree, tuple(found))
         note = tried.STALLED if tried.repeated(tree) else ""
         error = note + failure_note(redact(clean(log)))
@@ -233,10 +246,10 @@ def command(session, value, yes):
     # Stops here, before any inference, when an approved command is out of date.
     tests = project_tests.describe_suites(session, session.files)
     if tests:
-        print("  Tests ·", tests)
+        print(t("  Tests ·"), tests)
     if diagnostics.approved(store):
         diagnostics.current(session, session.files)
-        print("  Checks ·", diagnostics.names(store))
+        print(t("  Checks ·"), diagnostics.names(store))
     calls = goal["call_limit"] - goal["calls_used"]
     if session.interactive:
         # The run itself never stops to ask.
@@ -244,17 +257,20 @@ def command(session, value, yes):
         paths = {path for pos in queue for path in steps[pos - 1].paths}
         rules.review(rules.applicable(paths))
     if not yes(
-        f"Run steps {', '.join(map(str, queue))} in memory with local model "
-        f"{clean(session.model)}? Up to {minutes} min and {calls} calls. Your "
-        "tests run the proposed code in a restricted copy. Your files stay "
-        "unchanged until you review the result."
+        t(
+            "Run steps {value} in memory with local model {model}? Up to {minutes} min and {calls} calls. Your tests run the proposed code in a restricted copy. Your files stay unchanged until you review the result.",
+            value=", ".join(map(str, queue)),
+            model=clean(session.model),
+            minutes=minutes,
+            calls=calls,
+        )
     ):
         return
     results, reason = _run(session, number, minutes, queue, steps)
     if reason:
-        print("  ×", reason)
+        print("  ×", said(reason))
     if not results:
-        print("  Nothing to apply. Files unchanged.")
+        print(t("  Nothing to apply. Files unchanged."))
         return
     if goals._find(store, number)["state"] != "active":
         raise ValueError("Plan is no longer active. Nothing applied.")
@@ -275,9 +291,12 @@ def command(session, value, yes):
     )
     done = ", ".join(str(r.position) for r in results)
     if not yes(
-        f"Apply verified steps {done} to the original? Declining discards them."
+        t(
+            "Apply verified steps {done} to the original? Declining discards them.",
+            done=done,
+        )
     ):
-        print("  Discarded. Files unchanged. The calls stay counted.")
+        print(t("  Discarded. Files unchanged. The calls stay counted."))
         return
     session.mode = "isolated"
     for result in results:

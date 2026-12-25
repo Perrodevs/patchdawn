@@ -9,6 +9,7 @@ import time
 from functools import lru_cache
 
 from continuum_code.core import desktop
+from continuum_code.terminal.language import t
 
 VALUES = {
     "look": ("dark", "light"),
@@ -239,7 +240,7 @@ def _send(kind):
     if _in_front():
         return
     try:
-        desktop.notify(ALERTS[kind])
+        desktop.notify(t(ALERTS[kind]))
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
 

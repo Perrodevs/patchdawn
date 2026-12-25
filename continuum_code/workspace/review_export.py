@@ -12,6 +12,7 @@ from continuum_code.agents.review import check_sensitive
 from continuum_code.memory.session_schema import home
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import PROTECTED, clean, safe_name, validate
 
 USAGE = "Use /export goal ID or /export diff [file]."
@@ -154,8 +155,8 @@ def command(session, arg, yes):
         with store.exclusive():
             document = _render(session, kind, value.strip())
         console_view.details(document.splitlines())
-        if not yes("Save this Markdown privately in the PatchDawn data folder?"):
-            print("  Export cancelled.")
+        if not yes(t("Save this Markdown privately in the PatchDawn data folder?")):
+            print(t("  Export cancelled."))
             return
         with store.exclusive():
             if (
@@ -167,4 +168,4 @@ def command(session, arg, yes):
             name = _save(folder, kind, document)
     except OSError:
         raise ValueError("Cannot read or save the local review.") from None
-    print(f"  Saved in the PatchDawn data folder: {name}")
+    print(t("  Saved in the PatchDawn data folder: {name}", name=name))

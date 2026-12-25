@@ -7,6 +7,7 @@ from continuum_code.integrations.nodes import node_registry as registry
 from continuum_code.memory import observations
 from continuum_code.models import providers
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact
 
 ACTIONS = ("add", "connect", "status", "models", "benchmark", "remove", "help")
@@ -28,9 +29,15 @@ def check_selection(session):
 
 
 def describe(node):
-    print("  Node ·", node.name, node.url, "·", "bearer" if node.key else "anonymous")
+    print(
+        t("  Node ·"),
+        node.name,
+        node.url,
+        "·",
+        t("bearer") if node.key else t("anonymous"),
+    )
     if node.url.startswith("http:"):
-        print("  Warning · plaintext HTTP. Use a trusted tunnel for remote hosts.")
+        print(t("  Warning · plaintext HTTP. Use a trusted tunnel for remote hosts."))
 
 
 def close(node=None):
@@ -50,7 +57,7 @@ def _pick(names, model):
         return names[0]
     for i, name in enumerate(names, 1):
         print(f"  {i}  {clean(name)}")
-    pick = view.ask("Model [Enter to cancel] › ").strip()
+    pick = view.ask(t("Model [Enter to cancel] › ")).strip()
     if not pick:
         return None
     if not pick.isdecimal() or not 1 <= int(pick) <= len(names):
@@ -76,7 +83,13 @@ def benchmark(model):
     elapsed = time.monotonic() - start
     if reply["reply"].strip().upper() != "OK":
         raise ValueError("Benchmark failed · expected OK.")
-    print(f"  Benchmark · {clean(model)} · {elapsed:.3f} s · verified reply")
+    print(
+        t(
+            "  Benchmark · {model} · {elapsed:.3f} s · verified reply",
+            model=clean(model),
+            elapsed=elapsed,
+        )
+    )
 
 
 def command(session, arg, yes):
@@ -91,17 +104,17 @@ def command(session, arg, yes):
                     n.name,
                     n.url,
                     "·",
-                    "selected"
+                    t("selected")
                     if getattr(session.model, "node", None) == n
-                    else "registered",
+                    else t("registered"),
                 )
-        print(HELP)
+        print(t(HELP))
         return
     if action == "add":
         node = registry.parse(rest)
         describe(node)
         registry.register(db, node)
-        print("  Registered · no connection made.")
+        print(t("  Registered · no connection made."))
         return
     name, _, model = rest.partition(" ")
     model = model.strip()
@@ -114,7 +127,7 @@ def command(session, arg, yes):
     ):
         raise ValueError(HELP)
     if action == "remove":
-        if yes(f"Forget node {redact(clean(name))}?"):
+        if yes(t("Forget node {value}?", value=redact(clean(name)))):
             try:
                 observations.forget(registry.get(db, name))
             except ValueError:
@@ -127,21 +140,21 @@ def command(session, arg, yes):
             if session.model.node and session.model.node.name.lower() == name.lower():
                 session.model = preferred_model()
                 session.prompt_tokens = None
-            print("  Registration removed.")
+            print(t("  Registration removed."))
         return
     from continuum_code.models import model_router
 
     model_router.require_external(session)
     node = registry.get(db, name)
     describe(node)
-    if not yes("Request the model list from this address?"):
+    if not yes(t("Request the model list from this address?")):
         return
     from continuum_code.integrations.nodes import node_transport
 
     start = time.monotonic()
     previous = session.connected.pop(node.name, None)
     try:
-        with view.working("Node discovery"):
+        with view.working(t("Node discovery")):
             names = [
                 name
                 for name in node_transport.models(node)
@@ -154,7 +167,13 @@ def command(session, arg, yes):
     observations.catalog("node:" + node.name, names, latency, node)
     if previous and previous[0] == node:
         session.connected[node.name] = (node, tuple(names), latency)
-    print(f"  Online · {len(names)} eligible models · {latency * 1000:.0f} ms")
+    print(
+        t(
+            "  Online · {names} eligible models · {value:.0f} ms",
+            names=len(names),
+            value=latency * 1000,
+        )
+    )
     if action == "models":
         for item in names:
             print("  ", clean(item))
@@ -165,10 +184,15 @@ def command(session, arg, yes):
         return
     target = providers.Model("node:" + node.name, selected, node)
     if action == "benchmark":
-        if yes(f"Send a fixed OK prompt to {clean(selected)} without project data?"):
+        if yes(
+            t(
+                "Send a fixed OK prompt to {selected} without project data?",
+                selected=clean(selected),
+            )
+        ):
             benchmark(target)
         return
     session.connected[node.name] = (node, tuple(names), latency)
     session.model = target
     session.prompt_tokens = None
-    print("  Selected ·", clean(selected), "· approval required for each prompt.")
+    print(t("  Selected ·"), clean(selected), t("· approval required for each prompt."))

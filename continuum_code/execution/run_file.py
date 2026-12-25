@@ -11,6 +11,7 @@ from continuum_code.core import witness
 from continuum_code.execution.runner import node_executable, restricted
 from continuum_code.security import sandbox
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, ends, redact
 
 SECONDS = 20
@@ -106,10 +107,13 @@ def run(session, name, yes):
     if session.masked_files:
         session.report_masks()
     if not yes(
-        f"Run {clean(name)} in a separate copy, without internet, "
-        f"for up to {SECONDS} seconds?"
+        t(
+            "Run {name} in a separate copy, without internet, for up to {seconds} seconds?",
+            name=clean(name),
+            seconds=SECONDS,
+        )
     ):
-        print("  Nothing ran.")
+        print(t("  Nothing ran."))
         return None
     wrote = []
     start = time.monotonic()
@@ -127,7 +131,7 @@ def run(session, name, yes):
     if shown:
         console_view.details(shown.splitlines())
     else:
-        print("  It printed nothing.")
+        print(t("  It printed nothing."))
     spent = f"{time.monotonic() - start:.1f} s"
     if stopped:
         state = f"{stopped} It may be waiting, or repeating forever."
@@ -135,20 +139,22 @@ def run(session, name, yes):
         state = f"It failed · exit status {code} · {spent}"
     else:
         state = f"It finished · exit status 0 · {spent}"
-    print("  " + ("×" if stopped or code else "✓"), clean(name), "·", state)
+    print("  " + ("×" if stopped or code else "✓"), clean(name), "·", said(state))
     witness.note(
         "runs", what="run " + name, passed=not stopped and code == 0, detail=state
     )
     if "EOFError" in text or "EOF when reading" in text:
-        print("  It asks for typed answers, and here nobody can type them.")
-        print(f"  Run it yourself in another window · python3 {clean(name)}")
+        print(t("  It asks for typed answers, and here nobody can type them."))
+        print(
+            t("  Run it yourself in another window · python3 {name}", name=clean(name))
+        )
     if "Operation not permitted" in text and code:
-        print("  The copy has no internet and lets no program start another one.")
+        print(t("  The copy has no internet and lets no program start another one."))
     if wrote:
         print(
-            "  It wrote",
+            t("  It wrote"),
             clean(", ".join(wrote[:6])),
-            "in the copy. Your project did not change.",
+            t("in the copy. Your project did not change."),
         )
     session.log(
         "assistant",

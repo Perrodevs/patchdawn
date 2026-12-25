@@ -19,6 +19,7 @@ from pathlib import Path
 from continuum_code.execution import dependencies, owned, project_tests
 from continuum_code.security import network, sandbox
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact
 
 NAME = re.compile(r"[a-z][a-z0-9-]{0,31}")
@@ -242,25 +243,25 @@ def describe(name, request, found):
         f"Server {name}",
         "  Command   " + shlex.join(found.argv),
         f"  Code      {found.source}",
-        f"  Version   {(found.identity['code'] or 'one program')[:16]}",
-        "  Reads     its own code, "
-        + listed(request["read"] + request["write"], "no other folder"),
+        t("  Version   {value}", value=(found.identity["code"] or "one program")[:16]),
+        t("  Reads     its own code, ")
+        + listed(request["read"] + request["write"], t("no other folder")),
         "  Writes    " + listed(request["write"], "nothing"),
         "  Network   "
         + (
-            "any internet address, but no other program on this Mac"
+            t("any internet address, but no other program on this Mac")
             if request["network"]
             else "none"
         ),
         "  Variables " + listed(request["env"], "none"),
         "",
-        "  This is code from someone else. It runs with these limits only",
-        "  while connected. You approve each call and see the exact data.",
+        t("  This is code from someone else. It runs with these limits only"),
+        t("  while connected. You approve each call and see the exact data."),
     ]
     if request["network"] and (request["read"] or request["write"]):
-        values.append("  ▲ It could send what it reads to the internet.")
+        values.append(t("  ▲ It could send what it reads to the internet."))
     if request["network"] and request["env"]:
-        values.append("  ▲ It could send the values of those variables anywhere.")
+        values.append(t("  ▲ It could send the values of those variables anywhere."))
     return [clean(redact(v)) for v in values]
 
 
@@ -274,11 +275,11 @@ def add(session, text, yes):
     if find(session.store, name):
         raise ValueError(f"{name} already exists. Use /mcp remove {name} first.")
     if missing := [v for v in request["env"] if v not in os.environ]:
-        print("  ▲ Not set in this terminal ·", ", ".join(missing))
+        print(t("  ▲ Not set in this terminal ·"), ", ".join(missing))
     found = plan(session.root, request)
     console_view.details(describe(name, request, found))
-    if not yes(f"Allow {name} with exactly these limits in this project?"):
-        print("  Not added. Nothing ran.")
+    if not yes(t("Allow {name} with exactly these limits in this project?", name=name)):
+        print(t("  Not added. Nothing ran."))
         return
     again = plan(session.root, request)
     if again.identity != found.identity:
@@ -294,13 +295,13 @@ def add(session, text, yes):
                 json.dumps(found.identity),
             ),
         )
-    print(f"  ✓ Added · /mcp start {name}")
+    print(t("  ✓ Added · /mcp start {name}", name=name))
 
 
 def remove(session, name, yes):
     if not find(session.store, name):
         raise ValueError("Unknown server. See /mcp servers.")
-    if yes(f"Remove {name} and its limits? The installed files stay."):
+    if yes(t("Remove {name} and its limits? The installed files stay.", name=name)):
         if session.mcp.source == name:
             session.mcp.close()
         with session.store.exclusive(), session.store.db as db:
@@ -308,7 +309,7 @@ def remove(session, name, yes):
                 "DELETE FROM mcp_servers WHERE project=? AND name=?",
                 (session.store.key, name),
             )
-        print("  Removed.")
+        print(t("  Removed."))
 
 
 def listing(store):

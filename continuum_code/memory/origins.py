@@ -10,6 +10,7 @@ import json
 import re
 import time
 
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, read, redact
 
 USAGE = "Use /why FILE, /why FILE:LINE or /replay [CHAT]."
@@ -124,14 +125,27 @@ def _plan(store, number):
     ).fetchone()
     if not row:
         return []
-    lines = [f"Plan {row['goal']}, step {row['position']} · {_text(row['text'])}"]
+    lines = [
+        t(
+            "Plan {goal}, step {position} · {text}",
+            goal=row["goal"],
+            position=row["position"],
+            text=_text(row["text"]),
+        )
+    ]
     for item in json.loads(row["decisions"] or "[]"):
         found = store.db.execute(
             "SELECT name,choice FROM project_decisions WHERE project=? AND id=?",
             (store.key, item),
         ).fetchone()
         if found:
-            lines.append(f"Decision · {_text(found['name'])}: {_text(found['choice'])}")
+            lines.append(
+                t(
+                    "Decision · {name}: {choice}",
+                    name=_text(found["name"]),
+                    choice=_text(found["choice"]),
+                )
+            )
     return lines
 
 
@@ -145,7 +159,7 @@ def reasons(store, change):
     if end is not None:
         for entry in reversed(history[:end]):
             if "implementation" in entry and model is None:
-                model = entry["implementation"] or "plugin or several models"
+                model = entry["implementation"] or t("plugin or several models")
             elif "test_result" in entry and model is None and test is None:
                 # A test before the last proposal did not see this change.
                 test = entry
@@ -156,22 +170,27 @@ def reasons(store, change):
                 break
     lines = []
     if message:
-        lines.append(f"You asked · {_text(message['content'])}")
+        lines.append(t("You asked · {content}", content=_text(message["content"])))
     else:
-        lines.append("You asked · no message saved for this change")
+        lines.append(t("You asked · no message saved for this change"))
     lines += _plan(store, change["id"])
     if model:
         author = " ".join(map(str, model)) if isinstance(model, list) else model
-        lines.append(f"Written by · {_text(author)}")
+        lines.append(t("Written by · {author}", author=_text(author)))
     if reply:
-        lines.append(f"It said · {_text(reply)}")
+        lines.append(t("It said · {reply}", reply=_text(reply)))
     if test:
-        lines.append(f"Tests · {_text(test['content'])}")
+        lines.append(t("Tests · {content}", content=_text(test["content"])))
         if missed := (test.get("uncovered") or {}).get(change["name"]):
-            lines.append(f"No test ran new lines {_ranges(missed)}")
+            lines.append(t("No test ran new lines {missed}", missed=_ranges(missed)))
     else:
-        lines.append("Tests · none ran on this change before it was applied")
-    lines.append(f"Approval · {change['approval'] or 'not recorded before 9.3'}")
+        lines.append(t("Tests · none ran on this change before it was applied"))
+    lines.append(
+        t(
+            "Approval · {value}",
+            value=said(change["approval"] or "not recorded before 9.3"),
+        )
+    )
     return lines
 
 
@@ -203,23 +222,34 @@ def why(store, text):
             raise ValueError("That line does not exist.")
         yield f"{clean(name)}:{line} │ {_text(current.splitlines()[line - 1])}"
     else:
-        yield f"{clean(name)} · {len(current.splitlines())} lines"
+        yield t(
+            "{name} · {count} lines", name=clean(name), count=len(current.splitlines())
+        )
     for owner in (BEFORE, OUTSIDE):
         if owner in found:
-            yield f"  Lines {_ranges(found[owner])} · {NAMES[owner]}"
+            yield t(
+                "  Lines {value} · {value2}",
+                value=_ranges(found[owner]),
+                value2=said(NAMES[owner]),
+            )
     for row in reversed(rows):
         if row["id"] in found:
             yield ""
             yield (
-                f"  Lines {_ranges(found[row['id']])} · change {row['id']} · "
-                f"{_when(row['at'])} · chat {row['chat'] or '-'}"
+                t(
+                    "  Lines {value} · change {id} · {at} · chat {value2}",
+                    value=_ranges(found[row["id"]]),
+                    id=row["id"],
+                    at=_when(row["at"]),
+                    value2=row["chat"] or "-",
+                )
             )
             for item in reasons(store, row):
                 yield "    " + item
     gone = [row for row in rows if row["id"] not in found and row["target"] is None]
     if gone and not line:
         yield ""
-        yield "  Earlier changes with no line left · " + ", ".join(
+        yield t("  Earlier changes with no line left · ") + ", ".join(
             f"{row['id']}{' undone' if row['state'] == 'undone' else ''}"
             for row in gone
         )
@@ -237,23 +267,30 @@ def _step(store, entry, diff):
             (store.key, number),
         ).fetchone()
         if change:
-            title = f"Applied · {clean(change['name'])} · {_when(change['at'])}"
+            title = t(
+                "Applied · {name} · {at}",
+                name=clean(change["name"]),
+                at=_when(change["at"]),
+            )
             lines = [
                 redact(x) for x in diff(change["name"], change["old"], change["new"])
             ]
             return title, [
                 *lines,
-                f"Approval · {change['approval'] or 'not recorded before 9.3'}",
+                t(
+                    "Approval · {value}",
+                    value=said(change["approval"] or "not recorded before 9.3"),
+                ),
             ]
     if "test_result" in entry:
         return "Tests", [text]
     if entry.get("role") == "user":
-        return ("You" if _request(entry) else "Context sent to the model"), [text]
+        return (t("You") if _request(entry) else t("Context sent to the model")), [text]
     if entry.get("kind") == "proposal" or "implementation" in entry:
         model = entry.get("implementation")
         who = " · " + _text(" ".join(map(str, model))) if model else ""
         return "Proposal" + who, [text]
-    return "Answer" if entry.get("kind") == "reply" else "Event", [text]
+    return t("Answer") if entry.get("kind") == "reply" else t("Event"), [text]
 
 
 def replay(session, value, diff):
@@ -267,13 +304,19 @@ def replay(session, value, diff):
     history = _history(store, number)
     if not history:
         raise ValueError("No saved chat to replay. Choose one with /chats.")
-    print(f"  Replay of chat {number} · {len(history)} steps · nothing runs again")
+    print(
+        t(
+            "  Replay of chat {number} · {history} steps · nothing runs again",
+            number=number,
+            history=len(history),
+        )
+    )
     for i, entry in enumerate(history, 1):
         title, lines = _step(store, entry, diff)
         print(f"\n  {i}/{len(history)} · {title}")
         view.details([f"  {line}" for part in lines for line in part.splitlines()])
         if session.interactive and i < len(history):
-            reply = view.ask("  Enter for the next step · q to stop › ")
+            reply = view.ask(t("  Enter for the next step · q to stop › "))
             if reply.strip().lower() in ("q", "quit"):
                 return
-    print("\n  End of the replay")
+    print(t("\n  End of the replay"))

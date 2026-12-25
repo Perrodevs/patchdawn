@@ -15,6 +15,7 @@ from pathlib import Path
 
 from continuum_code.core import telemetry
 from continuum_code.models import evaluation
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact
 
 REVIEWED = "2026-12-23"
@@ -281,14 +282,24 @@ def download(entry, provider):
 
 def _line(row, machine):
     entry, needed, state, name, score = row
-    parts = [f"about {needed / 1024:.0f} GB in use"]
+    parts = [t("about {value:.0f} GB in use", value=needed / 1024)]
     if score:
-        parts.append(f"{score[0]}/{score[1]} in /eval")
+        parts.append(t("{value}/{value2} in /eval", value=score[0], value2=score[1]))
     elif rate := speed(entry, machine):
-        parts.append(f"about {rate}{'+' if rate == 100 else ''} tokens/s")
+        parts.append(
+            t(
+                "about {rate}{value} tokens/s",
+                rate=rate,
+                value="+" if rate == 100 else "",
+            )
+        )
     if state == "tight":
-        parts.append("tight, close other apps")
-    parts.append("installed" if name else f"{entry.mlx or entry.gguf:.0f} GB download")
+        parts.append(t("tight, close other apps"))
+    parts.append(
+        t("installed")
+        if name
+        else t("{value:.0f} GB download", value=entry.mlx or entry.gguf)
+    )
     return " · ".join(parts)
 
 
@@ -311,7 +322,12 @@ def command(session, arg, yes):
             names = models(provider)
         except ValueError:
             names = []
-            print(f"  {provider} is not running. Installed models are unknown.")
+            print(
+                t(
+                    "  {provider} is not running. Installed models are unknown.",
+                    provider=provider,
+                )
+            )
         scores = {}
         for row in evaluation.latest(session.store):
             if row["provider"] == provider:
@@ -323,39 +339,52 @@ def command(session, arg, yes):
             part
             for part in (
                 machine.chip or "Preview",
-                f"{machine.memory / 1024:.0f} GB memory",
-                machine.gpu_cores and f"{machine.gpu_cores} GPU cores",
-                machine.disk and f"{machine.disk / GIB:.0f} GB free disk",
+                t("{value:.0f} GB memory", value=machine.memory / 1024),
+                machine.gpu_cores
+                and t("{gpu_cores} GPU cores", gpu_cores=machine.gpu_cores),
+                machine.disk
+                and t("{value:.0f} GB free disk", value=machine.disk / GIB),
             )
             if part
         )
     )
-    print(f"  Models can use about {machine.limit / 1024:.0f} GB of memory here.")
+    print(
+        t(
+            "  Models can use about {value:.0f} GB of memory here.",
+            value=machine.limit / 1024,
+        )
+    )
     rows = plan(machine, names, scores)
     best, following = suggestion(rows)
     if not best and not following:
-        print("  No listed model fits. Try a smaller model or a node. Check /nodes.")
+        print(t("  No listed model fits. Try a smaller model or a node. Check /nodes."))
         return
     if best:
-        print(f"\n  Best measured here · {best[0].name}\n    {_line(best, machine)}")
+        print(
+            t(
+                "\n  Best measured here · {name}\n    {best}",
+                name=best[0].name,
+                best=_line(best, machine),
+            )
+        )
     if following:
         print(
-            f"\n  {'Worth trying next' if best else 'Suggested'} · {following[0].name}"
+            f"\n  {t('Worth trying next') if best else t('Suggested')} · {following[0].name}"
             f"\n    {_line(following, machine)}"
         )
         if not following[3]:
-            print("    Download it yourself · " + download(following[0], provider))
+            print(t("    Download it yourself · ") + download(following[0], provider))
             size = (following[0].mlx or following[0].gguf) * 1e9
             if machine.disk and machine.disk < size * 1.2:
-                print("    Not enough free disk for this download.")
+                print(t("    Not enough free disk for this download."))
     shown = {id(r[0]) for r in (best, following) if r}
     others = [r for r in rows if id(r[0]) not in shown and r[2] != "too large"]
     if others:
-        print("\n  Other options")
+        print(t("\n  Other options"))
         for row in others:
             print(f"    {row[0].name} · {_line(row, machine)}")
     if large := [r[0].name for r in rows if r[2] == "too large"]:
-        print("\n  Too large · " + ", ".join(large))
+        print(t("\n  Too large · ") + ", ".join(large))
     unlisted = [
         name
         for name in names
@@ -363,23 +392,32 @@ def command(session, arg, yes):
     ]
     for name in unlisted:
         print(
-            f"\n  Not in the list · {clean(redact(name))} · "
-            f"{scores[name][0]}/{scores[name][1]} in /eval"
+            t(
+                "\n  Not in the list · {value} · {value2}/{value3} in /eval",
+                value=clean(redact(name)),
+                value2=scores[name][0],
+                value3=scores[name][1],
+            )
         )
-    print(f"\n  Estimates from a list reviewed {REVIEWED}. Run /eval run to measure.")
+    print(
+        t(
+            "\n  Estimates from a list reviewed {reviewed}. Run /eval run to measure.",
+            reviewed=REVIEWED,
+        )
+    )
     choice = best or following
     if (
         not preview
         and choice[3]
         and Model(provider, choice[3]) != session.model
-        and yes(f"Use {clean(choice[3])} now and remember it?")
+        and yes(t("Use {value} now and remember it?", value=clean(choice[3])))
     ):
         from continuum_code.core.app import remember_model
 
         session.model = Model(provider, choice[3])
         remember_model(session.model)
         session.prompt_tokens = None
-        print("  ✓ Local model saved ·", clean(session.model.name))
+        print(t("  ✓ Local model saved ·"), clean(session.model.name))
 
 
 def local_choice(choices):

@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
-from continuum_code.terminal.language import t
+from continuum_code.terminal.language import said, t
 
 active = ContextVar("command_trace", default=None)
 
@@ -75,23 +75,23 @@ def recovery(session):
         )
     )
     if session.store.unfinished():
-        print("  Unfinished work · /tasks · /continue ID · /cancel ID")
+        print(t("  Unfinished work · /tasks · /continue ID · /cancel ID"))
     if session.store.last_batch():
-        print("  Latest batch · /batch undo")
+        print(t("  Latest batch · /batch undo"))
     if pending:
-        print("  Inspect /diff before /test, /apply or /discard.")
+        print(t("  Inspect /diff before /test, /apply or /discard."))
 
 
 def show(session):
     from continuum_code.core.task_resources import describe
 
-    print("  Activity · current project in this process · newest first")
+    print(t("  Activity · current project in this process · newest first"))
     if not session.recent:
-        print("  No previous actions.")
+        print(t("  No previous actions."))
     for trace in reversed(session.recent):
-        print(f"  {trace.action} · {trace.result} · {trace.seconds:.2f} s")
+        print(f"  {trace.action} · {said(trace.result)} · {trace.seconds:.2f} s")
         if trace.events:
-            print("    " + " → ".join(trace.events))
+            print("    " + " → ".join(map(said, trace.events)))
     recovery(session)
     describe(session)
-    print("  /team last · /agents last · /doctor for connection errors")
+    print(t("  /team last · /agents last · /doctor for connection errors"))

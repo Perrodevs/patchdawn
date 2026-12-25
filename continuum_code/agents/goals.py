@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from continuum_code.memory import project_memory
 from continuum_code.security.exclusions import Exclusions, canonical
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import (
     PROTECTED,
     clean,
@@ -121,12 +122,16 @@ def edit(store, number, ask, yes):
         raise ValueError("Only drafts can be edited.")
     _, original, _ = inspect_steps(store, number)
     steps = []
-    print("  Enter keeps each value. A single hyphen clears files or dependencies.")
+    print(t("  Enter keeps each value. A single hyphen clears files or dependencies."))
     for pos, step in enumerate(original, 1):
-        text = ask(f"Step {pos} [{clean(redact(step.text))}] › ").strip()
-        paths = ask(f"Files [{clean(', '.join(step.paths)) or 'none'}] › ").strip()
+        text = ask(
+            t("Step {pos} [{value}] › ", pos=pos, value=clean(redact(step.text)))
+        ).strip()
+        paths = ask(
+            t("Files [{value}] › ", value=clean(", ".join(step.paths)) or "none")
+        ).strip()
         deps = ask(
-            f"Depends on [{', '.join(map(str, step.deps)) or 'none'}] › "
+            t("Depends on [{value}] › ", value=", ".join(map(str, step.deps)) or "none")
         ).strip()
         steps.append(
             Step(
@@ -136,17 +141,25 @@ def edit(store, number, ask, yes):
             )
         )
     while len(steps) < MAX_STEPS:
-        text = ask(f"New step {len(steps) + 1} [Enter to finish] › ").strip()
+        text = ask(
+            t("New step {value} [Enter to finish] › ", value=len(steps) + 1)
+        ).strip()
         if not text:
             break
-        paths = _items(ask("Files [optional, comma-separated] › "))
+        paths = _items(ask(t("Files [optional, comma-separated] › ")))
         deps = _numbers(
-            ask("Depends on [optional, step numbers separated by commas] › ")
+            ask(t("Depends on [optional, step numbers separated by commas] › "))
         )
         steps.append(Step(_text(text), paths, deps))
     rows = _rows(store, steps)
-    if not yes(f"Save these {len(steps)} steps in draft {number}?"):
-        print("  Draft unchanged.")
+    if not yes(
+        t(
+            "Save these {steps} steps in draft {number}?",
+            steps=len(steps),
+            number=number,
+        )
+    ):
+        print(t("  Draft unchanged."))
         return
     with store.exclusive(), store.db:
         # Another terminal may have accepted or edited it during the questions.
@@ -157,7 +170,7 @@ def edit(store, number, ask, yes):
             raise ValueError("Draft changed in another terminal. Review /goal.")
         store.db.execute("DELETE FROM goal_steps WHERE goal=?", (number,))
         _insert(store.db, number, rows)
-    print("  Draft saved.")
+    print(t("  Draft saved."))
 
 
 def _find(store, number):
@@ -347,21 +360,30 @@ def show(store, number):
     goal, steps, states = inspect_steps(store, number)
     status = goal["state"]
     if status == "done" and set(states.values()) != {"done"}:
-        status = "previously completed · review changes"
+        status = t("previously completed · review changes")
     lines = [
-        f"Goal {number} · {status} · {goal['goal']}",
-        f"No standing permissions · calls {goal['calls_used']}/{goal['call_limit']}",
+        t(
+            "Goal {number} · {status} · {goal}",
+            number=number,
+            status=said(status),
+            goal=goal["goal"],
+        ),
+        t(
+            "No standing permissions · calls {calls_used}/{call_limit}",
+            calls_used=goal["calls_used"],
+            call_limit=goal["call_limit"],
+        ),
     ]
     if reason := obstacle(goal, states):
-        lines.append("Blocked · " + reason)
+        lines.append(t("Blocked · ") + said(reason))
     contexts = _context(store, number)
     previous = _previous(store, number)
     for pos, step in enumerate(steps, 1):
-        lines.append(f"  {pos}. [{states[pos]}] {step.text}")
+        lines.append(f"  {pos}. [{said(states[pos])}] {step.text}")
         ids, conflicts = contexts[pos]
         if conflicts:
             lines.append(
-                "     Decision conflict · /memory project · "
+                t("     Decision conflict · /memory project · ")
                 + ", ".join(map(str, conflicts))
             )
         if (
@@ -373,20 +395,30 @@ def show(store, number):
             saved = previous[pos]
             eligible = sorted(set(ids).intersection(json.loads(saved["decisions"])))
             if saved["evidence"] in eligible:
-                lines.append(f"     Verified evidence for decision {saved['evidence']}")
+                lines.append(
+                    t(
+                        "     Verified evidence for decision {evidence}",
+                        evidence=saved["evidence"],
+                    )
+                )
             elif eligible:
                 lines.append(
-                    f"     Link evidence · /goal link {number} {pos} {eligible[0]}"
+                    t(
+                        "     Link evidence · /goal link {number} {pos} {value}",
+                        number=number,
+                        pos=pos,
+                        value=eligible[0],
+                    )
                 )
         if step.paths:
-            lines.append("     Files · " + ", ".join(step.paths))
+            lines.append(t("     Files · ") + ", ".join(step.paths))
         link = store.db.execute(
             "SELECT task FROM goal_steps WHERE goal=? AND position=?", (number, pos)
         ).fetchone()[0]
         if link:
-            lines.append(f"     Task {link} · /tasks")
+            lines.append(t("     Task {link} · /tasks", link=link))
         if step.deps:
-            lines.append("     Depends on · " + ", ".join(map(str, step.deps)))
+            lines.append(t("     Depends on · ") + ", ".join(map(str, step.deps)))
     return "\n".join(clean(redact(line)) for line in lines)
 
 
@@ -395,7 +427,12 @@ def budget(store, number, limit, yes):
     if goal["state"] not in ("draft", "active"):
         raise ValueError("This goal has already ended.")
     if goal["state"] == "active" and not yes(
-        f"Change the call limit of active goal {number} from {goal['call_limit']} to {limit}?"
+        t(
+            "Change the call limit of active goal {number} from {call_limit} to {limit}?",
+            number=number,
+            call_limit=goal["call_limit"],
+            limit=limit,
+        )
     ):
         return
     with store.exclusive(), store.db:
@@ -468,16 +505,16 @@ def command(store, arg, ask, yes, session=None):
     if not arg or (arg.isascii() and arg.isdigit() and len(arg) <= 9 and int(arg)):
         page = int(arg or 1)
         asks = getattr(session, "interactive", False)
-        print("  Plans" if asks else f"  Plans · {USAGE}")
+        print(t("  Plans") if asks else t("  Plans · {usage}", usage=said(USAGE)))
         rows = store.db.execute(
             """SELECT id,state,goal FROM goals WHERE project=?
                 ORDER BY id DESC LIMIT 20 OFFSET ?""",
             (store.key, (page - 1) * 20),
         ).fetchall()
         for row in rows:
-            print(f"  {row['id']} · {row['state']} ·", clean(redact(row["goal"])))
+            print(f"  {row['id']} · {said(row['state'])} ·", clean(redact(row["goal"])))
         if not rows:
-            print("  No goals on this page.")
+            print(t("  No goals on this page."))
         return
     if action == "link":
         parts = value.split()
@@ -485,7 +522,13 @@ def command(store, arg, ask, yes, session=None):
             raise ValueError("Use /goal link ID STEP DECISION.")
         number, pos, decision = map(int, parts)
         print(show(store, number))
-        if yes(f"Link step {pos} to decision {decision}, replacing any previous link?"):
+        if yes(
+            t(
+                "Link step {pos} to decision {decision}, replacing any previous link?",
+                pos=pos,
+                decision=decision,
+            )
+        ):
             with store.exclusive(), store.db:
                 goal, _, states = inspect_steps(store, number)
                 saved = _previous(store, number).get(pos)
@@ -505,7 +548,7 @@ def command(store, arg, ask, yes, session=None):
                     "UPDATE goal_context SET evidence=? WHERE goal=? AND position=?",
                     (decision, number, pos),
                 )
-            print("  Evidence linked.")
+            print(t("  Evidence linked."))
         return
     if action == "template":
         from continuum_code.agents import goal_templates
@@ -532,9 +575,14 @@ def command(store, arg, ask, yes, session=None):
             raise ValueError("Resolve pending edits first.")
         _retryable(store, number, pos)
         print(show(store, number))
-        if yes(f"Prepare step {pos} to run again? Its earlier task stays in /tasks."):
+        if yes(
+            t(
+                "Prepare step {pos} to run again? Its earlier task stays in /tasks.",
+                pos=pos,
+            )
+        ):
             retry(store, number, pos)
-            print(f"  Step {pos} reset · /goal next {number}")
+            print(t("  Step {pos} reset · /goal next {number}", pos=pos, number=number))
         return
     if action in ("next", "verify") and _id(value) and session:
         number = int(value)
@@ -556,17 +604,17 @@ def command(store, arg, ask, yes, session=None):
         _text(value)
         steps = []
         for i in range(1, MAX_STEPS + 1):
-            text = ask(f"Step {i} [Enter to finish] › ").strip()
+            text = ask(t("Step {i} [Enter to finish] › ", i=i)).strip()
             if not text:
                 break
             _text(text)
-            paths = _items(ask("Files [optional, comma-separated] › "))
+            paths = _items(ask(t("Files [optional, comma-separated] › ")))
             deps = _numbers(
-                ask("Depends on [optional, step numbers separated by commas] › ")
+                ask(t("Depends on [optional, step numbers separated by commas] › "))
             )
             steps.append(Step(text, paths, deps))
         if not steps:
-            print("  No goal saved.")
+            print(t("  No goal saved."))
             return
         number = create(store, value, steps)
     elif (
@@ -580,14 +628,14 @@ def command(store, arg, ask, yes, session=None):
         raise ValueError("Use " + USAGE)
     print(show(store, number))
     if action in ("new", "accept"):
-        if yes("Accept this plan without executing steps or granting permissions?"):
+        if yes(t("Accept this plan without executing steps or granting permissions?")):
             accept(store, number)
-            print(f"  Goal {number} active. No steps executed.")
+            print(t("  Goal {number} active. No steps executed.", number=number))
         elif action == "new":
-            print(f"  Saved as draft · /goal accept {number}")
-    elif action == "cancel" and yes("Cancel this plan and keep its history?"):
+            print(t("  Saved as draft · /goal accept {number}", number=number))
+    elif action == "cancel" and yes(t("Cancel this plan and keep its history?")):
         cancel(store, number)
-        print(f"  Goal {number} cancelled.")
+        print(t("  Goal {number} cancelled.", number=number))
 
 
 def _id(value):
@@ -601,7 +649,10 @@ def draft(session, title, yes):
     if model.provider not in providers.LOCAL:
         raise ValueError("Select a local model before drafting a plan.")
     if not yes(
-        f"Send only the objective to {clean(model)} for one local planning call?"
+        t(
+            "Send only the objective to {model} for one local planning call?",
+            model=clean(model),
+        )
     ):
         return
     response = providers.ask(
@@ -635,7 +686,7 @@ def draft(session, title, yes):
         raise ValueError("Invalid plan response. No steps saved.") from None
     number = create(session.store, title, steps)
     print(show(session.store, number))
-    print(f"  Saved as draft · /goal accept {number}")
+    print(t("  Saved as draft · /goal accept {number}", number=number))
 
 
 def linked(store, task):
@@ -766,13 +817,24 @@ def advance(session, number, yes):
         raise ValueError("Review conflicting project decisions before advancing.")
     print(show(store, number))
     if not yes(
-        f"Run only step {pos} in isolated mode with local model {clean(session.model)}?"
+        t(
+            "Run only step {pos} in isolated mode with local model {model}?",
+            pos=pos,
+            model=clean(session.model),
+        )
     ):
         return
     prompt = step_prompt(step)
     session.mode = "isolated"
     with tasks.execute(session, prompt, False, goal_step=(number, pos)) as task:
-        print(f"  Goal {number} · step {pos} · task {task}")
+        print(
+            t(
+                "  Goal {number} · step {pos} · task {task}",
+                number=number,
+                pos=pos,
+                task=task,
+            )
+        )
         session.run(prompt)
 
 
@@ -827,7 +889,7 @@ def verify(session, number):
     digest = fingerprint(session.files)
     page = page_for(session.files, session.files)
     if not session.authorize(page, runs=1):
-        print("  Verification pending. No check recorded.")
+        print(t("  Verification pending. No check recorded."))
         return
     try:
         task = store.db.execute(

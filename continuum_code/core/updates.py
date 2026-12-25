@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 
 from continuum_code.core import previous
 from continuum_code.security import network
+from continuum_code.terminal.language import t
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace import native_index
 
@@ -351,15 +352,22 @@ def startup(target, snapshot, confirm):
         release = _probe()
         if not release or network.active():
             return False
-        print(f"PatchDawn {VERSION} → {release.version} · GitHub · {REPO}")
-        if not confirm("Download, verify and replace PatchDawn now?"):
+        print(
+            t(
+                "PatchDawn {version} → {version2} · GitHub · {repo}",
+                version=VERSION,
+                version2=release.version,
+                repo=REPO,
+            )
+        )
+        if not confirm(t("Download, verify and replace PatchDawn now?")):
             return False
         if network.active():
             return False
-        print("Updating PatchDawn…", flush=True)
+        print(t("Updating PatchDawn…"), flush=True)
         _install(target, identity, release)
     except KeyboardInterrupt:
-        print("Update cancelled.")
+        print(t("Update cancelled."))
         return False
     except (
         OSError,
@@ -373,7 +381,10 @@ def startup(target, snapshot, confirm):
         zlib.error,
         EOFError,
     ):
-        print("Update unavailable or verification failed. Continuing this session.")
+        print(t("Update unavailable or verification failed. Continuing this session."))
         return False
-    print(f"Updated to PatchDawn {release.version}. Restarting…", flush=True)
+    print(
+        t("Updated to PatchDawn {version}. Restarting…", version=release.version),
+        flush=True,
+    )
     return True

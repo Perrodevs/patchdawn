@@ -17,6 +17,7 @@ from continuum_code.agents.subagents import (
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import CLOUD, LOCAL, Model, ask, endpoint, models
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
@@ -92,9 +93,9 @@ def implementation(history):
 
 
 def choose_reviewer(author, pick_model):
-    print("  [1] LM Studio   [2] Ollama   [E] External provider")
+    print(t("  [1] LM Studio   [2] Ollama   [E] External provider"))
     choice = (
-        console_view.ask("Reviewer for this change [Enter to cancel] › ")
+        console_view.ask(t("Reviewer for this change [Enter to cancel] › "))
         .strip()
         .lower()
     )
@@ -105,7 +106,7 @@ def choose_reviewer(author, pick_model):
     providers = list(CLOUD)
     for i, provider in enumerate(providers, 1):
         print(f"  [{i}] {provider}")
-    choice = console_view.ask("External provider [Enter to cancel] › ").strip()
+    choice = console_view.ask(t("External provider [Enter to cancel] › ")).strip()
     if not choice.isdigit() or not 1 <= int(choice) <= len(providers):
         return None
     return pick_model(providers[int(choice) - 1])
@@ -138,14 +139,16 @@ def review_command(session, arg, pick_model, confirm):
     pending = session.pending()
     if not pending:
         print(
-            "  No proposals. In Isolated mode decline to apply, then use /review file | goal."
+            t(
+                "  No proposals. In Isolated mode decline to apply, then use /review file | goal."
+            )
         )
         return
     path, _, goal = arg.partition(" | ")
     path, goal = path.strip(), goal.strip()
     if not path:
         if len(pending) != 1:
-            print("  Choose a file with /review file | goal")
+            print(t("  Choose a file with /review file | goal"))
             for name in pending:
                 print("  ·", redact(clean(name)))
             return
@@ -159,12 +162,14 @@ def review_command(session, arg, pick_model, confirm):
     origin = (
         f"{author.provider} · {author.name}"
         if author
-        else "plugin or version with no recorded author"
+        else t("plugin or version with no recorded author")
     )
-    print(f"  Implementation · {redact(clean(origin))} · {path}")
+    print(
+        t("  Implementation · {value} · {path}", value=redact(clean(origin)), path=path)
+    )
     reviewer = choose_reviewer(author, pick_model)
     if not reviewer:
-        print("  Review cancelled. Proposal unchanged.")
+        print(t("  Review cancelled. Proposal unchanged."))
         return
     if reviewer == author:
         raise ValueError("Select a different model from the implementer.")
@@ -185,26 +190,31 @@ def review_command(session, arg, pick_model, confirm):
     if budget.cost(messages) > budget.capacity:
         raise ValueError("Proposal exceeds reviewer context. Split the change.")
     target = f"{reviewer.provider} · {reviewer.name}"
-    print("  Reviewer ·", target)
+    print(t("  Reviewer ·"), target)
     print(
-        "  External destination · " + clean(dest.geturl())
+        t("  External destination · ") + clean(dest.geturl())
         if external
-        else "  Local destination · 127.0.0.1"
+        else t("  Local destination · 127.0.0.1")
     )
-    print(f"  One query · up to {SECONDS} s · no history, tools or editing")
+    print(
+        t(
+            "  One query · up to {seconds} s · no history, tools or editing",
+            seconds=SECONDS,
+        )
+    )
     for item in messages:
         for line in item["content"].splitlines():
             print("  │", line)
     question = (
-        "Send this review to the EXTERNAL provider?"
+        t("Send this review to the EXTERNAL provider?")
         if external
-        else "Send this review to the local model?"
+        else t("Send this review to the local model?")
     )
     if not confirm(question):
-        print("  Request cancelled. Proposal unchanged.")
+        print(t("  Request cancelled. Proposal unchanged."))
         return
 
-    report = Report(path, "proposed excerpts", target, 1, goal)
+    report = Report(path, t("proposed excerpts"), target, 1, goal)
     session.agent_report = report
     start = time.monotonic()
     try:
@@ -213,7 +223,7 @@ def review_command(session, arg, pick_model, confirm):
                 raise ValueError("Local reviewer unavailable.")
             if proposal(session, path) != original:
                 raise ValueError("Proposal changed. Repeat /review.")
-            print("  Reviewing · Ctrl+C to cancel", flush=True)
+            print(t("  Reviewing · Ctrl+C to cancel"), flush=True)
             response = ask(
                 reviewer,
                 messages,
@@ -240,4 +250,4 @@ def review_command(session, arg, pick_model, confirm):
     finally:
         report.elapsed = time.monotonic() - start
     report.summary()
-    print("  Unapplied proposal · /diff · /test · /apply · /discard")
+    print(t("  Unapplied proposal · /diff · /test · /apply · /discard"))

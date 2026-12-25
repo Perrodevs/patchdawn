@@ -141,6 +141,7 @@ MODULES = (
     "continuum_code/terminal/preferences",
     "continuum_code/locales/__init__",
     "continuum_code/locales/es",
+    "continuum_code/locales/es_errors",
     "continuum_code/terminal/language",
     "continuum_code/terminal/experience",
     "continuum_code/terminal/settings",

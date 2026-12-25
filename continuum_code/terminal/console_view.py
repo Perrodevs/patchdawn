@@ -23,6 +23,7 @@ from functools import lru_cache
 from continuum_code.core import activity
 from continuum_code.memory import chat_library, observations
 from continuum_code.terminal import accessibility, discovery, sky_ui
+from continuum_code.terminal.language import t
 from continuum_code.terminal.terminal_ui import VERSION, fit, message_hint
 from continuum_code.terminal.transcript import (
     MUTED,
@@ -479,7 +480,11 @@ class Composer:
                 "WAITING FOR APPROVAL": "ffbb65",
                 "SUCCESS": "a1efc7",
             }.get(state, "cf9fff")
-            scroll = f"  /  {self.log.offset} lines up" if self.log.offset else ""
+            scroll = (
+                t("  /  {offset} lines up", offset=self.log.offset)
+                if self.log.offset
+                else ""
+            )
             if header == 3:
                 row(
                     0,
@@ -518,18 +523,27 @@ class Composer:
         if items:
             selected = items[self.menu % len(items)]
             verb = "run" if self.text in ("/", selected) else "fill"
-            place = f" {self.menu % len(items) + 1}/{len(items)}  Enter to {verb}"
+            place = t(
+                " {value}/{items}  Enter to {verb}",
+                value=self.menu % len(items) + 1,
+                items=len(items),
+                verb=t(verb),
+            )
             if " " in self.text:
                 example = discovery.example(selected)
-                shown = f" · Example {example}" if example not in ("", selected) else ""
-                return place + shown + " · ↑↓ move · Esc close"
-            return place + " · ↑↓ move · Tab fill · Esc close · Or say what you want"
+                shown = (
+                    t(" · Example {example}", example=example)
+                    if example not in ("", selected)
+                    else ""
+                )
+                return place + shown + t(" · ↑↓ move · Esc close")
+            return place + t(" · ↑↓ move · Tab fill · Esc close · Or say what you want")
         if self.dismiss and (
             self.text in self.commands
             or self.text == self.filled
             and not self.text.endswith(" ")
         ):
-            return " Enter to run · Ctrl+U to clear"
+            return t(" Enter to run · Ctrl+U to clear")
         waiting = self.text == self.filled and self.text.endswith(" ")
         if self.text.startswith("/") and (waiting or not self.dismiss):
             name, space, rest = self.text.partition(" ")
@@ -537,7 +551,7 @@ class Composer:
             if asks or name not in self.commands and name != "/proyecto":
                 if discovery.elsewhere(self.commands, rest if asks else self.text):
                     return " " + discovery.NEEDS_PROJECT
-                return " No match · Try other words, /help or Ctrl+U to clear"
+                return t(" No match · Try other words, /help or Ctrl+U to clear")
             if space and name in discovery.EXAMPLES:
                 return " Try " + discovery.EXAMPLES[name]
         return ""
@@ -636,7 +650,7 @@ class Composer:
     def draw(self, working=False):
         self.resize()
         if self.tiny:
-            frame(at(1) + "\033[2J" + fit("Enlarge terminal", self.width))
+            frame(at(1) + "\033[2J" + fit(t("Enlarge terminal"), self.width))
             return
         s = self.session
         h, w = self.bottom, self.width
@@ -664,24 +678,36 @@ class Composer:
         if working:
             elapsed = time.monotonic() - self.started
             active_calls = observations.active()
-            phase = "writing" if observations.writing() else "reading"
+            phase = t("writing") if observations.writing() else t("reading")
             requests = f" · {active_calls} {phase}" if active_calls else ""
             phase_label = {
-                "THINKING": "Thinking",
-                "EXECUTING": "Running tool",
-                "STREAMING": "Writing",
-            }.get(self.engine.react.state, "Preparing")
-            hint = f"  Working · {phase_label} · {self.label}{requests} · {int(elapsed)} s · Esc to interrupt"
+                "THINKING": t("Thinking"),
+                "EXECUTING": t("Running tool"),
+                "STREAMING": t("Writing"),
+            }.get(self.engine.react.state, t("Preparing"))
+            hint = t(
+                "  Working · {phase_label} · {label}{requests} · {elapsed} s · Esc to interrupt",
+                phase_label=phase_label,
+                label=self.label,
+                requests=requests,
+                elapsed=int(elapsed),
+            )
             if getattr(s, "task_id", None):
-                hint += " · /pause · /cancel"
+                hint += t(" · /pause · /cancel")
         elif self.compact and self.log.maximum:
-            hint = f"  PgUp / PgDn · {self.log.offset} lines above latest · Ctrl+End to return"
+            hint = t(
+                "  PgUp / PgDn · {offset} lines above latest · Ctrl+End to return",
+                offset=self.log.offset,
+            )
         if self.dropped and not working:
-            hint = f"  Draft limit reached · {self.dropped:,} characters left out"
+            hint = t(
+                "  Draft limit reached · {dropped:,} characters left out",
+                dropped=self.dropped,
+            )
         if not working and not count and not self.paste:
             hint = self.menu_hint(()) or hint
             if self.vim.normal:
-                hint = "  NORMAL · i to type · Enter to send"
+                hint = t("  NORMAL · i to type · Enter to send")
         if not count:
             hint = fit(hint, w)
             seq += (
@@ -722,7 +748,7 @@ class Composer:
             bar = "› " + (visible if self.text else message_hint(w - 2))
             for y, line in enumerate(("", bar, ""), h + 2):
                 seq += at(y) + paint(line + " " * (w - cells(line)), PANEL)
-        meter = fit(f"~{self.percent}% context", w - 1)
+        meter = fit(t("~{percent}% context", percent=self.percent), w - 1)
         access = getattr(s, "mode_label", s.mode)
         profile = getattr(s, "profile", None)
         if profile and not profile.chat and profile.scope:
@@ -970,7 +996,7 @@ def ask(question, *, approval=False, pager=False):
                 ui.resize()
                 w = ui.width
                 if ui.tiny:
-                    frame(at(1) + "\033[2J" + fit("Enlarge terminal", w))
+                    frame(at(1) + "\033[2J" + fit(t("Enlarge terminal"), w))
                 else:
                     lines = [
                         part
@@ -982,7 +1008,7 @@ def ask(question, *, approval=False, pager=False):
                         if not recorded:
                             ui.log.write(question + "\n")
                             recorded = True
-                        lines = [fit("PgUp to review full prompt", w - 3), lines[-1]]
+                        lines = [fit(t("PgUp to review full prompt"), w - 3), lines[-1]]
                     height = min(max(5, len(lines) + 2), ui.bottom + 2)
                     top = ui.bottom + 6 - height
                     seq = ui.conversation(max(0, height - 4))
@@ -1011,7 +1037,7 @@ def ask(question, *, approval=False, pager=False):
                             mode,
                         )
                     )
-                    hint = fit("  PgUp / PgDn to review · Esc to cancel", w)
+                    hint = fit(t("  PgUp / PgDn to review · Esc to cancel"), w)
                     frame(
                         seq
                         + at(ui.bottom + 5)
@@ -1311,7 +1337,7 @@ def welcome(session, commands, hints=True):
         if _active.bottom - rows < 17:
             names = ("/chats", "/status", "/help")
         else:
-            print(paint("\n  Describe a task or try a command.\n", GRAY))
+            print(paint(t("\n  Describe a task or try a command.\n"), GRAY))
             rows += 3
         if getattr(getattr(session, "profile", None), "chat", False):
             names = ("/profile", "/chats", "/model", "/help")
@@ -1332,7 +1358,9 @@ def welcome(session, commands, hints=True):
             print(
                 paint(
                     fit(
-                        "  /resume        Resume the last session · /chats to browse",
+                        t(
+                            "  /resume        Resume the last session · /chats to browse"
+                        ),
                         _active.width,
                     ),
                     GRAY,
@@ -1360,7 +1388,7 @@ def details(lines):
             # The same cell width governs both the pager and the viewport.
             for piece in wrap(part, ui.text_width):
                 if used >= max(1, ui.bottom - 3 - ui.margin):
-                    ask("  Space to continue · Esc to cancel", pager=True)
+                    ask(t("  Space to continue · Esc to cancel"), pager=True)
                     ui.resize()
                     used = 0
                 print(piece)
@@ -1402,9 +1430,9 @@ class ChatFilter:
         return bool(self.show or self.period or self.model)
 
     def title(self):
-        parts = [CHAT_LISTS[self.show][0]]
+        parts = [t(CHAT_LISTS[self.show][0])]
         if self.period:
-            parts.append(chat_library.PERIOD_NAMES[self.period])
+            parts.append(t(chat_library.PERIOD_NAMES[self.period]))
         if self.model:
             parts.append(self.model.rpartition("/")[2])
         return " · ".join(parts)
@@ -1428,58 +1456,81 @@ def following(values, current):
 def empty_choices(shown, archived=0):
     """What to do when nothing matches. Nothing here looks inside other profiles."""
     if shown.query:
-        yield "clear", "Clear the search and show every chat here"
+        yield "clear", t("Clear the search and show every chat here")
     if archived:
-        chats = "1 archived chat" if archived == 1 else f"{archived} archived chats"
-        yield "archived", f"Look at {chats} that match"
+        chats = (
+            t("1 archived chat")
+            if archived == 1
+            else t("{archived} archived chats", archived=archived)
+        )
+        yield "archived", t("Look at {chats} that match", chats=chats)
     if shown.narrowed:
         yield (
             "all",
-            "Include chats without pending changes"
-            if shown.title() == "Pending chats"
-            else "Remove the filters",
+            t("Include chats without pending changes")
+            if shown.show == "pending"
+            else t("Remove the filters"),
         )
     if not shown.query and not shown.narrowed:
-        yield "close", "Go back and write a message to start a chat"
-    yield "profile", "Choose another profile to look in"
+        yield "close", t("Go back and write a message to start a chat")
+    yield "profile", t("Choose another profile to look in")
 
 
 def empty_message(shown, options):
     if shown.query:
-        return "No matches" + (
-            " in titles or your own messages here"
+        return t("No matches") + (
+            t(" in titles or your own messages here")
             if options
-            else " · Ctrl+U clears search"
+            else t(" · Ctrl+U clears search")
         )
     if shown.period or shown.model:
-        return "No chats with these filters"
+        return t("No chats with these filters")
     if shown.show == "favorites":
-        return "No favorites yet · Ctrl+F keeps a chat at hand"
+        return t("No favorites yet · Ctrl+F keeps a chat at hand")
     if shown.show == "archived":
-        return "No archived chats"
+        return t("No archived chats")
     if shown.show == "pending":
-        return "No pending chats" + ("" if options else " · Tab shows more")
-    return "No saved chats here" + ("" if options else " · Esc to start a chat")
+        return t("No pending chats") + ("" if options else t(" · Tab shows more"))
+    return t("No saved chats here") + ("" if options else t(" · Esc to start a chat"))
 
 
 def chat_hint(shown, options, width, views=chat_library.VIEWS):
     """Offer the longest line that fits. /help chats explains every key."""
     if options:
-        return "↑↓ select · Enter choose · Esc close"
-    tab = "Tab " + CHAT_LISTS[following(views, shown.show)][1]
-    star = "Ctrl+F favorite"
-    box = "Ctrl+A " + ("bring back" if shown.show == "archived" else "archive")
-    more = "Ctrl+T date · Ctrl+L model"
-    clear = " · Ctrl+U clear" if shown.query else ""
+        return t("↑↓ select · Enter choose · Esc close")
+    tab = "Tab " + t(CHAT_LISTS[following(views, shown.show)][1])
+    star = t("Ctrl+F favorite")
+    box = "Ctrl+A " + (t("bring back") if shown.show == "archived" else t("archive"))
+    more = t("Ctrl+T date · Ctrl+L model")
+    clear = t(" · Ctrl+U clear") if shown.query else ""
     for text in (
-        f"↑↓ select · Enter open · Esc close · {tab} · {star} · {box} · {more}{clear}",
-        f"↑↓ Enter Esc · {tab} · {star} · {box} · {more}{clear}",
-        f"Enter open · Esc close · {tab} · {star} · {box}",
-        f"Enter open · {tab} · /help chats",
+        t(
+            "↑↓ select · Enter open · Esc close · {tab} · {star} · {box} · {more}{clear}",
+            tab=tab,
+            star=star,
+            box=box,
+            more=more,
+            clear=clear,
+        ),
+        t(
+            "↑↓ Enter Esc · {tab} · {star} · {box} · {more}{clear}",
+            tab=tab,
+            star=star,
+            box=box,
+            more=more,
+            clear=clear,
+        ),
+        t(
+            "Enter open · Esc close · {tab} · {star} · {box}",
+            tab=tab,
+            star=star,
+            box=box,
+        ),
+        t("Enter open · {tab} · /help chats", tab=tab),
     ):
         if cells(text) + 2 <= width:
             return text
-    return "↑↓  Enter  Esc  Tab filter"
+    return t("↑↓  Enter  Esc  Tab filter")
 
 
 def chat_lines(
@@ -1506,7 +1557,7 @@ def chat_lines(
     visible_query = query
     while visible_query and cells(prompt + visible_query + "▏") > width:
         visible_query = visible_query[1:]
-    tip = "" if query else "  Type a title or words you wrote"
+    tip = "" if query else t("  Type a title or words you wrote")
     yield fit(prompt + visible_query + "▏" + tip, width)
     if not rows:
         yield paint(fit("  " + empty_message(shown, options), width), GRAY)
@@ -1539,9 +1590,9 @@ def chat_scope(session, width):
     if not session:
         return ""
     profile, wide = session.profile, width >= 64
-    scope = ("Profile " if wide else "") + profile.name
+    scope = (t("Profile ") if wide else "") + profile.name
     if not profile.chat:
-        scope += (" · Project " if wide else " / ") + session.root.name
+        scope += (t(" · Project ") if wide else " / ") + session.root.name
     return scope
 
 
@@ -1638,7 +1689,7 @@ def pick_chat(store, query=""):
                     number = visible[selected].number
                     mark = "favorite" if k == "\x06" else "archived"
                     on = chat_library.toggle(store, number, mark)
-                    note = f"#{number} · {MARK_NOTES[mark][on]}"
+                    note = f"#{number} · {t(MARK_NOTES[mark][on])}"
                     loaded = None
                 elif k == "\x14":
                     shown.period = following(chat_library.PERIODS, shown.period)
@@ -1646,7 +1697,7 @@ def pick_chat(store, query=""):
                 elif k == "\x0c":
                     names = chat_library.models(store)
                     if not names:
-                        note = "Chats remember their model from version 10.2 on"
+                        note = t("Chats remember their model from version 10.2 on")
                     shown.model = following(("", *names), shown.model)
                     selected = offset = 0
                 elif k in ("\x7f", "\b", "\x15", "\t"):

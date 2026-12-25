@@ -14,6 +14,7 @@ from continuum_code.integrations.mcp.mcp_client import (
     readable,
 )
 from continuum_code.models.providers import LOCAL, propose
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, has_secret, read, redact
 
 ACTIONS = (
@@ -51,7 +52,9 @@ def choose_server():
         return ""
     end try
     """
-    return desktop.pick("MCP server file", script, "Could not open server picker.")
+    return desktop.pick(
+        t("MCP server file"), script, t("Could not open server picker.")
+    )
 
 
 def server_code(path):
@@ -76,15 +79,16 @@ def server_code(path):
 def show(client, name=""):
     if not client.proc:
         print(
-            "  MCP disconnected · /mcp demo to start · supported", ", ".join(SUPPORTED)
+            t("  MCP disconnected · /mcp demo to start · supported"),
+            ", ".join(SUPPORTED),
         )
         return
     print(
-        "  MCP ·",
+        t("  MCP ·"),
         redact(clean(client.source)),
-        "· stdio · limits set by you ·"
+        t("· stdio · limits set by you ·")
         if client.third_party
-        else "· stdio · read-only ·",
+        else t("· stdio · read-only ·"),
         client.protocol,
     )
     if name and name not in client.tools:
@@ -95,16 +99,16 @@ def show(client, name=""):
         try:
             client.allowed(key)
             permission = (
-                "read-only · approval required"
+                t("read-only · approval required")
                 if readable(tool)
-                else "may change things · approval required"
+                else t("may change things · approval required")
             )
         except ValueError:
-            permission = "blocked · incompatible inputs or permissions"
+            permission = t("blocked · incompatible inputs or permissions")
         detail = " ".join(clean(tool.get("description", "")).split())
         print(f"  {key} · {permission} · {redact(detail)[:140]}")
         if name:
-            print("  Parameters ·", redact(json.dumps(tool["inputSchema"]))[:1500])
+            print(t("  Parameters ·"), redact(json.dumps(tool["inputSchema"]))[:1500])
 
 
 def ask(session, question, yes):
@@ -114,7 +118,11 @@ def ask(session, question, yes):
         raise ValueError("Read first, then use /mcp ask question.")
     name, text = session.mcp.last
     if not yes(
-        f"Query {clean(session.model)} with the question and the result of {name} in read-only mode?"
+        t(
+            "Query {model} with the question and the result of {name} in read-only mode?",
+            model=clean(session.model),
+            name=name,
+        )
     ):
         return
     task = (
@@ -126,7 +134,7 @@ def ask(session, question, yes):
     )
     # Never add tool output to future editing prompts, or apply returned edits.
     answer = propose(session.model, {}, [], task)
-    print("  Local model ·", redact(clean(answer["reply"])))
+    print(t("  Local model ·"), redact(clean(answer["reply"])))
 
 
 def mcp_command(session, arg, yes):
@@ -135,7 +143,7 @@ def mcp_command(session, arg, yes):
     rest = rest.strip()
     if client.proc and client.proc.poll() is not None:
         client.close()
-        print("  MCP server disconnected. Chat remains available.")
+        print(t("  MCP server disconnected. Chat remains available."))
     if client.source == "bundled demo" and action in ("show", "file", "call"):
         name, separator, args = rest.partition(" ")
         rest = (
@@ -146,23 +154,23 @@ def mcp_command(session, arg, yes):
     if action in ("", "list", "show"):
         show(client, rest if action == "show" else "")
         if not action:
-            print(HELP)
+            print(t(HELP))
     elif action == "add":
         mcp_servers.add(session, rest, yes)
     elif action == "remove":
         mcp_servers.remove(session, rest, yes)
     elif action == "servers":
         rows = list(mcp_servers.listing(session.store))
-        for row in rows or ["No servers added. " + mcp_servers.USAGE]:
+        for row in rows or [t("No servers added. ") + said(mcp_servers.USAGE)]:
             print("  " + clean(redact(row)))
     elif action == "start":
-        if not yes(f"Start {clean(rest)} with the limits you approved?"):
+        if not yes(t("Start {rest} with the limits you approved?", rest=clean(rest))):
             return
         mcp_servers.start(session, rest)
         show(client)
     elif action == "disconnect":
         client.close()
-        print("  MCP disconnected.")
+        print(t("  MCP disconnected."))
     elif action in ("demo", "connect"):
         if action == "demo":
             origin, code = "bundled demo", demo_source()
@@ -171,16 +179,20 @@ def mcp_command(session, arg, yes):
             if not selected:
                 return
             origin, code = selected, server_code(Path(selected))
-        print("  MCP source ·", origin)
-        print("  A copy of the script will run under experimental system restrictions.")
-        print("  No direct project access, writes or network. Use only trusted code.")
-        if not yes("Start the local server and list its tools?"):
+        print(t("  MCP source ·"), origin)
+        print(
+            t("  A copy of the script will run under experimental system restrictions.")
+        )
+        print(
+            t("  No direct project access, writes or network. Use only trusted code.")
+        )
+        if not yes(t("Start the local server and list its tools?")):
             return
         client.connect(origin, code)
         show(client)
         if action == "demo":
             print(
-                "  Try /mcp file symbols file.py or /mcp call symbols "
+                t("  Try /mcp file symbols file.py or /mcp call symbols ")
                 + '{"text":"def hello(): pass"}'
             )
     elif action == "ask":
@@ -192,7 +204,9 @@ def mcp_command(session, arg, yes):
         if action == "file":
             args = {"text": read(session.root, value)}
             preview = (
-                "file on disk · " + value + f" · {len(args['text'].encode())} bytes"
+                t("file on disk · ")
+                + value
+                + t(" · {count} bytes", count=len(args["text"].encode()))
             )
         else:
             args = parse_json(value or "{}")
@@ -205,9 +219,9 @@ def mcp_command(session, arg, yes):
         ):
             raise ValueError("MCP blocked a possible secret or control character.")
         client.check_arguments(name, args)
-        effect = "read" if readable(client.tools[name]) else "may change things"
+        effect = t("read") if readable(client.tools[name]) else t("may change things")
         print(f"  {redact(clean(client.source))} · {name} · {effect} · {preview}")
-        if not yes("Send this data to the local server once?"):
+        if not yes(t("Send this data to the local server once?")):
             return
         if action == "file":
             with session.store.exclusive():
@@ -215,13 +229,13 @@ def mcp_command(session, arg, yes):
                     raise ValueError("File changed. Review and approve it again.")
         from continuum_code.terminal.console_view import working
 
-        with working("MCP"):
+        with working(t("MCP")):
             text = client.call(name, args)
-        print("  External result · kept only in memory")
+        print(t("  External result · kept only in memory"))
         for line in text.splitlines():
             print("  │", line)
     else:
-        print(HELP)
+        print(t(HELP))
 
 
 def strings(value):

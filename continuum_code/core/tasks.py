@@ -5,6 +5,7 @@ from contextlib import contextmanager
 
 from continuum_code.agents import goals
 from continuum_code.memory.storage import home
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact
 
 
@@ -102,17 +103,34 @@ def execute(
                 update(store, number, "cancelled" if cancelled else "paused")
                 session.verified = None
                 if cancelled:
-                    print(f"  Task {number} cancelled. Saved changes retained.")
+                    print(
+                        t(
+                            "  Task {number} cancelled. Saved changes retained.",
+                            number=number,
+                        )
+                    )
                 else:
-                    print(f"  Task {number} paused · /continue {number} · /tasks")
+                    print(
+                        t(
+                            "  Task {number} paused · /continue {number} · /tasks",
+                            number=number,
+                        )
+                    )
                 raise
             else:
                 if session.task_action == "/cancel":
                     update(store, number, "cancelled")
-                    print(f"  Task {number} cancelled. Saved work retained.")
+                    print(
+                        t(
+                            "  Task {number} cancelled. Saved work retained.",
+                            number=number,
+                        )
+                    )
                 elif session.task_action == "/pause":
                     update(store, number, "paused")
-                    print(f"  Task {number} paused · /continue {number}")
+                    print(
+                        t("  Task {number} paused · /continue {number}", number=number)
+                    )
                 else:
                     update(
                         store, number, "pending" if session.pending() else "completed"
@@ -160,16 +178,23 @@ def command(session, action, arg, confirm, changes):
             (store.key, 20 * (page - 1)),
         ).fetchall()
         if not rows:
-            print("  No tasks on this page.")
+            print(t("  No tasks on this page."))
             return
         for row in rows[:20]:
             label = " ".join(clean(row["prompt"]).split())[:70]
             print(
-                f"  {row['id']} · {status(row)} · {row['step']} · chat {row['chat'] or '–'} · {label}"
+                t(
+                    "  {id} · {row} · {step} · chat {value} · {label}",
+                    id=row["id"],
+                    row=status(row),
+                    step=row["step"],
+                    value=row["chat"] or "–",
+                    label=label,
+                )
             )
         if len(rows) > 20:
-            print(f"  /tasks {page + 1} for more")
-        print("  /continue [id] · /cancel [id] · /rollback [id]")
+            print(t("  /tasks {value} for more", value=page + 1))
+        print(t("  /continue [id] · /cancel [id] · /rollback [id]"))
         return
 
     row = pick(store, arg, action)
@@ -187,7 +212,12 @@ def command(session, action, arg, confirm, changes):
             update(store, number, "cancelled")
             if store.id == row["chat"]:
                 session.verified = None
-            print(f"  Task {number} cancelled. Saved proposals and writes retained.")
+            print(
+                t(
+                    "  Task {number} cancelled. Saved proposals and writes retained.",
+                    number=number,
+                )
+            )
             return
         if session.pending() or session.mode == "plan":
             raise ValueError(
@@ -205,7 +235,7 @@ def command(session, action, arg, confirm, changes):
             raise ValueError("This task has no active writes.")
         if store.id != row["chat"]:
             session.resume(str(row["chat"]))
-        print(f"  Roll back task {number}")
+        print(t("  Roll back task {number}", number=number))
         session.undo_batch(writes)
 
 
@@ -231,7 +261,14 @@ def resume(session, row, confirm, changes):
         session.verified = None
         session.mode = "plan" if row["readonly"] else "isolated"
         session.model = preferred_model()
-        print(f"  Task {number} · {row['step']} · {session.mode}")
+        print(
+            t(
+                "  Task {number} · {step} · {mode}",
+                number=number,
+                step=row["step"],
+                mode=session.mode,
+            )
+        )
         if row["step"] == "team":
             from continuum_code.agents.team import resume_team
             from continuum_code.core.task_resources import routed

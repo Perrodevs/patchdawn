@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from continuum_code.integrations import open_skills
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, has_secret
 
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,31}")
@@ -18,7 +19,7 @@ class Skill:
 
     @property
     def label(self):
-        return "edits follow current mode" if self.edit else "read-only"
+        return t("edits follow current mode") if self.edit else t("read-only")
 
 
 LEGACY_NAMES = {
@@ -118,15 +119,15 @@ def skill_command(session, arg, confirm):
     if action in ("show", "remove"):
         rest = LEGACY_NAMES.get(rest, rest)
     if not action:
-        print("  Skills · /skill name [task or file]")
+        print(t("  Skills · /skill name [task or file]"))
         for key in names(db):
             skill = find(db, key)
-            source = "built-in" if key in BUILTINS else "personal"
+            source = t("built-in") if key in BUILTINS else t("personal")
             print(f"  {key:14} · {skill.label} · {source}")
         for line in open_skills.listing(session):
             print("  " + clean(line))
-        print("  /skill show name [file] · /skill add name · /skill remove name")
-        print("  /skill run name script · third-party skills need your review first")
+        print(t("  /skill show name [file] · /skill add name · /skill remove name"))
+        print(t("  /skill run name script · third-party skills need your review first"))
         return
     if action == "run" and rest and "run" not in names(db):
         try:
@@ -149,14 +150,20 @@ def skill_command(session, arg, confirm):
         return
     if action == "add":
         validate_skill(rest, "instruction")
-        print("  Saved for your projects on this Mac. Omit private data.")
-        prompt = console_view.ask("  Instruction › ").strip()
+        print(t("  Saved for your projects on this Mac. Omit private data."))
+        prompt = console_view.ask(t("  Instruction › ")).strip()
         if not prompt:
             return
         validate_skill(rest, prompt)
-        edit = confirm("Allow proposed edits when the current mode permits them?")
+        edit = confirm(t("Allow proposed edits when the current mode permits them?"))
         save(db, rest, prompt, edit)
-        print(f"  ✓ Saved · /skill {rest} · {Skill(prompt, edit).label}")
+        print(
+            t(
+                "  ✓ Saved · /skill {rest} · {label}",
+                rest=rest,
+                label=Skill(prompt, edit).label,
+            )
+        )
         return
     if action in ("show", "remove"):
         skill = find(db, rest)
@@ -164,7 +171,7 @@ def skill_command(session, arg, confirm):
         if action == "remove":
             if rest in BUILTINS:
                 raise ValueError("Built-in skills cannot be removed.")
-            if confirm("Remove this personal skill from all your projects?"):
+            if confirm(t("Remove this personal skill from all your projects?")):
                 with db:
                     result = db.execute(
                         "DELETE FROM skills WHERE name=? AND prompt=? AND editable=?",
@@ -174,7 +181,7 @@ def skill_command(session, arg, confirm):
                         raise ValueError(
                             "Skill changed in another session. Check /skills."
                         )
-                print("  ✓ Removed ·", rest)
+                print(t("  ✓ Removed ·"), rest)
         return
     skill = find(db, action)
     if action == "fix" and not rest:
@@ -182,7 +189,7 @@ def skill_command(session, arg, confirm):
             "Describe the problem. Example · /skill fix The total adds instead of multiplying."
         )
     readonly = not skill.edit or session.mode == "plan"
-    print(f"  ◇ {action} · {'read-only' if readonly else session.mode}")
+    print(f"  ◇ {action} · {said('read-only' if readonly else session.mode)}")
     # Distinguish generated instructions from a user's own one-line decisions,
     # including when this prompt is replayed after an interruption.
     task = "Skill instructions\n" + skill.prompt

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from continuum_code.agents.team import CHECK_VERSION, fingerprint, latest_check
 from continuum_code.terminal import console_view
-from continuum_code.terminal.language import plural
+from continuum_code.terminal.language import plural, t
 from continuum_code.workspace.workspace import clean, has_secret, redact
 
 KEYS = "[y] keep  [n] reject  [c] comment  [b] back  [a] keep rest  [d] reject rest"
@@ -70,7 +70,7 @@ def show(part, before, after, context=3):
         for line in lines:
             yield clean(sign + line.rstrip("\r\n"))
             if not line.endswith(("\n", "\r")):
-                yield "  ↳ no final newline"
+                yield t("  ↳ no final newline")
 
 
 def added(before, after):
@@ -120,19 +120,21 @@ def status(session):
     check = latest_check(session.history)
     tested = check and check[1]
     if not tested or tested != fingerprint(session.files):
-        return "Not tested yet · /test runs this exact proposal"
+        return t("Not tested yet · /test runs this exact proposal")
     if check[0] is not True or not tested.startswith(CHECK_VERSION):
-        return "Tests failed or incomplete for this proposal"
+        return t("Tests failed or incomplete for this proposal")
     entry = _entry(session)
     names = entry.get("content", "").rpartition(" · ")[2]
-    note = f"Passed for this exact proposal · {clean(names)}"
+    note = t("Passed for this exact proposal · {names}", names=clean(names))
     missed = uncovered(session)
     if missed is None:
-        return note + " · line use not measured"
+        return note + t(" · line use not measured")
     if not missed:
-        return note + " · every new Python line ran"
+        return note + t(" · every new Python line ran")
     count = sum(map(len, missed.values()))
-    return note + f" · {count} new line{'s' * (count != 1)} never ran"
+    return note + plural(
+        count, " · {count} new line never ran", " · {count} new lines never ran"
+    )
 
 
 def _entry(session):
@@ -157,10 +159,15 @@ def uncovered(session):
 
 def _comment():
     while True:
-        text = console_view.ask("  What should change? [Enter to cancel] › ").strip()
+        text = console_view.ask(t("  What should change? [Enter to cancel] › ")).strip()
         if len(text) <= MAX_COMMENT and not has_secret(text):
             return text
-        print(f"  Use up to {MAX_COMMENT} characters without secrets.")
+        print(
+            t(
+                "  Use up to {max_comment} characters without secrets.",
+                max_comment=MAX_COMMENT,
+            )
+        )
 
 
 def choose(items, *, restoring=False):
@@ -173,12 +180,21 @@ def choose(items, *, restoring=False):
     while position < len(queue):
         part = queue[position]
         before, after = items[part.path]
-        print(f"  Part {position + 1} of {len(queue)} · {clean(part.path)}")
+        print(
+            t(
+                "  Part {value} of {queue} · {path}",
+                value=position + 1,
+                queue=len(queue),
+                path=clean(part.path),
+            )
+        )
         console_view.details(show(part, before, after))
         if part in answers:
-            print("  Your answer ·", answers[part] or "comment")
+            print(t("  Your answer ·"), answers[part] or "comment")
         choice = (
-            console_view.ask(f"  {BACK_KEYS if restoring else KEYS} › ").strip().lower()
+            console_view.ask(f"  {t(BACK_KEYS if restoring else KEYS)} › ")
+            .strip()
+            .lower()
         )
         if choice in ("y", "yes", "s", "si", "sí", "n", "no"):
             answers[part] = ("reject" if choice[0] == "n" else "keep", "")
@@ -196,8 +212,14 @@ def choose(items, *, restoring=False):
             break
         else:
             letters = "y, n, b, a or d" if restoring else "y, n, c, b, a or d"
-            kept = "changes nothing" if restoring else "keeps the proposal"
-            print(f"  Type {letters}. Esc cancels and {kept}.")
+            kept = t("changes nothing") if restoring else t("keeps the proposal")
+            print(
+                t(
+                    "  Type {letters}. Esc cancels and {kept}.",
+                    letters=letters,
+                    kept=kept,
+                )
+            )
             continue
         position += 1
     return queue, answers
@@ -226,7 +248,7 @@ def request(items, comments, result):
 def command(session, name, yes):
     items = session.review(name)
     if not items:
-        print("  No pending proposals.")
+        print(t("  No pending proposals."))
         return
     before = fingerprint(session.files)
     print("  " + status(session))
@@ -235,17 +257,22 @@ def command(session, name, yes):
     comments = [(p, answers[p][1]) for p in queue if answers[p][0] == "comment"]
     rejected = len(queue) - len(kept)
     if not rejected and not comments:
-        print("  Every part kept. Proposal unchanged · /test or /apply")
+        print(t("  Every part kept. Proposal unchanged · /test or /apply"))
         return
     print(
-        f"  Keep {len(kept) - len(comments)} · reject {rejected} · comment {len(comments)}"
+        t(
+            "  Keep {value} · reject {rejected} · comment {comments}",
+            value=len(kept) - len(comments),
+            rejected=rejected,
+            comments=len(comments),
+        )
     )
     result = {
         path: select(old, new, [p for p in queue if p.path == path], kept)
         for path, (old, new) in items.items()
     }
-    if rejected and not yes("Drop the rejected parts from this proposal?"):
-        print("  Proposal unchanged.")
+    if rejected and not yes(t("Drop the rejected parts from this proposal?")):
+        print(t("  Proposal unchanged."))
         return
     if fingerprint(session.files) != before:
         raise ValueError("Proposal changed during review. Start /pick again.")
@@ -254,11 +281,11 @@ def command(session, name, yes):
     if not session.pending():
         return
     if comments and yes(
-        "Ask " + redact(clean(session.model)) + " to revise the commented parts?"
+        t("Ask ") + redact(clean(session.model)) + t(" to revise the commented parts?")
     ):
         return session.run(request(items, comments, result), revise=True)
     if comments:
-        print("  Commented parts are still in the proposal.")
+        print(t("  Commented parts are still in the proposal."))
     if rejected and session.mode != "plan":
         # A selection is a new proposal. Earlier results never carry over.
         session.resume_proposal()

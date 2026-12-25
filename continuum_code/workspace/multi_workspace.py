@@ -15,6 +15,7 @@ from continuum_code.memory.context_window import Budget
 from continuum_code.memory.storage import Store, home
 from continuum_code.models.providers import LOCAL, ask, propose, usable_model
 from continuum_code.security.exclusions import canonical
+from continuum_code.terminal.language import t
 from continuum_code.workspace import project_rules
 from continuum_code.workspace.project_index import Index
 from continuum_code.workspace.workspace import clean, read, redact, snapshot, validate
@@ -148,7 +149,7 @@ def _edge(session, action, arg):
                     seen.add(current)
                     todo.extend(links[current])
             db.execute("INSERT OR IGNORE INTO workspace_edges VALUES (?,?,?)", args)
-    print("  Dependencies updated · /workspace graph")
+    print(t("  Dependencies updated · /workspace graph"))
 
 
 def _overlap(a, b):
@@ -176,7 +177,14 @@ def _register(session, arg, yes):
         raise ValueError("Select a separate project directory.")
     check_sensitive(str(root))
     identity = _identity(root, session)
-    if not yes(f"Attach {root} as {alias} for read access from {clean(session.root)}?"):
+    if not yes(
+        t(
+            "Attach {root} as {alias} for read access from {root2}?",
+            root=root,
+            alias=alias,
+            root2=clean(session.root),
+        )
+    ):
         return
     with session.store.exclusive(), session.store.db as db:
         _resolve(identity, session)
@@ -195,7 +203,7 @@ def _register(session, arg, yes):
             "INSERT INTO workspace_members VALUES(?,?,?,'read',0)",
             (workspace_key(session), alias, identity),
         )
-    print(f"  Attached {alias} · read · sharing off")
+    print(t("  Attached {alias} · read · sharing off", alias=alias))
 
 
 def _configure(session, action, arg, yes):
@@ -206,13 +214,13 @@ def _configure(session, action, arg, yes):
     if action == "remove":
         if choice or alias == "home":
             raise ValueError("Only attached projects can be removed.")
-        change = "detach (files and chat history retained)"
+        change = t("detach (files and chat history retained)")
     elif action == "access" and choice in ("read", "edit"):
         if choice == "edit" and session.mode == "plan":
             raise ValueError("Leave Plan mode to allow edits.")
         change = "access " + choice
     elif action == "sharing" and choice in ("on", "off"):
-        change = "one-time local sharing " + choice
+        change = t("one-time local sharing ") + choice
     else:
         raise ValueError("Use access NAME read|edit or sharing NAME on|off.")
     path = Path(json.loads(old["identity"])[0])
@@ -283,7 +291,7 @@ def _inspect(session, action, arg):
     if alias not in _members(session):
         alias, query = _focus(session), arg
     root = project(session, alias)
-    print(f"  Workspace · {alias} · {clean(root)}")
+    print(t("  Workspace · {alias} · {root}", alias=alias, root=clean(root)))
     if action in ("git", "chats") and query:
         raise ValueError("Choose a registered project.")
     if action == "git":
@@ -298,7 +306,14 @@ def _inspect(session, action, arg):
             (_identity(root, session),),
         )
         for row in rows:
-            print(f"  {alias}:{row['id']} · {len(json.loads(row['pending']))} pending")
+            print(
+                t(
+                    "  {alias}:{id} · {count} pending",
+                    alias=alias,
+                    id=row["id"],
+                    count=len(json.loads(row["pending"])),
+                )
+            )
     else:
         view = SimpleNamespace(files=snapshot(root), refresh=lambda: None, pending=dict)
         _index(session, root).show(view, "/" + action, query)
@@ -347,10 +362,19 @@ def _share(session, arg, yes):
     files = _shared_files(session, labels)
     for label, (identity, text) in files.items():
         print(
-            f"  {label} · {clean(json.loads(identity)[0])} · {len(text.encode())} bytes"
+            t(
+                "  {label} · {value} · {count} bytes",
+                label=label,
+                value=clean(json.loads(identity)[0]),
+                count=len(text.encode()),
+            )
         )
     if not yes(
-        f"Share only these files and the question once with {model.provider} · {model.name} for local analysis?"
+        t(
+            "Share only these files and the question once with {provider} · {name} for local analysis?",
+            provider=model.provider,
+            name=model.name,
+        )
     ):
         return
     messages = [
@@ -372,7 +396,7 @@ def _share(session, arg, yes):
         raise ValueError("Workspace input changed. Review and approve again.")
     with usage.capture():
         answer = ask(model, messages, review_only=True, output_limit=700)
-    print("  Local answer · kept out of chat history")
+    print(t("  Local answer · kept out of chat history"))
     print(reply_text(answer))
 
 
@@ -386,13 +410,23 @@ def _chat(session, action, question, yes):
     chats = session.__dict__.setdefault("workspace_chats", {})
     if action == "new":
         chats.pop(identity, None)
-        print(f"  {alias} · next workspace chat starts fresh")
+        print(t("  {alias} · next workspace chat starts fresh", alias=alias))
         return
     model = _local(session, question)
-    purpose = "stage a proposal without applying it" if edit else "answer without edits"
+    purpose = (
+        t("stage a proposal without applying it") if edit else t("answer without edits")
+    )
     number = chats.get(identity)
     if not yes(
-        f"{alias} · {clean(root)} · send this task, scoped chat {number or '(new)'}, relevant project decisions and excerpts to {model.provider} · {model.name} to {purpose}?"
+        t(
+            "{alias} · {root} · send this task, scoped chat {value}, relevant project decisions and excerpts to {provider} · {name} to {purpose}?",
+            alias=alias,
+            root=clean(root),
+            value=number or "(new)",
+            provider=model.provider,
+            name=model.name,
+            purpose=purpose,
+        )
     ):
         return
     if (
@@ -466,7 +500,14 @@ def _chat(session, action, question, yes):
             store.save(history, pending, step="proposal" if pending else "reply")
             chats[identity] = store.id
         usage.save(SimpleNamespace(store=store), calls)
-        print(f"  {alias}:{store.id} · {len(pending)} pending · original unchanged")
+        print(
+            t(
+                "  {alias}:{id} · {pending} pending · original unchanged",
+                alias=alias,
+                id=store.id,
+                pending=len(pending),
+            )
+        )
         print(reply)
 
 
@@ -474,12 +515,19 @@ def workspace_command(session, arg, yes):
     action, _, rest = arg.partition(" ")
     rest = rest.strip()
     if action in ("", "help"):
-        print(HELP)
+        print(t(HELP))
     elif action in ("list", "graph"):
         links = graph(session)
         for alias, item in _members(session).items():
             print(
-                f"  {alias} · {clean(json.loads(item['identity'])[0])} · {item['access']} · sharing {'on' if item['sharing'] else 'off'} · requires {', '.join(links[alias]) or 'none'}"
+                t(
+                    "  {alias} · {value} · {access} · sharing {value2} · requires {value3}",
+                    alias=alias,
+                    value=clean(json.loads(item["identity"])[0]),
+                    access=item["access"],
+                    value2=t("on") if item["sharing"] else t("off"),
+                    value3=", ".join(links[alias]) or "none",
+                )
             )
     elif action == "add":
         _register(session, rest, yes)
@@ -495,7 +543,11 @@ def workspace_command(session, arg, yes):
             _identity(root, session),
         )
         print(
-            f"  /workspace target · {rest} · ordinary chat stays in {clean(session.root)}"
+            t(
+                "  /workspace target · {rest} · ordinary chat stays in {root}",
+                rest=rest,
+                root=clean(session.root),
+            )
         )
     elif action in ("git", "index", "refs", "deps", "chats"):
         _inspect(session, action, rest)

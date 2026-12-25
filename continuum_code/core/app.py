@@ -22,6 +22,7 @@ from continuum_code.agents.subagents import ACTIONS as AGENT_ACTIONS
 from continuum_code.agents.subagents import agents_command
 from continuum_code.agents.team import (
     apply_question,
+    apply_warnings,
     fingerprint,
     latest_check,
     team_command,
@@ -114,7 +115,7 @@ from continuum_code.terminal import (
     settings,
 )
 from continuum_code.terminal import console_view as view
-from continuum_code.terminal.language import t
+from continuum_code.terminal.language import said, t
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import (
@@ -317,7 +318,7 @@ def yes(question):
 
 def choose_project():
     path = desktop.pick(
-        "Project folder", PICK_PROJECT, "Could not open the macOS folder picker."
+        t("Project folder"), PICK_PROJECT, t("Could not open the macOS folder picker.")
     )
     if not path:
         return None
@@ -335,7 +336,7 @@ def diff_lines(name, old, new):
     ):
         yield clean(line.rstrip("\n"))
         if not line.endswith("\n"):
-            yield "  ↳ no final newline"
+            yield t("  ↳ no final newline")
 
 
 def show_diff(name, old, new):
@@ -346,25 +347,31 @@ def pick_model(provider, *, exclude=None, notes=None):
     if provider in LOCAL:
         names = [n for n in models(provider) if Model(provider, n) != exclude]
         if not names and exclude:
-            print("  No other model is available on this server.")
+            print(t("  No other model is available on this server."))
             return None
         if not names:
-            print("  No chat models found. Load one on the server and run /setup.")
+            print(t("  No chat models found. Load one on the server and run /setup."))
             return None
         details = notes(provider, names) if notes else {}
         for i, name in enumerate(names, 1):
             print(f"  {i}  {clean(name)}")
             if details.get(name):
                 print("     " + details[name])
-        choice = view.ask("Model [Enter to cancel] › ").strip()
+        choice = view.ask(t("Model [Enter to cancel] › ")).strip()
         return (
             Model(provider, names[int(choice) - 1])
             if choice.isdigit() and 1 <= int(choice) <= len(names)
             else None
         )
     dest, key = endpoint(provider)
-    print("  External ·", dest.netloc, "·", key, "· each request requires permission")
-    name = view.ask("Model ID [Enter to cancel] › ").strip()
+    print(
+        t("  External ·"),
+        dest.netloc,
+        "·",
+        key,
+        t("· each request requires permission"),
+    )
+    name = view.ask(t("Model ID [Enter to cancel] › ")).strip()
     if name and not re.fullmatch(r"[\w./:-]{1,150}", name):
         raise ValueError("Invalid model.")
     return Model(provider, name) if name else None
@@ -377,7 +384,7 @@ def git_status(root):
         )
         print(redact(clean(text))[:5000])
     except (git_work.GitError, OSError):
-        print("Git unavailable in this project.")
+        print(t("Git unavailable in this project."))
 
 
 class Session:
@@ -434,8 +441,8 @@ class Session:
         if self.profile.chat:
             return self.profile.name + " / chat"
         if self.permission in ("auto", "full"):
-            return "direct / " + (
-                "full project" if self.permission == "full" else "auto"
+            return t("direct / ") + (
+                t("full project") if self.permission == "full" else "auto"
             )
         return self.mode
 
@@ -446,30 +453,30 @@ class Session:
         self.report_omissions()
         infrastructure.diagnose(self)
         for provider, port in LOCAL.items():
-            print("  " + provider + " · " + assistant.listeners(port))
-        print("  /privacy · inspect configured model destinations")
+            print("  " + provider + " · " + said(assistant.listeners(port)))
+        print(t("  /privacy · inspect configured model destinations"))
 
         from continuum_code.workspace import native_index
 
         print(
-            "  Index tokenizer ·",
-            "Rust with Python fallback" if native_index.backend() else "Python",
+            t("  Index tokenizer ·"),
+            t("Rust with Python fallback") if native_index.backend() else t("Python"),
         )
         doctor(self)
         theme = self.preferences.options["theme"]
-        print("  Folder path ·", clean(self.root))
+        print(t("  Folder path ·"), clean(self.root))
         print(
             f"  {settings.LABELS.get(theme, theme)} / {settings.diagnostics(view.current())}"
         )
         if self.store.backup_path:
-            print("  Session backup ·", self.store.backup_path.name)
+            print(t("  Session backup ·"), self.store.backup_path.name)
         print(
-            "  Local browser ·",
-            "available"
+            t("  Local browser ·"),
+            t("available")
             if web_ready()
-            else "off in offline mode"
+            else t("off in offline mode")
             if network.active()
-            else "Playwright or Chrome missing. See README.",
+            else t("Playwright or Chrome missing. See README."),
         )
         mcp_command(self, "list", yes)
 
@@ -484,32 +491,38 @@ class Session:
         if choice != self.permission:
             if choice == "ask":
                 if self.mode == "plan" and not yes(
-                    "Leave read-only Plan for reviewed edits?"
+                    t("Leave read-only Plan for reviewed edits?")
                 ):
                     return
                 self.mode = "isolated"
             else:
                 grant = (
-                    "Allow direct file edits after passing tests, new files without tests "
-                    "and automatic built-in tests in restricted copies"
+                    t(
+                        "Allow direct file edits after passing tests, new files without tests "
+                        "and automatic built-in tests in restricted copies"
+                    )
                     if choice == "auto"
-                    else "Full project access: allow direct edits including unverified changes "
-                    "to existing files and automatic runs of approved tests and checks in restricted copies"
+                    else t(
+                        "Full project access: allow direct edits including unverified changes "
+                        "to existing files and automatic runs of approved tests and checks in restricted copies"
+                    )
                 )
                 if not yes(
                     grant
-                    + ".\nProject: "
+                    + t(".\nProject: ")
                     + clean(self.root)
-                    + "\nAllow for this chat only?"
+                    + t("\nAllow for this chat only?")
                 ):
                     return
                 self.mode = "direct"
                 self.permission = choice
             self.verified = None
         print(
-            "  Permissions · " + settings.PERMISSIONS[choice][0] + " · this chat only"
+            t("  Permissions · ")
+            + settings.PERMISSIONS[choice][0]
+            + t(" · this chat only")
         )
-        print("  External transfers and new repair files still require approval.")
+        print(t("  External transfers and new repair files still require approval."))
 
     def choose_mode(self, heading=None):
         self.mode = "isolated"
@@ -520,9 +533,9 @@ class Session:
                 return
             if choice in ("2", "local", "l", "d", "directo", "direct"):
                 if yes(
-                    "Allow direct file edits in "
+                    t("Allow direct file edits in ")
                     + clean(self.root)
-                    + " for this session?"
+                    + t(" for this session?")
                 ):
                     self.mode = "direct"
                 return
@@ -577,30 +590,53 @@ class Session:
             ):
                 self.save_memory(candidate)
             elif manual:
-                print("  This conversation is already short. Keeping it in full.")
+                print(t("  This conversation is already short. Keeping it in full."))
         except ValueError as exc:
-            print("  ×", clean(exc))
+            print("  ×", clean(said(exc)))
         used = fixed + limits.cost(active(self.history))
         percent = percentage(used, limits.capacity)
         if detail:
             print(
-                f"  Context used ~{percent}% · ~{used} of {limits.capacity} input tokens · ~{max(0, limits.capacity - used)} free"
+                t(
+                    "  Context used ~{percent}% · ~{used} of {capacity} input tokens · ~{value} free",
+                    percent=percent,
+                    used=used,
+                    capacity=limits.capacity,
+                    value=max(0, limits.capacity - used),
+                )
             )
             print(
-                f"  System and planned selection ~{fixed} · conversation ~{used - fixed} · Active entries {len(active(self.history))}"
+                t(
+                    "  System and planned selection ~{fixed} · conversation ~{value} · Active entries {count}",
+                    fixed=fixed,
+                    value=used - fixed,
+                    count=len(active(self.history)),
+                )
             )
             print(
-                f"  Window {limits.window} ({'detected' if limits.detected else 'estimated'}) · response {limits.reserve} · reserve {limits.window - limits.reserve - limits.capacity}"
+                t(
+                    "  Window {window} ({value}) · response {reserve} · reserve {value2}",
+                    window=limits.window,
+                    value=t("detected") if limits.detected else t("estimated"),
+                    reserve=limits.reserve,
+                    value2=limits.window - limits.reserve - limits.capacity,
+                )
             )
             for _, line in context_panel.rows(self):
                 print("  " + line)
-            print("  Pre-message estimate. Selected text and files may vary.")
+            print(t("  Pre-message estimate. Selected text and files may vary."))
             if self.prompt_tokens is not None:
                 print(
-                    f"  Last input reported by the model · {self.prompt_tokens} tokens"
+                    t(
+                        "  Last input reported by the model · {prompt_tokens} tokens",
+                        prompt_tokens=self.prompt_tokens,
+                    )
                 )
             print(
-                f"  Saved summaries {sum(bool(i.get('checkpoint')) for i in self.history)} · /history keeps the originals"
+                t(
+                    "  Saved summaries {value} · /history keeps the originals",
+                    value=sum(bool(i.get("checkpoint")) for i in self.history),
+                )
             )
         return percent
 
@@ -614,9 +650,9 @@ class Session:
     def report_masks(self):
         for path, lines in self.masked_files.items():
             print(
-                "  Masked possible credential · read-only test copy ·",
+                t("  Masked possible credential · read-only test copy ·"),
                 clean(path),
-                "· lines",
+                t("· lines"),
                 ", ".join(map(str, lines)),
             )
 
@@ -624,7 +660,10 @@ class Session:
         self.report_masks()
         if self.sensitive_count:
             print(
-                f"  Last scan · {self.sensitive_count} file(s) omitted for possible credentials"
+                t(
+                    "  Last scan · {sensitive_count} file(s) omitted for possible credentials",
+                    sensitive_count=self.sensitive_count,
+                )
             )
 
     def reset(self):
@@ -665,7 +704,9 @@ class Session:
             return self.diff()
         for path, (old, new) in items.items():
             print(
-                "  Proposed " + ("new file" if old is None else "change") + " ·",
+                t("  Proposed ")
+                + (t("new file") if old is None else t("change"))
+                + " ·",
                 clean(path),
                 "·",
                 partial.size(old, new),
@@ -684,11 +725,11 @@ class Session:
             )
         )
         if elsewhere := [f for f in found if f.path not in self.pending()]:
-            print("  New problems in other files")
+            print(t("  New problems in other files"))
             for finding in elsewhere:
                 print("  ▲", clean(redact(finding.text())))
         if not items:
-            print("  No pending proposals.")
+            print(t("  No pending proposals."))
         elif latest_check(self.history):
             print("  " + partial.status(self))
         return bool(items)
@@ -775,17 +816,17 @@ class Session:
             self.files = self.base.copy()
             raise
         self.preview()
-        print("  Original unchanged · /apply to accept or /discard to drop")
+        print(t("  Original unchanged · /apply to accept or /discard to drop"))
 
     def batch(self, action=""):
         rows = self.store.last_batch()
         if not rows:
-            print("  No active batch in this session.")
+            print(t("  No active batch in this session."))
             return
-        print("  Written ·", clean(", ".join(r["name"] for r in rows)))
-        print("  Pending ·", clean(", ".join(self.pending())) or "none")
+        print(t("  Written ·"), clean(", ".join(r["name"] for r in rows)))
+        print(t("  Pending ·"), clean(", ".join(self.pending())) or "none")
         if action != "undo":
-            print("  /batch undo to revert writes · /diff to review pending changes")
+            print(t("  /batch undo to revert writes · /diff to review pending changes"))
             return
         self.undo_batch(rows)
 
@@ -805,7 +846,9 @@ class Session:
             made = r["old"] is None
             validate(self.root, r["name"], r["new"], created=made)
             show_diff(r["name"], r["new"], r["old"])
-        if not yes("Undo files written in this batch? Pending proposals will be kept."):
+        if not yes(
+            t("Undo files written in this batch? Pending proposals will be kept.")
+        ):
             return
         self.store.together(
             [{"name": r["name"], "old": r["new"], "new": r["old"]} for r in rows],
@@ -824,7 +867,7 @@ class Session:
         self.undo = list(self.store.active())
         self.log("assistant", "Batch reverted · " + ", ".join(r["name"] for r in rows))
         self.save()
-        print("  ✓ Batch reverted")
+        print(t("  ✓ Batch reverted"))
 
     def apply(self, name="", *, expected=None):
         if self.mode == "plan":
@@ -947,11 +990,11 @@ class Session:
         use_tests = bool(project_tests.suites(self, self.files)) and not standalone
         if page and not web_ready():
             print(
-                "  Page not checked · "
+                t("  Page not checked · ")
                 + (
-                    "offline mode keeps Chrome closed"
+                    t("offline mode keeps Chrome closed")
                     if network.active()
-                    else "it needs Chrome on a Mac"
+                    else t("it needs Chrome on a Mac")
                 )
             )
             return False
@@ -968,19 +1011,19 @@ class Session:
         if page:
             label += (
                 (" and " if label else "")
-                + "local browser for "
+                + t("local browser for ")
                 + clean(page)
-                + " (up to 3 buttons or canvas, screenshots for local vision only)"
+                + t(" (up to 3 buttons or canvas, screenshots for local vision only)")
             )
         repair = set()
         if standalone:
-            label += " (new web folder only, run /test for the remaining unit tests)"
+            label += t(" (new web folder only, run /test for the remaining unit tests)")
         if web_task and page and self.mode != "plan" and self.model.provider in LOCAL:
             linked = related_files(self.files, page).intersection(self.files)
             pending = self.pending()
             if not pending or pending.keys() <= linked:
                 repair = set(pending) if pending else linked
-                label += " and try local fixes on failure"
+                label += t(" and try local fixes on failure")
         automatic = (
             self.mode == "direct"
             and not page
@@ -1001,14 +1044,17 @@ class Session:
             and project_tests.comparable(self, self.base, self.files)
         )
         scope = (
-            f"in a restricted copy per run (original once, proposals up to {runs} times)"
+            t(
+                "in a restricted copy per run (original once, proposals up to {runs} times)",
+                runs=runs,
+            )
             if compare
-            else f"in a restricted copy up to {runs} times"
+            else t("in a restricted copy up to {runs} times", runs=runs)
         )
         if automatic:
             print(f"  {self.permission} · {label} · {scope}")
-        elif not yes(f"Run {label} {scope} for this task?"):
-            print("  Verification pending. Use /test or /web.")
+        elif not yes(t("Run {label} {scope} for this task?", label=label, scope=scope)):
+            print(t("  Verification pending. Use /test or /web."))
             return False
         self.verified = {
             "tests": fingerprint(scripts),
@@ -1059,7 +1105,7 @@ class Session:
                 if "original" not in auth and project_tests.comparable(
                     self, self.base, self.files
                 ):
-                    print("  Before · original in a restricted copy")
+                    print(t("  Before · original in a restricted copy"))
                     auth["original"] = source
                     auth["baseline"] = project_tests.baseline(self)
                     if (
@@ -1072,14 +1118,14 @@ class Session:
                             "Test settings changed. Please authorize again."
                         )
                     if fingerprint(self.current_tree(self.pending())) != before:
-                        print("  Project updated · previous test invalidated.")
+                        print(t("  Project updated · previous test invalidated."))
                         continue
                     if time.monotonic() >= auth["deadline"]:
                         self.verified = None
                         raise ValueError("Verification limit reached. Run /test again.")
                 if auth.get("original") == source:
                     baseline = auth.get("baseline")
-                    print("  After · proposal in a restricted copy")
+                    print(t("  After · proposal in a restricted copy"))
             reached = Reached(
                 {
                     path: partial.added(old, new)
@@ -1117,7 +1163,7 @@ class Session:
                 auth["location"] = result.location
                 auth["web_failed"] = ok is False
                 auth["incomplete"] = ok is None
-                print("  Web ·", clean(report)[:520])
+                print(t("  Web ·"), clean(report)[:520])
                 witness.note(
                     "checks",
                     what="page " + page,
@@ -1132,7 +1178,7 @@ class Session:
                 passed = False
             log = redact(clean(log))[-2400:]
             if fingerprint(self.current_tree(self.pending())) != before:
-                print("  Project updated · previous test invalidated.")
+                print(t("  Project updated · previous test invalidated."))
                 if not auth:
                     raise ValueError("Run /test again.")
                 continue
@@ -1143,9 +1189,9 @@ class Session:
             )
             if own := [name for name in self.pending() if new_test(name)]:
                 print(
-                    "  The AI wrote some of these tests now ·",
+                    t("  The AI wrote some of these tests now ·"),
                     clean(", ".join(own)),
-                    "· read them before you trust the result",
+                    t("· read them before you trust the result"),
                 )
             evidence = ""
             if self.pending() and not page:
@@ -1177,7 +1223,7 @@ class Session:
                 if reached.missed is not None:
                     self.history[-1]["uncovered"] = reached.missed
                     if passed and any(reached.missed.values()):
-                        print("  New lines that no test ran · /diff to see them")
+                        print(t("  New lines that no test ran · /diff to see them"))
                         for path, numbers in reached.missed.items():
                             if numbers:
                                 print(f"    {clean(path)} · {partial.places(numbers)}")
@@ -1194,27 +1240,31 @@ class Session:
         if checked and checked[1] and checked[1] != fingerprint(expected):
             auth = self.verified
             if auth and items == auth["pending"] and items == self.pending():
-                print("  Project changed. Repeating authorized tests.")
+                print(t("  Project changed. Repeating authorized tests."))
                 self.check()
                 return self.integrate(name, automatic=automatic, question=question)
             if items == self.pending():
-                warning = apply_question(self, name)
-                reason = (
-                    warning.split("Apply to original")[0] or "Test result outdated. "
-                )
-                if yes(reason + "Verify again before applying?"):
+                warnings = apply_warnings(self, name) or ["Test result outdated."]
+                if yes(
+                    " ".join(map(t, warnings))
+                    + " "
+                    + t("Verify again before applying?")
+                ):
                     self.refresh()
                     page = page_for(self.files, self.pending())
                     if self.authorize(page) and self.check()[0]:
                         return self.integrate(name)
                 return
+        warnings = apply_warnings(self, name)
         prompt = apply_question(self, name)
         if checked and (
             checked[0] is False or (checked[1] and checked[1] != fingerprint(expected))
         ):
             automatic = False
-            question = prompt
-        if automatic or yes(question or prompt):
+            question = None
+        if question:  # A question of this program, in English until it is shown.
+            warnings = [question.split("Apply")[0].strip()]
+        if automatic or yes(t(question) if question else prompt):
             if self.current_tree(items) != expected:
                 if (
                     self.verified
@@ -1228,9 +1278,8 @@ class Session:
                     "Project changed during confirmation. Check /diff and rerun /test."
                 )
             if not automatic:
-                warning = (question or prompt).split("Apply")[0].strip()
                 approval = "You approved this change"
-                if warning:
+                if warning := " · ".join(filter(None, warnings)):
                     approval += " after this warning: " + warning
             elif self.mode == "direct":
                 approval = "Applied by direct mode, which you chose"
@@ -1245,7 +1294,7 @@ class Session:
             hooks.after_apply(self, list(items), yes)
             view.event("SUCCESS", "Changes applied")
         else:
-            print("  Original unchanged · /diff, /apply or /discard [file]")
+            print(t("  Original unchanged · /diff, /apply or /discard [file]"))
             self.told = True
 
     def complete_files(self, task, edits, wanted, **allowed):
@@ -1261,7 +1310,7 @@ class Session:
                 return
             names = ", ".join(missing)
             made = {n: t for n, t in proposed.items() if t != self.files.get(n)}
-            print("  ↳ Still missing ·", clean(names), flush=True)
+            print(t("  ↳ Still missing ·"), clean(names), flush=True)
             request = (
                 f"Original request: {task}\nThe person asked for {names} by name, so "
                 f"it is required and it does not exist yet. Create {names} now with "
@@ -1296,11 +1345,11 @@ class Session:
                 if outcome.lacking(missing, after) == missing:
                     continue
             except EditError as exc:
-                print("  × Not completed ·", clean(redact(str(exc)))[:200])
+                print(t("  × Not completed ·"), clean(redact(said(exc)))[:200])
                 continue
             except (ValueError, OSError) as exc:
                 # The first files are good. What lacks is said at the end.
-                print("  × Not completed ·", clean(redact(str(exc)))[:200])
+                print(t("  × Not completed ·"), clean(redact(said(exc)))[:200])
                 return
             edits.extend(extra)
 
@@ -1323,7 +1372,7 @@ class Session:
                 break
             for name in missing:
                 validate(self.root, name, None)
-            print("  ↳ Missing resources ·", ", ".join(missing), flush=True)
+            print(t("  ↳ Missing resources ·"), ", ".join(missing), flush=True)
             request = (
                 f"Original request: {task}\nHTML already created. Create ONLY the missing linked files: "
                 + ", ".join(missing)
@@ -1382,7 +1431,7 @@ class Session:
                     )
                 )
                 return
-            print("  Verified snapshot restored.")
+            print(t("  Verified snapshot restored."))
         else:
             page = page_for(self.files, self.pending())
             if page or project_tests.suites(self, self.files):
@@ -1395,7 +1444,7 @@ class Session:
                     return
             else:
                 self.validate_syntax()
-                print("  No compatible tests. Change unverified.")
+                print(t("  No compatible tests. Change unverified."))
         self.integrate()
 
     def converse(self, text, *, transient=False):
@@ -1408,7 +1457,7 @@ class Session:
                 self.model, {}, [] if transient else self.history, text, profile=profile
             )
         except PermissionError:
-            print("  Request cancelled.")
+            print(t("  Request cancelled."))
             return
         reply = redact(clean(result["reply"]))
         with view.output_stream():
@@ -1502,7 +1551,7 @@ class Session:
         )
         for i in range(attempts):
             if i and not view.active():
-                print(f"  Attempt {i + 1}/{attempts}")
+                print(t("  Attempt {value}/{attempts}", value=i + 1, attempts=attempts))
             previous = len(self.history)
             try:
                 instruction = (
@@ -1564,7 +1613,7 @@ class Session:
                 if self.task_id:
                     tasks.update(self.store, self.task_id, "cancelled")
                 view.event("CANCELLED")
-                print("  Request cancelled. Switched back to the local model.")
+                print(t("  Request cancelled. Switched back to the local model."))
                 return
             finally:
                 if len(self.history) > previous:
@@ -1597,12 +1646,14 @@ class Session:
                 self.say(result["reply"])
                 if claimed := outcome.claims(result["reply"]):
                     # The model has no hands of its own. Its word is not a fact.
-                    print("  ▲ This message changed no file and ran nothing.")
+                    print(t("  ▲ This message changed no file and ran nothing."))
                     if outcome.says_returned(result["reply"]):
-                        print("  PatchDawn can go back · /undo, /restore or /timeline")
+                        print(
+                            t("  PatchDawn can go back · /undo, /restore or /timeline")
+                        )
                 elif not read_only and outcome.asks_work(task):
                     # The fact is said whatever words the model used.
-                    print("  No file changed and nothing ran.")
+                    print(t("  No file changed and nothing ran."))
                 if not read_only:
                     self.rescue = intents.rescue(self, task, result["reply"], claimed)
             self.save(
@@ -1611,7 +1662,7 @@ class Session:
                 else None
             )
             if read_only and edits:
-                print("  Read-only. No edits applied.")
+                print(t("  Read-only. No edits applied."))
             if not edits and repair and i + 1 < attempts:
                 error = "The last response included no changes. Return edits with an exact nonempty before and a corrected after."
                 continue
@@ -1624,7 +1675,7 @@ class Session:
                 and i + 1 < attempts
                 and self.model.provider in LOCAL
             ):
-                print("  ↳ The AI only described it. Asking for the files…")
+                print(t("  ↳ The AI only described it. Asking for the files…"))
                 error = (
                     "The last response described the files and returned none. Return "
                     "each requested file complete in edits, with before empty."
@@ -1648,8 +1699,10 @@ class Session:
                     edits, closed = leave_tests(edits, **allowed)
                     if closed:
                         print(
-                            "  The AI also wanted to change your tests. They stay as "
-                            "they are ·",
+                            t(
+                                "  The AI also wanted to change your tests. They stay as "
+                                "they are ·"
+                            ),
                             clean(", ".join(closed)),
                         )
                     if not wanted and any(
@@ -1662,8 +1715,8 @@ class Session:
                 if self.model.provider not in LOCAL or i + 1 >= attempts:
                     raise
                 witness.note("errors", text=str(exc).partition("\n")[0])
-                print("  ×", clean(str(exc)).partition("\n")[0])
-                print("  Retrying without writing.")
+                print("  ×", clean(said(str(exc).partition("\n")[0])))
+                print(t("  Retrying without writing."))
                 note = tried.STALLED if tried.repeated(self.files, edits) else ""
                 error = note + retry_note(str(exc))
                 continue
@@ -1697,19 +1750,23 @@ class Session:
                 )
                 if extra:
                     print(
-                        "  The revision also changes other files."
+                        t("  The revision also changes other files.")
                         if revise and not error
-                        else "  A project check failed. It may be unrelated to this request."
+                        else t(
+                            "  A project check failed. It may be unrelated to this request."
+                        )
                     )
                     for name in extra:
                         show_diff(name, self.files.get(name), proposed[name])
                     if not yes(
-                        "Additional files: "
+                        t("Additional files: ")
                         + ", ".join(extra)
-                        + "\nExpand this repair?"
+                        + t("\nExpand this repair?")
                     ):
                         self.verified = None
-                        note = "Extra files declined. Earlier proposal kept for review. Use /diff or /discard."
+                        note = t(
+                            "Extra files declined. Earlier proposal kept for review. Use /diff or /discard."
+                        )
                         print("  " + note)
                         self.log("assistant", note, kind="reply")
                         self.save(step="failed")
@@ -1739,7 +1796,7 @@ class Session:
             if view.active():
                 self.preview()
             else:
-                print("  Proposal ·", clean(", ".join(self.pending())), "· /diff")
+                print(t("  Proposal ·"), clean(", ".join(self.pending())), "· /diff")
             page = page_for(self.files, self.pending())
             if approved and not project_tests.suites(self, self.files) and not page:
                 raise ValueError("Authorized tests lost. Check /diff.")
@@ -1758,7 +1815,7 @@ class Session:
                             self, self.base
                         ):
                             diagnostics.current(self, self.files)
-                            print("  full · approved checks · restricted copy")
+                            print(t("  full · approved checks · restricted copy"))
                             checks = (True, config)
                         else:
                             checks = (diagnostics.ask(self, yes, attempts - i), config)
@@ -1771,7 +1828,7 @@ class Session:
                             continue
                         automatic = False
                         question = "The checks found new errors. Apply anyway?"
-                print("  No compatible tests. Change unverified.")
+                print(t("  No compatible tests. Change unverified."))
                 self.integrate(automatic=automatic, question=question)
                 break
             if not approved:
@@ -1783,7 +1840,7 @@ class Session:
             elif new_tests and self.verified["tests"] != fingerprint(
                 self.check_inputs()
             ):
-                print("  The AI changed the tests it is writing.")
+                print(t("  The AI changed the tests it is writing."))
                 if not self.authorize(page, attempts - i):
                     break
             passed, log = self.check()
@@ -1797,7 +1854,7 @@ class Session:
                 if self.verified.get("incomplete"):
                     break
                 if not self.verified.get("web_failed"):
-                    print("  Web verified. Unrelated failures remain. Check /test.")
+                    print(t("  Web verified. Unrelated failures remain. Check /test."))
                     break
                 repair = self.verified["repair"]
                 if not repair or not self.verified["runs"]:
@@ -1806,7 +1863,9 @@ class Session:
                 continue
             if i + 1 < attempts:
                 print(
-                    "  Checking the proposal again. Project failures may be unrelated."
+                    t(
+                        "  Checking the proposal again. Project failures may be unrelated."
+                    )
                 )
             note = tried.STALLED if tried.repeated(self.files) else ""
             error = note + failure_note(log)
@@ -1817,22 +1876,24 @@ class Session:
             and latest_check(self.history)[0] is False
         ):
             print(
-                "  Proposal awaiting verification. Check /diff and use /apply for a manual override."
+                t(
+                    "  Proposal awaiting verification. Check /diff and use /apply for a manual override."
+                )
                 + (
-                    " Retry with /web " + clean(self.verified["page"])
+                    t(" Retry with /web ") + clean(self.verified["page"])
                     if self.verified and self.verified["repair"]
                     else ""
                 )
             )
         self.outcome = outcome.settle(self, since, wanted, bool(new_tests))
-        said = next(
+        told = next(
             (e["content"] for e in reversed(self.history) if e.get("kind") == "reply"),
             "",
         )
-        if not read_only and outcome.says_returned(said):
+        if not read_only and outcome.says_returned(told):
             self.outcome.doubt(outcome.invented(self, since))
         if not read_only and (self.outcome.written or self.outcome.waiting):
-            self.outcome.deny(claims.review(self, said, self.outcome))
+            self.outcome.deny(claims.review(self, told, self.outcome))
         self.outcome.wanted = wanted
         for text in self.outcome.lines():
             print(text)
@@ -1841,7 +1902,7 @@ class Session:
         if view.active():
             print(view.paint(spent + time.strftime(" · %H:%M"), view.GRAY))
         else:
-            print(spent + (f" · {i + 1} attempts" if i else ""))
+            print(spent + (t(" · {value} attempts", value=i + 1) if i else ""))
 
     def suggest(self, task):
         """Once per model, name one that did better here. Never after a success."""
@@ -1861,7 +1922,7 @@ class Session:
     def say(self, reply):
         with view.output_stream():
             if view.active():
-                label = view.paint("Message · ", view.GRAY)
+                label = view.paint(t("Message · "), view.GRAY)
                 print("\n" + view.paint("• ", view.PURPLE) + label + clean(reply))
             else:
                 print("  " + clean(reply))
@@ -1973,7 +2034,7 @@ class Session:
                 previous.model,
             ) or arg.casefold() == "reset":
                 self.model = target.preferred(preferred_model)
-            print("  Active profile ·", target.name, "·", clean(self.model))
+            print(t("  Active profile ·"), target.name, "·", clean(self.model))
             return
         project = self.project_root if self.profile.chat else self.root
         if not target.chat and project is None:
@@ -1999,9 +2060,9 @@ class Session:
             )
         selected = choose_project()
         if selected is None or selected.resolve() == self.root:
-            print("Still in", clean(self.root))
+            print(t("Still in"), clean(self.root))
             return
-        if self.undo and not yes("Undo history stays in this folder. Switch?"):
+        if self.undo and not yes(t("Undo history stays in this folder. Switch?")):
             return
         self.open_project(selected)
 
@@ -2026,7 +2087,7 @@ class Session:
         notes = []
         if network.active():
             notes.append(
-                "Offline mode is on · /doctor to test it · /offline off to end it"
+                t("Offline mode is on · /doctor to test it · /offline off to end it")
             )
         if checked := checkup.opening(self):
             notes.append(checked)
@@ -2090,25 +2151,34 @@ class Session:
         self.welcome(choose=choose and not pause)
         if pause:
             print(
-                f"  Session paused · {len(items)} pending · /resume {number} · New isolated chat"
+                t(
+                    "  Session paused · {items} pending · /resume {number} · New isolated chat",
+                    items=len(items),
+                    number=number,
+                )
             )
 
     def browse_chats(self, query):
         """Search one profile and project. Another profile takes a deliberate step."""
         if not view.active():
-            place = "Profile " + clean(self.profile.name)
+            place = t("Profile ") + clean(self.profile.name)
             if not self.profile.chat:
-                place += " · Project " + clean(self.root.name)
-            print("  Saved chats · " + place)
+                place += t(" · Project ") + clean(self.root.name)
+            print(t("  Saved chats · ") + place)
             lines = self.store.session_lines("search " + query if query else "")
             view.details(lines)
             if query and lines[0].startswith("  No matching"):
-                print("  This looks in titles and your own messages, not in replies.")
-                print("  /profile switches profiles. Each one keeps its own chats.")
+                print(
+                    t("  This looks in titles and your own messages, not in replies.")
+                )
+                print(t("  /profile switches profiles. Each one keeps its own chats."))
                 hidden = len(self.store.chat_rows(query, show="archived"))
                 if hidden:
                     print(
-                        f"  Archived chats that match · {hidden} · /sessions archived"
+                        t(
+                            "  Archived chats that match · {hidden} · /sessions archived",
+                            hidden=hidden,
+                        )
                     )
             return
         switched = False
@@ -2126,7 +2196,9 @@ class Session:
                 continue
             if found == self.store.id:
                 print(
-                    "  You are already in this chat. Use /history to read its messages."
+                    t(
+                        "  You are already in this chat. Use /history to read its messages."
+                    )
                 )
                 return
             return self.resume(str(found))
@@ -2138,7 +2210,7 @@ class Session:
                 f"Send a message first, or try {cmd} 3 with a chat number."
             )
         on = chat_library.toggle(self.store, number, MARKS[cmd])
-        print(f"  Session {number} · " + MARKED[cmd][on])
+        print(t("  Session {number} · ", number=number) + t(MARKED[cmd][on]))
 
     def fork_chat(self, arg):
         """Continue in a copy. The original chat is never written."""
@@ -2159,8 +2231,15 @@ class Session:
         self.agent_report = None
         self.prompt_tokens = None
         self.history, _ = self.store.load(number)
-        print(f"  Branch · Session {number} · {len(kept)} of {total} messages")
-        print(f"  The original stays the same · /resume {source}")
+        print(
+            t(
+                "  Branch · Session {number} · {kept} of {total} messages",
+                number=number,
+                kept=len(kept),
+                total=total,
+            )
+        )
+        print(t("  The original stays the same · /resume {source}", source=source))
 
     def resume(self, arg):
         if self.pending():
@@ -2172,7 +2251,9 @@ class Session:
             number = self.store.resolve_chat(arg)
         if number is None:
             print(
-                "  No previous sessions. Send a message to start a chat, or check /profile."
+                t(
+                    "  No previous sessions. Send a message to start a chat, or check /profile."
+                )
             )
             return
         self.reset()
@@ -2195,42 +2276,50 @@ class Session:
         self.model = self.profile.preferred(preferred_model)
         for name, (old, new) in items.items():
             if self.base.get(name) == new:
-                print("  Change already on disk ·", clean(name))
+                print(t("  Change already on disk ·"), clean(name))
                 continue
             if self.base.get(name) != old:
-                print("  External conflict ·", clean(name), "· apply blocked")
+                print(t("  External conflict ·"), clean(name), t("· apply blocked"))
             if old is None:
                 self.base.pop(name, None)
             else:
                 self.base[name] = old
             self.files[name] = new
         self.welcome()
-        print(f"  Session {self.store.id} · {len(self.history)} entries · /history")
+        print(
+            t(
+                "  Session {id} · {history} entries · /history",
+                id=self.store.id,
+                history=len(self.history),
+            )
+        )
         if any(item.get("checkpoint") or item.get("pinned") for item in self.history):
-            print("  /memory · project decisions, sources, omissions and pins")
+            print(t("  /memory · project decisions, sources, omissions and pins"))
         if title := self.store.title():
-            print("  Name ·", clean(title))
+            print(t("  Name ·"), clean(title))
         elif self.history:
-            print("  This chat has no name · /rename makes it easier to find")
+            print(t("  This chat has no name · /rename makes it easier to find"))
         marks = chat_library.marks(self.store, self.store.id)
         if marks["parent"]:
-            print(f"  Branch of · /resume {marks['parent']}")
+            print(t("  Branch of · /resume {parent}", parent=marks["parent"]))
         if marks["archived"]:
-            print("  Archived · /archive brings it back to the list")
+            print(t("  Archived · /archive brings it back to the list"))
         self.last_result()
         if self.store.last_batch():
             self.batch()
         if self.pending():
-            print("  Proposals restored · /diff to review")
+            print(t("  Proposals restored · /diff to review"))
 
     def show_history(self, arg):
         """Keep message indices separate from saved chat IDs."""
         if arg == "search" and self.interactive:
             if not self.history:
-                print("  This chat is empty. Try /chats to search saved chats.")
+                print(t("  This chat is empty. Try /chats to search saved chats."))
                 return
             try:
-                query = view.ask("Find words in this chat · Enter to cancel › ").strip()
+                query = view.ask(
+                    t("Find words in this chat · Enter to cancel › ")
+                ).strip()
             except KeyboardInterrupt:
                 return
             if query:
@@ -2257,36 +2346,43 @@ class Session:
                 [f"{int(arg)} {item['role']} {clean(redact(item['content']))}"]
             )
         if not self.history:
-            print("  This chat has no messages yet.")
+            print(t("  This chat has no messages yet."))
             recent = self.store.chat_rows(limit=3)
             if recent:
                 print(
-                    f"  Recent chats · {clean(self.profile.name)} · /chats to search by title or words you wrote"
+                    t(
+                        "  Recent chats · {name} · /chats to search by title or words you wrote",
+                        name=clean(self.profile.name),
+                    )
                 )
                 for row in recent:
                     print("  " + row.shortcut())
             else:
-                print("  Send a message to start. Your chat is saved automatically.")
+                print(t("  Send a message to start. Your chat is saved automatically."))
                 print(
-                    "  /chats lists saved chats here. Check /profile if you used another profile."
+                    t(
+                        "  /chats lists saved chats here. Check /profile if you used another profile."
+                    )
                 )
             return
-        print("  Messages in this chat · /history 1 opens the first message")
+        print(t("  Messages in this chat · /history 1 opens the first message"))
         view.details(
             f"{i} {item['role']} {clean(redact(item['content'])[:120])}"
             for i, item in enumerate(self.history, 1)
         )
         print(
-            "  Try /history search hello to find a word here, or /chats to open another chat."
+            t(
+                "  Try /history search hello to find a word here, or /chats to open another chat."
+            )
         )
 
     def last_result(self):
         for item in reversed(self.history):
             if item["role"] == "assistant":
                 if item["content"].startswith(("Proposal · ", "Propuesta · ")):
-                    print("  Last result · Proposed changes · /diff")
+                    print(t("  Last result · Proposed changes · /diff"))
                 else:
-                    print("  Last result ·", clean(redact(item["content"]))[:350])
+                    print(t("  Last result ·"), clean(redact(item["content"]))[:350])
                 break
 
     def finder(self, name=""):
@@ -2299,14 +2395,20 @@ class Session:
         if not name:
             raise ValueError("Provide a relative path with /finder file.")
         read(self.root, name)
-        place = "Finder" if desktop.MAC else "the file manager"
-        if yes(f"Reveal {clean(name)} in {place} without running it?"):
+        place = t("Finder") if desktop.MAC else t("the file manager")
+        if yes(
+            t(
+                "Reveal {name} in {place} without running it?",
+                name=clean(name),
+                place=place,
+            )
+        ):
             desktop.reveal(self.root / name)
 
     def command(self, line):
         action = line.partition(" ")[0]
         if action not in COMMANDS:
-            action = "unknown command" if line.startswith("/") else "chat"
+            action = t("unknown command") if line.startswith("/") else "chat"
         with (
             activity.track(self, action),
             usage.capture() as calls,
@@ -2321,7 +2423,7 @@ class Session:
 
     def _command(self, line):
         if line.startswith("/") and not (line := easy.complete(self, line)):
-            print("  Nothing was done.")
+            print(t("  Nothing was done."))
             return None
         if line.startswith("/"):
             self.answered_by = line.split()[0]
@@ -2347,7 +2449,7 @@ class Session:
                 return self.show_commands(query, help_request=name == "/help")
             except KeyboardInterrupt:
                 # Esc closes the help pager without suggesting code recovery.
-                print("  Back to chat.")
+                print(t("  Back to chat."))
                 return
         local = not line.startswith("/") and self.model.provider in LOCAL
         # "Busca en internet..." and a command at the end mean /research.
@@ -2356,7 +2458,7 @@ class Session:
             try:
                 return research.command(self, text, yes)
             except research.Declined:
-                print("  Not searched. The model answers without the web.")
+                print(t("  Not searched. The model answers without the web."))
         elif (text := intents.command(self, line)) is not None:
             if not text:
                 return restore.reject(self, yes)
@@ -2398,7 +2500,12 @@ class Session:
             self.rescue = ""
             self.run(line)
             if self.rescue:
-                print(f"  PatchDawn can do that itself · {clean(self.rescue)}")
+                print(
+                    t(
+                        "  PatchDawn can do that itself · {rescue}",
+                        rescue=clean(self.rescue),
+                    )
+                )
                 return self._command(self.rescue)
             return
         cmd, _, arg = line.partition(" ")
@@ -2415,7 +2522,7 @@ class Session:
         elif cmd == "/memory":
             action, _, value = arg.partition(" ")
             if not action:
-                print("  " + project_memory.HELP)
+                print("  " + t(project_memory.HELP))
             if action in project_memory.ACTIONS:
                 project_memory.command(self.store, action, value.strip(), approve=yes)
             elif action in ("pin", "unpin"):
@@ -2493,7 +2600,7 @@ class Session:
             project_map.command(self, arg)
         elif cmd == "/files":
             self.report_omissions()
-            print(clean("\n".join(self.files)) or "No supported files.")
+            print(clean("\n".join(self.files)) or t("No supported files."))
         elif cmd == "/git":
             git_status(self.root)
         elif cmd == "/commit":
@@ -2517,7 +2624,7 @@ class Session:
             if not excerpt:
                 raise ValueError("No content at that line.")
             text = f"Excerpt from {name} starting at line {number}\n" + excerpt
-            print(clean(text))
+            print(clean(said(text)))
             self.log("user", text, kind="excerpt", path=name)
             self.save()
         elif cmd == "/team":
@@ -2567,8 +2674,8 @@ class Session:
         elif cmd == "/doctor":
             checkup.command(self, arg, yes, self.technical_report)
         elif cmd == "/setup":
-            print("  [1] LM Studio     [2] Ollama (experimental)")
-            choice = view.ask("Local server [Enter to cancel] › ").strip()
+            print(t("  [1] LM Studio     [2] Ollama (experimental)"))
+            choice = view.ask(t("Local server [Enter to cancel] › ")).strip()
             if choice not in ("1", "2"):
                 return
             print(" ", evaluation.advice(self.store))
@@ -2580,14 +2687,17 @@ class Session:
                 remember_model(selected)
                 self.model = selected
                 self.prompt_tokens = None
-                print("  ✓ Local model saved ·", selected.provider, clean(selected))
+                print(t("  ✓ Local model saved ·"), selected.provider, clean(selected))
         elif cmd in ("/model", "/provider"):
             provider = self.model.provider
             if cmd == "/provider":
                 names = list(LOCAL) + list(CLOUD) + nodes.providers_list(self.store.db)
                 for i, name in enumerate(names, 1):
-                    print(f"  {i}  {name} ·", "local" if name in LOCAL else "external")
-                choice = view.ask("Provider [Enter to cancel] › ").strip()
+                    print(
+                        f"  {i}  {name} ·",
+                        t("local") if name in LOCAL else t("external"),
+                    )
+                choice = view.ask(t("Provider [Enter to cancel] › ")).strip()
                 if not choice.isdigit() or not 1 <= int(choice) <= len(names):
                     return
                 provider = names[int(choice) - 1]
@@ -2599,7 +2709,7 @@ class Session:
             if selected:
                 self.prompt_tokens = None
                 self.model = selected
-                print("  Model ·", provider, clean(selected))
+                print(t("  Model ·"), provider, clean(selected))
         elif cmd == "/workspace" and arg:
             multi_workspace.workspace_command(self, arg, yes)
         elif cmd == "/permissions":
@@ -2609,7 +2719,7 @@ class Session:
                 raise ValueError("Use /apply or /discard first.")
             if cmd == "/plan":
                 self.mode = "plan"
-                print("  Plan mode · the AI only reads. /workspace to write again.")
+                print(t("  Plan mode · the AI only reads. /workspace to write again."))
             else:
                 self.choose_mode()
         elif cmd == "/offline":
@@ -2625,8 +2735,8 @@ class Session:
             self.verified = None
             items = self.review(arg)
             if not items:
-                print("  No pending proposals.")
-            if items and yes("Discard selected proposals?"):
+                print(t("  No pending proposals."))
+            if items and yes(t("Discard selected proposals?")):
                 self.drop(items)
         elif cmd == "/apply":
             if self.diff(arg):
@@ -2654,7 +2764,7 @@ class Session:
         elif cmd == "/backups":
             entries = self.store.active()
             if not entries:
-                print("  No backups. One is made each time you apply changes.")
+                print(t("  No backups. One is made each time you apply changes."))
             for entry in entries:
                 print(entry["id"], clean(entry["name"]))
         elif cmd == "/new":
@@ -2676,16 +2786,22 @@ class Session:
             if not arg and self.interactive:
                 try:
                     arg = view.ask(
-                        "Chat name · e.g. Study notes · Enter to cancel › "
+                        t("Chat name · e.g. Study notes · Enter to cancel › ")
                     ).strip()
                 except KeyboardInterrupt:
                     arg = ""
                 if not arg:
-                    print("  Chat name unchanged.")
+                    print(t("  Chat name unchanged."))
                     return
             with self.store.exclusive():
                 self.store.save(self.history, self.pending(), title=arg)
-            print(f"  Session {self.store.id} · {clean(self.store.title())}")
+            print(
+                t(
+                    "  Session {id} · {value}",
+                    id=self.store.id,
+                    value=clean(self.store.title()),
+                )
+            )
         elif cmd in ("/favorite", "/archive"):
             self.mark_chat(cmd, arg)
         elif cmd == "/fork":
@@ -2729,7 +2845,7 @@ class Session:
                 if page not in self.files or not page.lower().endswith(".html"):
                     raise ValueError("Use /web path.html inside the project.")
             if not page and not project_tests.suites(self, self.files):
-                print("  No supported tests. Check /languages or use /test setup.")
+                print(t("  No supported tests. Check /languages or use /test setup."))
             elif self.authorize(page, web_task=cmd == "/web"):
                 passed, _ = self.check()
                 if (
@@ -2740,7 +2856,7 @@ class Session:
                 ):
                     self.run("Fix for " + page, repair=self.verified["repair"])
         else:
-            print("Unknown command. Use /help.")
+            print(t("Unknown command. Use /help."))
 
 
 def start_session():
@@ -2759,12 +2875,12 @@ def start_session():
         Terminal().picker(
             current,
             favorite,
-            note or (f"AI Profile · {profile.name}" if profile else ""),
+            note or (t("AI Profile · {name}", name=profile.name) if profile else ""),
         )
 
     while True:
         view.stage(view.Stage.PROJECT_SELECTION)
-        menu = view.StartMenu(draw, "  Project › ")
+        menu = view.StartMenu(draw, t("  Project › "))
         choice = menu.ask().strip().lower()
         note = ""
         try:
@@ -2790,9 +2906,13 @@ def start_session():
                 return None
             else:
                 note = (
-                    "Open the same project or press C for Companion. Then use /chats to search."
+                    t(
+                        "Open the same project or press C for Companion. Then use /chats to search."
+                    )
                     if choice in ("/chats", "/history", "/resume")
-                    else "Press F to choose a folder. C opens chat without a project."
+                    else t(
+                        "Press F to choose a folder. C opens chat without a project."
+                    )
                 )
                 continue
             view.stage(view.Stage.SESSION_INITIALIZATION)
@@ -2800,7 +2920,7 @@ def start_session():
                 try:
                     profile = profiles.choose("Balanced")
                 except (OSError, ValueError, TypeError, RecursionError):
-                    print("  Could not read profiles. Using Balanced defaults.")
+                    print(t("  Could not read profiles. Using Balanced defaults."))
                     profile = profiles.Profile()
             return Session(root, profile=profile)
         except (OSError, ValueError, TypeError, RecursionError, sqlite3.Error) as exc:
@@ -2834,7 +2954,9 @@ def launch():
     # Another window may turn it on later.
     network.guard()
     if len(sys.argv) != 1 or not sys.stdin.isatty() or not sys.stdout.isatty():
-        print("Interactive only. Open a terminal and type patchdawn.", file=sys.stderr)
+        print(
+            t("Interactive only. Open a terminal and type patchdawn."), file=sys.stderr
+        )
         return 2
     import readline
 
@@ -2844,7 +2966,7 @@ def launch():
     except (EOFError, KeyboardInterrupt):
         return 0
     except (OSError, ValueError, sqlite3.Error) as exc:
-        print("  × Startup interrupted ·", clean(exc), file=sys.stderr)
+        print(t("  × Startup interrupted ·"), clean(exc), file=sys.stderr)
         return 1
     if s is None:
         return 0
@@ -3061,16 +3183,18 @@ def launch():
                     and json.loads(row[1]) == s.pending()
                 ):
                     if s.profile.scope:
-                        print("  Open pd and press P to choose", clean(s.profile.name))
+                        print(
+                            t("  Open pd and press P to choose"), clean(s.profile.name)
+                        )
                     if not s.profile.chat:
-                        print("  Select the project", clean(s.root))
-                    print("  Open /chats or run")
+                        print(t("  Select the project"), clean(s.root))
+                    print(t("  Open /chats or run"))
                     print(f"    /resume {s.store.id}")
                 else:
-                    print("  Save incomplete. Check /sessions.")
+                    print(t("  Save incomplete. Check /sessions."))
             print("  " + usage.summary(s.store))
         except (ValueError, sqlite3.Error, OSError):
-            print("  Could not confirm save. Check /sessions.")
+            print(t("  Could not confirm save. Check /sessions."))
         s.store.db.close()
 
 
@@ -3081,9 +3205,9 @@ def chat(s, complete=None):
             s.preferences.options["restore"]
             and s.store.latest_id() is not None
             and yes(
-                "Resume the latest chat?"
+                t("Resume the latest chat?")
                 if s.profile.chat
-                else "Resume the latest chat in Isolated mode?"
+                else t("Resume the latest chat in Isolated mode?")
             )
         ):
             s.resume("")
@@ -3096,7 +3220,7 @@ def chat(s, complete=None):
             try:
                 percent = s.context_status()
             except (OSError, ValueError, sqlite3.Error) as exc:
-                print("  ×", clean(exc))
+                print("  ×", clean(said(exc)))
                 percent = 100
             line = (
                 view.prompt(s, percent, s.available_commands(), complete)
@@ -3122,7 +3246,7 @@ def chat(s, complete=None):
         except KeyboardInterrupt:
             view.event("CANCELLED")
             if not getattr(s, "task_action", None):
-                print("\nCancelled. Check /diff or /undo.")
+                print(t("\nCancelled. Check /diff or /undo."))
             s.task_action = None
         except (
             OSError,

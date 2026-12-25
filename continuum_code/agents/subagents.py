@@ -10,6 +10,7 @@ from continuum_code.core import activity, task_resources
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import LOCAL, ask, models, usable_model
 from continuum_code.security.exclusions import Exclusions
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
@@ -91,8 +92,13 @@ class Report:
 
     def summary(self):
         print(
-            f"  {self.status} · {len(self.replies)}/{self.total} responses · "
-            f"{self.elapsed:.1f} s · no writes or test execution"
+            t(
+                "  {status} · {replies}/{total} responses · {elapsed:.1f} s · no writes or test execution",
+                status=said(self.status),
+                replies=len(self.replies),
+                total=self.total,
+                elapsed=self.elapsed,
+            )
         )
 
 
@@ -114,14 +120,21 @@ def show_reply(role, text, elapsed):
 def show_last(session):
     report = session.agent_report
     if not report:
-        print("  No report in this chat.")
+        print(t("  No report in this chat."))
         return
     if Exclusions(session.root).blocked(report.path):
         session.agent_report = None
         raise ValueError("File is now excluded. Report removed.")
-    print(f"  Previous analysis · {report.path} · {report.source} · {report.model}")
+    print(
+        t(
+            "  Previous analysis · {path} · {source} · {model}",
+            path=report.path,
+            source=report.source,
+            model=report.model,
+        )
+    )
     if report.goal:
-        print("  Goal ·", report.goal)
+        print(t("  Goal ·"), report.goal)
     for result in report.replies:
         show_reply(*result)
     report.summary()
@@ -192,7 +205,12 @@ def analyze(session, model, report, roles, pending):
                         "File changed. Rerun analysis on the current version."
                     )
                 print(
-                    f"  [{step}/{len(jobs)}] {ROLES[role][0]} · Ctrl+C cancels all",
+                    t(
+                        "  [{step}/{jobs}] {value} · Ctrl+C cancels all",
+                        step=step,
+                        jobs=len(jobs),
+                        value=ROLES[role][0],
+                    ),
                     flush=True,
                 )
                 activity.role(ROLES[role][0])
@@ -249,7 +267,7 @@ def analyze(session, model, report, roles, pending):
 def agents_command(session, arg, confirm):
     action, _, rest = arg.strip().partition(" ")
     if not action:
-        print(HELP)
+        print(t(HELP))
         return
     if action in ("last", "clear") and rest:
         raise ValueError("This command takes no arguments.")
@@ -258,7 +276,7 @@ def agents_command(session, arg, confirm):
         return
     if action == "clear":
         session.agent_report = None
-        print("  Report removed.")
+        print(t("  Report removed."))
         return
     path, _, goal = rest.partition(" | ")
     path, goal = path.strip(), goal.strip()
@@ -278,16 +296,24 @@ def agents_command(session, arg, confirm):
     report = Report(
         path, source, f"{model.provider} · {clean(model)}", len(roles), goal
     )
-    print(f"  {report.model} · {session.mode} · read-only")
-    print(f"  {source} · {path}")
+    print(
+        t("  {model} · {mode} · read-only", model=report.model, mode=said(session.mode))
+    )
+    print(f"  {t(source)} · {path}")
     if not pending and path in session.pending():
-        print("  Pending proposal. Use /agents pending to analyze it.")
+        print(t("  Pending proposal. Use /agents pending to analyze it."))
     if goal:
-        print("  Goal ·", goal)
-    print("  Order ·", " → ".join(ROLES[role][0] for role in roles))
-    print(f"  Up to {len(roles)} queries · {SECONDS} s total · no history or tools")
-    if not confirm("Authorize these local model queries with this file?"):
-        print("  Cancelled before reading the file.")
+        print(t("  Goal ·"), goal)
+    print(t("  Order ·"), " → ".join(t(ROLES[role][0]) for role in roles))
+    print(
+        t(
+            "  Up to {roles} queries · {seconds} s total · no history or tools",
+            roles=len(roles),
+            seconds=SECONDS,
+        )
+    )
+    if not confirm(t("Authorize these local model queries with this file?")):
+        print(t("  Cancelled before reading the file."))
         return
     session.agent_report = report
     analyze(session, model, report, roles, pending)

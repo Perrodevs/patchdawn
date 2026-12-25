@@ -25,6 +25,7 @@ from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import LOCAL, ask, models, usable_model
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import (
     PROTECTED,
     clean,
@@ -146,13 +147,15 @@ def tasks_for_team(arg):
         name, _, goal = arg.partition(" | ")
     else:
         print(
-            "  /team file | goal · /team pair for two files · /team last to restore the report"
+            t(
+                "  /team file | goal · /team pair for two files · /team last to restore the report"
+            )
         )
-        name = console_view.ask("  Existing file [Enter to cancel] › ").strip()
+        name = console_view.ask(t("  Existing file [Enter to cancel] › ")).strip()
         if not name:
             return None
         goal = console_view.ask(
-            "  Goal and expected example [Enter to cancel] › "
+            t("  Goal and expected example [Enter to cancel] › ")
         ).strip()
         if not goal:
             return None
@@ -173,14 +176,19 @@ def show_last(session):
             paths = report.get("paths") or [report["path"]]
             if any(rules.blocked(path) for path in paths):
                 raise ValueError("Report file excluded.")
-            print("  Historical report · current state unverified")
+            print(t("  Historical report · current state unverified"))
             for line in "\n".join(report["steps"]).splitlines():
                 print("  │", clean(line))
             print(
-                f"  {report['calls']}/{4 * len(paths)} queries started · {report['elapsed']:.1f} s query time"
+                t(
+                    "  {calls}/{value} queries started · {elapsed:.1f} s query time",
+                    calls=report["calls"],
+                    value=4 * len(paths),
+                    elapsed=report["elapsed"],
+                )
             )
             return
-    print("  No team reports in this session.")
+    print(t("  No team reports in this session."))
 
 
 class Team:
@@ -264,14 +272,23 @@ class Team:
         s.store.save(history, self.pending(new), task=s.task_id, step=step)
         s.history, s.base, s.files = history, self.base, files
         self.proposed, self.steps = new, steps
-        for line in summary.splitlines():
+        first, *rest = summary.splitlines()
+        for line in (said(first), *rest):  # The rest can be text of the AI.
             print("  │", line)
 
     def query(self, label, prompt, **options):
         remaining = SECONDS - self.elapsed
         if remaining <= 0 or self.calls >= self.limit:
             raise DeadlineReached
-        print(f"  [{self.calls + 1}/{self.limit}] {label} · Ctrl+C cancels", flush=True)
+        print(
+            t(
+                "  [{value}/{limit}] {label} · Ctrl+C cancels",
+                value=self.calls + 1,
+                limit=self.limit,
+                label=label,
+            ),
+            flush=True,
+        )
         start = time.monotonic()
         try:
             with deadline(remaining):
@@ -417,10 +434,15 @@ class Team:
             )
             return
         names = project_tests.describe_suites(self.session, self.base)
-        print("  Only project tests will run. Review code before accepting.")
-        question = f"Run {names} in two restricted copies, before and after?"
+        print(t("  Only project tests will run. Review code before accepting."))
+        question = t(
+            "Run {names} in two restricted copies, before and after?", names=names
+        )
         if self.baseline_done:
-            question = f"Run {names} on the remaining proposal in a restricted copy?"
+            question = t(
+                "Run {names} on the remaining proposal in a restricted copy?",
+                names=names,
+            )
         if not confirm(question):
             self.record("Tests declined · change unverified", step="proposal")
             return
@@ -455,7 +477,7 @@ class Team:
                 if label == "Proposal"
                 else "team",
             )
-        print("  Coverage limited to existing tests. Review suggested cases.")
+        print(t("  Coverage limited to existing tests. Review suggested cases."))
 
 
 CHECK_VERSION = "v2:"
@@ -487,10 +509,11 @@ def latest_check(history):
     return None
 
 
-def apply_question(session, name):
+def apply_warnings(session, name):
+    """Why this proposal is not proven, in the English that the record keeps."""
     check = latest_check(session.history)
     if check is None:
-        return "Apply to original?"
+        return []
     passed, tested = check
     warnings = []
     if name and len(session.pending()) > 1:
@@ -507,9 +530,13 @@ def apply_question(session, name):
             current[path] = new
         if fingerprint(current) != tested:
             warnings.append("Project changed since testing. Run /test again.")
-    if warnings:
-        return " ".join(warnings) + " Apply to original anyway?"
-    return "Apply to original?"
+    return warnings
+
+
+def apply_question(session, name):
+    if warnings := apply_warnings(session, name):
+        return " ".join(map(t, warnings)) + t(" Apply to original anyway?")
+    return t("Apply to original?")
 
 
 def team_command(session, arg, confirm, changes):
@@ -528,22 +555,30 @@ def team_command(session, arg, confirm, changes):
     team = Team(session, jobs)
     task_resources.preflight(team.limit)
     team.guard()
-    print("  Local team ·", team.steps[0])
+    print(t("  Local team ·"), team.steps[0])
     for line in team.steps[1:]:
         print("  ·", line)
-    print("  Plan → edit → test design → review → optional tests")
+    print(t("  Plan → edit → test design → review → optional tests"))
     print(
-        f"  {team.limit} independent queries · {SECONDS} s shared · no history or tools"
+        t(
+            "  {limit} independent queries · {seconds} s shared · no history or tools",
+            limit=team.limit,
+            seconds=SECONDS,
+        )
     )
     print(
-        "  Each query receives only its goal and path, with original or excerpts by role."
+        t(
+            "  Each query receives only its goal and path, with original or excerpts by role."
+        )
     )
     if len(jobs) == 2:
-        print("  Two files · joint proposal · combined tests")
-    print("  One isolated proposal · /apply requires confirmation even in Local mode")
-    print("  /team last keeps the report in local history.")
-    if not confirm("Authorize these local model queries?"):
-        print("  Cancelled before sending.")
+        print(t("  Two files · joint proposal · combined tests"))
+    print(
+        t("  One isolated proposal · /apply requires confirmation even in Local mode")
+    )
+    print(t("  /team last keeps the report in local history."))
+    if not confirm(t("Authorize these local model queries?")):
+        print(t("  Cancelled before sending."))
         return
     title = "/team " + " | ".join(f"{name} | {goal}" for name, goal in jobs)
     with journal.execute(session, title, False, step="team"):
@@ -581,11 +616,15 @@ def resume_team(session, number, confirm, changes):
     team.limit -= team.done
     if team.limit:
         task_resources.preflight(team.limit)
-        print("  Local team ·", clean(team.steps[0]))
+        print(t("  Local team ·"), clean(team.steps[0]))
         for path, goal in team.jobs:
             print("  ·", clean(path), clean(goal))
         if not confirm(
-            f"Authorize {team.limit} remaining local queries within {SECONDS} s?"
+            t(
+                "Authorize {limit} remaining local queries within {seconds} s?",
+                limit=team.limit,
+                seconds=SECONDS,
+            )
         ):
             session.task_action = "/pause"
             return
@@ -610,7 +649,12 @@ def run_team(team, confirm, changes):
         team.record(f"{status} · incomplete verification")
     finally:
         print(
-            f"  {team.calls}/{team.limit} queries started · {team.elapsed:.1f} s query time · /team last"
+            t(
+                "  {calls}/{limit} queries started · {elapsed:.1f} s query time · /team last",
+                calls=team.calls,
+                limit=team.limit,
+                elapsed=team.elapsed,
+            )
         )
         if session.pending():
-            print("  Unapplied · /diff · /test · /apply · /discard")
+            print(t("  Unapplied · /diff · /test · /apply · /discard"))

@@ -24,6 +24,7 @@ from continuum_code.memory.context_window import (
 )
 from continuum_code.security import network
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace import project_rules
 from continuum_code.workspace.workspace import clean, has_secret, redact
 
@@ -947,12 +948,17 @@ def approve_cloud(model, messages):
     if key and not os.getenv(key):
         raise ValueError(f"Missing {key}. Nothing sent.")
     print(
-        f"  External destination · {model.provider} · {address} · {clean(model.name)}"
+        t(
+            "  External destination · {provider} · {address} · {name}",
+            provider=model.provider,
+            address=address,
+            name=clean(model.name),
+        )
     )
     for item in messages:
         print("  ›", item["role"], clean(item["content"]))
     return console_view.approval(
-        "Send this context to the external provider? [y/N] "
+        t("Send this context to the external provider? [y/N] ")
     ).strip().lower() in ("y", "yes", "s", "si", "sí")
 
 
@@ -1137,7 +1143,10 @@ def _ask_again(model, messages, limits, **options):
         if limits.cost(retry) > limits.capacity:
             raise
         reason = "was cut off" if exc.kind == "length" else "could not be read"
-        print(f"  ↳ The reply {reason}. Asking once more…", flush=True)
+        print(
+            t("  ↳ The reply {reason}. Asking once more…", reason=said(reason)),
+            flush=True,
+        )
         return ask(model, retry, **{**options, "vary": True})
 
 
@@ -1193,7 +1202,9 @@ def propose(
         history = _external_history(history)
     limits = Budget.for_model(model)
     if redact(task) != task:
-        print("  Part of the request looks like a secret. The model sees [REDACTED].")
+        print(
+            t("  Part of the request looks like a secret. The model sees [REDACTED].")
+        )
     chat_only = bool(profile and profile.chat) or (
         not error
         and (not profile or profile.base == "Balanced")
@@ -1229,7 +1240,7 @@ def propose(
             if guide:
                 context, seen = excerpts(files, task, error, limits, index, guide)
         if not console_view.active():
-            print("  Local read ·", clean(", ".join(seen)) or "no excerpts")
+            print(t("  Local read ·"), clean(", ".join(seen)) or "no excerpts")
     for step in range(2):
         suffix = ""
         if missing:
@@ -1278,7 +1289,7 @@ def propose(
         if not local and not approve_cloud(model, messages):
             raise PermissionError("Request cancelled. Session preserved.")
         if not console_view.active():
-            print("  ◇ Querying", clean(model), "…", flush=True)
+            print(t("  ◇ Querying"), clean(model), "…", flush=True)
         result = _ask_again(
             model,
             messages,
@@ -1319,7 +1330,7 @@ def propose(
             if result.get("reply"):
                 print(" ", clean(result["reply"])[:600])
             print(
-                "  ↳ Model returned no files. Requesting file contents…",
+                t("  ↳ Model returned no files. Requesting file contents…"),
                 flush=True,
             )
             retry = [dict(item) for item in messages]
@@ -1361,15 +1372,15 @@ def propose(
         ):
             raise ValueError("Instruction file not accepted. Use /rules review.")
         if requested not in ({**files, **rules.found} if instructions else files):
-            print("  ↳ Requested file does not exist. Asking again.")
+            print(t("  ↳ Requested file does not exist. Asking again."))
             missing = clean(requested)[:200]
             continue
         if result["edits"]:
             # A read and an edit in the same response are ambiguous. Never stage
             # these edits. Use the one allowed read, then require a fresh answer.
-            print("  ↳ Simultaneous read and edit. Dropping preliminary edit.")
+            print(t("  ↳ Simultaneous read and edit. Dropping preliminary edit."))
         if not console_view.active():
-            print("  Requested read ·", clean(requested))
+            print(t("  Requested read ·"), clean(requested))
         previous = guide
         if rules.found:
             paths.add(requested)

@@ -16,6 +16,7 @@ from contextlib import suppress
 from continuum_code.core import desktop
 from continuum_code.memory.session_schema import home, location
 from continuum_code.security import sandbox
+from continuum_code.terminal.language import t
 
 # LM Studio and Ollama. Any other port on this Mac could lead elsewhere, for
 # example through an SSH tunnel.
@@ -227,19 +228,19 @@ def _send():
 
 def checks():
     """Try each way out and report what happened."""
-    yield "Connection to an outside address", _refused(_reach)
-    yield "Datagram to an outside address", _refused(_send)
+    yield t("Connection to an outside address"), _refused(_reach)
+    yield t("Datagram to an outside address"), _refused(_send)
     yield (
-        "Name lookup",
+        t("Name lookup"),
         _refused(lambda: socket.getaddrinfo("offline-check.invalid", 443)),
     )
     yield (
-        "Program outside a sandbox",
+        t("Program outside a sandbox"),
         _refused(lambda: subprocess.run(["/usr/bin/true"], check=False)),
     )
     if desktop.MAC:
         yield (
-            "Sandbox that allows connections",
+            t("Sandbox that allows connections"),
             _refused(
                 lambda: subprocess.run(
                     [SANDBOX, "-p", "(version 1)(allow default)", "/usr/bin/true"],
@@ -251,26 +252,34 @@ def checks():
 
 def report():
     if not active():
-        yield "Offline mode · off · /offline on refuses every outside connection"
+        yield t("Offline mode · off · /offline on refuses every outside connection")
         return
-    yield "Offline mode · on · tried just now"
+    yield t("Offline mode · on · tried just now")
     for label, refused in checks():
         yield f"  {'✓' if refused else '×'} {label} · " + (
-            "refused" if refused else "NOT refused. Do not rely on offline mode"
+            t("refused") if refused else t("NOT refused. Do not rely on offline mode")
         )
     try:
         names, outside = _open_connections()
     except (OSError, ValueError, subprocess.SubprocessError):
-        yield f"  · {desktop.NAME} could not list the open connections"
+        yield t("  · {name} could not list the open connections", name=desktop.NAME)
     else:
         yield (
-            f"  × {desktop.NAME} lists {len(outside)} other connection(s) from PatchDawn"
+            t(
+                "  × {name} lists {outside} other connection(s) from PatchDawn",
+                name=desktop.NAME,
+                outside=len(outside),
+            )
             if outside
-            else f"  ✓ {desktop.NAME} lists {len(names)} open connection(s), none outside"
+            else t(
+                "  ✓ {name} lists {names} open connection(s), none outside",
+                name=desktop.NAME,
+                names=len(names),
+            )
         )
-    yield "  Allowed · 127.0.0.1 ports " + " and ".join(map(str, PORTS))
-    yield "  Tests, checks and MCP tools run in a sandbox without connections."
-    yield "  LM Studio and Ollama are separate programs with their own settings."
+    yield t("  Allowed · 127.0.0.1 ports ") + " and ".join(map(str, PORTS))
+    yield t("  Tests, checks and MCP tools run in a sandbox without connections.")
+    yield t("  LM Studio and Ollama are separate programs with their own settings.")
 
 
 def _write():
@@ -292,20 +301,22 @@ def command(session, text, yes):
         if session.model.provider not in LOCAL:
             session.model = preferred_model()
             session.prompt_tokens = None
-            print("  Switched to the local model.")
-        print("  ✓ Offline in every PatchDawn window, also after a restart.")
+            print(t("  Switched to the local model."))
+        print(t("  ✓ Offline in every PatchDawn window, also after a restart."))
         print(
-            "  Remote models, nodes, web research and browser checks are off. See /doctor."
+            t(
+                "  Remote models, nodes, web research and browser checks are off. See /doctor."
+            )
         )
     elif text == "off":
         if os.environ.get("CONTINUUM_OFFLINE", "") not in ("", "0"):
             raise ValueError("CONTINUUM_OFFLINE keeps offline mode on. Unset it first.")
         if not _enabled():
-            print("  Offline mode is already off.")
-        elif yes("Allow outside connections again? Each one still asks first."):
+            print(t("  Offline mode is already off."))
+        elif yes(t("Allow outside connections again? Each one still asks first.")):
             with suppress(FileNotFoundError):
                 (home() / NAME).unlink()
-            print("  Offline mode off.")
+            print(t("  Offline mode off."))
     elif not text:
         for line in report():
             print(" ", line)

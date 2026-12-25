@@ -6,7 +6,7 @@ import time
 from datetime import datetime
 
 from continuum_code.memory import timeline, traces
-from continuum_code.terminal.language import t
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
@@ -131,7 +131,7 @@ def recover(store):
                 kept.append(edit["name"])
         except (OSError, ValueError, RuntimeError) as exc:
             stuck.append(edit["name"])
-            print(t("  ▲ Not back yet ·"), clean(edit["name"]), "·", clean(str(exc)))
+            print(t("  ▲ Not back yet ·"), clean(edit["name"]), "·", clean(said(exc)))
     if stuck:
         # Keep the plan. The next write or the next start tries again.
         print(t("  Fix the access to those files and open PatchDawn again."))
@@ -179,7 +179,7 @@ def _label(item):
     clock = (
         datetime.fromtimestamp(when).strftime("%Y-%m-%d %H:%M:%S")
         if when
-        else "time unavailable"
+        else t("time unavailable")
     )
     return f"{clock} · {' '.join(redact(clean(item['content'])).split())[:110]}"
 
@@ -195,9 +195,9 @@ def _list(store, history, points):
         section = history[i : points[n] if n < len(points) else None]
         names = sorted({clean(active[k]) for k in _change_ids(section) if k in active})
         yield (
-            f"  {n} · {_label(history[i])} · {', '.join(names) or 'no active writes'}"
+            f"  {n} · {_label(history[i])} · {', '.join(names) or t('no active writes')}"
         )
-    yield "  " + USAGE
+    yield "  " + said(USAGE)
 
 
 def _safe(text):

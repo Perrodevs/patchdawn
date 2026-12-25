@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from continuum_code.execution import runner
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import plural, said, t
 from continuum_code.workspace import project_map
 from continuum_code.workspace.project_index import Index
 from continuum_code.workspace.workspace import (
@@ -88,7 +89,9 @@ def versus(store, provider, first, second):
     both = a.keys() & b.keys()
     if both:
         x, y = (sum(run[i] == "pass" for i in both) for run in (a, b))
-        yield f"  Your own cases · A {x}/{len(both)} · B {y}/{len(both)}"
+        yield t(
+            "  Your own cases · A {x}/{both} · B {y}/{both}", x=x, both=len(both), y=y
+        )
 
 
 def _change(session):
@@ -206,10 +209,12 @@ def add(session, name, yes):
     store = session.store
     if len(cases(store)) >= MAX_CASES:
         raise ValueError(f"This project has {MAX_CASES} cases. Forget one first.")
-    if not yes("Run the tests before and after your last fix, in restricted copies?"):
+    if not yes(
+        t("Run the tests before and after your last fix, in restricted copies?")
+    ):
         return
     prompt, files, checks = build(session)
-    print("  ✓ Proven · the tests fail before the fix and pass after it")
+    print(t("  ✓ Proven · the tests fail before the fix and pass after it"))
     if not name:
         words = re.findall(r"\w+", redact(prompt).casefold())
         name = "-".join(words[:5])[:40] or "case"
@@ -217,13 +222,13 @@ def add(session, name, yes):
         raise ValueError("Use a name of up to 40 letters, numbers and hyphens.")
     if any(case.name == name for case in cases(store)):
         raise ValueError(f"There is already a case named {name}. Add another name.")
-    print("  Request ·", view.fit(clean(redact(prompt)).replace("\n", " "), 200))
-    print("  Old files ·", clean(", ".join(sorted(files))))
-    print("  Tests ·", clean(", ".join(sorted(checks))))
+    print(t("  Request ·"), view.fit(clean(redact(prompt)).replace("\n", " "), 200))
+    print(t("  Old files ·"), clean(", ".join(sorted(files))))
+    print(t("  Tests ·"), clean(", ".join(sorted(checks))))
     if hidden := sorted(checks.keys() - files.keys()):
-        print("  Hidden from the model ·", clean(", ".join(hidden)))
-    if not yes(f"Save this copy on this computer as the case {name}?"):
-        print("  Nothing saved.")
+        print(t("  Hidden from the model ·"), clean(", ".join(hidden)))
+    if not yes(t("Save this copy on this computer as the case {name}?", name=name)):
+        print(t("  Nothing saved."))
         return
     with store.db:
         number = store.db.execute(
@@ -238,7 +243,12 @@ def add(session, name, yes):
                 json.dumps(checks),
             ),
         ).lastrowid
-    print(f"  ✓ Case {number} saved · /eval case run to try a model with it")
+    print(
+        t(
+            "  ✓ Case {number} saved · /eval case run to try a model with it",
+            number=number,
+        )
+    )
 
 
 def run(session, value, yes):
@@ -256,10 +266,15 @@ def run(session, value, yes):
     found = cases(store)
     if not found:
         raise ValueError("No cases yet. Fix something, then use /eval case add.")
-    print("  The model gets copies. Your project files are not changed.")
+    print(t("  The model gets copies. Your project files are not changed."))
     if not yes(
-        f"Try {clean(model.name)} on {len(found)} saved case{'s' * (len(found) != 1)}, "
-        f"up to {evaluation.MINUTES} min?"
+        plural(
+            len(found),
+            "Try {name} on {count} saved case, up to {minutes} min?",
+            "Try {name} on {count} saved cases, up to {minutes} min?",
+            name=clean(model.name),
+            minutes=evaluation.MINUTES,
+        )
     ):
         return
     results, seconds, _, _, settings = evaluation.run(session, model, found)
@@ -282,8 +297,12 @@ def run(session, value, yes):
             ],
         )
     print(
-        f"  {evaluation.passed(results)}/{len(found)} of your cases solved · "
-        f"{seconds:.0f} s · kept apart from the 30 fixed tasks"
+        t(
+            "  {results}/{found} of your cases solved · {seconds:.0f} s · kept apart from the 30 fixed tasks",
+            results=evaluation.passed(results),
+            found=len(found),
+            seconds=seconds,
+        )
     )
 
 
@@ -296,22 +315,29 @@ def command(session, arg, yes):
     if not action:
         found = cases(store)
         if not found:
-            print("  No cases in this project. After a fix that passes its tests,")
-            print("  /eval case add keeps it to try other models with it.")
+            print(t("  No cases in this project. After a fix that passes its tests,"))
+            print(t("  /eval case add keeps it to try other models with it."))
             return
         results = {}
         for row in latest(store):
-            state = (
+            state = said(
                 "solved" if row["state"] == "pass" else evaluation.REASONS[row["state"]]
             )
             results.setdefault(row["case_id"], []).append(
                 f"{clean(redact(row['model']))} · {state}"
             )
         for case in found:
-            print(f"  {case.id} {case.name} · {len(case.files)} files")
-            for line in results.get(case.id, ["not tried yet"]):
+            print(
+                t(
+                    "  {id} {name} · {files} files",
+                    id=case.id,
+                    name=case.name,
+                    files=len(case.files),
+                )
+            )
+            for line in results.get(case.id, [t("not tried yet")]):
                 print("    " + line)
-        print("  /eval case run · /eval case show N · /eval case forget N")
+        print(t("  /eval case run · /eval case show N · /eval case forget N"))
     elif action == "add":
         add(session, value, yes)
     elif action == "run":
@@ -321,17 +347,20 @@ def command(session, arg, yes):
         if case is None:
             raise ValueError("No case with that number here. Use /eval case.")
         if action == "show":
-            lines = [f"  Case {case.id} · {case.name}", "  Request · " + case.prompt]
+            lines = [
+                t("  Case {id} · {name}", id=case.id, name=case.name),
+                t("  Request · ") + case.prompt,
+            ]
             for label, files in (("Old", case.files), ("Test", case.checks)):
                 for name, text in sorted(files.items()):
                     lines += [f"  {label} · {name}", *text.splitlines()]
             view.details([redact(clean(line)) for line in lines])
-        elif yes(f"Erase case {case.name} and its results?"):
+        elif yes(t("Erase case {name} and its results?", name=case.name)):
             with store.db:
                 store.db.execute(
                     "DELETE FROM eval_case_runs WHERE case_id=?", (case.id,)
                 )
                 store.db.execute("DELETE FROM eval_cases WHERE id=?", (case.id,))
-            print("  ✓ Case erased. Your project was not changed.")
+            print(t("  ✓ Case erased. Your project was not changed."))
     else:
         raise ValueError(USAGE)

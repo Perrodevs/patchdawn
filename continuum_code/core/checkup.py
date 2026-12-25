@@ -20,7 +20,7 @@ from continuum_code.models import providers
 from continuum_code.models.providers import LOCAL, Model
 from continuum_code.security import network, sandbox
 from continuum_code.terminal import console_view as view
-from continuum_code.terminal.language import plural, t
+from continuum_code.terminal.language import plural, said, t
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean
 
@@ -170,7 +170,7 @@ def answer(session):
             BAD,
             t("AI"),
             t("{name} is there, but it did not answer.", name=clean(model.name)),
-            f"{clean(exc)}"[:200],
+            clean(said(exc))[:200],
             "/setup",
         )
     seconds = time.monotonic() - started
@@ -231,7 +231,7 @@ def isolation(session):
             LOOK,
             t("Safe tests"),
             t("This computer cannot run your code in isolation, so tests stay off."),
-            t(problem),
+            said(problem),
         )
     return Finding(
         OK, t("Safe tests"), t("Your code can be tested in a separate copy.")
@@ -275,9 +275,21 @@ def extras(session):
 
 def connected(session):
     """Count what the person connected. Starting it needs their own yes."""
+    from continuum_code.agents import fleet_machines
     from continuum_code.integrations.mcp import mcp_servers
     from continuum_code.integrations.nodes import nodes
 
+    if waiting := fleet_machines.outdated(session):
+        return Finding(
+            LOOK,
+            t("Connections"),
+            t(
+                "These computers no longer receive jobs from this project · {names}.",
+                names=", ".join(fleet_machines.label(row[0]) for row in waiting),
+            ),
+            t("/fleet allow renews their permission or says what is missing."),
+            "/fleet allow",
+        )
     tools = len(mcp_servers.names(session.store))
     machines = len(nodes.providers_list(session.store.db))
     if not tools and not machines:
@@ -332,7 +344,7 @@ def safely(title, check, *args):
         return check(*args)
     except Exception as exc:  # noqa: BLE001 - the doctor must not break the program
         return Finding(
-            LOOK, title, t("This could not be checked."), clean(str(exc))[:200]
+            LOOK, title, t("This could not be checked."), clean(said(exc))[:200]
         )
 
 
@@ -383,7 +395,7 @@ def run(session, yes):
                 LOOK,
                 t("Functions"),
                 t("They could not be tried."),
-                clean(str(exc))[:200],
+                clean(said(exc))[:200],
             )
         )
     finish(session, [f for f in found if f.mark in (BAD, LOOK)], interactive)

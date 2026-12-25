@@ -39,11 +39,12 @@
 - Fix rollback for new command folders created with a shared group mask.
 - Check approved machines with `/fleet heartbeat`, see recent activity with `/fleet log` and cancel a running shared job from a second terminal.
 - Queue up to 50 jobs with a Mesh grant. Idle machines share work within your call limits. Each job can move once to another permitted machine during a run.
-- Fleet requires HTTPS or numeric loopback. Renew older grants with `/fleet allow`. A changed registration cannot inherit access.
+- Fleet requires HTTPS or numeric loopback. A changed registration cannot inherit access.
+- `/fleet allow` alone renews every permission that expired after one question. `/fleet machines` and `/doctor` name the computers that no longer receive jobs and say what to do.
 - Late, empty and invalid responses cannot finish a job. Remote cancellation needs [operator support](docs/node-agent.md#optional-cancellation).
 - Add 42 bilingual functional checks with per-turn disk evidence, private results and an isolated OpenCode editing pilot.
 - Choose Spanish or English with `/language`, or from **Settings → General → Language**. The choice is private and separate from settings, chats and model instructions.
-- The menus, guides, receipts, history and answers to `/undo`, `/restore`, `/move` and `/delete` are in Spanish too. Some screens are still in English. Saved copies of receipts stay in English.
+- The menus, guides, receipts, history and answers to `/undo`, `/restore`, `/move` and `/delete` are in Spanish too. So are plans, teams, tasks, plugins, computers, errors and saved reasons. Saved copies of receipts, technical names and instructions for the model stay in English.
 - PatchDawn installs even if others can write to its command folder, and says that `patchdawn rollback` will not work there. A link to a private folder of yours is fine.
 - Each shared job gets the time you gave to its machine. A blocked job no longer makes the others wait.
 - The first trial of a model asks it to answer without a long silent reasoning.

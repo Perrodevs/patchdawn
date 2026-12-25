@@ -6,6 +6,7 @@ from continuum_code.core import task_resources
 from continuum_code.integrations.nodes import node_transport
 from continuum_code.memory.project_memory import norm
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import has_credential, has_secret
 
 MODEL = "text-embedding-nomic-embed-text-v1.5"
@@ -58,36 +59,40 @@ def preview(groups, question, approve, show):
         and not any(has_secret(r["topic"]) or has_secret(r["choice"]) for r in rows)
     ]
     if not topics:
-        print("  No eligible project decisions.")
+        print(t("  No eligible project decisions."))
         return
     if len(topics) > MAX_TOPICS:
         print(
-            f"  Comparing the {MAX_TOPICS} most recently recorded topics of {len(topics)}."
+            t(
+                "  Comparing the {max_topics} most recently recorded topics of {topics}.",
+                max_topics=MAX_TOPICS,
+                topics=len(topics),
+            )
         )
         topics = topics[:MAX_TOPICS]
-    print(f"  LM Studio · http://127.0.0.1:1234/v1/embeddings · {MODEL}")
-    print("  Question ·", question)
-    print("  Topics ·", ", ".join(topics))
+    print(t("  LM Studio · http://127.0.0.1:1234/v1/embeddings · {model}", model=MODEL))
+    print(t("  Question ·"), question)
+    print(t("  Topics ·"), ", ".join(topics))
     if not approve or not approve(
-        "Send this question and these topic names once to local LM Studio?"
+        t("Send this question and these topic names once to local LM Studio?")
     ):
-        print("  Cancelled. Nothing sent.")
+        print(t("  Cancelled. Nothing sent."))
         return
     task_resources.reserve(1, 0)
     texts = ["search_query: " + question] + [
         "search_document: " + name for name in topics
     ]
     try:
-        with console_view.working("Local memory search"):
+        with console_view.working(t("Local memory search")):
             result = node_transport.local_embeddings(MODEL, texts)
         scores = similarities(result, len(texts))
     except (ValueError, OverflowError, TypeError):
         raise ValueError(
             "Local search failed. Check the LM Studio embedding model or use /memory recall."
         ) from None
-    print("  Similarity suggestions only · no automatic changes to context")
+    print(t("  Similarity suggestions only · no automatic changes to context"))
     for score, name in sorted(zip(scores, topics), reverse=True)[:3]:
         rows = groups[name]
         if len(rows) > 1:
-            print("  Conflicting decisions · /memory conflicts")
+            print(t("  Conflicting decisions · /memory conflicts"))
         show([dict(r, reason=f"similarity {score:.3f}") for r in rows])

@@ -5,6 +5,7 @@ import hashlib
 import re
 from pathlib import Path
 
+from continuum_code.terminal.language import t
 from continuum_code.workspace import source_symbols
 from continuum_code.workspace.workspace import clean, is_masked, redact
 
@@ -106,13 +107,20 @@ class Index:
         self.update(session.files)
         pending = session.pending()
         print(
-            f"  Local index · {len(self.entries)} files · {self.changed} parsed · {len(self.skipped)} incomplete"
+            t(
+                "  Local index · {entries} files · {changed} parsed · {skipped} incomplete",
+                entries=len(self.entries),
+                changed=self.changed,
+                skipped=len(self.skipped),
+            )
         )
         if self.skipped:
-            print("  Syntax or size limits · " + clean(", ".join(self.skipped[:6])))
+            print(t("  Syntax or size limits · ") + clean(", ".join(self.skipped[:6])))
         if command == "/index" and not arg:
             print(
-                "  /index SYMBOL · /refs SYMBOL · /deps [file] · name matches, not resolved calls"
+                t(
+                    "  /index SYMBOL · /refs SYMBOL · /deps [file] · name matches, not resolved calls"
+                )
             )
             return
         if command == "/refs" and not arg:
@@ -132,6 +140,9 @@ class Index:
             if count <= 60:
                 origin = "proposal" if path in pending else "disk"
                 print(
-                    f"  {clean(path)}:{line} · {origin} · {kind} · {clean(redact(name))[:160]}"
+                    f"  {clean(path)}:{line} · {t(origin)} · {t(kind)} · {clean(redact(name))[:160]}"
                 )
-        print(f"  {count} matches" + (" · first 60 shown" if count > 60 else ""))
+        print(
+            t("  {count} matches", count=count)
+            + (t(" · first 60 shown") if count > 60 else "")
+        )

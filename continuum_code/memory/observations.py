@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from time import monotonic, time
 
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, has_secret
 
 
@@ -195,28 +196,40 @@ def lines(provider: str, node=None) -> list[str]:
     with _lock:
         stats = _stats.get(_key(provider, node), _Stats())
         now = monotonic()
-        catalog_status = "Discovery · unknown"
+        catalog_status = t("Discovery · unknown")
         if stats.discovered is not None:
             status = "failed"
             if stats.count is not None:
                 unit = "model" if stats.count == 1 else "models"
                 status = f"succeeded · {stats.count} {unit}"
-            catalog_status = (
-                f"Discovery · {status} · {stats.latency * 1000:.0f} ms"
-                f" · {now - stats.discovered:.0f}s ago"
+            catalog_status = t(
+                "Discovery · {status} · {value:.0f} ms · {value2:.0f}s ago",
+                status=said(status),
+                value=stats.latency * 1000,
+                value2=now - stats.discovered,
             )
         result = [catalog_status]
         if stats.names:
             suffix = " · …" if len(stats.names) < stats.count else ""
-            result.append("Models · " + ", ".join(stats.names) + suffix)
+            result.append(t("Models · ") + ", ".join(stats.names) + suffix)
         result.append(
-            f"Inference · {stats.active} active · {stats.succeeded} succeeded"
-            f" · {stats.failed} failed · {stats.cancelled} cancelled"
+            t(
+                "Inference · {active} active · {succeeded} succeeded · {failed} failed · {cancelled} cancelled",
+                active=stats.active,
+                succeeded=stats.succeeded,
+                failed=stats.failed,
+                cancelled=stats.cancelled,
+            )
         )
         if stats.finished is not None:
-            rate = "unknown" if stats.speed is None else f"{stats.speed:.1f}"
+            rate = t("unknown") if stats.speed is None else f"{stats.speed:.1f}"
             result.append(
-                f"Last · {stats.outcome} · {now - stats.finished:.0f}s ago"
-                f" · {stats.elapsed:.3f} s · {rate} tokens/s end-to-end"
+                t(
+                    "Last · {outcome} · {value:.0f}s ago · {elapsed:.3f} s · {rate} tokens/s end-to-end",
+                    outcome=stats.outcome,
+                    value=now - stats.finished,
+                    elapsed=stats.elapsed,
+                    rate=rate,
+                )
             )
         return result

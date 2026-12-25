@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from continuum_code.core import outcome
 from continuum_code.models import evaluation, performance, providers
 from continuum_code.models.eval_tasks import TASKS
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean
 
 # Loading another model takes time and memory, so a difference that can be chance is
@@ -100,14 +101,30 @@ class Seen:
     def why(self):
         parts = []
         if self.total:
-            parts.append(f"{self.good} of {self.total} tasks like this in /eval")
+            parts.append(
+                t(
+                    "{good} of {total} tasks like this in /eval",
+                    good=self.good,
+                    total=self.total,
+                )
+            )
         elif self.all_total:
-            parts.append(f"{self.all_good} of {self.all_total} tasks in /eval")
+            parts.append(
+                t(
+                    "{all_good} of {all_total} tasks in /eval",
+                    all_good=self.all_good,
+                    all_total=self.all_total,
+                )
+            )
         if self.proved or self.failed:
             parts.append(
-                f"{self.proved} proved and {self.failed} failed in this project"
+                t(
+                    "{proved} proved and {failed} failed in this project",
+                    proved=self.proved,
+                    failed=self.failed,
+                )
             )
-        return ", ".join(parts) or "not measured here"
+        return ", ".join(parts) or t("not measured here")
 
 
 def seen(store, what):
@@ -216,7 +233,9 @@ def suggestion(session, task):
     if not better:
         return ""
     _, name, item = max(better, key=lambda row: (row[0], row[1]))
-    return (
-        f"{clean(name)} did better with work like this · {item.why()} · this one, "
-        f"{current.why()} · /model changes it"
+    return t(
+        "{name} did better with work like this · {value} · this one, {value2} · /model changes it",
+        name=clean(name),
+        value=item.why(),
+        value2=current.why(),
     )

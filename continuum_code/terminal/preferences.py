@@ -9,6 +9,7 @@ import time
 
 from continuum_code.memory.session_schema import home, location
 from continuum_code.terminal import accessibility, banner
+from continuum_code.terminal.language import said, t
 from continuum_code.worlds.engine.singularity import (
     DEFAULTS,
     PALETTES,
@@ -209,11 +210,18 @@ class Preferences:
                     values = {}
                 except (Unsupported, OSError) as exc:
                     self.blocked.add(scope)
-                    self.notice = f"{scope} preferences unavailable. {exc}"
+                    self.notice = t(
+                        "{scope} preferences unavailable. {exc}",
+                        scope=scope,
+                        exc=said(exc),
+                    )
                     values = {}
                 except ValueError:
                     os.replace(path, path.with_suffix(f".corrupt-{time.time_ns()}"))
-                    self.notice = f"Recovered {scope} settings. Invalid file preserved in private storage."
+                    self.notice = t(
+                        "Recovered {scope} settings. Invalid file preserved in private storage.",
+                        scope=scope,
+                    )
                     values = {}
                 self.layers[scope] = values
         if self.layers["project"]:

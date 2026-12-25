@@ -14,6 +14,7 @@ from contextlib import redirect_stdout
 
 from continuum_code.core import task_resources, telemetry, usage
 from continuum_code.models.eval_tasks import SUITE, TASKS
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.edits import (
     Attempts,
     EditError,
@@ -136,15 +137,22 @@ def run(session, model, tasks=TASKS):
                     for late in tasks[number - 1 :]:
                         results[late.name] = ["time", 0]
                     print(
-                        f"  × {MINUTES} minutes reached. The rest counts as too slow."
+                        t(
+                            "  × {minutes} minutes reached. The rest counts as too slow.",
+                            minutes=MINUTES,
+                        )
                     )
                     break
                 results[task.name] = [state, used]
                 print(
                     f"  {number:>2}/{len(tasks)} {'✓' if state == 'pass' else '×'} "
                     f"{task.name} · {time.monotonic() - started:.1f} s"
-                    + ("" if state == "pass" else " · " + REASONS[state])
-                    + (f" · try {used}" if state == "pass" and used > 1 else ""),
+                    + ("" if state == "pass" else " · " + said(REASONS[state]))
+                    + (
+                        t(" · try {used}", used=used)
+                        if state == "pass" and used > 1
+                        else ""
+                    ),
                     flush=True,
                 )
     finally:
@@ -232,15 +240,29 @@ def difference(old, new):
     won = [n for n in after if after[n][0] == "pass" != before[n][0]]
     lost = [n for n in after if before[n][0] == "pass" != after[n][0]]
     yield (
-        f"  #{old['id']} → #{new['id']} · {passed(before)} → {passed(after)} of "
-        f"{len(after)} · {old['seconds']:.0f} s → {new['seconds']:.0f} s"
+        t(
+            "  #{id} → #{id2} · {before} → {after} of {after2} · {seconds:.0f} s → {seconds2:.0f} s",
+            id=old["id"],
+            id2=new["id"],
+            before=passed(before),
+            after=passed(after),
+            after2=len(after),
+            seconds=old["seconds"],
+            seconds2=new["seconds"],
+        )
     )
     if old["version"] != new["version"]:
-        yield f"  PatchDawn {old['version']} → {new['version']}"
+        yield t(
+            "  PatchDawn {version} → {version2}",
+            version=old["version"],
+            version2=new["version"],
+        )
     if old["settings"] != new["settings"]:
         a, b = (json.loads(row["settings"]) for row in (old, new))
         if any(a.get(key) != b.get(key) for key in ("window", "attempts")):
-            yield "  Context or attempts differ. The comparison is not like for like."
+            yield t(
+                "  Context or attempts differ. The comparison is not like for like."
+            )
     if old["suite"] == SUITE:
         for kind in sorted({task.kind for task in TASKS}):
             names = [
@@ -255,39 +277,64 @@ def difference(old, new):
             )
             warning = " · regression" if current < previous else ""
             if previous and not current:
-                warning += " · no tasks passed"
-            yield f"  {kind} · {previous} → {current} of {len(names)}{warning}"
+                warning += t(" · no tasks passed")
+            yield t(
+                "  {kind} · {previous} → {current} of {names}{warning}",
+                kind=kind,
+                previous=previous,
+                current=current,
+                names=len(names),
+                warning=warning,
+            )
     if won:
-        yield "  Now passes · " + ", ".join(won)
+        yield t("  Now passes · ") + ", ".join(won)
     if lost:
-        yield "  No longer passes · " + ", ".join(lost)
+        yield t("  No longer passes · ") + ", ".join(lost)
     if not won and not lost:
-        yield "  Same tasks passed."
+        yield t("  Same tasks passed.")
     elif chance(len(won), len(lost)) >= 0.05:
-        yield "  This difference can be chance. Repeat both runs before deciding."
+        yield t("  This difference can be chance. Repeat both runs before deciding.")
     else:
-        yield "  This difference is unlikely to be chance."
+        yield t("  This difference is unlikely to be chance.")
 
 
 def describe(store, row):
     results = json.loads(row["results"])
     good = [attempts for state, attempts in results.values() if state == "pass"]
     yield (
-        f"  #{row['id']} · {clean(redact(row['model']))} · {row['provider']} · "
-        f"PatchDawn {row['version']}"
+        t(
+            "  #{id} · {value} · {provider} · PatchDawn {version}",
+            id=row["id"],
+            value=clean(redact(row["model"])),
+            provider=row["provider"],
+            version=row["version"],
+        )
     )
     yield (
-        f"  {len(good)}/{len(results)} passed · {good.count(1)} on the first try · "
-        f"{row['seconds']:.0f} s · {row['calls']} calls"
-        + (f" · {row['tokens']} tokens" if row["tokens"] is not None else "")
+        t(
+            "  {good}/{results} passed · {value} on the first try · {seconds:.0f} s · {calls} calls",
+            good=len(good),
+            results=len(results),
+            value=good.count(1),
+            seconds=row["seconds"],
+            calls=row["calls"],
+        )
+        + (
+            t(" · {tokens} tokens", tokens=row["tokens"])
+            if row["tokens"] is not None
+            else ""
+        )
     )
     settings = json.loads(row["settings"])
     yield (
-        f"  Context {settings['window']} · up to {settings['attempts']} tries. "
-        "A retry sees the failed check, so the first try is the stricter score."
+        t(
+            "  Context {window} · up to {attempts} tries. A retry sees the failed check, so the first try is the stricter score.",
+            window=settings["window"],
+            attempts=settings["attempts"],
+        )
     )
     if row["suite"] != SUITE:
-        yield "  Older task set. Run /eval run for comparable results."
+        yield t("  Older task set. Run /eval run for comparable results.")
     else:
         kinds = {}
         for task in TASKS:
@@ -298,9 +345,11 @@ def describe(store, row):
         if state != "pass":
             failed.setdefault(state, []).append(name)
     for state, names in failed.items():
-        yield f"  × {REASONS[state]} · " + ", ".join(names)
+        yield f"  × {said(REASONS[state])} · " + ", ".join(names)
     for name, trace in settings.get("attempt_history", {}).items():
-        labels = ("passed" if state == "pass" else REASONS[state] for state in trace)
+        labels = (
+            said("passed" if state == "pass" else REASONS[state]) for state in trace
+        )
         yield f"  {name} · " + " → ".join(labels)
     if previous := _previous(store, row):
         yield from difference(previous, row)
@@ -335,7 +384,14 @@ def notes(store, provider, names):
         parts = []
         if row := measured.get(name):
             results = json.loads(row["results"])
-            parts.append(f"{passed(results)}/{len(results)} in {row['seconds']:.0f} s")
+            parts.append(
+                t(
+                    "{good}/{total} in {seconds:.0f} s",
+                    good=passed(results),
+                    total=len(results),
+                    seconds=row["seconds"],
+                )
+            )
         needed = size_mb(name)
         if needed and memory:
             fit = (
@@ -343,11 +399,17 @@ def notes(store, provider, names):
                 if needed <= memory * 0.7
                 else "tight"
                 if needed <= memory * 0.85
-                else "probably too large"
+                else t("probably too large")
             )
-            parts.append(f"about {needed / 1024:.1f} GB at 4-bit, {fit}")
+            parts.append(
+                t(
+                    "about {value:.1f} GB at 4-bit, {fit}",
+                    value=needed / 1024,
+                    fit=t(fit),
+                )
+            )
         if name == best and len(measured) > 1:
-            parts.append("best measured")
+            parts.append(t("best measured"))
         result[name] = " · ".join(parts)
     return result
 
@@ -355,8 +417,8 @@ def notes(store, provider, names):
 def advice(store):
     """One closing line for /setup."""
     if not latest(store):
-        return "No measurements yet · /eval run tests the selected model"
-    return "Results come from /eval on this Mac · 30 short Python tasks"
+        return t("No measurements yet · /eval run tests the selected model")
+    return t("Results come from /eval on this Mac · 30 short Python tasks")
 
 
 def _run_options(value):
@@ -381,20 +443,27 @@ def _summary(ids, runs):
         f"#{i} {score}/{total}" for i, score in zip(ids, scores, strict=True)
     )
     yield (
-        f"  {sum(scores)}/{total * count} passed · range {min(scores)}–{max(scores)} of {total}"
-        f" · {sum(measured[1] for _, measured in runs):.0f} s"
+        t(
+            "  {scores}/{value} passed · range {scores2}–{scores3} of {total} · {value2:.0f} s",
+            scores=sum(scores),
+            value=total * count,
+            scores2=min(scores),
+            scores3=max(scores),
+            total=total,
+            value2=sum(measured[1] for _, measured in runs),
+        )
     )
-    yield f"  Always passed ({sum(n == count for n in wins.values())})"
-    for label, names in (("Unstable", variable), ("Always failed", failed)):
+    yield t("  Always passed ({value})", value=sum(n == count for n in wins.values()))
+    for label, names in ((t("Unstable"), variable), (t("Always failed"), failed)):
         yield f"  {label} ({len(names)})" + (" · " + ", ".join(names) if names else "")
     failures = Counter(
         state for row in results for state, _ in row.values() if state != "pass"
     )
     if failures:
-        yield "  Failures · " + " · ".join(
-            f"{n} {REASONS[state]}" for state, n in failures.most_common()
+        yield t("  Failures · ") + " · ".join(
+            f"{n} {said(REASONS[state])}" for state, n in failures.most_common()
         )
-    yield "  These results describe this batch only. Use /eval show ID for details."
+    yield t("  These results describe this batch only. Use /eval show ID for details.")
 
 
 def command(session, arg, yes):
@@ -413,12 +482,17 @@ def command(session, arg, yes):
             results = json.loads(row["results"])
             print(
                 f"  #{row['id']} {clean(redact(row['model']))} · "
-                f"{passed(results)}/{len(results)} · {row['seconds']:.0f} s"
+                + t(
+                    "{good}/{total} in {seconds:.0f} s",
+                    good=passed(results),
+                    total=len(results),
+                    seconds=row["seconds"],
+                )
             )
         asks = getattr(session, "interactive", False)
         if not rows or not asks:
-            none = "" if rows else "No measurements yet. "
-            print("  " + none + ("" if asks else USAGE))
+            none = "" if rows else t("No measurements yet. ")
+            print("  " + none + ("" if asks else said(USAGE)))
         return
     if action == "show" and (not value or value.isascii() and value.isdigit()):
         row = (
@@ -449,22 +523,35 @@ def command(session, arg, yes):
     if model.name not in models(model.provider):
         raise ValueError("That model is not available on the local server.")
     print(
-        f"  {len(TASKS)} short Python tasks · fictional files · up to {MINUTES} min per run\n"
-        "  Your project and chats are not used. The server may load the model."
+        t(
+            "  {tasks} short Python tasks · fictional files · up to {minutes} min per run\n  Your project and chats are not used. The server may load the model.",
+            tasks=len(TASKS),
+            minutes=MINUTES,
+        )
     )
-    scope = "" if count == 1 else f" · {count} runs, up to {count * MINUTES} min total"
-    if not yes(f"Measure {clean(model.name)} on this Mac{scope}?"):
+    scope = (
+        ""
+        if count == 1
+        else t(
+            " · {count} runs, up to {value} min total",
+            count=count,
+            value=count * MINUTES,
+        )
+    )
+    if not yes(
+        t("Measure {name} on this Mac{scope}?", name=clean(model.name), scope=scope)
+    ):
         return
     runs = []
     try:
         for index in range(1, count + 1):
             if count > 1:
-                print(f"  Run {index}/{count}", flush=True)
+                print(t("  Run {index}/{count}", index=index, count=count), flush=True)
             measured = run(session, model)
             runs.append((time.time(), measured))
         ids = _save_runs(store, model, runs)
     except (KeyboardInterrupt, ValueError, OSError, RuntimeError):
-        print("  Measurement stopped. No result saved.")
+        print(t("  Measurement stopped. No result saved."))
         raise
     if count == 1:
         print("\n".join(describe(store, find(store, ids[0]))))

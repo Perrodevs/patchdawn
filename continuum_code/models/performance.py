@@ -14,6 +14,7 @@ from continuum_code.memory import observations
 from continuum_code.models import eval_cases, evaluation, model_fit
 from continuum_code.models.eval_tasks import TASKS
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import plural, said, t
 from continuum_code.workspace.workspace import clean, redact
 
 USAGE = "Use /tune, /tune setup, /tune best or /tune compare MODEL MODEL."
@@ -117,7 +118,11 @@ def close_call(store, provider, first, second, goal):
 
 def _age(created):
     days = int((time.time() - created) // 86400)
-    return "today" if days < 1 else f"{days} day{'s' * (days != 1)} ago"
+    return (
+        "today"
+        if days < 1
+        else t("{days} day{value} ago", days=days, value="s" * (days != 1))
+    )
 
 
 def _name(text):
@@ -141,49 +146,72 @@ def facts(session, provider, name, mac):
     entry = _entry(name)
     if known := speed(store, provider, name):
         wait, rate, count = known
-        few = " · few replies yet" if count < FEW else ""
+        few = t(" · few replies yet") if count < FEW else ""
         yield (
-            "Measured  "
-            + (f"writes {rate:.0f} tokens/s · " if rate else "")
-            + f"first word in {wait:.1f} s · {count} repl{'y' if count == 1 else 'ies'}{few}"
+            t("Measured  ")
+            + (t("writes {rate:.0f} tokens/s · ", rate=rate) if rate else "")
+            + plural(
+                count,
+                "first word in {wait:.1f} s · {count} reply{few}",
+                "first word in {wait:.1f} s · {count} replies{few}",
+                wait=wait,
+                few=few,
+            )
         )
     elif entry and mac and (rate := model_fit.speed(entry, mac)):
-        yield f"Estimate  writes about {rate}{'+' if rate == 100 else ''} tokens/s"
+        yield t(
+            "Estimate  writes about {rate}{value} tokens/s",
+            rate=rate,
+            value="+" if rate == 100 else "",
+        )
     else:
-        yield "No data   speed · send it a message to measure"
+        yield t("No data   speed · send it a message to measure")
     if row := measured(store, provider).get(name):
         results = json.loads(row["results"])
         yield (
-            f"Measured  {evaluation.passed(results)}/{len(results)} in /eval · "
-            f"{row['seconds']:.0f} s · {_age(row['created'])}"
+            t(
+                "Measured  {results}/{results2} in /eval · {seconds:.0f} s · {created}",
+                results=evaluation.passed(results),
+                results2=len(results),
+                seconds=row["seconds"],
+                created=_age(row["created"]),
+            )
         )
     else:
         # Companion has no code tools, so it cannot measure code.
         where = "/profile balanced, then " if session.profile.chat else ""
-        yield f"No data   results · {where}/eval run {_name(name)}"
+        yield t(
+            "No data   results · {where}/eval run {name}", where=where, name=_name(name)
+        )
     size = entry and (entry.mlx or entry.gguf)
     needed = model_fit.needed_mb(size) if size else evaluation.size_mb(name)
     if needed:
-        fit = f", {model_fit.verdict(needed, mac.limit)}" if mac else ""
-        yield f"Estimate  about {needed / 1024:.0f} GB of memory{fit}"
+        fit = f", {t(model_fit.verdict(needed, mac.limit))}" if mac else ""
+        yield t(
+            "Estimate  about {value:.0f} GB of memory{fit}",
+            value=needed / 1024,
+            fit=fit,
+        )
 
 
 def _computer(mac):
     if mac:
         parts = [
-            mac.chip or "This Mac",
-            f"{mac.memory / 1024:.0f} GB memory",
-            f"models can use about {mac.limit / 1024:.0f} GB",
+            mac.chip or t("This Mac"),
+            t("{value:.0f} GB memory", value=mac.memory / 1024),
+            t("models can use about {value:.0f} GB", value=mac.limit / 1024),
         ]
     else:
         memory, cores, _ = telemetry.hardware()
         parts = [
-            f"{memory / 1024:.0f} GB memory" if memory else "Memory unknown",
-            f"{cores} CPU cores" if cores else "CPU unknown",
+            t("{value:.0f} GB memory", value=memory / 1024)
+            if memory
+            else t("Memory unknown"),
+            t("{cores} CPU cores", cores=cores) if cores else t("CPU unknown"),
         ]
     pressure = telemetry.hardware()[2]
     if pressure is not None and pressure != 1:
-        parts.append("memory is under pressure, close other apps")
+        parts.append(t("memory is under pressure, close other apps"))
     return " · ".join(parts)
 
 
@@ -196,21 +224,29 @@ def _installed(session):
     try:
         return provider, models(provider), ""
     except ValueError:
-        return provider, [], f"{provider} is not running. Showing saved measurements."
+        return (
+            provider,
+            [],
+            t(
+                "{provider} is not running. Showing saved measurements.",
+                provider=provider,
+            ),
+        )
 
 
 def _suggestions(store, provider, names, prefer="results"):
     for goal, (label, _) in GOALS.items():
+        label = t(label)
         found = ranking(store, provider, names, goal, prefer)
         if not found:
-            yield f"    {label} · no data"
+            yield t("    {label} · no data", label=label)
             continue
         name, good, total, *_ = found[0]
         note = ""
         if len(found) == 1:
-            note = " · only model measured"
+            note = t(" · only model measured")
         elif close_call(store, provider, name, found[1][0], goal):
-            note = f" · close to {_name(found[1][0])}, can be chance"
+            note = t(" · close to {value}, can be chance", value=_name(found[1][0]))
         yield f"    {label} · {_name(name)} · {good}/{total}{note}"
     quick = [
         (known[1], name)
@@ -219,16 +255,21 @@ def _suggestions(store, provider, names, prefer="results"):
     ]
     if quick:
         rate, name = max(quick)
-        yield f"    {CHAT} · {_name(name)} · writes fastest, {rate:.0f} tokens/s"
+        yield t(
+            "    {chat} · {name} · writes fastest, {rate:.0f} tokens/s",
+            chat=t(CHAT),
+            name=_name(name),
+            rate=rate,
+        )
     else:
-        yield f"    {CHAT} · no data"
-    yield "    /eval has no conversation tasks, so for talking only speed counts."
+        yield t("    {chat} · no data", chat=t(CHAT))
+    yield t("    /eval has no conversation tasks, so for talking only speed counts.")
 
 
 def panel(session):
     store, mac = session.store, machine()
     provider, names, problem = _installed(session)
-    yield "  Performance on this computer"
+    yield t("  Performance on this computer")
     yield "  " + _computer(mac)
     if problem:
         yield "  " + problem
@@ -244,16 +285,16 @@ def panel(session):
         )
     order = sorted(names, key=lambda n: (n != session.model.name, n))
     for name in order[:8]:
-        active = " · in use" if name == session.model.name else ""
+        active = t(" · in use") if name == session.model.name else ""
         yield f"\n  {_name(name)}{active}"
         for line in facts(session, provider, name, mac):
             yield "    " + line
     if len(order) > 8:
-        yield f"\n  … and {len(order) - 8} more models"
+        yield t("\n  … and {value} more models", value=len(order) - 8)
     if order:
-        yield "\n  Best measured here"
+        yield t("\n  Best measured here")
         yield from _suggestions(store, provider, order)
-    yield "\n  /tune setup to choose step by step · /tune compare MODEL MODEL"
+    yield t("\n  /tune setup to choose step by step · /tune compare MODEL MODEL")
 
 
 def _match(names, text):
@@ -287,13 +328,14 @@ def compare(session, first, second):
         a, b = json.loads(old["results"]), json.loads(new["results"])
         if old["settings"] != new["settings"]:
             keys = ("window", "attempts")
-            s, t = json.loads(old["settings"]), json.loads(new["settings"])
-            if any(s.get(k) != t.get(k) for k in keys):
-                yield "  Not equal conditions · context or attempts were different."
+            one, other = json.loads(old["settings"]), json.loads(new["settings"])
+            if any(one.get(k) != other.get(k) for k in keys):
+                yield t("  Not equal conditions · context or attempts were different.")
         if old["version"] != new["version"]:
-            yield "  Measured with different versions of PatchDawn."
-        yield "  Solved by kind of work"
+            yield t("  Measured with different versions of PatchDawn.")
+        yield t("  Solved by kind of work")
         for label, kinds in GOALS.values():
+            label = t(label)
             (x, total), (y, _) = rates(old, kinds), rates(new, kinds)
             yield f"    {label} · A {x}/{total} · B {y}/{total}"
         only = [
@@ -302,13 +344,13 @@ def compare(session, first, second):
         ]
         for letter, tasks in zip("AB", only, strict=True):
             if tasks:
-                yield f"  Only {letter} solves · " + ", ".join(tasks)
+                yield t("  Only {letter} solves · ", letter=letter) + ", ".join(tasks)
         if evaluation.chance(*map(len, only)) >= 0.05:
-            yield "  This difference can be chance. Measure both again to be sure."
+            yield t("  This difference can be chance. Measure both again to be sure.")
         else:
-            yield "  This difference is unlikely to be chance."
+            yield t("  This difference is unlikely to be chance.")
     else:
-        yield "  Results cannot be compared until both have /eval run MODEL."
+        yield t("  Results cannot be compared until both have /eval run MODEL.")
     if not session.profile.chat:
         yield from eval_cases.versus(store, provider, first, second)
 
@@ -317,7 +359,7 @@ def _pick(title, options):
     print("  " + title)
     for number, text in enumerate(options, 1):
         print(f"    [{number}] {text}")
-    answer = view.ask("Choice [Enter to cancel] › ").strip()
+    answer = view.ask(t("Choice [Enter to cancel] › ")).strip()
     if answer.isascii() and answer.isdigit() and 1 <= int(answer) <= len(options):
         return int(answer) - 1
     return None
@@ -338,13 +380,14 @@ def setup(session, yes):
         )
     goals = [*GOALS]
     use = _pick(
-        "What will you use it for the most?",
-        [CHAT, *(label for label, _ in GOALS.values())],
+        t("What will you use it for the most?"),
+        [t(CHAT), *(t(label) for label, _ in GOALS.values())],
     )
     if use is None:
         return
     wish = _pick(
-        "What matters more?", ["Better results", "Quicker replies", "Save battery"]
+        t("What matters more?"),
+        [t("Better results"), t("Quicker replies"), t("Save battery")],
     )
     if wish is None:
         return
@@ -353,46 +396,59 @@ def setup(session, yes):
         # Never load a model that this computer cannot hold just to measure it.
         waiting = [n for n in names if n not in rows and fits(n, mac)]
         if waiting and not session.profile.chat:
-            print(f"  Not measured yet · {', '.join(map(_name, waiting[:4]))}")
+            print(
+                t(
+                    "  Not measured yet · {value}",
+                    value=", ".join(map(_name, waiting[:4])),
+                )
+            )
             for name in waiting[:4]:
                 evaluation.command(session, "run " + name, yes)
         found = ranking(
             store, provider, names, goals[use - 1], "results" if not wish else "speed"
         )
         if not found:
-            print("  No measurements, so there is nothing honest to recommend yet.")
-            print("  /eval run MODEL measures one. /fit shows estimates by size.")
+            print(t("  No measurements, so there is nothing honest to recommend yet."))
+            print(t("  /eval run MODEL measures one. /fit shows estimates by size."))
             return
         name, good, total, *_ = found[0]
-        reason = f"solved {good} of {total} tasks of this kind here"
+        reason = t(
+            "solved {good} of {total} tasks of this kind here", good=good, total=total
+        )
         if len(found) > 1 and close_call(
             store, provider, name, found[1][0], goals[use - 1]
         ):
-            reason += f", close to {_name(found[1][0])}"
+            reason += t(", close to {value}", value=_name(found[1][0]))
     else:
         quick = [(s[1] or 0, n) for n in names if (s := speed(store, provider, n))]
         if not quick:
-            print("  No replies measured yet. Send a few messages and come back.")
+            print(t("  No replies measured yet. Send a few messages and come back."))
             return
         rate, name = max(quick)
-        reason = f"writes {rate:.0f} tokens/s here, the fastest measured"
+        reason = t("writes {rate:.0f} tokens/s here, the fastest measured", rate=rate)
         if not wish:
-            print("  Conversation quality is not measured. Trust your own opinion.")
-    print(f"\n  Suggested · {_name(name)}\n    Because it {reason}.")
+            print(t("  Conversation quality is not measured. Trust your own opinion."))
+    print(
+        t(
+            "\n  Suggested · {name}\n    Because it {reason}.",
+            name=_name(name),
+            reason=said(reason),
+        )
+    )
     if Model(provider, name) == session.model:
-        print("  You already use it.")
-    elif yes(f"Use {_name(name)} now and remember it?"):
+        print(t("  You already use it."))
+    elif yes(t("Use {name} now and remember it?", name=_name(name))):
         session.model = Model(provider, name)
         remember_model(session.model)
         session.prompt_tokens = None
-        print("  ✓ Local model saved ·", _name(name))
+        print(t("  ✓ Local model saved ·"), _name(name))
     if (
         wish == 2
         and not session.preferences.options["low_power"]
-        and yes("Turn on low power, with less animation and one task at a time?")
+        and yes(t("Turn on low power, with less animation and one task at a time?"))
     ):
         session.preferences.update({"low_power": True})
-        print("  ✓ Low power on · /settings to turn it off")
+        print(t("  ✓ Low power on · /settings to turn it off"))
 
 
 def fits(name, mac):
@@ -405,7 +461,7 @@ def fits(name, mac):
 def command(session, arg, yes):
     action, _, value = arg.partition(" ")
     if not arg:
-        with view.working("Local models"):
+        with view.working(t("Local models")):
             lines = "\n".join(panel(session)).split("\n")
         view.details(lines)
     elif arg == "setup":
@@ -415,7 +471,7 @@ def command(session, arg, yes):
         if problem:
             print("  " + problem)
         names = names or list(measured(session.store, provider))
-        print("  Best measured here")
+        print(t("  Best measured here"))
         print("\n".join(_suggestions(session.store, provider, names)))
     elif action == "compare" and len(value.split()) == 2:
         view.details(list(compare(session, *value.split())))

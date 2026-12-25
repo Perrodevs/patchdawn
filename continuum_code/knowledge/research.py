@@ -1110,7 +1110,7 @@ def _cache_command(store, value, yes):
                 size=size / 1000000,
             )
         )
-        print("  /research cache clear")
+        print(t("  /research cache clear"))
     elif value == "clear":
         web_cache.clear(store)
         print(

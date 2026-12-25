@@ -14,6 +14,7 @@ from continuum_code.integrations.nodes import node_registry
 from continuum_code.memory.context_window import Budget
 from continuum_code.models import model_router, providers
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, read, redact, snapshot, validate
 
 ACTIONS = (
@@ -39,6 +40,7 @@ HELP = """  /fleet add ROLE | FILE | GOAL [| DEPENDENCY_IDS separated by commas]
   /fleet list · /fleet show ID · /fleet run · /fleet retry · /fleet cancel ID
   /fleet stage · preview completed edits · /diff · /test · /apply
   Several computers · /fleet allow FOLDER lets the selected model's machine read it
+  /fleet allow · renew the permissions that expired
   /fleet machines · /fleet share · /fleet data [MACHINE] · /fleet deny MACHINE
   /fleet heartbeat [MACHINE] · /fleet log [ID] · /fleet cancel ID from a second terminal"""
 PURPOSE = {
@@ -95,7 +97,7 @@ def _add(session, text):
     job = queue.add(
         session.store, role, session.model, path, goal, digest(source), deps
     )
-    print("  Queued ·", job.id, role, path, job.model.provider, clean(job.model))
+    print(t("  Queued ·"), job.id, role, path, job.model.provider, clean(job.model))
 
 
 def _source(session, job):
@@ -150,20 +152,24 @@ def _prepare(session, job, by_id):
 
 def _approve(job, request, yes):
     _, model, messages, _ = request
-    print("  Fleet ·", job.id, job.role, job.path, model.provider, clean(model))
+    print(t("  Fleet ·"), job.id, job.role, job.path, model.provider, clean(model))
     if model.node:
         print(
-            "  Destination ·",
+            t("  Destination ·"),
             model.node.url,
-            "· plaintext HTTP" if model.node.url.startswith("http:") else "· HTTPS",
+            t("· plaintext HTTP")
+            if model.node.url.startswith("http:")
+            else t("· HTTPS"),
         )
     for item in messages:
         print("  │", item["role"], clean(item["content"]))
-    prompt = "Send only this prompt to the displayed model?"
+    prompt = t("Send only this prompt to the displayed model?")
     if model.node:
-        prompt = "Send this prompt with a request ID and use that ID to request cancellation if interrupted?"
+        prompt = t(
+            "Send this prompt with a request ID and use that ID to request cancellation if interrupted?"
+        )
     if not yes(prompt):
-        print("  Stopped before dispatch. Jobs retained.")
+        print(t("  Stopped before dispatch. Jobs retained."))
         return False
     return True
 
@@ -208,7 +214,7 @@ def _save_result(session, job, source, result, changes):
         if answer == goal or (answer.endswith("?") and goal.startswith(answer)):
             raise ValueError("Agent repeated the objective without answering.")
     queue.finish(session.store, job.id, text, proposal)
-    print(f"  #{job.id} {job.role} · unverified reply ·", text)
+    print(t("  #{id} {role} · unverified reply ·", id=job.id, role=job.role), text)
 
 
 def stop_attempt(session, job, token, recheck=None):
@@ -228,7 +234,7 @@ def stop_attempt(session, job, token, recheck=None):
             pass
     with session.store.db:
         queue.event(session.store, outcome, job.id, queue.machine(job.model))
-    print(f"  #{job.id} · {outcome}")
+    print(f"  #{job.id} · {said(outcome)}")
 
 
 def execute(session, retry, yes, changes):
@@ -236,7 +242,7 @@ def execute(session, retry, yes, changes):
     allowed = {"queued", "failed"} if retry else {"queued"}
     remaining = {job.id for job in queue.jobs(store) if job.state in allowed}
     if not remaining:
-        print("  No jobs ready. Use /fleet retry for failed assignments.")
+        print(t("  No jobs ready. Use /fleet retry for failed assignments."))
         return
     if session.pending():
         raise ValueError("Resolve pending changes before /fleet run.")
@@ -246,7 +252,13 @@ def execute(session, retry, yes, changes):
     )
     if meter := task_resources.current.get():
         meter.workers = workers
-    print(f"  Up to {workers} simultaneous requests · {reason} · Ctrl+C stops workers")
+    print(
+        t(
+            "  Up to {workers} simultaneous requests · {reason} · Ctrl+C stops workers",
+            workers=workers,
+            reason=said(reason),
+        )
+    )
     while remaining:
         by_id = {j.id: j for j in queue.jobs(store)}
         ready = [
@@ -255,7 +267,7 @@ def execute(session, retry, yes, changes):
             if all(by_id[d].state in ("done", "staged") for d in by_id[n].deps)
         ][:workers]
         if not ready:
-            print("  Waiting for dependencies. Check /fleet list.")
+            print(t("  Waiting for dependencies. Check /fleet list."))
             return
         batch = {}
         for job in ready:
@@ -289,7 +301,7 @@ def execute(session, retry, yes, changes):
                     request = (*request, tokens[number])
                 requests.append(request)
             with (
-                console_view.working("Fleet · " + names),
+                console_view.working(t("Fleet · ") + names),
                 closing(fleet_workers.run(requests)) as results,
             ):
                 for number, result in results:
@@ -300,7 +312,11 @@ def execute(session, retry, yes, changes):
                     except (ValueError, KeyError, TypeError) as exc:
                         queue.fail(store, number)
                         print(
-                            f"  #{number} failed · {redact(clean(exc))[:200]} · /fleet retry"
+                            t(
+                                "  #{number} failed · {value} · /fleet retry",
+                                number=number,
+                                value=redact(clean(exc))[:200],
+                            )
                         )
                         outcome = (
                             "no answer"
@@ -317,7 +333,7 @@ def execute(session, retry, yes, changes):
                 if number in tokens:
                     stop_attempt(session, by_id[number], tokens[number])
         remaining.difference_update(batch)
-    print("  Check /fleet list and /fleet stage. Originals unchanged.")
+    print(t("  Check /fleet list and /fleet stage. Originals unchanged."))
 
 
 def stage(session, jobs, yes, changes, show_diff):
@@ -328,7 +344,9 @@ def stage(session, jobs, yes, changes, show_diff):
         raise ValueError("No completed fleet edits.")
     if len(prepared) > 8:
         print(
-            "  Staging the first 8 completed edits. Resolve this batch before the next."
+            t(
+                "  Staging the first 8 completed edits. Resolve this batch before the next."
+            )
         )
         prepared = prepared[:8]
     base = snapshot(session.root)
@@ -340,7 +358,7 @@ def stage(session, jobs, yes, changes, show_diff):
         edits.append({"file": job.path, "before": old, "after": job.proposed})
         show_diff(job.path, old, job.proposed)
     proposed = changes(base, edits)
-    if not yes("Stage these proposals for /diff without writing files?"):
+    if not yes(t("Stage these proposals for /diff without writing files?")):
         return
     with session.store.exclusive():
         session.store.check_revision()
@@ -363,19 +381,20 @@ def stage(session, jobs, yes, changes, show_diff):
             fleet_ids=tuple(j.id for j in prepared),
         )
         session.base, session.files, session.history = base, proposed, history
-    print("  Staged · /diff · /test · /apply or /discard")
+    print(t("  Staged · /diff · /test · /apply or /discard"))
 
 
 def command(session, arg, yes, changes, show_diff):
     action, _, text = arg.partition(" ")
     if action == "cancel" and text.isdecimal():
-        if yes("Cancel this assignment and dependent jobs?"):
+        if yes(t("Cancel this assignment and dependent jobs?")):
             try:
                 with queue.lock(session.store):
-                    print("  Cancelled ·", queue.cancel(session.store, int(text)))
+                    gone = queue.cancel(session.store, int(text))
+                    print(t("  Cancelled ·"), ", ".join(f"#{n}" for n in gone))
             except queue.Busy:
                 queue.request_stop(session.store, int(text))
-                print("  Stop requested · check /fleet log", text)
+                print(t("  Stop requested · check /fleet log"), text)
         return
     if action == "log" and (not text or text.isdecimal()):
         from continuum_code.agents import fleet_machines
@@ -414,11 +433,20 @@ def command(session, arg, yes, changes, show_diff):
                     raise ValueError("Unknown assignment.")
             for j in jobs:
                 print(
-                    f"  #{j.id} {j.state} · {j.role} · {j.path} · {j.model.provider} {clean(j.model)} · after {j.deps or '-'}"
+                    t(
+                        "  #{id} {state} · {role} · {path} · {provider} {model} · after {value}",
+                        id=j.id,
+                        state=said(j.state),
+                        role=j.role,
+                        path=j.path,
+                        provider=j.model.provider,
+                        model=clean(j.model),
+                        value=", ".join(f"#{n}" for n in j.deps) or "-",
+                    )
                 )
                 if action == "show":
-                    print("  Goal ·", redact(clean(j.goal)))
-                    print("  Report ·", redact(clean(j.reply)))
+                    print(t("  Goal ·"), redact(clean(j.goal)))
+                    print(t("  Report ·"), redact(clean(j.reply)))
         elif action != "help":
             raise ValueError(HELP)
-        print(HELP)
+        print(t(HELP))

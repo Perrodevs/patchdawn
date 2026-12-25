@@ -145,7 +145,7 @@ def supported(answer, passage):
 def _said(row):
     """What research already checked about a passage, in the reader's language."""
     said = row["said"] if isinstance(row, dict) else ""
-    return f"\nWhat it means · {said}" if said else ""
+    return t("\nWhat it means · {said}", said=said) if said else ""
 
 
 def write_questions(session, passages, count, language, known):
@@ -404,7 +404,12 @@ def hint(card, level):
         ]
         return "“" + " ".join(shown) + "”"
     if level == 1:
-        return f"{len(words)} word{'s' * (len(words) != 1)}, starts with {answer[:1]}"
+        return t(
+            "{words} word{value}, starts with {value2}",
+            words=len(words),
+            value="s" * (len(words) != 1),
+            value2=answer[:1],
+        )
     return " ".join(w[:2] + "·" * max(0, len(w) - 2) for w in words)
 
 

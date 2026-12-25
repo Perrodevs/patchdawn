@@ -5,6 +5,7 @@ import re
 import unicodedata
 from collections import defaultdict
 
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import (
     SENSITIVE,
     clean,
@@ -389,7 +390,7 @@ def _scan(store, save=True):
             if not isinstance(history, list):
                 raise TypeError
         except (TypeError, ValueError, RecursionError):
-            print(f"  Project memory · skipped unreadable chat {row['id']}")
+            print(t("  Project memory · skipped unreadable chat {id}", id=row["id"]))
             continue
         for i in range(row["start"], len(history)):
             item = history[i]
@@ -472,9 +473,12 @@ def records(store, action="", arg="", notes=None):
             db.execute("DELETE FROM decision_opt_out WHERE project=?", project)
             if skipped:
                 notes.append(
-                    f"{len(skipped)} statements written while off were not saved · "
+                    t(
+                        "{skipped} statements written while off were not saved · ",
+                        skipped=len(skipped),
+                    )
                     + ", ".join(source(r) for r in skipped[:MAX_RESULTS])
-                    + " · /memory remember to add one"
+                    + t(" · /memory remember to add one")
                 )
         elif off:
             if action and action != "project":
@@ -508,7 +512,7 @@ def records(store, action="", arg="", notes=None):
             if action == "forget":
                 count = _forget(store, row or old)
                 if count:
-                    notes.append(f"{count} earlier entries erased")
+                    notes.append(t("{count} earlier entries erased", count=count))
             elif old:
                 raise ValueError(
                     "That decision is no longer current. See /memory history."
@@ -676,7 +680,11 @@ def _searchable(trail):
 
 
 def source(row):
-    return f"chat {row['chat']} /history {row['entry']}" if row["chat"] else "manual"
+    return (
+        t("chat {chat} /history {entry}", chat=row["chat"], entry=row["entry"])
+        if row["chat"]
+        else "manual"
+    )
 
 
 def private(row):
@@ -691,15 +699,15 @@ def details(row):
     text = source(row)
     last = row.get("last_chat"), row.get("last_entry")
     if row.get("last_seq") and last != (row["chat"], row["entry"]):
-        text += " · last confirmed " + source(
+        text += t(" · last confirmed ") + source(
             {"chat": row["last_chat"], "entry": row["last_entry"]}
         )
     if row.get("latest"):
-        text += " · latest mention"
+        text += t(" · latest mention")
     if row.get("state") == "superseded":
-        text += f" · replaced by #{row['replaced_by']}"
+        text += t(" · replaced by #{replaced_by}", replaced_by=row["replaced_by"])
     elif row.get("state"):
-        text += " · " + row["state"]
+        text += " · " + said(row["state"])
     return text
 
 
@@ -713,17 +721,25 @@ def show(rows, page=1):
             clean(
                 redact(
                     f"  #{row['id']} · {label} = {row['choice']} · {details(row)}"
-                    + (f" · {row['reason']}" if "reason" in row else "")
+                    + (f" · {t(row['reason'])}" if "reason" in row else "")
                 )
             )
         )
     if len(rows) > PAGE_SIZE:
-        print(f"  Page {page} of {(len(rows) + PAGE_SIZE - 1) // PAGE_SIZE}")
+        print(
+            t(
+                "  Page {page} of {value}",
+                page=page,
+                value=(len(rows) + PAGE_SIZE - 1) // PAGE_SIZE,
+            )
+        )
 
 
 def conflict(rows):
     print(
-        "  Conflicting project decisions · /memory conflicts · /memory resolve ID to keep one"
+        t(
+            "  Conflicting project decisions · /memory conflicts · /memory resolve ID to keep one"
+        )
     )
     show(rows)
 
@@ -760,18 +776,20 @@ def _retire(store, rows, approve):
     """Ask before retiring one decision. Without a prompt, only name the command."""
     show(rows)
     if len(rows) > 1 or approve is None:
-        print("  Still recorded · /memory retract ID to retire one")
+        print(t("  Still recorded · /memory retract ID to retire one"))
         return False
     number = rows[0]["id"]
-    if not approve(f"Retire project decision #{number}? Its source is kept."):
-        print(f"  Kept #{number}. Nothing changed.")
+    if not approve(
+        t("Retire project decision #{number}? Its source is kept.", number=number)
+    ):
+        print(t("  Kept #{number}. Nothing changed.", number=number))
         return False
     try:
         records(store, "retract", str(number))
     except ValueError as exc:  # Another terminal may have changed it meanwhile.
-        print("  " + str(exc))
+        print("  " + said(exc))
     else:
-        print(f"  Retired #{number} · /memory history")
+        print(t("  Retired #{number} · /memory history", number=number))
     return True
 
 
@@ -804,7 +822,7 @@ def lookup(store, task, approve=None):
     if (match := EXPLICIT.fullmatch(task.strip().removesuffix("."))) and norm(
         re.split(r"[=:]", match[1])[-1]
     ) in NONE:
-        print("  Not saved as a value · /memory retract ID to retire a decision")
+        print(t("  Not saved as a value · /memory retract ID to retire a decision"))
     if not rows:
         return [], False
     if (retired := _retired(rows, task)) and _retire(store, retired, approve):
@@ -820,7 +838,9 @@ def lookup(store, task, approve=None):
             return [], True
     elif changed := _contradicted(rows, task):
         print(
-            "  This task differs from a recorded decision · continuing · /memory remember to change it"
+            t(
+                "  This task differs from a recorded decision · continuing · /memory remember to change it"
+            )
         )
         show(changed)
     # An isolated value can be an ordinary word (Go, React, light). Keep
@@ -831,7 +851,7 @@ def lookup(store, task, approve=None):
         r for o in matches if len(o) > 1 and o[0]["reason"] == "scope" for r in o
     ]
     if unclear:
-        print("  Conflicting decisions left out · /memory conflicts")
+        print(t("  Conflicting decisions left out · /memory conflicts"))
         show(unclear)
         matches = [o for o in matches if len(o) == 1 or o[0]["reason"] != "scope"]
     blocked = [row for opts in matches if len(opts) > 1 for row in opts]
@@ -859,34 +879,45 @@ def command(store, action, arg, approve=None):
     rows = records(store, action, arg, notes)
     if rows is None:
         print(
-            "  Project memory is off. New decisions are not saved, now or later. Existing decisions and aliases are kept. /memory on to resume."
+            t(
+                "  Project memory is off. New decisions are not saved, now or later. Existing decisions and aliases are kept. /memory on to resume."
+            )
         )
         return
     if done := {"resolve": "Kept", "retract": "Retired", "forget": "Forgot"}.get(
         action
     ):
         if action == "retract":
-            notes.append("source kept in /memory history")
-        print(f"  {done} #{arg} · " + " · ".join([*notes, "original chats unchanged"]))
+            notes.append(t("source kept in /memory history"))
+        print(
+            f"  {done} #{arg} · " + " · ".join([*notes, t("original chats unchanged")])
+        )
         return
     for note in notes:
         print("  " + note)
     trail = earlier(store)
     if action == "history":
-        print(f"  Earlier decisions · {len(trail)} · local only · never sent")
+        print(
+            t(
+                "  Earlier decisions · {trail} · local only · never sent",
+                trail=len(trail),
+            )
+        )
         show(trail, page)
-        print("  /memory forget ID erases a decision and what it replaced")
+        print(t("  /memory forget ID erases a decision and what it replaced"))
         return
     if action in ("alias", "aliases", "unalias"):
         print(
-            "  Project search aliases · /memory alias ID = phrase · /memory unalias phrase"
+            t(
+                "  Project search aliases · /memory alias ID = phrase · /memory unalias phrase"
+            )
         )
         for name, options in groups(rows).items():
             for alias in options[0]["aliases"]:
                 if has_credential(alias, normalize=norm) or has_credential(
                     name, normalize=norm
                 ):
-                    print("  [REDACTED]")
+                    print(t("  [REDACTED]"))
                 else:
                     print(clean(redact(f"  {alias} → {name}")))
         return
@@ -896,11 +927,11 @@ def command(store, action, arg, approve=None):
         preview(groups(rows), arg, approve, show)
         return
     if action == "recall":
-        print("  Value-only matches are for search and do not enter chat.")
+        print(t("  Value-only matches are for search and do not enter chat."))
         if PAST & set(terms(arg)):
             # Search the trail by topic, or list it when no topic is named.
             found = [r for opts in relevant(_searchable(trail), arg) for r in opts]
-            print("  Earlier decisions · /memory history")
+            print(t("  Earlier decisions · /memory history"))
             show(found or trail)
         rows = [row for opts in relevant(rows, arg) for row in opts]
     if action == "remember":
@@ -909,16 +940,20 @@ def command(store, action, arg, approve=None):
     conflicts = [row for opts in groups(rows).values() if len(opts) > 1 for row in opts]
     if action == "conflicts":
         rows = conflicts
-    print(f"  Project memory · {len(rows)} decisions · local only")
+    print(t("  Project memory · {rows} decisions · local only", rows=len(rows)))
     if conflicts:
         print(
-            "  Conflicting decisions · /memory conflicts · /memory resolve ID to keep one"
+            t(
+                "  Conflicting decisions · /memory conflicts · /memory resolve ID to keep one"
+            )
         )
     show(rows, page)
     if trail and action == "project":
-        print(f"  {len(trail)} earlier · /memory history")
+        print(t("  {trail} earlier · /memory history", trail=len(trail)))
     print(
-        "  /memory remember topic [scope] = value · /memory recall question · /memory retract ID · /memory forget ID · /memory off"
+        t(
+            "  /memory remember topic [scope] = value · /memory recall question · /memory retract ID · /memory forget ID · /memory off"
+        )
     )
 
 
@@ -965,17 +1000,20 @@ def attach(messages, decisions, budget, request):
             messages[-1] = candidate
     if included:
         print(
-            "  Project memory · "
+            t("  Project memory · ")
             + ", ".join(
                 f"#{r['id']} ({source(r)})"
                 + (f" · [{scope}]" if (scope := split_scope(r["name"])[1]) else "")
-                + (" · " + r["reason"] if "reason" in r else "")
+                + (" · " + t(r["reason"]) if "reason" in r else "")
                 for r in included
             )
         )
     if len(included) < len(decisions):
         print(
-            f"  Project memory · {len(decisions) - len(included)} omitted by context limits or privacy filters · /memory project"
+            t(
+                "  Project memory · {value} omitted by context limits or privacy filters · /memory project",
+                value=len(decisions) - len(included),
+            )
         )
 
 
