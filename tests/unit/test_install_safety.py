@@ -1,0 +1,171 @@
+"""Exercise deletion and rollback with synthetic records and inert zip files."""
+
+import fcntl
+import os
+import sqlite3
+import tempfile
+import unittest
+import zipfile
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import install
+from continuum_code.core import previous
+
+
+def fake_launcher(path, version):
+    # No executable code. These two comments are the installer's identity markers.
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.comment = previous.MARKER
+        entry = zipfile.ZipInfo("__main__.py")
+        entry.comment = previous.PINNED
+        archive.writestr(entry, b"")
+        archive.writestr(
+            "continuum_code/terminal/terminal_ui.py", f'VERSION = "{version}"'
+        )
+    path.chmod(0o600)
+
+
+class Isolated(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.data = self.home / ".local/share/continuum-code"
+        self.target = self.home / ".local/bin/patchdawn"
+        self.enterContext(
+            patch.dict(os.environ, HOME=str(self.home), CONTINUUM_HOME=str(self.data))
+        )
+
+    def seed(self):
+        self.data.mkdir(mode=0o700, parents=True)
+        (self.data / "schema.lock").touch()
+        self.db = self.data / "sessions.sqlite3"
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute(
+                "CREATE TABLE chats(id INTEGER PRIMARY KEY, project TEXT, updated REAL, history TEXT, pending TEXT)"
+            )
+            db.execute("INSERT INTO chats VALUES(1,'demo',1,'example','{}')")
+            db.commit()
+        (self.data / "settings.json").write_bytes(b'{"version":10,"values":{}}')
+
+    def records(self):
+        return {p.name: p.read_bytes() for p in self.data.iterdir() if p.is_file()}
+
+
+class CommandDirectory(Isolated):
+    def test_debian_group_umask_keeps_rollback_and_all_records(self):
+        mask = os.umask(0o002)
+        try:
+            install.command_directory(self.target)
+            for folder in (self.target.parent, self.target.parent.parent):
+                self.assertEqual(folder.stat().st_mode & 0o777, 0o755)
+            self.seed()
+            before = self.records()
+            candidate = self.home / "new"
+            fake_launcher(self.target, "12.4.0")
+            fake_launcher(candidate, "12.5.0")
+            previous.keep(self.target, candidate)
+            os.replace(candidate, self.target)
+            self.assertEqual(previous.version(previous.place(self.target)), "12.4.0")
+            self.assertTrue(previous.rollback(self.target, lambda _: True))
+            self.assertEqual(previous.version(self.target), "12.4.0")
+            self.assertEqual(previous.version(previous.place(self.target)), "12.5.0")
+            self.assertEqual(self.records(), before)
+        finally:
+            os.umask(mask)
+
+    def test_respects_stricter_umask(self):
+        mask = os.umask(0o077)
+        try:
+            install.command_directory(self.target)
+            self.assertEqual(self.target.parent.stat().st_mode & 0o777, 0o700)
+        finally:
+            os.umask(mask)
+
+    def test_existing_group_write_is_reported_without_chmod(self):
+        for path in (self.target.parent, self.target.parent.parent):
+            path.mkdir(mode=0o755, parents=True, exist_ok=True)
+            path.chmod(0o775)
+            with self.assertRaisesRegex(ValueError, "rollback"):
+                install.command_directory(self.target)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o775)
+            path.chmod(0o755)
+
+    def test_refuses_linked_parent_before_creating_anything_below_it(self):
+        other = self.home / "somewhere"
+        other.mkdir(mode=0o700)
+        (self.home / ".local").symlink_to(other)
+        with self.assertRaisesRegex(ValueError, "rollback"):
+            install.command_directory(self.target)
+        self.assertEqual(list(other.iterdir()), [])
+
+
+class Removal(Isolated):
+    def setUp(self):
+        super().setUp()
+        self.seed()
+        del os.environ["CONTINUUM_HOME"]
+
+    def test_enter_yes_or_interruption_keep_data(self):
+        before = self.records()
+        for ask in (
+            Mock(return_value=""),
+            Mock(return_value="y"),
+            Mock(side_effect=EOFError),
+            Mock(side_effect=KeyboardInterrupt),
+        ):
+            install.offer_delete_data(ask)
+            ask.assert_called_once()
+            self.assertEqual(self.records(), before)
+
+    def test_only_explicitly_identified_data_removed(self):
+        (self.data / "model.json").write_text("{}")
+        (self.data / "settings-export.json").write_text("export")
+        (self.data / "notes.txt").write_text("manual")
+        project = self.data / "study"
+        project.mkdir()
+        (project / "settings.json").write_text("unrelated")
+        install.offer_delete_data(lambda _: "DELETE")
+        self.assertEqual(
+            self.records(), {"settings-export.json": b"export", "notes.txt": b"manual"}
+        )
+        self.assertEqual((project / "settings.json").read_text(), "unrelated")
+
+    def test_custom_location_stays(self):
+        before = self.records()
+        with patch.dict(os.environ, CONTINUUM_HOME=str(self.data)):
+            install.offer_delete_data(Mock(side_effect=AssertionError))
+        self.assertEqual(self.records(), before)
+
+    def test_damaged_or_foreign_database_stays(self):
+        self.db.write_bytes(b"foreign")
+        before = self.records()
+        install.offer_delete_data(Mock(side_effect=AssertionError))
+        self.assertEqual(self.records(), before)
+
+    def test_active_sessions_block_deletion(self):
+        before = self.records()
+        with (self.data / "schema.lock").open("rb") as held:
+            fcntl.flock(held, fcntl.LOCK_SH)
+            with self.assertRaisesRegex(ValueError, "Close PatchDawn"):
+                install.offer_delete_data(Mock(side_effect=AssertionError))
+        self.assertEqual(self.records(), before)
+
+    def test_change_during_question_stops_delete(self):
+        def changed(_):
+            (self.data / "model.json").write_text("manual")
+            return "DELETE"
+
+        before = self.records()
+        with self.assertRaisesRegex(ValueError, "changed"):
+            install.offer_delete_data(changed)
+        self.assertEqual(self.records(), before | {"model.json": b"manual"})
+
+    def test_linked_data_file_stays(self):
+        file = self.home / "other"
+        file.write_bytes(b"manual")
+        (self.data / "model.json").symlink_to(file)
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            install.offer_delete_data(Mock(side_effect=AssertionError))
+        self.assertEqual(file.read_bytes(), b"manual")
+        self.assertTrue(self.db.is_file())

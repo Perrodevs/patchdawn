@@ -1,5 +1,12 @@
 # PatchDawn changes
 
+## Unreleased · Install and try a local model (local)
+
+- The new install script verifies the release before opening it.
+- Try a first reply before you save a local model.
+- Removing the command keeps chats unless you ask to erase them.
+- Fix rollback for new command folders created with a shared group mask.
+
 ## 12.4.0 · Doctor mode and plain words
 
 - Doctor mode checks that everything works and says what to do.

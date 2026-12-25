@@ -1,4 +1,4 @@
-"""Interactive upgrades of the installed macOS launcher from GitHub Releases."""
+"""Verify pinned GitHub downloads and offer interactive macOS upgrades."""
 
 import fcntl
 import hashlib
@@ -72,12 +72,15 @@ def _get(url, maximum, timeout, *, asset=False):
                     continue
                 if reply.status != 200 or (reply.length or 0) > maximum:
                     raise ValueError("Release unavailable.")
+                expected = reply.length
                 data = bytearray()
                 while len(data) <= maximum:
                     if network.active() or time.monotonic() > deadline:
                         raise TimeoutError
                     chunk = reply.read1(min(65536, maximum + 1 - len(data)))
                     if not chunk:
+                        if expected is not None and len(data) != expected:
+                            raise ValueError("Incomplete download.")
                         return bytes(data)
                     data.extend(chunk)
                 raise ValueError("Oversized download.")
@@ -88,13 +91,21 @@ def _get(url, maximum, timeout, *, asset=False):
 
 def _latest():
     doc = json.loads(_get(API + "/releases/latest", 512_000, 2))
+    return _release(doc)
+
+
+def _release(doc, *, pinned=None):
+    """An update must advance the version. A bootstrap must match it exactly."""
     tag = doc["tag_name"]
     if doc["draft"] is not False or doc["prerelease"] is not False:
         return None
     if not tag.startswith("v") or not SEMVER.fullmatch(tag[1:]):
         return None
     version = tag[1:]
-    if tuple(map(int, version.split("."))) <= tuple(map(int, VERSION.split("."))):
+    if pinned is not None:
+        if pinned != version:
+            return None
+    elif tuple(map(int, version.split("."))) <= tuple(map(int, VERSION.split("."))):
         return None
     name = f"PatchDawn-{version}-macOS.zip"
     matches = [entry for entry in doc["assets"] if entry["name"] == name]
@@ -143,16 +154,19 @@ def _unpack(blob, release, folder):
         files = archive.infolist()
         if len(files) > 1024 or sum(e.file_size for e in files) > 64 * 1024 * 1024:
             raise ValueError("Invalid archive size.")
+        seen = set()
         for entry in files:
             name = entry.filename.removeprefix(prefix)
             if (
                 not entry.filename.startswith(prefix)
                 or entry.orig_filename != entry.filename
+                or name.casefold() in seen
                 or not stat.S_ISREG(entry.external_attr >> 16)
                 or any(p in ("", ".", "..") for p in name.split("/"))
                 or "\\" in name
             ):
                 raise ValueError("Invalid release path.")
+            seen.add(name.casefold())
             if name not in (
                 "install.py",
                 "continuum.py",
@@ -163,6 +177,36 @@ def _unpack(blob, release, folder):
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as output:
                 output.write(archive.read(entry))
+
+
+def _repository():
+    repo = json.loads(_get(API, 128_000, 5))
+    if repo["id"] != REPO_ID or repo["full_name"] != REPO:
+        raise ValueError("Unexpected repository.")
+
+
+def download_version(version, folder):
+    """Bootstrap only. Require the exact stable release and both checksum sources."""
+    if not SEMVER.fullmatch(version):
+        raise ValueError("Invalid release number.")
+    _repository()
+    doc = json.loads(_get(f"{API}/releases/tags/v{version}", 512_000, 10))
+    release = _release(doc, pinned=version)
+    if not release:
+        raise ValueError("No matching stable release.")
+    url = release.url.rsplit("/", 1)[0] + "/SHA256SUMS.txt"
+    checksum = _get(url, 8192, 10, asset=True)
+    expected = f"{release.digest}  {release.filename}".encode("ascii")
+    if checksum.splitlines() != [expected]:
+        raise ValueError("The release checksums disagree.")
+    _unpack(_get(release.url, release.size, 30, asset=True), release, folder)
+    version_line = f'VERSION = "{version}"'
+    metadata = folder / "continuum_code/terminal/terminal_ui.py"
+    if (
+        not (folder / "install.py").is_file()
+        or version_line not in metadata.read_text(encoding="utf-8").splitlines()
+    ):
+        raise ValueError("Release contents do not match the requested version.")
 
 
 def _compiler_dir():
@@ -180,9 +224,7 @@ def _stage(folder, release, native):
     """Use the usual installer, but give it an empty home on the target volume."""
     source = folder / "source"
     source.mkdir()
-    repo = json.loads(_get(API, 128_000, 5))
-    if repo["id"] != REPO_ID or repo["full_name"] != REPO:
-        raise ValueError("Unexpected repository.")
+    _repository()
     _unpack(_get(release.url, release.size, 30, asset=True), release, source)
     home = folder / "home"
     home.mkdir()

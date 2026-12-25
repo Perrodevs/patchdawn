@@ -380,3 +380,20 @@ def command(session, arg, yes):
         remember_model(session.model)
         session.prompt_tokens = None
         print("  ✓ Local model saved ·", clean(session.model.name))
+
+
+def local_choice(choices):
+    """Estimate from RAM without running external tools or downloading models."""
+    memory = telemetry.hardware()[0]
+    if not memory or memory <= 0:
+        return None
+    # On Linux reserve at least a third for the OS and the model server.
+    limit = min(share(memory), memory * 2 // 3)
+    for entry in CATALOG:
+        size = max(entry.mlx, entry.gguf)
+        if verdict(needed_mb(size), limit) != "fits":
+            continue
+        for model in choices:
+            if installed(entry, [model.name]):
+                return model
+    return None

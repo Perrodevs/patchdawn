@@ -133,3 +133,153 @@ def doctor(session):
             print(" ", line)
     else:
         print("  × Current model unavailable. Load a model and run /setup.")
+
+
+def _greeting(model):
+    """A single bounded local chat turn. No tools, history, files or fallback."""
+    if model.provider not in LOCAL or not usable_model(model.name):
+        raise ValueError("Choose a local chat model.")
+    body = {
+        "model": model.name,
+        "messages": [
+            {
+                "role": "user",
+                "content": "Hello! In one sentence, how can you help me study?",
+            }
+        ],
+    }
+    if model.provider == "Ollama":
+        body.update(stream=False, options={"num_predict": 128})
+        reply = request(model.provider, "/api/chat", body)
+        if (
+            not isinstance(reply, dict)
+            or reply.get("done") is not True
+            or reply.get("done_reason", "stop") != "stop"
+            or "error" in reply
+        ):
+            return None
+    else:
+        body["max_tokens"] = 128
+        result = request(model.provider, "/v1/chat/completions", body)
+        choices = (
+            result.get("choices")
+            if isinstance(result, dict) and "error" not in result
+            else None
+        )
+        if not isinstance(choices, list) or not choices:
+            return None
+        reply = choices[0]
+        if (
+            not isinstance(reply, dict)
+            or reply.get("finish_reason") != "stop"
+            or "error" in reply
+        ):
+            return None
+    message = reply.get("message")
+    if (
+        not isinstance(message, dict)
+        or message.get("role", "assistant") != "assistant"
+        or message.get("tool_calls")
+    ):
+        return None
+    content = message.get("content")
+    if isinstance(content, str):
+        from continuum_code.workspace.workspace import redact
+
+        return " ".join(clean(redact(content)).split())[:640] or None
+    return None
+
+
+def guided_setup(ask=input):
+    """Detect local providers, suggest a model and prove it answered before saving."""
+    from continuum_code.models import model_fit
+
+    try:
+        from continuum_code.terminal.language import t
+    except ModuleNotFoundError as exc:
+        if exc.name != "continuum_code.terminal.language":
+            raise
+
+        def t(key, **values):
+            return key.format(**values)
+
+    def confirm(prompt):
+        return ask(prompt + " [y/N] ").strip().casefold() in (
+            "y",
+            "yes",
+            "s",
+            "si",
+            "sí",
+        )
+
+    try:
+        if not confirm(t("Find chat models on this computer?")):
+            return None
+        choices = []
+        for provider, port in LOCAL.items():
+            try:
+                names = models(provider)
+            except (ValueError, OSError):
+                print(
+                    t(
+                        "{provider} unavailable. Start its local server on port {port}.",
+                        provider=provider,
+                        port=port,
+                    )
+                )
+                continue
+            if not names:
+                print(
+                    t(
+                        "{provider} connected. Load a chat model to continue.",
+                        provider=provider,
+                    )
+                )
+            choices.extend(
+                Model(provider, name) for name in names if usable_model(name)
+            )
+        if not choices:
+            print(t("Try /setup after loading a model."))
+            return None
+        suggested = model_fit.local_choice(choices)
+        if suggested is None:
+            print(t("No reliable memory estimate for these models."))
+        for number, option in enumerate(choices, 1):
+            note = t(" · suggested for your RAM") if option == suggested else ""
+            print(f"{number}. {option.provider} · {clean(option.name)}{note}")
+        choice = ask(t("Model number [Enter to skip] › ")).strip()
+        if (
+            not choice.isdecimal()
+            or len(choice) > 6
+            or not 1 <= int(choice) <= len(choices)
+        ):
+            return None
+        model = choices[int(choice) - 1]
+        print(t("This may load the model into memory. No files or chats are sent."))
+        if not confirm(
+            t("Send a short test greeting to {provider}?", provider=model.provider)
+        ):
+            return None
+        reply = _greeting(model)
+        if not reply:
+            print(t("No complete reply. Nothing saved. Try /setup again."))
+            return None
+        print(t("Model reply · {reply}", reply=reply))
+        if not confirm(
+            t("Remember {model} on this computer?", model=clean(model.name))
+        ):
+            return None
+        remember_model(model)
+        print(t("Saved. Open patchdawn and choose Chat."))
+        return model
+    except (EOFError, KeyboardInterrupt):
+        print(t("Setup cancelled."))
+    except (ValueError, OSError):
+        print(t("Setup did not finish. Check the server and try /setup again."))
+    return None
+
+
+def offer_setup():
+    """An unattended install never probes model servers."""
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        guided_setup()
