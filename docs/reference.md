@@ -658,3 +658,14 @@ Switch with `/profile Companion`, `/profile Developer` or a custom name. Switchi
 - `/profile learn` lets you type and approve a single preference, such as “Give one example first”. Use `/profile show` to inspect it or `/profile forget` to clear it. Nothing is learned from chats automatically.
 - `/privacy` shows local model listeners and configured model destinations without contacting them. A listening address is not a test of network reachability. `/doctor` also warns if another computer could use your AI.
 - `/eval compare ID ID` breaks down the current suite by task category and flags losses even when the overall score stays the same.
+
+## Choose your view
+
+Open **Settings → General → View** or type `/settings View` (`/settings Vista` in Spanish). Press Enter to cancel, or choose a number.
+
+1. **Beginner** starts with chat, setup, study and a guide to reviewing changes.
+2. **Development** puts project navigation, changes, tests and queued work first. The Developer AI profile remains a separate choice in `/profile`.
+3. **Advanced** puts agents, nodes, model selection, permissions and diagnostics first.
+4. **Original view** restores the previous layout and deletes the view preference.
+
+The choice changes welcome suggestions and message hints. It never enables tools, switches models or changes approvals. `/help all` lists the commands available to the current AI profile. For example, a Companion chat still has no project commands. The private `experience` file lives beside `language` and stays out of settings exports. Upgrading does not create it.

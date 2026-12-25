@@ -33,6 +33,8 @@
 - Fix `/doctor` when its trial closes just as it is being stopped.
 ## Unreleased
 
+- Choose which commands appear first in /settings View. The original layout remains the default.
+
 - Choose Spanish or English from **Settings → General → Language** or with `/settings Language`. The choice is private and separate from settings, chats and model instructions.
 - The project picker, permission menu, diagnostics and offline guides follow this preference. An unsupported locale defaults to English.
 
