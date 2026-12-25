@@ -99,7 +99,11 @@ def _pick(names, word):
     word = word.removeprefix("./")
     if word in names:
         return word
-    same = [name for name in names if name.rpartition("/")[2] == word]
+    same = [name for name in names if name.rpartition("/")[2] == word] or [
+        name
+        for name in names
+        if word.casefold() in (name.casefold(), name.rpartition("/")[2].casefold())
+    ]
     if len(same) > 1:
         raise ValueError(
             "Several files have that name. Write one: " + clean(", ".join(same[:6]))
@@ -165,6 +169,13 @@ def _show(session, words):
 
 
 def _save(session, name):
+    from continuum_code.core import returning
+
+    if name and returning.taken(name):
+        raise ValueError(
+            f'"{clean(name)}" already means something when you ask to go back. '
+            "Choose another name, such as /timeline save before the redesign"
+        )
     files = session.scan_project()
     if not files:
         raise ValueError("There are no text files here to keep.")
@@ -281,6 +292,9 @@ def _choose(session, name, previous=False):
         print(f"  {clean(name)} is as in its only saved version. Nothing to restore.")
         return None, name
     where = found[0][0]
+    if previous and timeline.went_back(store, name):
+        # "The previous one" of a file that just went back can be either side.
+        previous = False
     if len(found) > 1 and not previous:
         print(f"  {clean(name)} · {len(found)} saved versions, the newest first")
         current = timeline.now(store, name)

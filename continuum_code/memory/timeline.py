@@ -484,6 +484,22 @@ def steps(store, state, names=None, *, exact=False):
     return found
 
 
+def went_back(store, name):
+    """Tell whether the last write of a file already was a way back."""
+    every = writes(store, name=name)
+    if not every:
+        return False
+    (number, rewind), *_ = every[-1]
+    if rewind:
+        return True
+    row = store.db.execute(
+        """SELECT c.target,b.batch FROM changes c
+           LEFT JOIN batches b ON b.change_id=c.id WHERE c.id=?""",
+        (number,),
+    ).fetchone()
+    return row["target"] is not None or (row["batch"] or "").startswith("restore:")
+
+
 def versions(store, name):
     """Other texts that a file had, newest first, as (where, label, text)."""
     found, seen = [], set()

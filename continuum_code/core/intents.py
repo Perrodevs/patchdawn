@@ -404,13 +404,16 @@ def _going_back(session, found):
     if what == "page":
         pages = [n for n in session.files if n.lower().endswith((".html", ".htm"))]
         changed = [m for m in timeline.last(store) if m in pages]
-        if len(pages) > 1 and len(changed) == 1:
-            pages = changed
-        elif "index.html" in pages:
-            pages = ["index.html"]
-        if len(pages) != 1:
+        if len(changed) > 1:
+            from continuum_code.core import returning
+
+            # Only the person knows which of the pages that changed.
+            if not (name := returning.choose(session, sorted(changed))):
+                return "/timeline"
+        elif changed or "index.html" in pages or len(pages) == 1:
+            name = (changed or [n for n in pages if n == "index.html"] or pages)[0]
+        else:
             return None
-        name = pages[0]
     else:
         name = found.names[0]
         if not _known(session, name):
@@ -467,6 +470,27 @@ _IN_FOLDER = re.compile(
 )
 
 
+_RETURN = re.compile(
+    r"\b(?:restor|recover|revert|undo|undelet|restaur|recuper|deshac)", re.IGNORECASE
+)
+
+
+def _saved(session, line, reply, names):
+    """The /restore for a file that the model says it cannot bring back."""
+    from continuum_code.core import returning
+    from continuum_code.memory import timeline
+
+    if not _RETURN.search(reply) or not (
+        _RETURN.search(line) or returning.sounds(line)
+    ):
+        return ""
+    known = timeline.last(session.store)
+    found = [name for name in names if name in known]
+    if len(found) != 1 or not timeline.versions(session.store, found[0]):
+        return ""
+    return f"/restore {_quoted(found[0])}"
+
+
 def rescue(session, line, reply, claimed):
     """The command for a file job that the model only talked about, or nothing.
 
@@ -477,6 +501,8 @@ def rescue(session, line, reply, claimed):
         return ""
     names = re.findall(_NAME, line, re.IGNORECASE)
     names = list(dict.fromkeys(name.strip("\"'`“”") for name in names))
+    if found := _saved(session, line, reply, names):
+        return found
     here = [name for name in names if name in session.files]
     kind = next((k for k, verb in _VERBS if verb.search(reply)), "")
     if len(here) != 1 or not kind:

@@ -400,13 +400,13 @@ class GoingBack(Project):
             "after": "Mi página</title>",
         }
         self.replies = [reply("He restaurado la página a su versión original.", edit)]
-        said = self.type("la página de antes me gustaba más que esta, hazla así")
+        said = self.type("haz que la página se parezca más a lo que recuerdo")
         self.assertIn("Not a restored version · index.html", said)
         self.assertIn("/restore index.html", said)
         right = {**edit, "before": "Mi página</title>", "after": "Pan</title>"}
         self.replies = [reply("He restaurado la página.", right)]
         self.type("/apply")
-        said = self.type("todavía no se parece a la de antes, corrígela")
+        said = self.type("todavía no se parece a lo que recuerdo, corrígela")
         self.assertNotIn("Not a restored version", said)
 
     def test_a_point_is_a_saved_version_even_when_it_cannot_be_opened(self):
@@ -428,7 +428,7 @@ class GoingBack(Project):
 
     def test_a_model_that_only_says_it(self):
         self.replies = [reply("He restaurado la página.")]
-        said = self.type("quiero ver otra vez la página vieja")
+        said = self.type("haz que la página se parezca más a lo que recuerdo")
         self.assertIn("changed no file", said)
         self.assertIn("PatchDawn can go back", said)
 

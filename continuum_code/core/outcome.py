@@ -225,10 +225,18 @@ def invented(session, since):
     """
     from continuum_code.memory import timeline
 
-    store, final, known = session.store, {}, {}
-    for _, name, _, new in timeline.writes(store, (since, 2**62)):
+    final = {}
+    for _, name, _, new in timeline.writes(session.store, (since, 2**62)):
         final[name] = new
     final.update({name: new for name, (_, new) in session.pending().items()})
+    return unlike(session, final, since)
+
+
+def unlike(session, final, since):
+    """The files whose text is not equal to any version that was saved."""
+    from continuum_code.memory import timeline
+
+    store, known = session.store, {}
     for name in final:
         for (number, _), _, old, new in timeline.writes(store, name=name):
             known.setdefault(name, set()).add(old)

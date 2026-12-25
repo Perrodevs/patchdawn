@@ -184,6 +184,8 @@ PatchDawn keeps the text of each file before and after every change it writes. `
 - A file that only you made is never removed.
 - Several files go back together or not at all. If the program closes halfway, the next start puts every file back as it was before the return.
 - `Restored and checked on disk` appears only after reading each file again and finding the expected text. If some file stayed as it was, it says that not everything went back.
+- A message that sounds like going back without saying exactly to what, such as `I liked the old version`, shows the saved version first. Say yes to return, or no and the AI reads your message. If there are several versions or pages, you choose.
+- If the AI says it restored a file and wrote something new, PatchDawn offers the saved version before you approve that text.
 - If the AI says it restored a file and that text is not equal to any saved version, PatchDawn tells you.
 
 Each project keeps up to 30 points and 50 MB of them, and refuses a new one instead of deleting an old one. Files that may hold keys are left out of points. Protected files, such as existing tests, can be compared and not written. The history covers text and not file permissions. It cannot know the changes that other programs made to files PatchDawn did not write or save in a point.

@@ -45,6 +45,7 @@ MODULES = (
     "continuum_code/core/assistant",
     "continuum_code/core/onboarding",
     "continuum_code/core/outcome",
+    "continuum_code/core/returning",
     "continuum_code/core/previous",
     "continuum_code/core/profiles",
     "continuum_code/core/task_resources",

@@ -8,7 +8,8 @@
 - `/timeline` shows how your files were at each moment, compares them and saves named points.
 - `/restore` returns everything, one file or some parts to an earlier moment. “Restore the page” and “restaura la página” work too.
 - A return is all or nothing, even if the program closes halfway. It asks before replacing what you changed yourself, and says it is done only after checking the disk.
-- If the AI says it restored a file and it did not, PatchDawn tells you.
+- If the AI says it restored a file and it did not, PatchDawn tells you and offers the saved version.
+- “I liked the old version” shows the saved one first. Say no and the AI reads your message.
 - PatchDawn now stops only the programs that each run started, by numbers that are never reused.
 - Fix `/rewind` when a file was made and deleted in between.
 - `/run`, `/move` and `/delete` work with your files after your yes. You can also ask in plain words.

@@ -34,6 +34,7 @@ from continuum_code.core import (
     intents,
     outcome,
     profiles,
+    returning,
     task_resources,
     tasks,
     usage,
@@ -1629,6 +1630,14 @@ class Session:
                 validate(self.root, path, old, created=new_tests and old is None)
             # Said only now, so a reply never announces edits that were refused.
             self.say(result["reply"])
+            linked = goals.linked(self.store, self.task_id)
+            if not repair and not linked and not self.pending():
+                self.rescue = returning.instead(
+                    self, task, result["reply"], proposed, since, yes
+                )
+                if self.rescue:
+                    self.save(step="reply")
+                    break
             previous_task = tasks.proposal_id(self.history) if self.pending() else None
             goals.guard(
                 self.store,
@@ -2285,6 +2294,8 @@ class Session:
                 return restore.reject(self, yes)
             print(f"  {clean(text)}")
             return self._command(text)
+        elif returning.offer(self, line, restore.reject, yes):
+            return
         elif not line.startswith("/") and (text := easy.offer(self, line, yes)):
             if text == "/exit":
                 raise EOFError
