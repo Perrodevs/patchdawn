@@ -130,6 +130,7 @@ from continuum_code.workspace.edits import (
     EditError,
     changes,
     failure_note,
+    leave_tests,
     retry_note,
 )
 from continuum_code.workspace.workspace import (
@@ -1441,7 +1442,7 @@ class Session:
                 project_memory.command(self.store, "conflicts", "")
                 return
         approved = bool(repair)
-        since, self.told = outcome.mark(self.store), False
+        since, self.told, self.rescue = outcome.mark(self.store), False, ""
         wanted = [] if read_only or repair else outcome.named(task, self.files)
         new_tests = not read_only and not repair and outcome.wants_tests(task)
         started = time.monotonic()
@@ -1545,9 +1546,11 @@ class Session:
                 edits = [result] if result.get("file") else []
             if not edits or read_only:
                 self.say(result["reply"])
-                if outcome.claims(result["reply"]):
+                if claimed := outcome.claims(result["reply"]):
                     # The model has no hands of its own. Its word is not a fact.
                     print("  ▲ This message changed no file and ran nothing.")
+                if not read_only:
+                    self.rescue = intents.rescue(self, task, result["reply"], claimed)
             self.save(
                 step="reply"
                 if read_only or (not edits and not self.pending())
@@ -1557,6 +1560,19 @@ class Session:
                 print("  Read-only. No edits applied.")
             if not edits and repair and i + 1 < attempts:
                 error = "The last response included no changes. Return edits with an exact nonempty before and a corrected after."
+                continue
+            if (
+                not edits
+                and (new_tests or outcome.lacking(wanted, self.files))
+                and not error
+                and i + 1 < attempts
+                and self.model.provider in LOCAL
+            ):
+                print("  ↳ The AI only described it. Asking for the files…")
+                error = (
+                    "The last response described the files and returned none. Return "
+                    "each requested file complete in edits, with before empty."
+                )
                 continue
             if not edits or read_only:
                 view.event("SUCCESS", "Reply received")
@@ -1573,6 +1589,13 @@ class Session:
                     proposed = changes(self.files, edits)
                 else:
                     allowed = {"tests_beyond": self.base} if new_tests else {}
+                    edits, closed = leave_tests(edits, **allowed)
+                    if closed:
+                        print(
+                            "  The AI also wanted to change your tests. They stay as "
+                            "they are ·",
+                            clean(", ".join(closed)),
+                        )
                     self.complete_files(task, edits, wanted, **allowed)
                     proposed = self.complete_site(task, edits, **allowed)
             except EditError as exc:
@@ -2265,7 +2288,11 @@ class Session:
         ):
             return self.finder()
         if not line.startswith("/"):
+            self.rescue = ""
             self.run(line)
+            if self.rescue:
+                print(f"  PatchDawn can do that itself · {clean(self.rescue)}")
+                return self._command(self.rescue)
             return
         cmd, _, arg = line.partition(" ")
         arg = arg.strip()

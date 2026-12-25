@@ -307,7 +307,7 @@ def snapshot(root, *, omissions=None):
 
 
 def new_test(name):
-    """Tell whether a protected name is a test that could be added."""
+    """Tell whether a name is a test. One that does not exist could be added."""
     return bool(_TESTS.search(name)) and not _NEVER.search(name)
 
 

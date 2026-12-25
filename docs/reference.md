@@ -146,6 +146,22 @@ Use `/check setup` to review the available tools and approve them for the curren
 
 This control covers the harness and its supported execution paths. It cannot control what an independent model server does with its own network access. Browser checks, remote nodes and hosted models are unavailable in offline mode.
 
+## Undo, redo and work with files
+
+Type what you want, such as `undo that`, `deshaz eso`, `run the tests` or `borra notas.txt`. When the whole message is one of these requests, PatchDawn does it without a model. Anything longer goes to the AI as before.
+
+- `/undo` reverses everything the last operation wrote, even in several files. Lines you edited by hand stay. If they overlap, nothing is written and PatchDawn says so. `/undo store.py` reverses the last change to one file.
+- `/redo` brings back what you just undid. It stops being available after newer work.
+- `/run main.py` runs a Python or JavaScript file in a restricted copy without internet, for up to 20 seconds. What the program writes stays in the copy. It cannot answer a program that asks for typed text.
+- `/move old.py new.py` moves or renames a file. It never replaces another file, and it names the files that still use the old name. It does not change them.
+- `/delete notes.txt` deletes text files that `/undo` can bring back. Tests, folders, files with keys and files PatchDawn cannot read are left for you to delete.
+
+Each one asks first and checks the disk afterwards.
+
+After a request PatchDawn says what is on disk. `written and read back` means the file has the approved content. `checks passed` appears only when your tests ran on exactly those files. `Incomplete` names a file you asked for that is still missing. If the AI describes work that did not happen, a line below says that nothing changed.
+
+The AI can add a new test file when you ask for tests. It cannot change a test that already exists, or `conftest.py`. When the result includes tests it has just written, PatchDawn says so. Read them before you trust the result.
+
 ## Rewind a conversation or its files
 
 Run `/rewind` in a saved chat. Each number marks the moment **before** a request.
@@ -170,12 +186,13 @@ commands, external effects or edits outside the agent's file journal.
 |---|---|
 | Setup | `/setup`, `/doctor`, `/provider`, `/model`, `/status` |
 | Inspect | `/map [file]`, `/map impact file\|symbol`, `/map routes`, `/map cycles`, `/map browse`, `/index [symbol]`, `/refs name`, `/deps [path]`, `/project`, `/files`, `/git`, `/read path [line]`, `/finder [path]` |
+| Files | `/run FILE`, `/move FILE NEW`, `/delete FILE` |
 | Permissions | `/workspace`, `/permissions`, `/plan` |
 | Diagnostics | `/check`, `/check setup`, `/check show`, `/check fix`, `/check forget`, `/offline [on/off]` |
 | Git | `/git`, `/commit [files]`, `/branch`, `/branch new NAME`, `/branch goal ID`, `/branch copy NAME` |
 | Optional container | `/container`, `/container use IMAGE [-- COMMAND]`, `/container off` |
 | Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
-| Review and recover | `/diff [file]`, `/pick [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
+| Review and recover | `/diff [file]`, `/pick [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/redo`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
 | Project rules | `/rules`, `/rules PATH`, `/rules review` |
 | Model choice and measurements | `/tune`, `/tune setup`, `/tune best`, `/tune compare MODEL MODEL`, `/fit [GB]`, `/eval case [add\|run\|show\|forget]`, `/eval run [MODEL] [--repeat N]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |

@@ -282,6 +282,27 @@ def _unsafe(text):
     return Counter(c for c in text.replace("\r\n", "\n") if not clean(c))
 
 
+def leave_tests(edits, *, tests_beyond=None):
+    """Split off edits to tests that are closed, when other work came with them.
+
+    The rest is still useful, and the untouched tests are what will judge it.
+    """
+    if not isinstance(edits, list):
+        return edits, []
+    kept, left = [], []
+    for edit in edits:
+        name = edit.get("file") if isinstance(edit, dict) else None
+        closed = (
+            isinstance(name, str)
+            and new_test(name)
+            and (tests_beyond is None or name in tests_beyond)
+        )
+        (left if closed else kept).append(edit)
+    if not kept:
+        return edits, []
+    return kept, sorted({edit["file"] for edit in left})
+
+
 def changes(files, edits, *, tests_beyond=None):
     """Apply the edits to a copy of `files`.
 

@@ -15,7 +15,9 @@ ASKED = {
         lo último; oye deshaz lo que hiciste; revierte los cambios; deshaz el último
         cambio de a.py; Undo that; undo; Revert the last change; Put it back how it was;
         change it back to the way it was; undo the last change to src/a.py; can you undo
-        that please?; go back to the previous version; roll that back
+        that please?; go back to the previous version; roll that back; cancela lo que hiciste; no, quítalo,
+        déjalo como antes; please put everything back; no me gusta, vuelve a lo de antes;
+        never mind, undo it; regresa todo como estaba antes
     """,
     "redo": """
         rehaz el cambio; recupera el cambio que deshice; redo; redo that
@@ -24,7 +26,7 @@ ASKED = {
         corre las pruebas; Corre los tests; ejecuta todas las pruebas; vuelve a correr
         las pruebas; ¿pasan las pruebas?; puedes ejecutar las pruebas del proyecto?; run
         the tests; run tests; please run my unit tests again; do the tests pass?; run all
-        tests
+        tests; checa si pasan los tests; check if the tests still pass
     """,
     "doctor": """
         revisa patchdawn; abre el modo doctor; comprueba que PatchDawn funcione bien;
@@ -32,11 +34,12 @@ ASKED = {
     """,
     "delete": """
         borra a.py; Elimina el archivo src/a.py; borra a.py, b.py y c.py; por favor borra
-        `notas viejas.txt`; delete a.py and b.py; please remove the file a.py
+        `notas viejas.txt`; delete a.py and b.py; please remove the file a.py; get rid of a.py
     """,
     "move": """
         renombra a.py a b.py; mueve a.py a la carpeta src; mueve a.py a src/util/a.py;
-        move a.py to src/; rename a.py to b.py; move a.py to the lib folder
+        move a.py to src/; rename a.py to b.py; move a.py to the lib folder; cámbiale el nombre a a.py, que se
+        llame main.py; put a.py inside the src folder; pon a.py en la carpeta src
     """,
     "run": """
         ejecuta a.py; corre el archivo main.py; run main.py; run the script src/x.js;
@@ -56,7 +59,9 @@ MODEL = """
     move the button to the left; quita el botón; remove the header; gracias; pon el título
     en azul; run a marathon; revisa mi código; check my code; undo the login changes in
     the header; explain how to run main.py; dime cómo se ejecuta a.py; qué hace a.py; si
-    borra a.py qué pasa?; revierte la lista
+    borra a.py qué pasa?; revierte la lista; no; quítalo; no me gusta; put a.py in
+    b.py; cancela el pedido; reverse the list; go back to the menu when it ends; haz que
+    el juego vuelva atrás; mete el código de a.py en b.py; make sure the tests cover zero
 """
 
 

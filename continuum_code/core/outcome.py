@@ -101,7 +101,7 @@ _TEST_WORDS = (
     r"(?:archivo|file) (?:de pruebas?|of tests))"
 )
 _ASKS_TESTS = re.compile(
-    r"\b(?:cr[eé]a\w*|cree|genera\w*|haz(?:me)?|hacer|escrib\w+|agreg\w+|a[nñ]ad\w+|"
+    r"\b(?:cr[eé]a\w*|cree|genera\w*|haz(?:me)?|haces|hagas|hacer|prepar\w+|escrib\w+|agreg\w+|a[nñ]ad\w+|"
     r"pon(?:le|me)?|quiero|necesito|falta\w*|incluy\w+|con|create|creates|generate|"
     r"write|add|adds|make|build|include|including|with|need|want)\b"
     r"(?:\W+(?!(?:no|not|sin|without|don|pass\w*|pas\w+)\b)[\w./-]+){0,5}?\W+"

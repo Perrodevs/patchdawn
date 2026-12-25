@@ -304,7 +304,7 @@ Cuando el objetivo tenga varios pasos, conviértelo en plan.
 El modelo propone los pasos y tú los corriges antes de aceptar. Con \`/goal next 1\` avanza de uno en uno.
 
 :::note Los archivos de prueba están protegidos
-Cuando un archivo de pruebas ya existe, el modelo no puede editarlo. Así no «arregla» un error cambiando el examen.
+Pide pruebas y el modelo puede escribir un archivo nuevo. Cuando un archivo de pruebas ya existe, el modelo no puede editarlo. Así no «arregla» un error cambiando el examen.
 :::
 
 ## 5. Guarda versiones {#save}
@@ -354,7 +354,7 @@ When the goal has several steps, turn it into a plan.
 The model suggests the steps and you correct them before accepting. \`/goal next 1\` moves forward one at a time.
 
 :::note Test files are protected
-Once a test file exists, the model cannot edit it. That way it cannot “fix” a bug by changing the exam.
+Ask for tests and the model can write a new file. Once a test file exists, the model cannot edit it. That way it cannot “fix” a bug by changing the exam.
 :::
 
 ## 5. Save versions {#save}

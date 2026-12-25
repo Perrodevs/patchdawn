@@ -1,5 +1,16 @@
 # PatchDawn changes
 
+## Unreleased · Results you can trust (local)
+
+- PatchDawn says what is on disk after each request, and names any file you asked for that is still missing.
+- If the AI says it did something and nothing changed, PatchDawn tells you.
+- “Undo that” and “deshaz eso” reverse the whole last operation without the AI. `/redo` brings it back.
+- `/run`, `/move` and `/delete` work with your files after your yes. You can also ask in plain words.
+- Ask for tests and the AI can write new ones. The tests you already have stay protected.
+- “Run the tests” runs them. It no longer offers `/doctor`.
+- A proposal is called a proposal until you accept it.
+- Fix a request that stopped when the AI also tried to change a protected test. It tries again without it.
+
 ## 12.4.0 · Doctor mode and plain words
 
 - Doctor mode checks that everything works and says what to do.

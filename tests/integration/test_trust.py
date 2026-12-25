@@ -295,15 +295,34 @@ class NewTests(Project):
             self.type("make the tests pass")
         self.assertEqual(self.text("test_shop.py"), TEST)
 
-    def test_a_fix_survives_a_first_try_that_touched_a_test(self):
+    def test_a_fix_is_judged_by_the_tests_the_model_wanted_to_change(self):
         (self.root / "test_shop.py").write_text(TEST.replace(", 3)", ", 6)"))
         fix = {"file": "shop.py", "before": "sum(prices)", "after": "sum(prices) * 2"}
         weaker = {"file": "test_shop.py", "before": "), 6)", "after": "), 3)"}
-        self.replies = [reply("Ok", fix, weaker), reply("Ok", fix)]
+        self.replies = [reply("Ok", fix, weaker)]
         said = self.type("the total must be doubled")
+        self.assertIn("They stay as they are · test_shop.py", said)
         self.assertIn("checks passed", said)
         self.assertIn(", 6)", self.text("test_shop.py"))
         self.assertIn("* 2", self.text("shop.py"))
+
+    def test_a_wrong_fix_does_not_pass_by_changing_the_test(self):
+        (self.root / "test_shop.py").write_text(TEST.replace(", 3)", ", 6)"))
+        wrong = {"file": "shop.py", "before": "sum(prices)", "after": "sum(prices) + 0"}
+        weaker = {"file": "test_shop.py", "before": "), 6)", "after": "), 3)"}
+        self.replies = [reply("Ok", wrong, weaker)] + [reply("No more")] * 2
+        said = self.type("the total must be doubled")
+        self.assertNotIn("checks passed", said)
+        self.assertEqual(self.text("shop.py"), SHOP)
+
+    def test_code_shown_instead_of_files_is_asked_for_again(self):
+        self.replies = [
+            reply("Here it is: " + TEST),
+            reply("Ok", new("test_shop.py", TEST)),
+        ]
+        said = self.type("¿me haces unas pruebas para shop.py?")
+        self.assertIn("only described it", said)
+        self.assertEqual(self.text("test_shop.py"), TEST)
 
     def test_files_that_decide_how_tests_run_stay_closed(self):
         for name in ("conftest.py", "tests/fixtures/a.py", "AGENTS.md"):
@@ -328,6 +347,37 @@ class Files(Project):
         self.assertEqual(self.text("shop.py"), SHOP)
         self.type("/redo")
         self.assertIsNone(self.text("shop.py"))
+
+    def test_a_job_the_model_only_talks_about_is_offered(self):
+        for line, words, wanted in (
+            ("I want no shop.py here", "I cannot delete files.", None),
+            (
+                "shop.py should be till.py",
+                "He renombrado shop.py a till.py.",
+                "till.py",
+            ),
+        ):
+            with self.subTest(line=line):
+                self.shop.write_text(SHOP)
+                self.replies = [reply(words)]
+                said = self.type(line)
+                self.assertIn("PatchDawn can do that itself", said)
+                self.assertEqual(len(self.asked), 1)
+                self.assertIsNone(self.text("shop.py"))
+                if wanted:
+                    self.assertEqual(self.text(wanted), SHOP)
+
+    def test_a_reply_never_chooses_the_file(self):
+        (self.root / "keep.py").write_text("K = 1\n")
+        for line, words in (
+            ("explain this project", "I cannot delete keep.py"),
+            ("is shop.py safe?", "It is safe."),
+            ("compare shop.py and keep.py", "I cannot delete files."),
+        ):
+            with self.subTest(line=line):
+                self.replies = [reply(words)]
+                self.assertNotIn("can do that itself", self.type(line))
+                self.assertEqual(self.asked, [])
 
     def test_delete_warns_about_files_that_use_it(self):
         (self.root / "app.py").write_text("from shop import total\n")
