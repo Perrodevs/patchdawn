@@ -374,8 +374,9 @@ class Spanish(unittest.TestCase):
             },
             "files": [{"name": "a.py", "did": "created", "on_disk": "as written"}],
             "false_claims": ["The AI says it made b.py. There is no such file."],
-            **dict.fromkeys(
-                [
+            **{
+                key: []
+                for key in [
                     "waiting",
                     "missing",
                     "checks",
@@ -384,9 +385,8 @@ class Spanish(unittest.TestCase):
                     "models",
                     "errors",
                     "to_check",
-                ],
-                [],
-            ),
+                ]
+            },
         }
         shown = str(list(proof.sections(body)))
         self.assertIn("comprobado en el disco", shown)
