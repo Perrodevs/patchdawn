@@ -5,7 +5,7 @@ import os
 import time
 from datetime import datetime
 
-from continuum_code.memory import timeline
+from continuum_code.memory import timeline, traces
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
@@ -13,7 +13,6 @@ from continuum_code.workspace.workspace import (
     new_test,
     read,
     redact,
-    remove_partial,
     reverse,
     validate,
     write,
@@ -80,27 +79,44 @@ def _remember(store, edits):
 def _put_back(store, edit):
     """Return one file to how it was. False when a newer text was kept instead."""
     name, old, new = edit["name"], edit["old"], edit["new"]
-    for text in (new, old):
-        if text is not None:
-            remove_partial(store.root, name, text)
-    try:
-        current = _read(store.root, name)
-    except (OSError, ValueError, RuntimeError):
-        current = object()  # No longer a text file that PatchDawn may read.
-    if current == old:
+    traces.settle(store, traces.GROUP, name, old, new)
+    if _now(store, name) == old:
         return True
-    if current != new:
-        print("  ▲ Stopped halfway · external change preserved ·", clean(name))
+    if _still_ours(store, edit):
+        with store.db:
+            trace = traces.Trace(store, traces.GROUP, name)
+        try:
+            write(store.root, name, new, old, **_how(store, edit, new), trace=trace)
+            return True
+        except (OSError, ValueError):
+            if _now(store, name) == new:
+                raise  # Nobody changed it, so it is a problem of the disk.
+    print("  ▲ Stopped halfway · external change preserved ·", clean(name))
+    return False
+
+
+def _now(store, name):
+    try:
+        return _read(store.root, name)
+    except (OSError, ValueError, RuntimeError):
+        return object()  # No longer a text file that PatchDawn may read.
+
+
+def _still_ours(store, edit):
+    """What is there has our text, and this group put it there."""
+    name, old, new = edit["name"], edit["old"], edit["new"]
+    if _now(store, name) != new:
         return False
-    write(store.root, name, new, old, **_how(store, edit, new))
-    return True
+    mine = traces.ours(store, traces.GROUP, name, new)
+    # Version 12.4 left no trace. Nothing gets lost, except by deleting a file.
+    return old is not None if mine is None else mine
 
 
 def recover(store):
     """Roll back an interrupted group, including a crash during rollback.
 
     Must hold writes.lock. Never replay the rest of a partially executed plan.
-    Compare the bytes before restoring, even for a file we created ourselves.
+    Only what this group put there goes away, never a file that just looks the same.
     """
     row = store.db.execute(
         "SELECT edits,started FROM rewind_intents WHERE project=?", (store.key,)
@@ -121,6 +137,7 @@ def recover(store):
         return False
     with store.db:
         store.db.execute("DELETE FROM rewind_intents WHERE project=?", (store.key,))
+        traces.forget(store, traces.GROUP)
     print("  The change stopped halfway and was cancelled. Check /backups.")
     print(
         "  The other files are as they were before it · /timeline"
@@ -440,6 +457,7 @@ def write_group(store, edits, finish):
                         "UPDATE rewind_intents SET started=? WHERE project=?",
                         (pos, store.key),
                     )
+                    trace = traces.Trace(store, traces.GROUP, edit["name"])
                 if edit["old"] == edit["new"]:
                     continue  # Such as a file made and deleted in between.
                 if edit["new"] is None:
@@ -454,6 +472,7 @@ def write_group(store, edits, finish):
                     edit["old"],
                     edit["new"],
                     **_how(store, edit, edit["old"]),
+                    trace=trace,
                 )
         with db:
             db.execute("BEGIN IMMEDIATE")
@@ -462,6 +481,7 @@ def write_group(store, edits, finish):
                 validate(store.root, edit["name"], edit["new"], **_made(edit))
             result = finish()
             db.execute("DELETE FROM rewind_intents WHERE project=?", (store.key,))
+            traces.forget(store, traces.GROUP)
             return result
     except BaseException:
         recover(store)

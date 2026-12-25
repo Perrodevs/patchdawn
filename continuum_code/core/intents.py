@@ -459,25 +459,65 @@ _UNABLE = re.compile(
     r"unable to|not able to|(?:do not|don['’]t) have|only (?:read|create|edit))\b",
     re.IGNORECASE,
 )
-# How a reply says it, and how a person asks for it, without accents.
+# How a reply says it.
 _VERBS = (
     ("delete", re.compile(r"\b(?:delet|remov|eras|elimin|borr)", re.IGNORECASE)),
     ("move", re.compile(r"\b(?:mov|renam|renombr|muev)", re.IGNORECASE)),
     ("run", re.compile(r"\b(?:run|ran|execut|ejecut|corr[ieo])", re.IGNORECASE)),
 )
-_ASKED = {
-    "delete": re.compile(
-        r"\b(?:delet|remov|eras|elimin|borr|quit|get rid|trash|bota|tira|sobra|want no "
-        r"|(?:ya no|no longer|do not|don['’]?t) (?:necesit|quier|need|want)\w* \S+\.)"
-    ),
-    "move": re.compile(
-        r"\b(?:mov|renam|renombr|muev|pasa|put|pon|llev|cambia\w* el nombre|otro nombre"
-        r"|should (?:live|be)|deberia (?:estar|llamarse)|que se llame)"
-    ),
-    "run": re.compile(
-        r"\b(?:run|execut|ejecut|corr[aeio]|prueb|start|launch|lanz|inicia|abr)"
-    ),
+# The verb of an order, not "deleted" or "borraste". In Spanish it can carry a pronoun.
+_ORDERS = {
+    "delete": r"(?:delete|remove|erase|trash|get rid of|"
+    r"(?:borr|elimin|quit|bot|tir)a(?:r|me|melo|lo|la|rlo|rla)?)",
+    "move": r"(?:move|rename|put|(?:mueve|mover|renombra|renombrar|pasa|pasar|pon|poner|"
+    r"lleva|llevar)(?:me|melo|lo|la)?|cambia(?:r|le)?(?: el)? nombre)",
+    "run": r"(?:run|execute|start|launch|(?:ejecuta|corre|prueba|lanza|inicia|abre|"
+    r"ejecutar|correr|probar|lanzar|iniciar|abrir)(?:me|melo|lo|la)?)",
 }
+# What the file should be, said without an order.
+_STATED = {
+    "delete": rf"(?:want no {_NAME}"
+    rf"|(?:no longer|do not|don['’]?t) (?:need|want) {_FILE}{_NAME}{{end}}"
+    rf"|ya no (?:necesito|quiero) {_FILE}{_NAME}{{end}}|{_NAME} sobra\b|sobra {_FILE}{_NAME}"
+    rf"|{_NAME} (?:should|must|has to|needs to) (?:go away|be (?:deleted|removed|erased))"
+    r"|hay que (?:borrar|eliminar|quitar)\b)",
+    "move": rf"(?:{_NAME} (?:should|must|has to|needs to) "
+    rf"(?:be (?:moved|renamed|called|named|in|inside|under|{_NAME})|live)\b"
+    rf"|{_NAME} deberia (?:estar en|llamarse)\b|quiero que {_FILE}{_NAME} se llame\b"
+    r"|hay que (?:mover|renombrar)\b)",
+    "run": r"(?:hay que (?:ejecutar|correr|probar)\b)",
+}
+_END = r"(?: ?(?:any ?more|now|here|ya|aqui|mas))* ?(?:$|[,;])"
+# How an order begins. A verb after "and" counts only when another order came first.
+_POLITE = (
+    r"(?:(?:oye|hey|ok|okay|bueno|bro|claude|patchdawn|por favor|porfa|please|pls|now|"
+    r"ahora|then|luego|entonces|first|primero|also|tambien|just|solo|y|and|"
+    r"(?:can|could|would|will) you|puedes|podrias|"
+    r"i['’]d like (?:you )?to|(?:i )?(?:want|need|would like) (?:you )?to|quiero|necesito|quisiera|"
+    r"me gustaria)[ ,.:]+)*"
+)
+_STARTS = (
+    r"(?:fix|change|update|create|make|add|write|clean|copy|save|"
+    r"arregla|corrige|cambia|actualiza|crea|haz|agrega|anade|escribe|limpia|copia|guarda|"
+    + "|".join(_ORDERS.values())
+    + ")"
+)
+# None of these is an order, whatever verb comes after.
+_OPEN = re.compile(
+    r"\b(?:how|why|what|when|whether|which|who|whom|where|if|unless|suppose|imagine|"
+    r"como|cuando|cual|cuales|quien|donde|si|salvo|supon|supongamos|imagina|"
+    r"(?:por|para) que|que (?:pasa|pasaria|ocurre|ocurriria|sucede|sucederia|hace|haria))\b"
+    r"|^(?:should|is|are|was|does|do|did|has|have|may|might|deberia|debo|es|esta)\b"
+)
+_NEGATIVE = re.compile(
+    r"\b(?:no|not|\w+n['’]t|dont|cannot|never|nunca|jamas|sin|without|avoid|evita\w*|"
+    r"ni|nor|neither|tampoco|nadie|nobody|instead|rather|en (?:vez|lugar)|antes|before|"
+    r"stop|refuse|forbid|prohib\w+|against)\b"
+)
+_ASKS_POLITELY = re.compile(
+    r"^[ ¿¡]*(?:please |por favor |oye |hey |ok )*"
+    r"(?:(?:can|could|will) you|would you please|(?:me )?(?:puedes|podrias))\b"
+)
 _IN_FOLDER = re.compile(
     r"\b(?:carpeta|directorio)\s+(?P<a>[\w./-]+)|(?P<b>[\w./-]+)\s+(?:folder|directory)\b",
     re.IGNORECASE,
@@ -489,18 +529,44 @@ _RETURN = re.compile(
 )
 
 
-_REFUSED = re.compile(
-    r"\b(?:no|not|don['’]?t|do not|never|nunca|jam[aá]s|sin|without|avoid|evita\w*|"
-    r"ni|nor|tampoco|instead of|en (?:vez|lugar) de|antes de|before)\b[^,.;:\n]{0,30}$",
-    re.IGNORECASE,
-)
+def _ordered(kind, line):
+    """Tell whether the person orders this, by the words of the person alone.
+
+    Every sentence is read. A question, a condition or a refusal in any of them is a
+    no, because the cost of a missing offer is one more message.
+    """
+    order = re.compile(rf"{_POLITE}{_ORDERS[kind]}\b")
+    later = re.compile(
+        rf"{_POLITE}{_STARTS}\b.*?(?:,|;|\by|\band) {_POLITE}{_ORDERS[kind]}\b"
+    )
+    stated = re.compile(r"\b" + _STATED[kind].replace("{end}", _END))
+    if len(line) > 2000:
+        return False
+    # "Sí" with its accent is a yes. Without it, it is a condition.
+    line = _plain(re.sub(r"\bsí\b", "ok", line, flags=re.IGNORECASE))
+    found = False
+    for part in re.findall(r"(?:[^.!?\n]|[.!?](?=\S))+[.!?]*", line):
+        question = part.rstrip().endswith("?") or "¿" in part
+        part = " ".join(part.split()).strip(" ¿¡!?.")
+        if question and not _ASKS_POLITELY.search(part):
+            return False
+        rest = stated.sub(" ", part)
+        if _OPEN.search(rest) or _NEGATIVE.search(rest):
+            return False
+        found |= bool(rest != part or order.match(part) or later.match(part))
+    return found
 
 
-def _wanted(verb, line):
-    """Tell whether the person asks for this. A single refusal of it is a no."""
+def _wants_back(line):
+    """The same for a saved version. Here a question can also be a request."""
     line = _plain(line)
-    found = list(verb.finditer(line))
-    return bool(found) and not any(_REFUSED.search(line[: m.start()]) for m in found)
+    return not (
+        _NEGATIVE.search(line)
+        or re.search(
+            r"\b(?:if|si|why|por que|what (?:would|will|happen)|que (?:pasa|ocurr|suced)\w*)\b",
+            line,
+        )
+    )
 
 
 def _saved(session, line, reply, names):
@@ -509,7 +575,7 @@ def _saved(session, line, reply, names):
     from continuum_code.memory import timeline
 
     if not _RETURN.search(reply) or not (
-        _wanted(_RETURN, line) if _RETURN.search(line) else returning.sounds(line)
+        _wants_back(line) if _RETURN.search(line) else returning.sounds(line)
     ):
         return ""
     known = timeline.last(session.store)
@@ -534,7 +600,7 @@ def rescue(session, line, reply, claimed):
     here = [name for name in names if name in session.files]
     kind = next((k for k, verb in _VERBS if verb.search(reply)), "")
     # The words of the model never start an action. The person has to ask for it.
-    if len(here) != 1 or not kind or not _wanted(_ASKED[kind], line):
+    if len(here) != 1 or not kind or not _ordered(kind, line):
         return ""
     others = [name for name in names if name not in here]
     if kind != "move":

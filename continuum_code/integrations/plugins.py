@@ -10,10 +10,10 @@ from continuum_code.core import desktop
 from continuum_code.integrations.procedures import NAME
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import LOCAL, ask
+from continuum_code.workspace.placing import parent_fd
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
-    parent_fd,
     read,
     redact,
     safe_name,

@@ -214,8 +214,8 @@ class WorkspacePreflight(unittest.TestCase):
         self.verified_plan()
         write = storage.write
 
-        def interrupt(*args):
-            write(*args)
+        def interrupt(*args, **options):
+            write(*args, **options)
             raise KeyboardInterrupt
 
         with (

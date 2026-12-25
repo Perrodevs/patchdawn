@@ -16,11 +16,14 @@
 - `/router auto` chooses with what each model really did on your computer and says why. It no longer loads another model when the difference can be chance.
 - After a failed request, PatchDawn can name an installed model that did clearly better. It never changes it by itself.
 - Git commands say that Git is not installed, instead of blaming your project.
-- PatchDawn stops a program only with proof that the run started it. macOS itself refuses the signal if the number belongs to another program by then.
+- PatchDawn stops a program only with proof that the run started it. macOS itself refuses the signal if the number belongs to another program by then. On a Mac that cannot check that, it stops only the program that it started itself.
 - Moving, deleting, `/undo` and `/redo` change every file or none, also if you edit one meanwhile or the program closes halfway. A file keeps its permissions.
+- A file that you save in the very moment that PatchDawn changes it is kept. If two versions meet, the other one stays next to it, ending in `.kept`.
+- After a sudden close, PatchDawn only takes away files that it wrote down as its own, never one that just looks the same.
 - When a request changes nothing, PatchDawn says so whatever the AI answers.
 - A file in another folder, or a new test file without tests, no longer counts as done.
 - “Do not delete it” never offers to delete it, even if the AI talks about deleting.
+- Questions such as “What would happen if I deleted it?” never offer to delete.
 - Fix `/rewind` when a file was made and deleted in between.
 - `/run`, `/move` and `/delete` work with your files after your yes. You can also ask in plain words.
 - Ask for tests and the AI can write new ones. The tests you already have stay protected.

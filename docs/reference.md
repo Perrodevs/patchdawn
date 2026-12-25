@@ -183,6 +183,7 @@ PatchDawn keeps the text of each file before and after every change it writes. `
 - Lines you changed yourself stay when they are in another place. If you changed the same place, or only you changed the file, it asks about that. Say no and the file stays as you have it. Add `exact` to include your changes too. It names the files where that happens before asking.
 - A file that only you made is never removed.
 - Several files go back together or not at all. If the program closes halfway, the next start puts every file back as it was before the return.
+- If you save a file in the very moment that it is changing, your text is kept and the change stops. If two versions meet, one stays next to the file with `.kept` at the end of its name.
 - `Restored and checked on disk` appears only after reading each file again and finding the expected text. If some file stayed as it was, it says that not everything went back.
 - A message that sounds like going back without saying exactly to what, such as `I liked the old version`, shows the saved version first. Say yes to return, or no and the AI reads your message. If there are several versions or pages, you choose.
 - If the AI says it restored a file and wrote something new, PatchDawn offers the saved version before you approve that text.

@@ -106,8 +106,8 @@ class PlanTests(unittest.TestCase):
     def test_recovery_after_replace_never_replays(self):
         replace = storage.write
 
-        def interrupted(*args):
-            replace(*args)
+        def interrupted(*args, **options):
+            replace(*args, **options)
             raise KeyboardInterrupt
 
         with (
@@ -161,10 +161,10 @@ class PlanTests(unittest.TestCase):
         self.cmd(self.plan)
         original = storage.write
 
-        def fail_second(root, *args):
+        def fail_second(root, *args, **options):
             if root == self.ui:
                 raise OSError("full")
-            original(root, *args)
+            original(root, *args, **options)
 
         with (
             patch("continuum_code.memory.storage.write", side_effect=fail_second),

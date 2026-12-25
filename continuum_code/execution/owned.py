@@ -2,12 +2,14 @@
 
 A run begins with one child in a group of its own. From there, each new program is
 written down when the system says that a known one started it. The system gives every
-program a number that is never used again and keeps the number of who started it, so
-another program can never be taken for one of ours. Nothing here looks through the
+program a number that is not used again and keeps the number of who started it. That
+number is what tells our programs from the others. Nothing here looks through the
 other programs of the computer, and nothing is stopped by its name or its folder.
 
-When there is no proof that a program is ours, it stays open. That can leave one of
-ours running, and it never closes one of somebody else.
+A signal goes out only with that identity, and the system checks it as it sends it. On
+a Mac without that call, the programs that the child started get no signal. Without
+proof a program stays open, so one of ours can be left running. The child itself is
+different: until this run collects it, its pid belongs to nobody else.
 """
 
 import ctypes
@@ -118,12 +120,8 @@ def _signal(one, number):
     program by now, it refuses, so nothing can change between looking and sending.
     """
     if not (send := _sender()):
-        # A Mac without that call. The caller looked at this program just before.
-        try:
-            os.kill(one.pid, number)
-        except OSError as exc:
-            return exc.errno
-        return 0
+        # A pid alone can belong to another program by the time the signal arrives.
+        return errno.ENOTSUP
     sys.audit("os.kill", one.pid, number)
     token = (ctypes.c_uint32 * 8)(0, 0, 0, 0, 0, one.pid, 0, one.version)
     return send(ctypes.byref(token), ctypes.c_int(number))

@@ -3,12 +3,11 @@
 import difflib
 import os
 import re
-import secrets
 import stat
-from contextlib import contextmanager
 from pathlib import Path
 
 from continuum_code.security.exclusions import Exclusions, canonical
+from continuum_code.workspace import placing
 
 SKIP = {
     "node_modules",
@@ -339,107 +338,28 @@ def validate(root, name, expected, *, created=False):
         raise ValueError(f"External conflict in {name}. Your file was preserved.")
 
 
-@contextmanager
-def parent_fd(root, name, create):
-    """Walk under the authorized root without following symlinked directories."""
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    fd = os.open(root, flags)
-    try:
-        for part in Path(name).parts[:-1]:
-            if create:
-                try:
-                    os.mkdir(part, mode=0o755, dir_fd=fd)
-                except FileExistsError:
-                    pass
-            child = os.open(part, flags, dir_fd=fd)
-            os.close(fd)
-            fd = child
-        yield fd
-    finally:
-        os.close(fd)
+def write(root, name, old, new, *, created=False, mode=None, trace=None):
+    """Write one file. `mode` is only for a file that comes back or moves.
 
-
-def create_file(root, name, text, mode=None):
-    """Create a file that is complete, permissions too, before it gets its name."""
-    with parent_fd(root, name, True) as directory:
-        tmp = ".continuum-" + secrets.token_hex(12)
-        fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=directory)
-        try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(text.encode())
-                f.flush()
-                if mode is not None:
-                    os.fchmod(f.fileno(), mode & 0o777)
-                os.fsync(f.fileno())
-            # Atomic publication without replacing a file created after preflight.
-            os.link(tmp, Path(name).name, src_dir_fd=directory, dst_dir_fd=directory)
-        finally:
-            os.unlink(tmp, dir_fd=directory)
-
-
-def write(root, name, old, new, *, created=False, mode=None):
-    """Write one file. `mode` is only for a file that comes back or moves."""
-    validate(root, name, old, created=created)
-    if old is None:
-        return create_file(root, name, new, mode)
-    if new is None:
-        with parent_fd(root, name, False) as directory:
-            validate(root, name, old, created=created)
-            os.unlink(Path(name).name, dir_fd=directory)
-        return
-    with parent_fd(root, name, False) as directory:
-        target = Path(name).name
-        tmp = ".continuum-" + secrets.token_hex(12)
-        original = os.stat(target, dir_fd=directory, follow_symlinks=False)
-        fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=directory)
-        try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(new.encode())
-                f.flush()
-                os.fchmod(f.fileno(), original.st_mode & 0o777)
-                os.fsync(f.fileno())
-            validate(root, name, old)
-            current = os.stat(target, dir_fd=directory, follow_symlinks=False)
-            if not os.path.samestat(original, current) or not os.path.samestat(
-                os.fstat(directory), (root / name).parent.stat()
-            ):
-                raise ValueError("Destination changed during editing.")
-            os.replace(tmp, target, src_dir_fd=directory, dst_dir_fd=directory)
-        finally:
-            try:
-                os.unlink(tmp, dir_fd=directory)
-            except FileNotFoundError:
-                pass
-
-
-def remove_partial(root, name, text):
-    """Drop the hidden copy left when a process died while writing `text`.
-
-    Only a regular file with our generated name, whose bytes begin the journaled
-    text, is removed. Anything else in the folder is kept.
+    `trace` keeps in the journal what a closed program would leave behind.
     """
-    data = text.encode()
-    try:
-        with parent_fd(root, name, False) as directory:
-            for item in os.listdir(directory):
-                if not re.fullmatch(r"\.continuum-[0-9a-f]{24}", item):
-                    continue
-                fd = os.open(
-                    item,
-                    os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
-                    dir_fd=directory,
-                )
-                with os.fdopen(fd, "rb") as f:
-                    info = os.fstat(fd)
-                    if (
-                        stat.S_ISREG(info.st_mode)
-                        and info.st_uid == os.getuid()
-                        and data.startswith(f.read(len(data) + 1))
-                    ):
-                        os.unlink(item, dir_fd=directory)
-    except OSError:
-        # Recovery of the journal matters more than a leftover copy.
-        pass
+    validate(root, name, old, created=created)
+    trace = trace or placing.Trace()
+    target = Path(name).name
+    with placing.parent_fd(root, name, old is None) as directory:
+
+        def check():
+            validate(root, name, old, created=created)
+            if not os.path.samestat(os.fstat(directory), (root / name).parent.stat()):
+                raise ValueError("Destination changed during editing.")
+
+        if old is None:
+            placing.create(directory, target, new, mode, trace)
+        elif new is None:
+            check()
+            placing.remove(directory, target, old, trace)
+        else:
+            placing.replace(directory, target, old, new, check, trace)
 
 
 def invert(name, old, new, current):

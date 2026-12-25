@@ -74,8 +74,8 @@ class DistributedSafety(unittest.TestCase):
         self.plan()
         write = storage.write
 
-        def interrupt(root, *args):
-            write(root, *args)
+        def interrupt(root, *args, **options):
+            write(root, *args, **options)
             if root == self.other.root:
                 raise KeyboardInterrupt
 
@@ -104,10 +104,10 @@ class DistributedSafety(unittest.TestCase):
         self.plan()
         write = storage.write
 
-        def stop(root, name, *args):
+        def stop(root, name, *args, **options):
             if name == "b.py":
                 raise OSError("Interruption")
-            write(root, name, *args)
+            write(root, name, *args, **options)
 
         with (
             patch("continuum_code.memory.storage.write", side_effect=stop),

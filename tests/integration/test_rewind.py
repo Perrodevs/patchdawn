@@ -278,7 +278,7 @@ class Rewind(unittest.TestCase):
         self.edit("Three", "a=3\n", {"b.py": "n=1\n"})
         other = self.root / "b.py"
 
-        def interrupted(*args):
+        def interrupted(*args, **options):
             if args[1] == "b.py":
                 other.write_text("n=4\n")
                 raise KeyboardInterrupt

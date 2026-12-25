@@ -20,6 +20,7 @@ import os, sys
 from pathlib import Path
 from continuum_code.memory import storage
 from continuum_code.core.app import Session
+from continuum_code.workspace import placing
 
 s = Session(Path(sys.argv[1]))
 s.files.update({"a.py":"a=2","b.py":"b=2"})
@@ -30,8 +31,17 @@ def stop(*args, **options):
 phase = sys.argv[2]
 if phase == "before":
     storage.write = stop
-elif phase in ("replace", "link"):
-    setattr(os, phase, stop)
+elif phase == "link":
+    os.link = stop
+elif phase == "replace":
+    placing.exchange = stop
+elif phase == "swapped":
+    # The new text is in place and the old file has a hidden name.
+    placing._approved = stop
+elif phase == "renamed":
+    # The same on a disk that cannot swap, with nothing in place.
+    placing.exchange = lambda *args: False
+    placing._name = stop
 elif phase == "linked":
     # The new file is in place and its hidden copy still exists.
     real = os.unlink
@@ -166,6 +176,25 @@ class Recovery(unittest.TestCase):
     def test_death_before_rename_leaves_no_hidden_copy(self):
         self.check_no_hidden_copy("replace")
 
+    def test_death_in_the_middle_brings_the_old_file_back(self):
+        for phase in ("swapped", "renamed"):
+            with self.subTest(phase=phase):
+                self.crash(phase)
+                hidden = [p.read_text() for p in self.root.glob(".continuum-*")]
+                self.assertTrue({"a=1", "b=1"} & set(hidden))
+                self.session()
+                self.assertEqual(
+                    [self.a.read_text(), self.b.read_text()], ["a=1", "b=1"]
+                )
+                self.assertEqual(list(self.root.glob(".continuum-*")), [])
+
+    def test_a_save_after_death_in_the_middle_is_kept(self):
+        self.crash("renamed")
+        self.a.write_text("mine")
+        self.session()
+        self.assertEqual(self.a.read_text(), "mine")
+        self.assertEqual((self.root / "a.py.kept").read_text(), "a=1")
+
     def test_death_before_new_file_leaves_no_hidden_copy(self):
         self.check_no_hidden_copy("link", "new")
         self.assertFalse((self.root / "c.py").exists())
@@ -231,8 +260,8 @@ class Recovery(unittest.TestCase):
         s.files.update({"a.py": "a=2", "b.py": "b=2"})
         original = storage.write
 
-        def interrupt(*args):
-            original(*args)
+        def interrupt(*args, **options):
+            original(*args, **options)
             raise KeyboardInterrupt
 
         with (
@@ -252,8 +281,8 @@ class Recovery(unittest.TestCase):
         s.files["nuevo.py"] = "nuevo"
         commit = s.store.commit
 
-        def interrupt(*args):
-            commit(*args)
+        def interrupt(*args, **options):
+            commit(*args, **options)
             raise KeyboardInterrupt
 
         with (
@@ -271,11 +300,11 @@ class Recovery(unittest.TestCase):
         s.files["a.py"] = "a=2"
         original = storage.write
 
-        def race(*args):
+        def race(*args, **options):
             history, pending = other.store.load(s.store.id)
             with self.assertRaisesRegex(ValueError, "Another terminal"):
                 other.store.save(history, pending)
-            original(*args)
+            original(*args, **options)
 
         with patch("continuum_code.memory.storage.write", side_effect=race):
             s.apply()

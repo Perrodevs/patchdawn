@@ -149,15 +149,6 @@ class Owned(unittest.TestCase):
         family.stop()
         self.assertEqual(proc.returncode, -signal.SIGKILL)
 
-    def test_without_that_call_of_the_system(self):
-        proc = self.start(TREE)
-        family = owned.Family(proc)
-        started = [int(pid) for pid in proc.stdout.readline().split()]
-        with patch.object(owned, "_sender", return_value=None):
-            family.stop()
-        for pid in started:
-            self.assertTrue(ended(pid), pid)
-
     def test_one_left_behind_by_a_program_that_ended_at_once(self):
         """Its parent is gone, and the first program ended and was not collected."""
         proc = self.start(
@@ -323,6 +314,23 @@ class Decision(unittest.TestCase):
         self.assertFalse(family.look())
         family.stop()
         self.quiet()
+
+    def test_without_a_signal_that_checks_the_identity(self):
+        """A pid alone is not a proof, so only the direct child ends."""
+        with patch.object(owned, "_sender", return_value=None):
+            one = owned.Program(self.OTHER, 301, 101, self.FIRST, 7)
+            with patch.object(owned.os, "kill") as kill:
+                self.assertEqual(owned._signal(one, signal.SIGKILL), errno.ENOTSUP)
+                kill.assert_not_called()
+        family = self.family()
+        self.add(self.OTHER, 301, 101)
+        family.look()
+        self.sent.return_value = errno.ENOTSUP
+        self.proc.poll.return_value = None
+        family.stop()
+        self.kill.assert_not_called()
+        self.group.assert_not_called()
+        self.proc.kill.assert_called_once_with()
 
     def test_each_one_is_looked_at_again_before_its_signal(self):
         family = self.family()

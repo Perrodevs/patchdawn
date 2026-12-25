@@ -585,6 +585,13 @@ class Files(Project):
             ("arregla shop.py sin moverlo a src/", "No puedo mover shop.py."),
             ("delete shop.py? no, don't delete it", "I cannot delete files."),
             ("what does shop.py do?", "I cannot run shop.py."),
+            (
+                "Explain why I should not, under any circumstances, delete shop.py.",
+                "I cannot delete shop.py.",
+            ),
+            ("What would happen if I deleted shop.py?", "I cannot delete shop.py."),
+            ("delete shop.py if nothing uses it", "I cannot delete shop.py."),
+            ("¿Qué pasaría si borro shop.py?", "No puedo borrar shop.py."),
         ):
             with self.subTest(line=line):
                 self.replies = [reply(words)] * 3

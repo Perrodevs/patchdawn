@@ -23,6 +23,7 @@ from continuum_code.memory import (
     rewind,
     session_schema,
     timeline,
+    traces,
 )
 from continuum_code.memory.session_schema import home
 from continuum_code.models import eval_cases, evaluation, performance
@@ -33,7 +34,6 @@ from continuum_code.workspace.workspace import (
     new_test,
     read,
     redact,
-    remove_partial,
     validate,
     write,
 )
@@ -210,6 +210,7 @@ class Store:
         study.ensure_tables(self.db)
         performance.ensure_tables(self.db)
         rewind.ensure_tables(self.db)
+        traces.ensure_tables(self.db)
         timeline.ensure_tables(self.db)
         proof.ensure_tables(self.db)
         chat_library.ensure_tables(self.db)
@@ -691,12 +692,19 @@ class Store:
             if state == "applied":
                 self._acknowledge(number)
             self.db.execute("DELETE FROM applying WHERE change_id=?", (number,))
+            traces.forget(self, number)
 
     def recover(self):
         self.recovered_rewind = rewind.recover(self)
         for row in self.db.execute(
             "SELECT * FROM changes WHERE project=? AND state='writing'", (self.key,)
         ).fetchall():
+            try:
+                traces.settle(self, row["id"], row["name"], row["old"], row["new"])
+            except OSError as exc:
+                # The next start tries again. Until then the journal keeps it.
+                print("  ▲ Not back yet ·", clean(row["name"]), "·", clean(str(exc)))
+                continue
             try:
                 text = read(self.root, row["name"])
             except FileNotFoundError:
@@ -706,12 +714,11 @@ class Store:
             state = (
                 "applied"
                 if text == row["new"]
+                and traces.ours(self, row["id"], row["name"], row["new"]) is not False
                 else "cancelled"
                 if text == row["old"]
                 else "conflict"
             )
-            if row["new"] is not None:
-                remove_partial(self.root, row["name"], row["new"])
             self.finish(row["id"], state, row["target"])
             print("  Recovered without repeating writes ·", clean(row["name"]), state)
 
@@ -757,6 +764,7 @@ class Store:
                 (self.key, self.id, name, old, new, target),
             ).lastrowid
             origins.note(self, number, target)
+            trace = traces.Trace(self, number, name)
             if self.batch and target is None:
                 if self.batch.startswith("task:") and self.batch[5:].isdigit():
                     goals.guard(self, int(self.batch[5:]), (name,))
@@ -768,6 +776,6 @@ class Store:
                     "INSERT INTO applying VALUES(?,?,?)", (self.id, self.rev, number)
                 )
                 self.attempt = number
-        write(self.root, name, old, new, **made)
+        write(self.root, name, old, new, **made, trace=trace)
         self.finish(number, "applied", target)
         return number

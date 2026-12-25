@@ -1,6 +1,7 @@
 """Plain requests that need no model, and the ones that must still reach it."""
 
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -108,6 +109,103 @@ def phrases(text):
     return [" ".join(p.split()) for p in text.split(";") if p.strip()]
 
 
+ORDERED = {
+    "delete": """
+        I want no shop.py here
+        delete shop.py
+        please delete shop.py.
+        can you delete shop.py?
+        ¿Puedes borrar shop.py?
+        borra shop.py
+        bórralo, shop.py
+        ya no necesito shop.py
+        I don't need shop.py anymore
+        shop.py sobra
+        fix the total and delete shop.py
+        Quiero borrar shop.py
+        I want you to remove shop.py
+        could you please get rid of shop.py
+        hay que borrar shop.py
+        shop.py should be deleted
+        oye, elimina shop.py porfa
+        I no longer need shop.py
+        Remove old/shop.py. Thanks!
+        I'd like to delete shop.py
+        Sí, borra shop.py
+    """,
+    "move": """
+        shop.py should be till.py
+        rename shop.py to till.py
+        mueve shop.py a src/
+        cambia el nombre de shop.py a till.py
+        quiero que shop.py se llame till.py
+        shop.py deberia llamarse till.py
+        put shop.py in the src folder
+        shop.py should live in src folder
+    """,
+    "run": """
+        run shop.py
+        ejecuta shop.py
+        can you run shop.py?
+        abre shop.py
+    """,
+}
+
+NOT_ORDERED = {
+    "delete": """
+        Explain why I should not, under any circumstances, delete shop.py.
+        What would happen if I deleted shop.py?
+        What would happen if I delete shop.py
+        Explain shop.py. Do not delete shop.py.
+        no quiero que elimines shop.py
+        delete shop.py? no, don't delete it
+        Mejora shop.py pero no borres nada
+        Should I delete shop.py?
+        Is it safe to edit and delete shop.py?
+        How do I delete shop.py
+        ¿Qué pasa si borro shop.py?
+        que pasaria si borras shop.py
+        delete shop.py if it is unused
+        I deleted shop.py
+        Borré shop.py
+        explain the command delete shop.py
+        Under no circumstances, and I mean it, delete shop.py
+        I don't need shop.py deleted
+        ya no quiero shop.py borrado
+        Nobody should delete shop.py
+        si borras shop.py, me enojo
+        Imagine you delete shop.py
+        explica cómo borrar shop.py
+        I wonder whether to delete shop.py
+        Tell me the risks of deleting shop.py
+        The script will run and delete shop.py
+        My boss said to delete shop.py
+        You must never, ever, delete shop.py
+        can you explain what happens if I delete shop.py?
+        Can you tell me why you delete shop.py?
+        describe a plan to delete shop.py
+        Fix shop.py, but whatever you do, do not even think to delete shop.py
+        is shop.py needed?
+        ¿Debería borrar shop.py?
+        Me da miedo borrar shop.py
+        avoid, please, delete shop.py
+        delete shop.py? nah
+        Would you delete shop.py?
+    """,
+    "move": """
+        Don't rename shop.py to till.py
+        arregla shop.py sin moverlo a src/
+        Should shop.py be till.py?
+        why should shop.py be till.py
+    """,
+    "run": """
+        never run shop.py
+        what does shop.py do?
+        shop.py does not run
+    """,
+}
+
+
 class Intents(unittest.TestCase):
     def test_exact_requests_in_two_languages(self):
         for kind, text in ASKED.items():
@@ -184,6 +282,28 @@ class Commands(unittest.TestCase):
         self.assertIsNone(intents.command(self.session, "borra a.py"))
         self.session.profile.chat = False
         self.assertIsNone(intents.command(self.session, "/undo"))
+
+
+class Orders(unittest.TestCase):
+    """What counts is the sentence of the person, whatever the model answers."""
+
+    def check(self, cases, wanted):
+        for kind, lines in cases.items():
+            for line in filter(None, map(str.strip, lines.splitlines())):
+                with self.subTest(kind=kind, line=line):
+                    self.assertEqual(intents._ordered(kind, line), wanted)
+
+    def test_an_order(self):
+        self.check(ORDERED, True)
+
+    def test_a_question_a_condition_or_a_refusal(self):
+        self.check(NOT_ORDERED, False)
+
+    def test_a_long_message_takes_no_time(self):
+        begin = time.monotonic()
+        for text in ("a/" * 16000, "and " * 8000, "no. " * 8000, "please " * 280):
+            self.assertFalse(intents._ordered("delete", text))
+        self.assertLess(time.monotonic() - begin, 2)
 
 
 if __name__ == "__main__":
