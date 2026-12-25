@@ -19,6 +19,7 @@ from xml.etree import ElementTree
 
 from continuum_code.core import desktop
 from continuum_code.security import sandbox
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import SENSITIVE, clean
 
 KINDS = {
@@ -57,21 +58,30 @@ def load(path):
     """Return (kind, title, sections, note). A section is (place, text)."""
     path = Path(os.path.expanduser(str(path)))
     if not path.is_absolute():
-        raise ValueError("Write the full path, or use /library add to choose a file.")
+        raise ValueError(
+            t("Write the full path, or use /library add to choose a file.")
+        )
     kind = KINDS.get(path.suffix[1:].lower())
     if not kind:
-        raise ValueError(f"This kind of file is not supported. Use {SUPPORTED}.")
+        raise ValueError(
+            t(
+                "This kind of file is not supported. Use {supported}.",
+                supported=t(SUPPORTED),
+            )
+        )
     if SENSITIVE.search(path.name):
-        raise ValueError("This name looks like a file of passwords or keys. Not read.")
+        raise ValueError(
+            t("This name looks like a file of passwords or keys. Not read.")
+        )
     try:
         path = path.resolve(strict=True)
         info = path.stat()
     except OSError:
-        raise ValueError("File not found or not readable.") from None
+        raise ValueError(t("File not found or not readable.")) from None
     if not stat.S_ISREG(info.st_mode):
-        raise ValueError("Choose a file, not a folder.")
+        raise ValueError(t("Choose a file, not a folder."))
     if info.st_size > MAX_FILE:
-        raise ValueError("This file is larger than 60 MB. Split it first.")
+        raise ValueError(t("This file is larger than 60 MB. Split it first."))
     note = ""
     try:
         if kind == "PDF":
@@ -90,10 +100,10 @@ def load(path):
                 sections = _plain(text, headings=kind == "Markdown")
     except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, RecursionError):
         raise ValueError(
-            "This document is damaged or not what its name says."
+            t("This document is damaged or not what its name says.")
         ) from None
     except OSError:
-        raise ValueError("The document could not be read.") from None
+        raise ValueError(t("The document could not be read.")) from None
     kept, size = [], 0
     for place, text in sections:
         text = clean(text.replace("\r\n", "\n").replace("\x0c", "\n")).strip()
@@ -105,8 +115,10 @@ def load(path):
         size += len(text)
         kept.append((clean(place)[:120], text))
     if not kept:
-        hint = " It may be scanned. Reading images is not supported." * (kind == "PDF")
-        raise ValueError("This document has no readable text." + hint)
+        hint = t(" It may be scanned. Reading images is not supported.") * (
+            kind == "PDF"
+        )
+        raise ValueError(t("This document has no readable text.") + hint)
     return kind, clean(path.stem)[:120], kept, note
 
 
@@ -117,7 +129,7 @@ def _decoded(data):
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
         if b"\0" in data:
-            raise ValueError("This file is not text.") from None
+            raise ValueError(t("This file is not text.")) from None
         return data.decode("cp1252", "replace")
 
 
@@ -135,9 +147,9 @@ def _pdf(path):
     else:
         tool = shutil.which("pdftotext", path="/usr/bin:/usr/local/bin")
         if not tool:
-            raise ValueError("Install poppler-utils to read PDF files.")
+            raise ValueError(t("Install poppler-utils to read PDF files."))
         if found := sandbox.problem():
-            raise ValueError("PDF files need isolation. " + found)
+            raise ValueError(t("PDF files need isolation. ") + found)
         args = [tool, "-enc", "UTF-8", "-layout", str(path), "-"]
         command, env = sandbox.wrap("", args, {"LANG": "C.UTF-8"}, read=[path])
     try:
@@ -150,21 +162,21 @@ def _pdf(path):
             check=False,
         )
     except subprocess.TimeoutExpired:
-        raise ValueError("This PDF took too long to read. Split it first.") from None
+        raise ValueError(t("This PDF took too long to read. Split it first.")) from None
     text = done.stdout.decode("utf-8", "replace")
     if desktop.MAC:
         try:
             result = json.loads(text)
         except ValueError:
-            raise ValueError("The system could not read this PDF.") from None
+            raise ValueError(t("The system could not read this PDF.")) from None
         if result.get("error") == "locked":
-            raise ValueError("This PDF has a password. Save a copy without it.")
+            raise ValueError(t("This PDF has a password. Save a copy without it."))
         if "pages" not in result:
-            raise ValueError("This PDF is damaged or not a PDF.")
+            raise ValueError(t("This PDF is damaged or not a PDF."))
         pages, count = result["pages"], result["count"]
     else:
         if done.returncode:
-            raise ValueError("This PDF is damaged or has a password.")
+            raise ValueError(t("This PDF is damaged or has a password."))
         pages = text.split("\f")[:-1] or [text]
         count = len(pages)
     empty = sum(not page.strip() for page in pages)
@@ -183,7 +195,7 @@ def _parts(path, wanted):
                 continue
             total += info.file_size
             if total > MAX_XML or info.flag_bits & 1:
-                raise ValueError("This document is too large or has a password.")
+                raise ValueError(t("This document is too large or has a password."))
             with box.open(info) as part:
                 data = part.read(info.file_size + 1)
             # Office never declares entities. A file that does may be an attack.
@@ -192,7 +204,7 @@ def _parts(path, wanted):
                 or b"<!DOCTYPE" in data
                 or b"<!ENTITY" in data
             ):
-                raise ValueError("This document has unsafe content. Not read.")
+                raise ValueError(t("This document has unsafe content. Not read."))
             found[info.filename] = ElementTree.fromstring(data)
     return found
 

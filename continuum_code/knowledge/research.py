@@ -14,6 +14,7 @@ from continuum_code.knowledge import answers, evidence, library, sources, web, w
 from continuum_code.models.providers import STRING, ask, obj
 from continuum_code.security import network
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, has_secret, redact
 
 USAGE = "Try /research Why is the sky blue? or /help research."
@@ -178,23 +179,26 @@ def plan(session, question, count):
 
 def _permission(jobs, urls, pages, requests, yes):
     """Show the exact words and places. Without a yes nothing is sent."""
-    print("  PatchDawn wants to search the web for")
+    print(t("  PatchDawn wants to search the web for"))
     grouped = {}
     for _, host, words, _ in jobs:
         grouped.setdefault(words, []).append(host)
     for words, hosts in grouped.items():
         print(f"    {words}")
-        print(f"      in {', '.join(dict.fromkeys(hosts))}")
+        print(t("      in {hosts}", hosts=", ".join(dict.fromkeys(hosts))))
     if any(name == "searxng" for name, *_ in jobs):
-        print("  Your SearXNG server passes the words to its search engines.")
+        print(t("  Your SearXNG server passes the words to its search engines."))
     for url in urls:
         print(f"    {url}")
     print(
-        f"  Only those words are sent, or fewer of them. Up to {pages} result pages are "
-        f"opened, {requests} requests at most."
+        t(
+            "  Only those words are sent, or fewer of them. Up to {pages} result pages are opened, {requests} requests at most.",
+            pages=pages,
+            requests=requests,
+        )
     )
-    print("  Those sites see your internet address, as in any visit.")
-    return yes("Search the web? No uses only your documents.")
+    print(t("  Those sites see your internet address, as in any visit."))
+    return yes(t("Search the web? No uses only your documents."))
 
 
 def _prepare(document):
@@ -229,7 +233,7 @@ def read(requests, jobs, urls, wanted, pages):
             title or url, url, kind, "your link", date, "", sections
         )
 
-    with view.working("Searching"):
+    with view.working(t("Searching")):
         results = requests.map(
             [job[3] for job in jobs] + [lambda url=url: given(url) for url in urls]
         )
@@ -252,7 +256,7 @@ def read(requests, jobs, urls, wanted, pages):
                 seen.add(key)
                 mixed.append(document)
     waiting = [d for d in mixed if d.load][:pages]
-    with view.working("Reading pages"):
+    with view.working(t("Reading pages")):
         loaded = requests.map([d.load for d in waiting])
     for document, sections in zip(waiting, loaded, strict=True):
         if isinstance(sections, web.WebError):
@@ -575,7 +579,10 @@ def _second(session, report, planned, requests, settings, names, yes):
     if not jobs:
         return
     print(
-        f"\n  {len(searches)} facts have a single source. Another search could check them."
+        t(
+            "\n  {count} facts have a single source. Another search could check them.",
+            count=len(searches),
+        )
     )
     pages = min(6, requests.limit - requests.sent)
     if not _permission(jobs, [], pages, requests.limit - requests.sent, yes):
@@ -588,7 +595,7 @@ def _second(session, report, planned, requests, settings, names, yes):
     report.notes += notes
     report.weigh()
     if fresh:
-        with view.working("Checking again"):
+        with view.working(t("Checking again")):
             for statement in lonely:
                 report.compare(statement, 3)
 
@@ -616,29 +623,29 @@ def run(session, mode, text, only, yes):
     for url in urls:
         web.valid(url)
     if len(urls) > 5:
-        raise ValueError("Use up to 5 addresses.")
+        raise ValueError(t("Use up to 5 addresses."))
     question = " ".join(web.URL.sub("", text).split())
     if not library.words(question):
-        raise ValueError("Write what you want to know, besides the address.")
+        raise ValueError(t("Write what you want to know, besides the address."))
     if mode == "verify":
         claims = [c.strip(" .") for c in question.split(";") if library.words(c)]
         if len(claims) > 3:
-            raise ValueError("Verify up to 3 statements, separated by a semicolon.")
+            raise ValueError(t("Verify up to 3 statements, separated by a semicolon."))
     else:
         claims = [question]
-    with view.working("Planning"):
+    with view.working(t("Planning")):
         plans = [plan(session, claim, size.parts) for claim in claims]
     report = Report(session, mode, question)
     report.topics = list(dict.fromkeys(t for p in plans for t in p.topics))
     names = [only or sources.choose(p.topics, settings, size.places) for p in plans]
     if mode == "deep" and len(plans[0].parts) > 1:
-        print("  To answer that, it will look into")
+        print(t("  To answer that, it will look into"))
         for number, (asked, *_) in enumerate(plans[0].parts, 1):
             print(f"    {number}. {redact(asked)}")
     with web_cache.Requests(session.store, size.requests) as requests:
         jobs, allowed, code = [], False, "es" if report.language == "Spanish" else "en"
         if network.active():
-            print("  Offline mode is on. Only your library is used.")
+            print(t("  Offline mode is on. Only your library is used."))
         else:
             for planned, chosen in zip(plans, names, strict=True):
                 jobs += _jobs(planned, chosen, size, code, settings, requests.get)
@@ -648,7 +655,7 @@ def run(session, mode, text, only, yes):
         have = any(row["used"] for row in library.shelf(session.store))
         if not allowed and not have:
             raise Declined(
-                "There is nothing to read. /library add, or accept the search."
+                t("There is nothing to read. /library add, or accept the search.")
             )
         wanted = [
             words
@@ -664,7 +671,12 @@ def run(session, mode, text, only, yes):
                 _own(session, claim, report.documents)
         for document in report.documents:
             if document.bad and "AI" in document.bad:
-                print(f"  Text aimed at the AI was left out · {redact(document.title)}")
+                print(
+                    t(
+                        "  Text aimed at the AI was left out · {name}",
+                        name=redact(document.title),
+                    )
+                )
         report.weigh()
         if mode == "verify":
             _verify(report, plans, claims, size)
@@ -677,7 +689,7 @@ def run(session, mode, text, only, yes):
 
 def _explore(report, planned, size):
     for asked, own, english in planned.parts:
-        with view.working("Reading"):
+        with view.working(t("Reading")):
             report.answer(asked, _wanted(own, english, asked), size.passages)
     if report.statements:
         texts = [s["text"] for s in report.statements]
@@ -689,7 +701,9 @@ def _explore(report, planned, size):
     # The first statements answer the main question, so they are checked first.
     facts = [s for s in report.statements if s["kind"] == "fact"][: size.checks]
     for number, statement in enumerate(facts, 1):
-        with view.working(f"Comparing {number}/{len(facts)}"):
+        with view.working(
+            t("Comparing {number}/{total}", number=number, total=len(facts))
+        ):
             report.compare(statement)
 
 
@@ -709,7 +723,7 @@ def _verify(report, plans, claims, size):
             "limits": [],
         }
         report.statements.append(statement)
-        with view.working("Verifying"):
+        with view.working(t("Verifying")):
             report.compare(statement, size.passages)
 
 
@@ -756,14 +770,16 @@ def lines(report):
     statements = report["statements"]
     if report["mode"] == "verify":
         for item in statements:
-            verdict = VERDICTS[item["state"]].format(
-                s=_voices(report, item["support"]), a=_voices(report, item["against"])
+            verdict = t(
+                VERDICTS[item["state"]],
+                s=_voices(report, item["support"]),
+                a=_voices(report, item["against"]),
             )
             yield f"  {item['text']}"
             yield f"  → {verdict}"
             for side, name in SHOWN:
                 for s in item[side]:
-                    yield f"    {name} [{s['source'] + 1}] “{s['quote']}”"
+                    yield f"    {t(name)} [{s['source'] + 1}] “{s['quote']}”"
                     if s["why"]:
                         yield f"      {s['why']}"
             yield ""
@@ -774,24 +790,31 @@ def lines(report):
             if state == "disputed":
                 chosen += [s for s in statements if s["state"] == "one against"]
             if chosen:
-                yield f"\n  {title}"
+                yield f"\n  {t(title)}"
             for item in chosen:
                 yield f"  · {item['text']} {_marks(item)}"
                 for side, name in SHOWN[1:]:
                     for s in item[side]:
-                        yield f"      {name} [{s['source'] + 1}] “{s['quote']}”"
+                        yield f"      {t(name)} [{s['source'] + 1}] “{s['quote']}”"
                         yield f"      {s['why']}"
         if statements and not any(s["state"] == "checked" for s in statements):
-            yield "\n  Not enough evidence to confirm any statement."
+            yield t("\n  Not enough evidence to confirm any statement.")
         yield ""
     if report["missing"]:
-        yield "  What is still missing"
+        yield t("  What is still missing")
         yield from (f"  · {gap}" for gap in report["missing"])
         yield ""
     if not statements:
-        yield "  Not enough evidence. Nothing answered the question with a real quote."
+        yield t(
+            "  Not enough evidence. Nothing answered the question with a real quote."
+        )
         for s in report.get("closest", ()):
-            yield f"  Closest text [{s['source'] + 1}] {s['place']} · “{s['quote']}”"
+            yield t(
+                "  Closest text [{number}] {place} · “{quote}”",
+                number=s["source"] + 1,
+                place=s["place"],
+                quote=s["quote"],
+            )
     yield from _sources(report)
     voices = {}
     for a, b, why in report["related"]:
@@ -802,21 +825,37 @@ def lines(report):
         reasons.add(why)
     for members, reasons in voices.values():
         marks = " ".join(f"[{n}]" for n in sorted(members))
-        yield f"  {marks} count as one voice · {', '.join(sorted(reasons))}"
+        yield t(
+            "  {marks} count as one voice · {reasons}",
+            marks=marks,
+            reasons=", ".join(sorted(reasons)),
+        )
     if report["dropped"]:
-        yield f"  {report['dropped']} statements left out, not said by their source"
+        yield t(
+            "  {count} statements left out, not said by their source",
+            count=report["dropped"],
+        )
     if report["aside"]:
-        yield f"  {report['aside']} statements left out, about something else"
-    yield from (f"  Not read · {note}" for note in report["notes"])
+        yield t(
+            "  {count} statements left out, about something else", count=report["aside"]
+        )
+    yield from (t("  Not read · {note}", note=note) for note in report["notes"])
     if report["topics"]:
-        yield f"  Topic · {', '.join(report['topics'])}"
+        yield t("  Topic · {topics}", topics=", ".join(report["topics"]))
     yield (
-        f"  Read {report['read']} documents · {report['sent']} requests · "
-        f"{report['saved']} from the local cache"
+        t(
+            "  Read {read} documents · {sent} requests · {saved} from the local cache",
+            read=report["read"],
+            sent=report["sent"],
+            saved=report["saved"],
+        )
     )
-    yield f"  Written by {report['model']}. Quotes were checked. It can still misread them."
+    yield t(
+        "  Written by {model}. Quotes were checked. It can still misread them.",
+        model=report["model"],
+    )
     if any(s["state"] == "checked" for s in statements):
-        yield "  Checked means that sources agree, not that it is proven."
+        yield t("  Checked means that sources agree, not that it is proven.")
 
 
 # One short note after each statement says how far to trust it.
@@ -845,37 +884,47 @@ def brief(report, number):
     yield ""
     if report["mode"] == "verify":
         for item in statements:
-            verdict = VERDICTS[item["state"]].format(
-                s=_voices(report, item["support"]), a=_voices(report, item["against"])
+            verdict = t(
+                VERDICTS[item["state"]],
+                s=_voices(report, item["support"]),
+                a=_voices(report, item["against"]),
             )
             if len(statements) > 1:
                 yield f"  {item['text']}"
             yield f"  → {verdict}"
             for side, name in SHOWN:
                 for s in item[side][:2]:
-                    yield f"    {name} {cite([s])} “{s['quote']}”"
+                    yield f"    {t(name)} {cite([s])} “{s['quote']}”"
             yield ""
     if report["mode"] != "verify":
         for item in statements:
             own = [item] * (item["source"] is not None)
             mark = "✓" if item["state"] == "checked" else "·"
-            note = NOTES.get(item["state"], "not settled")
+            note = t(NOTES.get(item["state"], "not settled"))
             yield f"  {mark} {item['text']} {cite(own + item['support'])} · {note}"
             for s in item["against"][:2]:
-                yield f"      But {cite([s])} says “{s['quote']}”"
+                yield t(
+                    "      But {cite} says “{quote}”", cite=cite([s]), quote=s["quote"]
+                )
             for s in item["limits"][:1]:
-                yield f"      It depends {cite([s])} “{s['quote']}”"
+                yield t(
+                    "      It depends {cite} “{quote}”",
+                    cite=cite([s]),
+                    quote=s["quote"],
+                )
         if not statements:
-            yield "  No clear answer. Nothing below was written by the AI."
+            yield t("  No clear answer. Nothing below was written by the AI.")
             if report["closest"]:
-                yield "  This is the closest text in the sources"
+                yield t("  This is the closest text in the sources")
             for s in report["closest"]:
                 yield f"  {cite([s])} “{s['quote']}”"
             busy = [n for n in report["notes"] if "429" in n or "asked to wait" in n]
             for note in busy:
-                yield f"  {note.split()[0]} is busy now. Try again in a minute."
+                yield t(
+                    "  {site} is busy now. Try again in a minute.", site=note.split()[0]
+                )
             if not busy:
-                yield "  A more specific question usually helps."
+                yield t("  A more specific question usually helps.")
         yield ""
     for index in sorted(used):
         row = report["sources"][index]
@@ -884,28 +933,36 @@ def brief(report, number):
             yield f"      {row['url']}"
     yield ""
     if statements:
-        yield f"  Written by {report['model']} from those sources. It can misread them."
+        yield t(
+            "  Written by {model} from those sources. It can misread them.",
+            model=report["model"],
+        )
     if number:
-        yield f"  /research open {number} shows every quote and how sources were rated"
+        yield t(
+            "  /research open {number} shows every quote and how sources were rated",
+            number=number,
+        )
 
 
 def _sources(report):
     if report["sources"]:
-        yield "  Sources"
+        yield t("  Sources")
     for number, row in enumerate(report["sources"]):
         yield f"  [{number + 1}] {row['title']}"
         if row["url"]:
             yield f"      {row['url']}"
         about = [row["kind"]]
         if row["via"].lower() not in ("your library", row["kind"]):
-            about.append("found with " + row["via"])
+            about.append(t("found with ") + row["via"])
         if row["url"]:
             about += [
                 evidence.age(row["date"], report["topics"], report["date"]),
-                f"credibility {row['level']}",
+                t("credibility {level}", level=row["level"]),
             ]
         found, total = row["covers"]
-        about.append(f"covers {found} of {total} search words")
+        about.append(
+            t("covers {found} of {total} search words", found=found, total=total)
+        )
         yield "      " + " · ".join(about)
         if row["why"]:
             yield "      " + " · ".join(row["why"])
@@ -927,11 +984,11 @@ def _first_version(report):
     for claim in claims:
         yield f"  · {claim['text']} [{claim['source'] + 1}]"
     for a, b, why in report["pairs"]:
-        yield f"  Sources disagree · {why}"
+        yield t("  Sources disagree · {why}", why=why)
         for i in (a, b):
             yield f"      [{claims[i]['source'] + 1}] “{claims[i]['quote']}”"
     for number, (title, url) in enumerate(report["sources"], 1):
-        yield f"  [{number}] {title} · {url or 'your library'}"
+        yield f"  [{number}] {title} · {url or t('your library')}"
         yield from (
             f"      {c['place']} · “{c['quote']}”"
             for c in claims
@@ -950,7 +1007,7 @@ def find(store, value):
         ).fetchone()
         if row:
             return row
-    raise ValueError("Choose a number from /research.")
+    raise ValueError(t("Choose a number from /research."))
 
 
 def _shown(found):
@@ -1011,35 +1068,35 @@ def _sources_command(store, value, yes):
         for name, service in sources.SERVICES.items():
             lacks = settings.missing(name)
             state = "off" if name in settings.off else "needs" if lacks else "on"
-            print(f"  {state:<6}{name:<14}{service.about}")
+            print(f"  {t(state):<6}{name:<14}{t(service.about)}")
             if lacks:
                 print(f"        {lacks}")
         for url in settings.forums:
-            print(f"        your forum {url}")
-        print("  /research sources off NAME · on NAME · searxng URL · forum URL")
+            print(t("        your forum {url}", url=url))
+        print(t("  /research sources off NAME · on NAME · searxng URL · forum URL"))
     elif action in ("on", "off") and rest in sources.SERVICES:
         settings.save(
             rest,
             url=settings.server if rest == "searxng" else "",
             enabled=action == "on",
         )
-        print(f"  ✓ {rest} is {action} in this profile")
+        print(t("  ✓ {rest} is {action} in this profile", rest=rest, action=action))
     elif action in ("searxng", "forum") and rest == "remove":
         gone = [settings.forget("searxng")] if action == "searxng" else []
         gone += [
             settings.forget("forum " + u) for u in settings.forums if action == "forum"
         ]
-        print("  ✓ Removed" if any(gone) else "  There was nothing to remove.")
+        print(t("  ✓ Removed") if any(gone) else t("  There was nothing to remove."))
     elif action in ("searxng", "forum") and rest:
         url = web.instance(rest)
         name = "searxng" if action == "searxng" else "forum " + url
         settings.save(name, url=url)
-        print(f"  ✓ Saved {url} for this profile. It was not contacted.")
+        print(t("  ✓ Saved {url} for this profile. It was not contacted.", url=url))
         if action == "searxng":
-            print("  Its settings.yml needs json in search.formats.")
+            print(t("  Its settings.yml needs json in search.formats."))
     else:
         raise ValueError(
-            "Use /research sources, off NAME, on NAME, searxng URL or forum URL."
+            t("Use /research sources, off NAME, on NAME, searxng URL or forum URL.")
         )
 
 
@@ -1047,14 +1104,23 @@ def _cache_command(store, value, yes):
     count, size = web_cache.usage(store)
     if not value:
         print(
-            f"  {count} saved replies · {size / 1_000_000:.1f} MB · erased after 7 days"
+            t(
+                "  {count} saved replies · {size:.1f} MB · erased after 7 days",
+                count=count,
+                size=size / 1000000,
+            )
         )
         print("  /research cache clear")
     elif value == "clear":
         web_cache.clear(store)
-        print(f"  ✓ {count} saved replies erased. Your research was not touched.")
+        print(
+            t(
+                "  ✓ {count} saved replies erased. Your research was not touched.",
+                count=count,
+            )
+        )
     else:
-        raise ValueError("Use /research cache or /research cache clear.")
+        raise ValueError(t("Use /research cache or /research cache clear."))
 
 
 def _options(store, text):
@@ -1065,9 +1131,11 @@ def _options(store, text):
     names, settings = match[1].lower().split(","), sources.Settings(store)
     for name in names:
         if name not in sources.SERVICES:
-            raise ValueError(f"Choose from {', '.join(sources.SERVICES)}.")
+            raise ValueError(
+                t("Choose from {names}.", names=", ".join(sources.SERVICES))
+            )
         if lacks := settings.missing(name):
-            raise ValueError(f"{name} needs {lacks}.")
+            raise ValueError(t("{name} needs {lacks}.", name=name, lacks=lacks))
     return list(dict.fromkeys(names)), text[match.end() :]
 
 
@@ -1087,39 +1155,50 @@ def command(session, arg, yes):
         if rows:
             print("  /research open N · /research remove N")
         if not getattr(session, "interactive", False):
-            print("  " + USAGE)
-        elif text := view.ask(ASK).strip():
+            print("  " + t(USAGE))
+        elif text := view.ask(t(ASK)).strip():
             command(session, "quick " + text, yes)
     elif action == "open" and value.isdigit():
         view.details(_shown(lines(json.loads(find(store, value)["report"]))))
     elif action == "remove" and value.isdigit():
         row = find(store, value)
-        if yes(f"Erase the research “{view.fit(clean(row['question']), 60)}”?"):
+        if yes(
+            t(
+                "Erase the research “{question}”?",
+                question=view.fit(clean(row["question"]), 60),
+            )
+        ):
             with store.db as db:
                 db.execute("DELETE FROM research WHERE id=?", (row["id"],))
-            print("  ✓ Research erased")
+            print(t("  ✓ Research erased"))
     elif action == "sources" and re.match(r"(?:$|on |off |searxng |forum )", value):
         _sources_command(store, value, yes)
     elif action == "cache" and value in ("", "clear"):
         _cache_command(store, value, yes)
     elif action in MODES and not value:
         if not getattr(session, "interactive", False):
-            raise ValueError(f"Write what to look for after /research {action}.")
-        if text := view.ask(ASK).strip():
+            raise ValueError(
+                t("Write what to look for after /research {action}.", action=action)
+            )
+        if text := view.ask(t(ASK)).strip():
             command(session, f"{action} {text}", yes)
     else:
         mode, text = (action, value) if action in MODES else ("quick", arg)
         answers.require_local(session, "/research")
         if has_secret(text):
-            raise ValueError("That looks like it has a password or key. Not used.")
+            raise ValueError(t("That looks like it has a password or key. Not used."))
         only, text = _options(store, text)
         report = run(session, mode, text, only, yes)
         if not report["sources"]:
             if mode == "verify":
-                print(f"  → {VERDICTS['unknown']}")
-            print("  Nothing found about that. Nothing saved.")
-            print("  A more specific question or /research deep can find more.")
-            print("\n".join(_shown(f"  Not read · {n}" for n in report["notes"])))
+                print(f"  → {t(VERDICTS['unknown'])}")
+            print(t("  Nothing found about that. Nothing saved."))
+            print(t("  A more specific question or /research deep can find more."))
+            print(
+                "\n".join(
+                    _shown(t("  Not read · {note}", note=n) for n in report["notes"])
+                )
+            )
             return
         with store.db as db:
             number = db.execute(

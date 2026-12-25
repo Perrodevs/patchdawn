@@ -11,6 +11,7 @@ from pathlib import Path
 from continuum_code.memory.storage import home
 from continuum_code.models.providers import LOCAL, Model, usable_model
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact
 
 DESCRIPTIONS = {
@@ -87,20 +88,22 @@ class Profile:
 
     def check(self):
         if not all(isinstance(v, str) for v in asdict(self).values()):
-            raise ValueError("Invalid profile data.")
+            raise ValueError(t("Invalid profile data."))
         if self.preference and (
             len(self.preference) > 500
             or not self.preference.isprintable()
             or redact(self.preference) != self.preference
         ):
             raise ValueError(
-                "Keep the preference to a single line of up to 500 characters without credentials."
+                t(
+                    "Keep the preference to a single line of up to 500 characters without credentials."
+                )
             )
         if self.base not in DESCRIPTIONS:
-            raise ValueError("Unknown base profile.")
+            raise ValueError(t("Unknown base profile."))
         if self.uid:
             if not re.fullmatch("[a-f0-9]{32}", self.uid):
-                raise ValueError("Invalid profile ID.")
+                raise ValueError(t("Invalid profile ID."))
             if not (
                 1 <= len(self.name) <= 36
                 and self.name.isprintable()
@@ -110,7 +113,9 @@ class Profile:
                 not in ("new", "edit", "model", "reset", "show", "learn", "forget")
                 and redact(self.name) == self.name
             ):
-                raise ValueError("Choose a distinct, printable name (1–36 characters).")
+                raise ValueError(
+                    t("Choose a distinct, printable name (1–36 characters).")
+                )
             if (
                 not self.prompt.strip()
                 or len(self.prompt) > 3000
@@ -118,14 +123,14 @@ class Profile:
                 or redact(self.prompt) != self.prompt
             ):
                 raise ValueError(
-                    "Use 1–3000 characters without credentials or control codes."
+                    t("Use 1–3000 characters without credentials or control codes.")
                 )
         elif self.name != self.base or self.prompt:
-            raise ValueError("Built-in instructions cannot be replaced.")
+            raise ValueError(t("Built-in instructions cannot be replaced."))
         if (self.model or self.provider) and (
             self.provider not in LOCAL or not usable_model(self.model)
         ):
-            raise ValueError("Only local model preferences can be saved.")
+            raise ValueError(t("Only local model preferences can be saved."))
 
 
 def read():
@@ -134,17 +139,17 @@ def read():
     if not path.exists() and not path.is_symlink():
         return list(presets.values())
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 1024 * 1024:
-        raise ValueError("Unsafe profiles file. Original preserved.")
+        raise ValueError(t("Unsafe profiles file. Original preserved."))
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list) or len(data) > 67:
-        raise ValueError("Invalid profiles file. Original preserved.")
+        raise ValueError(t("Invalid profiles file. Original preserved."))
     names = {k.casefold() for k in presets}
     seen = set()
     for record in data:
         profile = Profile(**record)
         profile.check()
         if profile.scope in seen or (profile.uid and profile.name.casefold() in names):
-            raise ValueError("Duplicate profile.")
+            raise ValueError(t("Duplicate profile."))
         names.add(profile.name.casefold())
         seen.add(profile.scope)
         presets[profile.name] = profile
@@ -161,17 +166,19 @@ def save(profile, previous=None):
         items = read()
         old = next((p for p in items if p.scope == profile.scope), None)
         if old != previous:
-            raise ValueError("Profile changed in another session. Open /profile again.")
+            raise ValueError(
+                t("Profile changed in another session. Open /profile again.")
+            )
         if any(
             p != old and p.name.casefold() == profile.name.casefold() for p in items
         ):
-            raise ValueError("Profile name already used.")
+            raise ValueError(t("Profile name already used."))
         if old:
             items[items.index(old)] = profile
         elif len(items) < 67:
             items.append(profile)
         else:
-            raise ValueError("Up to 64 custom profiles.")
+            raise ValueError(t("Up to 64 custom profiles."))
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             path = folder / "profiles.json"
             temp = Path(tmp) / path.name
@@ -186,22 +193,22 @@ def save(profile, previous=None):
 
 def edit(current=None):
     if current and not current.uid:
-        raise ValueError("Use /profile new to customize a built-in profile.")
-    name = view.ask("Profile name [Enter to cancel] › ").strip()
+        raise ValueError(t("Use /profile new to customize a built-in profile."))
+    name = view.ask(t("Profile name [Enter to cancel] › ")).strip()
     if not name:
         return
     if current:
         base = current.base
-        print("  Current instructions ·", current.prompt)
+        print(t("  Current instructions ·"), current.prompt)
     else:
         choice = (
-            view.ask("Base · 1 Balanced / 2 Developer / 3 Companion [3] › ").strip()
+            view.ask(t("Base · 1 Balanced / 2 Developer / 3 Companion [3] › ")).strip()
             or "3"
         )
         if choice not in ("1", "2", "3"):
-            raise ValueError("Choose 1, 2 or 3.")
+            raise ValueError(t("Choose 1, 2 or 3."))
         base = list(DESCRIPTIONS)[int(choice) - 1]
-    prompt = view.ask("Instructions [Enter to cancel] › ").strip()
+    prompt = view.ask(t("Instructions [Enter to cancel] › ")).strip()
     if not prompt:
         return
     item = current or Profile(base=base, uid=uuid.uuid4().hex)
@@ -211,20 +218,22 @@ def edit(current=None):
 def choose(arg="", current=None, model=None):
     items = read()
     if not arg:
-        print("  ∞  AI Profiles")
+        print(t("  ∞  AI Profiles"))
         for i, p in enumerate(items, 1):
             mark = "●" if current and current.scope == p.scope else " "
             print(
-                f"  {mark} {i:2}  {p.name}  ·  {p.base if p.uid else DESCRIPTIONS[p.name]}",
+                f"  {mark} {i:2}  {p.name}  ·  {p.base if p.uid else t(DESCRIPTIONS[p.name])}",
                 ("· " + p.model) if p.model else "",
             )
-        print("  new · Create custom profile")
+        print(t("  new · Create custom profile"))
         if current:
-            print("  learn · Save a preference   forget · Clear preference")
+            print(t("  learn · Save a preference   forget · Clear preference"))
             print(
-                "  show · Instructions   edit · Edit custom   model · Save current local model   reset · Use default model"
+                t(
+                    "  show · Instructions   edit · Edit custom   model · Save current local model   reset · Use default model"
+                )
             )
-        arg = view.ask("Profile [number or name, Enter to cancel] › ").strip()
+        arg = view.ask(t("Profile [number or name, Enter to cancel] › ")).strip()
     key = arg.casefold()
     if not key:
         return
@@ -233,7 +242,7 @@ def choose(arg="", current=None, model=None):
     if current:
         if key in ("learn", "forget"):
             value = (
-                view.ask("Remember for this profile [Enter to cancel] › ").strip()
+                view.ask(t("Remember for this profile [Enter to cancel] › ")).strip()
                 if key == "learn"
                 else ""
             )
@@ -241,18 +250,18 @@ def choose(arg="", current=None, model=None):
                 return
             saved = replace(current, preference=value)
             saved.check()
-            print("  Profile ·", current.name)
-            print("  Current ·", current.preference or "(none)")
-            print("  New ·", value or "(none)")
+            print(t("  Profile ·"), current.name)
+            print(t("  Current ·"), current.preference or t("(none)"))
+            print(t("  New ·"), value or t("(none)"))
             if view.approval(
-                "Replace this preference in future prompts? [y/N] "
+                t("Replace this preference in future prompts? [y/N] ")
             ).strip().lower() in ("yes", "y", "si", "sí", "s"):
                 return save(saved, current)
             return
         if key == "edit":
             return edit(current)
         if key == "show":
-            print("  " + current.name + " · " + DESCRIPTIONS[current.base])
+            print("  " + current.name + " · " + t(DESCRIPTIONS[current.base]))
             if current.instructions:
                 print("  " + current.instructions)
             return
@@ -266,4 +275,4 @@ def choose(arg="", current=None, model=None):
     for i, p in enumerate(items, 1):
         if key in (str(i), p.name.casefold()):
             return p
-    raise ValueError("Unknown profile. Open /profile to list profiles.")
+    raise ValueError(t("Unknown profile. Open /profile to list profiles."))

@@ -210,6 +210,8 @@ def environment(folder):
         "HOME": folder,
         "CONTINUUM_HOME": os.path.join(folder, "data"),
         "CONTINUUM_OFFLINE": "1",
+        # Internal smoke checks match the original English strings.
+        "LC_ALL": "C",
     }
 
 

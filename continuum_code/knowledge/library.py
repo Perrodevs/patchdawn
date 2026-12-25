@@ -17,6 +17,7 @@ from continuum_code.core import desktop
 from continuum_code.knowledge import documents
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal import picker
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, redact
 
 USAGE = (
@@ -166,7 +167,7 @@ def add(store, value, *, replace=None):
     kind, title, sections, note = documents.load(path)
     path = path.resolve()
     if path.stat().st_size == 0:
-        raise ValueError("This file is empty.")
+        raise ValueError(t("This file is empty."))
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     with store.exclusive(), store.db as db:
         row = db.execute(
@@ -174,10 +175,19 @@ def add(store, value, *, replace=None):
             (store.profile, str(path)),
         ).fetchone()
         if row and replace is None and row["digest"] == digest:
-            raise ValueError(f"{clean(title)} is already here as number {row['id']}.")
+            raise ValueError(
+                t(
+                    "{title} is already here as number {number}.",
+                    title=clean(title),
+                    number=row["id"],
+                )
+            )
         if not row and len(shelf(store)) >= MAX_DOCUMENTS:
             raise ValueError(
-                f"The library holds {MAX_DOCUMENTS} documents. Remove one."
+                t(
+                    "The library holds {limit} documents. Remove one.",
+                    limit=MAX_DOCUMENTS,
+                )
             )
         values = (title, kind, digest, path.stat().st_mtime, time.time(), note)
         if row:
@@ -210,7 +220,7 @@ def find(store, value):
         for row in shelf(store):
             if row["id"] == int(number):
                 return row
-    raise ValueError("Choose a number from /library.")
+    raise ValueError(t("Choose a number from /library."))
 
 
 def search(store, terms, *, limit=12, chosen=None):
@@ -307,11 +317,11 @@ def _line(row):
         f"{row['passages']} passage{'s' * (row['passages'] != 1)}",
     ]
     if not row["used"]:
-        parts.append("not in use")
+        parts.append(t("not in use"))
     if state:
-        parts.append("the original changed, /library refresh " + str(row["id"]))
+        parts.append(t("the original changed, /library refresh ") + str(row["id"]))
     elif state is None:
-        parts.append("original moved or deleted")
+        parts.append(t("original moved or deleted"))
     return " · ".join(parts)
 
 
@@ -336,7 +346,7 @@ def around(store, number):
     """One cited passage between its neighbours."""
     found = passage(store, number)
     if found is None:
-        raise ValueError("That document was removed. Ask again.")
+        raise ValueError(t("That document was removed. Ask again."))
     yield f"  {label(found)}"
     for item in store.db.execute(
         "SELECT * FROM library_passages WHERE document=? AND position BETWEEN ? AND ?"
@@ -344,7 +354,7 @@ def around(store, number):
         (found["document"], found["position"] - 1, found["position"] + 1),
     ):
         here = item["id"] == number
-        yield f"\n  [{clean(item['place'])}]" + (" · cited here" if here else "")
+        yield f"\n  [{clean(item['place'])}]" + (t(" · cited here") if here else "")
         text = redact(clean(item["text"])).replace("\n", "\n  ")
         yield ("  › " if here else "  ") + text
 
@@ -354,7 +364,7 @@ def pause(lines):
     view.details(list(lines))
     if view.current_composer():
         try:
-            view.ask("  Enter to go back › ", pager=True)
+            view.ask(t("  Enter to go back › "), pager=True)
         except KeyboardInterrupt:
             return
 
@@ -366,25 +376,31 @@ def use(store, value):
     else:
         numbers = {find(store, part)["id"] for part in value.replace(",", " ").split()}
     if not numbers:
-        raise ValueError(USAGE)
+        raise ValueError(t(USAGE))
     with store.db as db:
         db.executemany(
             "UPDATE library SET used=? WHERE id=?",
             [(row["id"] in numbers, row["id"]) for row in rows],
         )
-    print(f"  Answers use {len(numbers)} of {len(rows)} documents")
+    print(
+        t(
+            "  Answers use {chosen} of {total} documents",
+            chosen=len(numbers),
+            total=len(rows),
+        )
+    )
 
 
 def panel(session, yes):
     store, start = session.store, 0
     while rows := shelf(store):
         found = picker.choose(
-            "Library",
+            t("Library"),
             [(r["id"], ("✓ " if r["used"] else "  ") + _line(r)) for r in rows],
             actions={"u": "use", "a": "add", "x": "remove"},
-            hint="Enter read · u use or not · a add · x remove · Esc close"
+            hint=t("Enter read · u use or not · a add · x remove · Esc close")
             if view.current_composer().width >= 64
-            else "Esc close · Enter read · u · a · x",
+            else t("Esc close · Enter read · u · a · x"),
             start=start,
         )
         if found is None:
@@ -403,35 +419,50 @@ def panel(session, yes):
 
 
 def _remove(store, row, yes):
-    if yes(f"Erase {clean(redact(row['title']))} and its index? The file stays."):
+    if yes(
+        t(
+            "Erase {title} and its index? The file stays.",
+            title=clean(redact(row["title"])),
+        )
+    ):
         remove(store, row["id"])
         cards = store.db.execute(
             "SELECT count(*) FROM study_cards WHERE document=?", (row["id"],)
         ).fetchone()[0]
         if cards:
             print(
-                f"  {cards} study cards still quote it. /study remove N erases a set."
+                t(
+                    "  {cards} study cards still quote it. /study remove N erases a set.",
+                    cards=cards,
+                )
             )
-        print("  ✓ Erased from the library. Your original file was not touched.")
+        print(t("  ✓ Erased from the library. Your original file was not touched."))
 
 
 def _add(session, value, yes):
     if not value:
-        value = desktop.pick("Document", PICK, "Could not open the macOS file picker.")
+        value = desktop.pick(
+            t("Document"), PICK, t("Could not open the macOS file picker.")
+        )
         if not value:
             return
     value = value.strip().strip("'\"")
     if desktop.MAC:
         # Terminal writes a backslash before spaces when a file is dropped on it.
         value = re.sub(r"\\(.)", r"\1", value)
-    with view.working("Reading document"):
+    with view.working(t("Reading document")):
         number, title, count, note = add(session.store, value)
     print(
-        f"  ✓ {number} · {clean(redact(title))} · {count} passages · only in this profile"
+        t(
+            "  ✓ {number} · {title} · {count} passages · only in this profile",
+            number=number,
+            title=clean(redact(title)),
+            count=count,
+        )
     )
     if note:
         print("  " + note)
-    print("  /library ask QUESTION to get an answer with quotes")
+    print(t("  /library ask QUESTION to get an answer with quotes"))
 
 
 def command(session, arg, yes):
@@ -445,18 +476,18 @@ def command(session, arg, yes):
         if not rows:
             interactive = getattr(session, "interactive", False)
             print(
-                "  Your library is empty."
-                + ("" if interactive else " /library add to choose a document.")
+                t("  Your library is empty.")
+                + ("" if interactive else t(" /library add to choose a document."))
             )
-            print(f"  It reads {documents.SUPPORTED}.")
-            if interactive and yes("Choose a document now?"):
+            print(t("  It reads {supported}.", supported=t(documents.SUPPORTED)))
+            if interactive and yes(t("Choose a document now?")):
                 _add(session, "", yes)
         elif view.current_composer():
             panel(session, yes)
         else:
             for row in rows:
                 print(f"  {row['id']} · {_line(row)}")
-            print("  /library ask QUESTION · /library open N · /library use N N")
+            print(t("  /library ask QUESTION · /library open N · /library use N N"))
     elif action == "add":
         _add(session, value, yes)
     elif action == "ask" and value:
@@ -466,7 +497,7 @@ def command(session, arg, yes):
     elif action == "search" and value:
         rows = search(store, value)
         if not rows:
-            print("  No passage has those words in the documents in use.")
+            print(t("  No passage has those words in the documents in use."))
             return
         lines = []
         for row in rows:
@@ -491,17 +522,26 @@ def command(session, arg, yes):
                 None,
             )
             if at is None:
-                raise ValueError("That place is not in the document. Try page 2.")
+                raise ValueError(t("That place is not in the document. Try page 2."))
             lines = [lines[0], *lines[at:]]
         view.details(lines)
     elif action == "refresh" and value:
         row = find(store, value)
         if not os.path.exists(row["path"]):
-            raise ValueError("The original is no longer there. The saved copy stays.")
-        with view.working("Reading document"):
+            raise ValueError(
+                t("The original is no longer there. The saved copy stays.")
+            )
+        with view.working(t("Reading document")):
             number, title, count, _ = add(store, row["path"], replace=row["id"])
-        print(f"  ✓ {number} · {clean(redact(title))} · {count} passages read again")
+        print(
+            t(
+                "  ✓ {number} · {title} · {count} passages read again",
+                number=number,
+                title=clean(redact(title)),
+                count=count,
+            )
+        )
     elif action == "remove" and value:
         _remove(store, find(store, value), yes)
     else:
-        raise ValueError(USAGE)
+        raise ValueError(t(USAGE))

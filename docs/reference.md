@@ -52,6 +52,10 @@ The full-screen menu also recognizes common English and Spanish keywords. For ex
 
 Type `/settings` or press **Ctrl+G** from an empty message box. Use Tab or Shift+Tab to switch pages, the arrow keys to move, and Space or Enter to change a setting. Press `/` to search labels. Esc clears the filter or closes the menu. An asterisk marks changes made during the visit. The settings screen shows a live preview on wide terminals. The plain interface uses numbered choices.
 
+Open **General → Language** or type `/settings Language`. Choose English, Español or Automatic. Automatic checks LC_ALL, LC_MESSAGES and LANG in order, then AppleLanguages on macOS. Unsupported locales use English. The choice lives in a private file named `language` in the data folder. It applies across projects and profiles and never changes messages, model instructions, approvals or settings exports.
+
+En **General → Idioma** puedes elegir español, inglés o el idioma del sistema. Los comandos conservan sus nombres. Responde `s`, `sí`, `y` o `yes` para confirmar una acción. Enter la rechaza.
+
 | Command | Effect |
 |---|---|
 | `/theme` | Open PATCHDAWN WORLDS with a live preview of 21 worlds. Set one directly with its name or the start of it, such as `/theme Saturn` or `/theme neon`. |
