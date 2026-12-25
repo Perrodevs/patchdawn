@@ -15,7 +15,7 @@ from continuum_code.workspace.workspace import EXT
 
 @dataclass(frozen=True)
 class Intent:
-    kind: str  # undo, redo, test, doctor, delete, move or run
+    kind: str  # undo, redo, restore, point, timeline, test, doctor, delete, move, run
     names: tuple = ()
     target: str = ""
 
@@ -110,6 +110,84 @@ _REDO = (
     r"recupera (?:el cambio|lo) que (?:deshice|deshiciste|acabo de deshacer)",
     r"redo(?: (?:that|it|the (?:last )?change|what (?:you|i) undid))?",
 )
+# Going back to a saved version. The object is a file, the page or everything.
+_PAGE = r"(?:pagina(?: web)?|sitio(?: web)?|web ?page|web ?site|page|site)"
+_THING = (
+    rf"(?:(?P<file>{_FILE}{_NAME})|(?:la |el |mi |esta |the |my |this )?(?P<page>{_PAGE})|"
+    r"(?P<all>todo(?: el proyecto)?|(?:el|mi) proyecto|(?:todos )?(?:los|mis) archivos|"
+    r"everything|(?:the|my) (?:whole )?project|(?:all )?(?:the|my) files))"
+)
+_OLD = (
+    r"(?:anterior|previa|previo|original|originales|inicial|iniciales|de antes|del principio|"
+    r"previous|old|first|initial|last)"
+)
+_AS_BEFORE = (
+    r"(?:(?:tal )?como (?:estaban?|eran?|lucian?)(?: (?:antes|al principio|originalmente))?|"
+    rf"como (?:antes|al principio)|(?:la|su|el) (?:version|estado|forma) {_OLD}|"
+    rf"al estado {_OLD}|lo de antes|"
+    r"(?:how|the way|like|as) (?:it|they) (?:was|were|used to be)"
+    r"(?: (?:before|originally|at the (?:start|beginning)))?|"
+    rf"(?:its|the|their) {_OLD} (?:version|state|form)|its original|the original)"
+)
+_BRING = (
+    r"(?:restaura|restaurar|restaures|restaurame|restablece|restablecer|recupera|recuperar|"
+    r"recuperes|recuperame|restore|recover|bring back|get back|give me back)"
+)
+_RESTORE = (
+    (
+        rf"{_BRING} (?:(?:la |el |the )?(?:version|estado|state) {_OLD} (?:de |of |del )|"
+        rf"(?:the ){_OLD} (?:version|state) of )?{_THING}"
+        rf"(?: {_OLD})?(?: (?:back )?(?:a |to )?{_AS_BEFORE})?"
+    ),
+    rf"{_BRING} (?:the |my ){_OLD} (?P<page>{_PAGE})",
+    (
+        r"(?:deja|dejar|vuelve|volver|regresa|regresar|devuelve|devolver|pon|poner|return|"
+        rf"put|take|set|bring|turn|change|roll) {_THING} (?:back )?(?:a |to )?{_AS_BEFORE}"
+    ),
+    (
+        r"(?:vuelve|volver|regresa|regresar|return|go back) (?:a|to) "
+        r"(?P<all>(?:la version|the version|el estado|the)) "
+        r"(?:original|inicial|initial)(?: version| state)?"
+    ),
+)
+_FIRST = re.compile(
+    r"\b(?:original\w*|inicial\w*|initial|first|al principio|del principio|"
+    r"at the (?:start|beginning))\b"
+)
+_BEFORE_LAST = re.compile(r"\b(?:anterior|previ[ao]|previous|last)\b")
+_DELETED = (
+    (
+        r"(?:recupera|recuperar|restaura|restaurar|devuelveme|trae de vuelta) (?:el|los|mi|mis) "
+        r"archivos? (?:(?:que )?(?:borre|elimine|borraste|eliminaste|se borro|se borraron|"
+        r"acabo de (?:borrar|eliminar))|borrados?|eliminados?)"
+    ),
+    (
+        r"(?:restore|recover|bring back|get back|undelete) (?:the|my) "
+        r"(?:(?:deleted|removed) files?|files? (?:that )?(?:i|you) (?:just )?(?:deleted|removed))"
+    ),
+)
+_POINT = (
+    (
+        r"(?:guarda|guardar|guardame|crea|crear|haz|hazme|hacer) un punto"
+        r"(?: de (?:restauracion|control|guardado|retorno))?"
+        r"(?: (?:llamado|que se llame|con (?:el )?nombre(?: de)?) (?P<name>[^,.;:]{1,42}))?"
+    ),
+    (
+        r"(?:save|create|make|set|add) a (?:restore point|save point|checkpoint)"
+        r"(?: (?:called|named) (?P<name>[^,.;:]{1,42}))?"
+    ),
+)
+_TIMELINE = (
+    (
+        r"(?:(?:muestrame|muestra|ensename|quiero ver|ver|abre|dame) )?(?:el |la |las )?"
+        r"(?:historial|linea de tiempo|historia|versiones) (?:de|con) "
+        r"(?:(?:los|mis|todos los) )?(?:cambios|archivos|versiones|(?:el |mi )?proyecto)"
+    ),
+    (
+        r"(?:(?:show|show me|open|see|list) )?(?:the |my )?(?:(?:file|files|change|version) "
+        r"history|(?:file |files )?timeline|history of (?:the |my )?(?:files|changes|project))"
+    ),
+)
 _TESTS = (
     r"(?:(?:las?|los|mis?|todas las|todos los|the|my|our|all|all the|all my) )?"
     r"(?:pruebas?|tests?|test suite|unit tests?|testing)(?: (?:unitarias|unitarios))?"
@@ -186,6 +264,10 @@ _CONDITION = re.compile(
 RULES = [
     *(("undo", _whole(p)) for p in _UNDO),
     *(("redo", _whole(p)) for p in _REDO),
+    *(("deleted", _whole(p)) for p in _DELETED),
+    *(("restore", _whole(p)) for p in _RESTORE),
+    *(("point", _whole(p)) for p in _POINT),
+    *(("timeline", _whole(p)) for p in _TIMELINE),
     ("test", _whole(_TEST)),
     ("doctor", _whole(_DOCTOR)),
     ("delete", _whole(_DELETE)),
@@ -218,6 +300,24 @@ def read(line):
             return Intent(
                 kind, (_cut(text, match, "file"),) if groups.get("file") else ()
             )
+        if kind == "restore":
+            what = "page" if groups.get("page") else "all" if groups.get("all") else ""
+            names = ()
+            if not what:
+                part = text[match.start("file") : match.end("file")]
+                found = re.findall(_NAME, part, re.IGNORECASE)
+                names = (found[-1].strip("\"'`“”"),)
+            when = (
+                "!"
+                if _FIRST.search(plain)
+                else "<"
+                if _BEFORE_LAST.search(plain)
+                else ""
+            )
+            return Intent(kind, names, what + when)
+        if kind == "point":
+            named = groups.get("name")
+            return Intent(kind, target=_cut(text, match, "name") if named else "")
         if kind in ("delete", "run"):
             part = text[match.start("files") : match.end("files")]
             names = re.findall(_NAME, part, re.IGNORECASE)
@@ -247,6 +347,40 @@ def _quoted(name):
     return f'"{name}"' if " " in name else name
 
 
+def _going_back(session, found):
+    """The /restore for a message, or None when it is not clear what it means."""
+    from continuum_code.memory import timeline
+
+    store = session.store
+    if found.kind == "deleted":
+        left = timeline.last(store)
+        gone = [name for name, text in left.items() if text is None]
+        return f"/restore {_quoted(gone[0])}" if len(gone) == 1 else "/timeline"
+    what, first = found.target.rstrip("!<"), found.target.endswith("!")
+    previous = " previous" if found.target.endswith("<") else ""
+    if what == "all":
+        if session.pending():
+            return ""
+        return "/restore 0" if first else "/restore"
+    if what == "page":
+        pages = [n for n in session.files if n.lower().endswith((".html", ".htm"))]
+        changed = [m for m in timeline.last(store) if m in pages]
+        if len(pages) > 1 and len(changed) == 1:
+            pages = changed
+        elif "index.html" in pages:
+            pages = ["index.html"]
+        if len(pages) != 1:
+            return None
+        name = pages[0]
+    else:
+        name = found.names[0]
+        if not _known(session, name):
+            return None
+    if name in session.pending():
+        return ""
+    return f"/restore {'0 ' if first else ''}{_quoted(name)}{previous}"
+
+
 def command(session, line):
     """The command for a message. Empty means the waiting proposal. None, the model."""
     if line.startswith("/") or session.profile.chat or not (found := read(line)):
@@ -256,8 +390,12 @@ def command(session, line):
         if session.pending() and (not name or name in session.pending()):
             return ""
         return f"/undo {name}".strip()
-    if found.kind in ("redo", "test", "doctor"):
+    if found.kind in ("redo", "test", "doctor", "timeline"):
         return "/" + found.kind
+    if found.kind == "point":
+        return f"/timeline save {found.target}".strip()
+    if found.kind in ("restore", "deleted"):
+        return _going_back(session, found)
     if not all(_known(session, name) for name in found.names):
         return None
     names = " ".join(map(_quoted, found.names))

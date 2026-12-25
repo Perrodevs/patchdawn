@@ -162,6 +162,32 @@ After a request PatchDawn says what is on disk. `written and read back` means th
 
 The AI can add a new test file when you ask for tests. It cannot change a test that already exists, or `conftest.py`. When the result includes tests it has just written, PatchDawn says so. Read them before you trust the result.
 
+## Return your files to an earlier moment
+
+PatchDawn keeps the text of each file before and after every change it writes. `/timeline` shows those moments, the newest first. You can also type `historial de cambios` or `show me the file history`.
+
+| Command | What it does |
+|---|---|
+| `/timeline` | Lists the moments and the points you saved. It also names the files you changed yourself since then |
+| `/timeline 3` | Shows what changed at moment 3 |
+| `/timeline compare 1 3` | Compares two moments. Without the second one, it compares with your files now. Add a file name to see only that one |
+| `/timeline save before the redesign` | Saves a point with every text file PatchDawn can read, also the ones it never wrote |
+| `/timeline forget before the redesign` | Removes a point. Your files do not change |
+| `/restore 3` | Returns your files to right after moment 3. `/restore 0` is before PatchDawn changed anything |
+| `/restore 3 index.html` | Returns one or several files |
+| `/restore index.html` | Offers the saved versions of that file. `restaura la página` and `restore the page` do the same |
+| `/restore index.html previous` | Returns that file to its newest other version without choosing |
+| `/restore 3 index.html parts` | Lets you choose which parts go back |
+
+- It shows the difference and asks before it writes. `/undo` takes the return back and `/redo` repeats it.
+- Lines you changed yourself stay when they are in another place. If you changed the same place, or only you changed the file, it asks about that. Say no and the file stays as you have it. Add `exact` to include your changes too.
+- A file that only you made is never removed.
+- Several files go back together or not at all. If the program closes halfway, the next start puts every file back as it was before the return.
+- `Restored and checked on disk` appears only after reading each file again and finding the expected text.
+- If the AI says it restored a file and that text is not equal to any saved version, PatchDawn tells you.
+
+Each project keeps up to 30 points and 50 MB of them, and refuses a new one instead of deleting an old one. Files that may hold keys are left out of points. Protected files, such as existing tests, can be compared and not written. The history covers text and not file permissions. It cannot know the changes that other programs made to files PatchDawn did not write or save in a point.
+
 ## Rewind a conversation or its files
 
 Run `/rewind` in a saved chat. Each number marks the moment **before** a request.
@@ -192,7 +218,7 @@ commands, external effects or edits outside the agent's file journal.
 | Git | `/git`, `/commit [files]`, `/branch`, `/branch new NAME`, `/branch goal ID`, `/branch copy NAME` |
 | Optional container | `/container`, `/container use IMAGE [-- COMMAND]`, `/container off` |
 | Verify | `/languages`, `/test`, `/test setup [COMMAND]`, `/test show`, `/test forget`, `/web [path.html]`, `/review file \| goal` |
-| Review and recover | `/diff [file]`, `/pick [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/redo`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
+| Review and recover | `/diff [file]`, `/pick [file]`, `/apply [file]`, `/discard [file]`, `/backups`, `/undo [file]`, `/redo`, `/timeline`, `/timeline N`, `/timeline save NAME`, `/timeline forget NAME`, `/timeline compare N [N] [file]`, `/restore N [file]`, `/restore [file]`, `/batch`, `/batch undo`, `/rewind`, `/rewind undo` |
 | Project rules | `/rules`, `/rules PATH`, `/rules review` |
 | Model choice and measurements | `/tune`, `/tune setup`, `/tune best`, `/tune compare MODEL MODEL`, `/fit [GB]`, `/eval case [add\|run\|show\|forget]`, `/eval run [MODEL] [--repeat N]`, `/eval show [ID]`, `/eval compare ID ID` |
 | Review files | `/export goal ID`, `/export diff [file]` |

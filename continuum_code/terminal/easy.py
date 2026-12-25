@@ -48,6 +48,8 @@ MENU = {
     "/apply": "accept the proposed changes",
     "/discard": "reject the proposed changes",
     "/undo": "undo the last change written to my files",
+    "/timeline": "see how my files were at earlier moments, or save a restore point",
+    "/restore": "return my files to an earlier version",
     "/commit": "save the work with a git commit",
     "/export": "save a review of the changes or a plan to a file",
     "/doctor": "check that this program works, or find out what fails in it",
@@ -130,6 +132,8 @@ MISSING = {
     "/refs": ("Which name in the code?", ""),
     "/run": ("Which file do you want to run?", "/files"),
     "/delete": ("Which file do you want to delete?", "/files"),
+    "/timeline forget": ("Which point?", "/timeline"),
+    "/timeline compare": ("Which number or point?", "/timeline"),
     "/map impact": ("Which file or name in the code?", ""),
     "/router preview": ("Which task?", ""),
 }

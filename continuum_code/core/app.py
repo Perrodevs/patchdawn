@@ -1559,6 +1559,8 @@ class Session:
                 if claimed := outcome.claims(result["reply"]):
                     # The model has no hands of its own. Its word is not a fact.
                     print("  ▲ This message changed no file and ran nothing.")
+                    if outcome.says_returned(result["reply"]):
+                        print("  PatchDawn can go back · /undo, /restore or /timeline")
                 if not read_only:
                     self.rescue = intents.rescue(self, task, result["reply"], claimed)
             self.save(
@@ -1772,6 +1774,12 @@ class Session:
                 )
             )
         self.outcome = outcome.settle(self, since, wanted)
+        said = next(
+            (e["content"] for e in reversed(self.history) if e.get("kind") == "reply"),
+            "",
+        )
+        if not read_only and outcome.says_returned(said):
+            self.outcome.doubt(outcome.invented(self, since))
         for text in self.outcome.lines():
             print(text)
         spent = f"  {time.monotonic() - started:.1f} s"

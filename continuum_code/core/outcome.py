@@ -200,6 +200,48 @@ def claims(reply):
     )
 
 
+_RETURNED = re.compile(
+    r"\b(?:restaurad[oa]s?|restaur[eé]|revertid[oa]s?|revert[ií]|deshech[oa]s?|deshice|"
+    r"restored|reverted|undone|undid|rolled back)\b"
+    r"|\b(?:vuelto|regresado|devuelto|returned|went back|back)\b[^.\n]{0,40}"
+    r"\b(?:original|anterior|previous|estaba|was)\b",
+    re.IGNORECASE,
+)
+
+
+def says_returned(reply):
+    """Tell whether a reply says that files are back in an earlier version."""
+    return any(
+        not _DENIED.search(reply[max(0, m.start() - 14) : m.start()])
+        for m in _RETURNED.finditer(reply)
+    )
+
+
+def invented(session, since):
+    """Files of this request that match no earlier version of them.
+
+    Used when the model says that it restored something. Only the journal and the
+    saved points know how a file was, so its word is compared with them.
+    """
+    from continuum_code.memory import timeline
+
+    store, final, known = session.store, {}, {}
+    for (number, _), name, old, new in timeline.writes(store):
+        if number <= since:
+            known.setdefault(name, set()).update((old, new))
+        else:
+            known.setdefault(name, set()).add(old)
+            final[name] = new
+    final.update({name: new for name, (_, new) in session.pending().items()})
+    points = [timeline.opened(store, row).files for row in timeline.points(store)]
+    return sorted(
+        name
+        for name, text in final.items()
+        if text not in known.get(name, set())
+        and all(files.get(name, ...) != text for files in points)
+    )
+
+
 # Result ------------------------------------------------------------------------
 
 
@@ -212,6 +254,14 @@ class Outcome:
     missing: list = field(default_factory=list)
     tests: bool | None = None  # None when nothing ran on the final files
     told: bool = False  # the person already knows that the proposal waits
+    invented: list = field(default_factory=list)  # said restored, and equal to nothing
+
+    def doubt(self, names):
+        """Say which files were said to be restored and are something new."""
+        self.invented = names
+        if names and self.state == VERIFIED:
+            # Tests that pass do not prove that an old version is back.
+            self.state = UNVERIFIED
 
     def lines(self):
         """What is on disk now, in the words a person uses."""
@@ -234,6 +284,12 @@ class Outcome:
             )
         if self.changed_since:
             yield f"  ▲ Not as written on disk · {_names(self.changed_since)}"
+        if self.invented:
+            yield (
+                f"  ▲ Not a restored version · {_names(self.invented)} · the AI wrote "
+                "it again and it is not equal to any version saved before"
+            )
+            yield f"  To return for real · /restore {clean(self.invented[0])}"
         if self.missing:
             yield f"  ▲ Incomplete · you asked for {_names(self.missing)} and it is missing"
 

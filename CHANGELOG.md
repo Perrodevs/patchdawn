@@ -5,6 +5,12 @@
 - PatchDawn says what is on disk after each request, and names any file you asked for that is still missing.
 - If the AI says it did something and nothing changed, PatchDawn tells you.
 - “Undo that” and “deshaz eso” reverse the whole last operation without the AI. `/redo` brings it back.
+- `/timeline` shows how your files were at each moment, compares them and saves named points.
+- `/restore` returns everything, one file or some parts to an earlier moment. “Restore the page” and “restaura la página” work too.
+- A return is all or nothing, even if the program closes halfway. It asks before replacing what you changed yourself, and says it is done only after checking the disk.
+- If the AI says it restored a file and it did not, PatchDawn tells you.
+- PatchDawn now stops only the programs that each run started, by numbers that are never reused.
+- Fix `/rewind` when a file was made and deleted in between.
 - `/run`, `/move` and `/delete` work with your files after your yes. You can also ask in plain words.
 - Ask for tests and the AI can write new ones. The tests you already have stay protected.
 - “Run the tests” runs them. It no longer offers `/doctor`.

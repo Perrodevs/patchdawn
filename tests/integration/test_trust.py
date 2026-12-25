@@ -304,6 +304,100 @@ class Undo(Project):
         self.assertEqual(self.text("a.py"), "A = 1\n")
 
 
+class GoingBack(Project):
+    """ "Restore the page" goes to the journal and never to a model."""
+
+    PAGE = "<title>Pan</title>\n<h1>Pan</h1>\n"
+
+    def setUp(self):
+        super().setUp()
+        # These are about the files. The checks with Chrome have their own tests.
+        self.enterContext(patch.object(app, "web_ready", return_value=False))
+        (self.root / "index.html").write_text(self.PAGE)
+        self.change("Shop", "cambia el título por Tienda", "Pan</title>")
+
+    def change(self, title, message, before):
+        edit = {"file": "index.html", "before": before, "after": f"{title}</title>"}
+        self.replies = [reply("Hecho.", edit)]
+        self.type(message)
+        if self.answer:
+            self.type("/apply")
+
+    def test_the_page_comes_back_without_a_model(self):
+        self.assertIn("Shop", self.text("index.html"))
+        said = self.type("restaura la página")
+        self.assertIn("/restore index.html", said)
+        self.assertIn("✓ Restored and checked on disk", said)
+        self.assertEqual(self.text("index.html"), self.PAGE)
+        self.type("deshaz eso")
+        self.assertIn("Shop", self.text("index.html"))
+        self.type("restore the original page")
+        self.assertEqual(self.text("index.html"), self.PAGE)
+
+    def test_several_versions_are_a_choice_of_the_person(self):
+        self.change("Bakery", "ahora Bakery", "Shop</title>")
+        self.s.interactive = True
+        with patch.object(app.time_machine.view, "ask", return_value=""):
+            said = self.type("restaura la página")
+        self.assertIn("2 saved versions", said)
+        self.assertIn("Bakery", self.text("index.html"))
+        with patch.object(app.time_machine.view, "ask", return_value="2"):
+            self.type("restaura la página")
+        self.assertEqual(self.text("index.html"), self.PAGE)
+
+    def test_the_previous_version_needs_no_choice(self):
+        self.change("Bakery", "ahora Bakery", "Shop</title>")
+        said = self.type("restaura la versión anterior de la página")
+        self.assertIn("/restore index.html previous", said)
+        self.assertIn("Shop", self.text("index.html"))
+
+    def test_a_file_without_versions_says_so(self):
+        with self.assertRaisesRegex(ValueError, "no saved version of shop.py"):
+            self.type("restaura shop.py")
+        self.assertEqual(self.text("shop.py"), SHOP)
+
+    def test_a_deleted_file_comes_back_in_plain_words(self):
+        self.type("borra shop.py")
+        self.assertIsNone(self.text("shop.py"))
+        self.type("recupera el archivo que borré")
+        self.assertEqual(self.text("shop.py"), SHOP)
+
+    def test_while_a_proposal_waits_it_means_the_proposal(self):
+        self.answer = False
+        self.change("Wait", "ahora Wait", "Shop</title>")
+        self.answer = True
+        self.assertIn("nothing to undo on disk", self.type("restaura la página"))
+        self.assertFalse(self.s.pending())
+        self.assertIn("Shop", self.text("index.html"))
+
+    def test_a_point_in_plain_words(self):
+        said = self.type("crea un punto de restauración llamado antes del Rediseño")
+        self.assertIn("✓ Saved · antes del Rediseño", said)
+        self.assertIn("★ antes del Rediseño", self.type("historial de cambios"))
+
+    def test_a_model_that_says_it_restored_and_did_not(self):
+        edit = {
+            "file": "index.html",
+            "before": "Shop</title>",
+            "after": "Mi página</title>",
+        }
+        self.replies = [reply("He restaurado la página a su versión original.", edit)]
+        said = self.type("la página de antes me gustaba más que esta, hazla así")
+        self.assertIn("Not a restored version · index.html", said)
+        self.assertIn("/restore index.html", said)
+        right = {**edit, "before": "Mi página</title>", "after": "Pan</title>"}
+        self.replies = [reply("He restaurado la página.", right)]
+        self.type("/apply")
+        said = self.type("todavía no se parece a la de antes, corrígela")
+        self.assertNotIn("Not a restored version", said)
+
+    def test_a_model_that_only_says_it(self):
+        self.replies = [reply("He restaurado la página.")]
+        said = self.type("quiero ver otra vez la página vieja")
+        self.assertIn("changed no file", said)
+        self.assertIn("PatchDawn can go back", said)
+
+
 class NewTests(Project):
     def test_a_test_is_created_when_the_person_asks(self):
         self.replies = [reply("Ok", new("test_shop.py", TEST))]

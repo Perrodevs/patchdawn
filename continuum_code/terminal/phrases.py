@@ -793,6 +793,23 @@ ASKS = {
         undid; I did not want to undo that; Recupera lo que acabas de deshacer; Bring
         back what you just undid
     """,
+    "/timeline": """
+        historial de cambios de mis archivos; linea de tiempo; versiones de mis
+        archivos; ver como estaban mis archivos; comparar versiones; que cambio desde
+        ayer; guardar un punto de restauracion; crear un punto de control; file
+        history; timeline of my files; versions of my files; see how my files were;
+        compare versions; what changed since yesterday; save a restore point; create a
+        checkpoint; Mira como estaban tus archivos en cada momento; See how your files
+        were at each moment
+    """,
+    "/restore": """
+        restaurar un archivo; restaurar una version anterior; restaurar la pagina;
+        recuperar una version vieja; volver a la version original; recuperar un
+        archivo que borre; restore a file; restore an earlier version; restore the
+        page; recover an old version; return to the original version; get back a file
+        I deleted; Regresa tus archivos a un momento anterior; Return your files to an
+        earlier moment
+    """,
     "/run": """
         ejecutar un archivo; correr mi programa; ejecuta este script; ver que imprime
         mi programa; run a file; run my program; execute this script; see what my

@@ -18,10 +18,35 @@ ASKED = {
         that please?; go back to the previous version; roll that back; cancela lo que hiciste; no, quítalo,
         déjalo como antes; please put everything back; no me gusta, vuelve a lo de antes;
         never mind, undo it; regresa todo como estaba antes; that looks bad, revert;
-        me equivoqué, deshaz el cambio; quedó horrible, vuelve atrás
+        me equivoqué, deshaz el cambio; quedó horrible, vuelve atrás; restore the previous
+        version of a.py
     """,
     "redo": """
         rehaz el cambio; recupera el cambio que deshice; redo; redo that
+    """,
+    "restore": """
+        restaura la página; Restaura la página.; restaura mi página web; restaura index.html;
+        restaura el archivo index.html a como estaba; restaura la página original; recupera
+        index.html; recupera la versión anterior de index.html; deja la página como estaba;
+        vuelve la página a como estaba antes; regresa index.html a su versión original;
+        restaura todo; restaura el proyecto; restaura mis archivos como estaban al principio;
+        vuelve a la versión original; por favor restaura el sitio; restore the page; Restore
+        index.html; restore the page to how it was; restore the original page; bring back
+        index.html; put the page back to how it was; return the page to its original version;
+        recover notes.txt; restore everything; restore my files to their previous state;
+        go back to the original version
+    """,
+    "deleted": """
+        recupera el archivo que borré; recupera el archivo borrado; restore the deleted file;
+        bring back the file I deleted; recover my deleted files
+    """,
+    "point": """
+        guarda un punto; crea un punto de restauración; crea un punto de restauración llamado
+        antes del rediseño; save a restore point; create a checkpoint called Version A
+    """,
+    "timeline": """
+        muéstrame el historial de cambios; historial de archivos; ver las versiones de mis
+        archivos; show me the file history; timeline; show my change history
     """,
     "test": """
         corre las pruebas; Corre los tests; ejecuta todas las pruebas; vuelve a correr
@@ -51,6 +76,14 @@ ASKED = {
 }
 # Work for the model, questions, and words that only look like an operation.
 MODEL = """
+    restaura la página de login que borramos; restaura el botón de la página; restaura los
+    colores originales de la página; restore the header of the page; no restaures la página;
+    cómo restauro la página?; how do I restore a page?; recupera los datos de la API en la
+    página; restaura la página y ponla en azul; restaura la sesión del usuario; recover the
+    password page; add a restore button; agrega un historial de cambios a la app; crea un
+    punto en el mapa; make a timeline of the project in index.html; guarda un punto en el
+    marcador; bring back the menu; pon la página en azul; put the page title in bold; haz
+    una línea de tiempo; crea una página con el historial de la empresa; recupera el foco;
     no deshagas eso; no lo deshagas; don't undo that; do not run the tests; cómo deshago
     un commit en git?; how do I undo a commit?; deshaz eso y ponlo en verde; undo that and
     make it green; add an undo button; agrega un botón de deshacer; no borres nada; no

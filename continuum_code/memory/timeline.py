@@ -23,7 +23,17 @@ from continuum_code.workspace.workspace import (
 POINTS = 30
 SPACE = 50_000_000  # bytes of saved points per project, once compressed
 NAME = 40
-WORDS = {"now", "exact", "parts", "save", "forget", "compare", "all", "start"}
+WORDS = {
+    "now",
+    "exact",
+    "parts",
+    "previous",
+    "save",
+    "forget",
+    "compare",
+    "all",
+    "start",
+}
 START = (0, 0)
 KINDS = {
     "delete": "Deleted",

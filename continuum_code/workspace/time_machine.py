@@ -256,7 +256,7 @@ def _ready(session):
         raise ValueError("Decide on the waiting changes first · /apply or /discard")
 
 
-def _choose(session, name):
+def _choose(session, name, previous=False):
     """The version of one file, asking only when there are several."""
     store = session.store
     known = set(timeline.last(store))
@@ -268,7 +268,7 @@ def _choose(session, name):
         print(f"  {clean(name)} is as in its only saved version. Nothing to restore.")
         return None, name
     where = found[0][0]
-    if len(found) > 1:
+    if len(found) > 1 and not previous:
         print(f"  {clean(name)} · {len(found)} saved versions, the newest first")
         current = timeline.now(store, name)
         for number, (_, stamp, title, text) in enumerate(found, 1):
@@ -374,7 +374,7 @@ def restore(session, arg, yes):
     _ready(session)
     store, words = session.store, file_ops.words(arg)
     flags = set()
-    while words and words[-1].casefold() in ("exact", "parts"):
+    while words and words[-1].casefold() in ("exact", "parts", "previous"):
         flags.add(words.pop().casefold())
     if not words:
         command(session, "", yes)
@@ -388,7 +388,7 @@ def restore(session, arg, yes):
     if state:
         names = [_pick(state.files, word) for word in rest] or None
     elif len(rest) == 1:
-        state, name = _choose(session, rest[0])
+        state, name = _choose(session, rest[0], "previous" in flags)
         if not state:
             return False
         names = [name]
