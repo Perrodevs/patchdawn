@@ -5,16 +5,22 @@ import http.client
 import ipaddress
 import json
 import os
+import re
 import select
 import socket
 import threading
 import time
 from contextlib import suppress
+from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 from continuum_code.core import task_resources, usage
 from continuum_code.integrations.mcp.mcp_client import parse_json
-from continuum_code.integrations.nodes.node_registry import private_address, validate
+from continuum_code.integrations.nodes.node_registry import (
+    fleet_endpoint,
+    private_address,
+    validate,
+)
 from continuum_code.security import network
 from continuum_code.workspace.workspace import clean, has_credential, has_secret
 
@@ -22,6 +28,8 @@ LIMIT = 2_000_000
 MAX_CONNECTIONS = 8
 _lock = threading.Lock()
 _active = set()
+# Fleet workers set this for a single attempt. Capture before crossing threads.
+fleet_id = ContextVar("fleet_id", default=None)
 _idle = {}
 
 
@@ -82,12 +90,17 @@ def _framing(response):
 
 
 class _Request:
-    def __init__(self, node, body, parse, *, metrics=False, embeddings=False):
+    def __init__(
+        self, node, body, parse, *, metrics=False, embeddings=False, stopping=False
+    ):
         self.node = node
         self.dest = urlsplit(node.url)
         self.key = (node.name, node.url, node.key)
         self.body = body
         self.post_path = "/embeddings" if embeddings else "/chat/completions"
+        if stopping:
+            self.post_path = "/continuum/cancel"
+        self.attempt = fleet_id.get() if self.post_path == "/chat/completions" else None
         self.get_path = "/continuum/metrics" if metrics else "/models"
         self.parse = parse
         self.done = threading.Event()
@@ -95,7 +108,12 @@ class _Request:
         self.sock = None
         self.result = None
         self.error = "Node disconnected or invalid response."
-        self.deadline = time.monotonic() + task_resources.timeout(node.timeout)
+        # Cancellation carries only the opaque ID. It still needs a short,
+        # bounded chance to reach the operator after an inference budget expires.
+        timeout = (
+            min(2, node.timeout) if stopping else task_resources.timeout(node.timeout)
+        )
+        self.deadline = time.monotonic() + timeout
 
     def remaining(self):
         left = self.deadline - time.monotonic()
@@ -147,8 +165,12 @@ class _Request:
             if self.body is not None:
                 headers["Content-Type"] = "application/json"
                 headers["Accept"] = (
-                    "text/event-stream" if self.node.stream else "application/json"
+                    "text/event-stream"
+                    if self.node.stream and self.post_path == "/chat/completions"
+                    else "application/json"
                 )
+                if self.attempt:
+                    headers["X-PatchDawn-Request-Id"] = self.attempt
             with _lock:
                 conn, idle = _idle.pop(self.key, (None, 0))
             # An idle socket has nothing to read unless the server closed it.
@@ -274,6 +296,35 @@ def models(node):
     return _Request(validate(node), None, _models).wait()
 
 
+def cancel_job(node, attempt):
+    """Optional cancellation extension. Only an exact positive receipt counts."""
+    if not isinstance(attempt, str) or not re.fullmatch("[0-9a-f]{32}", attempt):
+        raise ValueError("Invalid fleet attempt.")
+
+    def receipt(response):
+        data = response.read(1025)
+        if (
+            len(data) > 1024
+            or response.length
+            or response.headers.get_content_type() != "application/json"
+        ):
+            raise _Failure("Invalid cancellation receipt.")
+        obj = parse_json(data.decode("utf-8"))
+        return (
+            isinstance(obj, dict)
+            and set(obj) == {"id", "cancelled"}
+            and obj["id"] == attempt
+            and obj["cancelled"] is True
+        )
+
+    return _Request(
+        fleet_endpoint(node),
+        json.dumps({"id": attempt}).encode(),
+        receipt,
+        stopping=True,
+    ).wait()
+
+
 def metrics(node) -> bytes:
     """Read one small snapshot at the registered base, with normal node policy."""
 
@@ -323,7 +374,7 @@ def chat(node, model_name, messages, schema, limit):
     from continuum_code.integrations.nodes.node_stream import parse
     from continuum_code.models.providers import usable_model
 
-    node = validate(node)
+    node = fleet_endpoint(node) if fleet_id.get() else validate(node)
     if not usable_model(model_name):
         raise ValueError("Unsupported node model.")
     data = {

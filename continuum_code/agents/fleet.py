@@ -1,6 +1,7 @@
 """Dispatch project-scoped, explicitly approved requests. Only the parent stages."""
 
 import json
+import secrets
 from contextlib import closing
 from hashlib import sha256
 
@@ -24,6 +25,8 @@ ACTIONS = (
     "show",
     "stage",
     "machines",
+    "heartbeat",
+    "log",
     "allow",
     "deny",
     "share",
@@ -36,7 +39,8 @@ HELP = """  /fleet add ROLE | FILE | GOAL [| DEPENDENCY_IDS separated by commas]
   /fleet list · /fleet show ID · /fleet run · /fleet retry · /fleet cancel ID
   /fleet stage · preview completed edits · /diff · /test · /apply
   Several computers · /fleet allow FOLDER lets the selected model's machine read it
-  /fleet machines · /fleet share · /fleet data [MACHINE] · /fleet deny MACHINE"""
+  /fleet machines · /fleet share · /fleet data [MACHINE] · /fleet deny MACHINE
+  /fleet heartbeat [MACHINE] · /fleet log [ID] · /fleet cancel ID from a second terminal"""
 PURPOSE = {
     "architect": "Explain design constraints and tradeoffs.",
     "planner": "Plan small, verifiable implementation steps.",
@@ -55,6 +59,9 @@ def digest(source):
 def _target(session, model):
     if model.node:
         model_router.require_external(session)
+        if model.node.name.casefold() == queue.HERE:
+            raise ValueError("The fleet machine name local is reserved.")
+        node_registry.fleet_endpoint(model.node)
         if node_registry.get(session.store.db, model.node.name) != model.node:
             raise ValueError("Node registration changed. Cancel and requeue.")
     elif model.provider not in providers.LOCAL:
@@ -152,7 +159,10 @@ def _approve(job, request, yes):
         )
     for item in messages:
         print("  │", item["role"], clean(item["content"]))
-    if not yes("Send only this prompt to the displayed model?"):
+    prompt = "Send only this prompt to the displayed model?"
+    if model.node:
+        prompt = "Send this prompt with a request ID and use that ID to request cancellation if interrupted?"
+    if not yes(prompt):
         print("  Stopped before dispatch. Jobs retained.")
         return False
     return True
@@ -169,8 +179,20 @@ def _preflight(session, request):
 
 
 def _save_result(session, job, source, result, changes):
+    if not isinstance(result, dict):
+        raise TypeError("Invalid fleet response.")
     if "error" in result:
         raise ValueError(redact(clean(result["error"]))[:180])
+    if (
+        not isinstance(result.get("reply"), str)
+        or not isinstance(result.get("edits", []), list)
+        or result.get("read", "") != ""
+        or result.keys() - {"reply", "edits", "read", "prompt_tokens"}
+    ):
+        raise ValueError("Invalid fleet response.")
+    _target(session, job.model)
+    _source(session, job)
+    check_sensitive(result["reply"])
     text = reply_text(result)
     check_sensitive(text)
     proposal = None
@@ -186,7 +208,27 @@ def _save_result(session, job, source, result, changes):
         if answer == goal or (answer.endswith("?") and goal.startswith(answer)):
             raise ValueError("Agent repeated the objective without answering.")
     queue.finish(session.store, job.id, text, proposal)
-    print(f"  #{job.id} {job.role} ·", text)
+    print(f"  #{job.id} {job.role} · unverified reply ·", text)
+
+
+def stop_attempt(session, job, token, recheck=None):
+    """A local cancellation never proves the remote server stopped generation."""
+    outcome = "local worker stopped"
+    if job.model.node:
+        from continuum_code.integrations.nodes import node_transport
+
+        outcome = "remote stop unconfirmed"
+        try:
+            _target(session, job.model)
+            if recheck:
+                recheck()
+            if node_transport.cancel_job(job.model.node, token) is True:
+                outcome = "remote stop acknowledged"
+        except (OSError, ValueError, TypeError, RecursionError):
+            pass
+    with session.store.db:
+        queue.event(session.store, outcome, job.id, queue.machine(job.model))
+    print(f"  #{job.id} · {outcome}")
 
 
 def execute(session, retry, yes, changes):
@@ -225,6 +267,7 @@ def execute(session, retry, yes, changes):
         for _, request in batch.values():
             _preflight(session, request)
         active = {}
+        tokens = {}
         try:
             with store.exclusive():
                 store.check_revision()
@@ -239,7 +282,12 @@ def execute(session, retry, yes, changes):
                 active[job.id] = queue.sent(store, job, batch[job.id][1][2], paths)
             names = ", ".join(f"{j.role}@{j.model.provider}" for j in ready)
             activity.role(names)
-            requests = [pair[1] for pair in batch.values()]
+            requests = []
+            for number, (_, request) in batch.items():
+                if request[1].node:
+                    tokens[number] = secrets.token_hex(16)
+                    request = (*request, tokens[number])
+                requests.append(request)
             with (
                 console_view.working("Fleet · " + names),
                 closing(fleet_workers.run(requests)) as results,
@@ -254,13 +302,20 @@ def execute(session, retry, yes, changes):
                         print(
                             f"  #{number} failed · {redact(clean(exc))[:200]} · /fleet retry"
                         )
-                    silent = "error" in result
-                    outcome = "no answer" if silent else "answered"
+                        outcome = (
+                            "no answer"
+                            if isinstance(result, dict) and "error" in result
+                            else "rejected"
+                        )
+                    else:
+                        outcome = "answered"
                     queue.received(store, active.pop(number), outcome)
         finally:
             for number, row in active.items():
                 queue.fail(store, number)
                 queue.received(store, row, "interrupted")
+                if number in tokens:
+                    stop_attempt(session, by_id[number], tokens[number])
         remaining.difference_update(batch)
     print("  Check /fleet list and /fleet stage. Originals unchanged.")
 
@@ -313,12 +368,29 @@ def stage(session, jobs, yes, changes, show_diff):
 
 def command(session, arg, yes, changes, show_diff):
     action, _, text = arg.partition(" ")
+    if action == "cancel" and text.isdecimal():
+        if yes("Cancel this assignment and dependent jobs?"):
+            try:
+                with queue.lock(session.store):
+                    print("  Cancelled ·", queue.cancel(session.store, int(text)))
+            except queue.Busy:
+                queue.request_stop(session.store, int(text))
+                print("  Stop requested · check /fleet log", text)
+        return
+    if action == "log" and (not text or text.isdecimal()):
+        from continuum_code.agents import fleet_machines
+
+        return fleet_machines.log(session.store, int(text) if text else None)
+    if action == "machines" and not text:
+        from continuum_code.agents import fleet_machines
+
+        return fleet_machines.machines(session)
     with queue.lock(session.store):
         if action == "add":
             return _add(session, text)
         if action in ("run", "retry") and not text:
             return execute(session, action == "retry", yes, changes)
-        if action in ("machines", "allow", "deny", "share", "data"):
+        if action in ("heartbeat", "allow", "deny", "share", "data"):
             from continuum_code.agents import fleet_machines
 
             if action == "allow":
@@ -327,18 +399,14 @@ def command(session, arg, yes, changes, show_diff):
                 return fleet_machines.deny(session, text)
             if action == "data":
                 return fleet_machines.data(session, text)
-            if action == "machines" and not text:
-                return fleet_machines.machines(session)
+            if action == "heartbeat":
+                return fleet_machines.heartbeat(session, text, yes)
             if action == "share" and not text:
                 return fleet_machines.share(session, yes, changes)
             raise ValueError(HELP)
         jobs = queue.jobs(session.store)
         if action == "stage" and not text:
             return stage(session, jobs, yes, changes, show_diff)
-        if action == "cancel" and text.isdecimal():
-            if yes("Cancel this assignment and dependent jobs?"):
-                print("  Cancelled ·", queue.cancel(session.store, int(text)))
-            return
         if action in ("", "list", "show"):
             if action == "show":
                 jobs = [j for j in jobs if str(j.id) == text]

@@ -44,6 +44,12 @@
 - Removing the command keeps chats unless you ask to erase them.
 - If a file changes during data removal, inspect the private folder shown in the warning.
 - Fix rollback for new command folders created with a shared group mask.
+## Unreleased · PatchDawn Mesh (local)
+
+- Check approved machines with `/fleet heartbeat`, see recent activity with `/fleet log` and cancel a running shared job from a second terminal.
+- Queue up to 50 jobs with a Mesh grant. Idle machines share work within your call limits. Each job can move once to another permitted machine during a run.
+- Fleet requires HTTPS or numeric loopback. Renew older grants with `/fleet allow`. A changed registration cannot inherit access.
+- Late, empty and invalid responses cannot finish a job. Remote cancellation needs [operator support](docs/node-agent.md#optional-cancellation).
 
 ## 12.4.0 · Doctor mode and plain words
 

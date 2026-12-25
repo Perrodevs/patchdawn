@@ -26,6 +26,7 @@ ROLES = (
 )
 WRITERS = frozenset(("developer", "documentation"))
 LIMIT = 24
+MESH_LIMIT = 50
 HERE = "local"
 _PENDING = ("queued", "running", "failed")
 _COMPLETE = ("done", "staged")
@@ -54,6 +55,18 @@ def _ensure(db):
     db.execute("CREATE INDEX IF NOT EXISTS project_fleet ON fleet_jobs(project,id)")
 
 
+class Busy(ValueError):
+    """Another coordinator owns the queue. Only a stop request may proceed."""
+
+
+def event(store, action, job=None, name=None):
+    """Called inside the state change transaction. No prompt, key or reply."""
+    store.db.execute(
+        "INSERT INTO fleet_events(project,at,action,job,machine) VALUES(?,?,?,?,?)",
+        (store.key, time.time(), action, job, name),
+    )
+
+
 @contextmanager
 def lock(store):
     """Only the lock owner may recover interrupted jobs. Never hold SQLite during inference."""
@@ -64,9 +77,24 @@ def lock(store):
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise ValueError("Fleet is running in another terminal.") from None
+            raise Busy("Fleet is running in another terminal.") from None
         _ensure(store.db)
-        with store.db:
+        ensure_machines(store.db)
+        with store.db as db:
+            # Recover a coordinator crash without losing an accepted stop request.
+            db.execute("BEGIN IMMEDIATE")
+            for number in stopped(store):
+                cancel(store, number, in_transaction=True)
+            db.execute("DELETE FROM fleet_active WHERE project=?", (store.key,))
+            db.execute(
+                "UPDATE fleet_sent SET outcome='interrupted' WHERE project=? AND outcome='sent'",
+                (store.key,),
+            )
+            for (number,) in db.execute(
+                "SELECT id FROM fleet_jobs WHERE project=? AND state='running'",
+                (store.key,),
+            ):
+                event(store, "interrupted", number)
             store.db.execute(
                 "UPDATE fleet_jobs SET state='failed' WHERE project=? AND state='running'",
                 (store.key,),
@@ -204,7 +232,11 @@ def add(store, role, model, path, goal, digest, deps=()) -> Job:
         for j in earlier.values()
         if j.state in _PENDING or j.state == "done" and j.role in WRITERS
     ]
-    if len(active) >= LIMIT:
+    ensure_machines(store.db)
+    shared = store.db.execute(
+        "SELECT 1 FROM fleet_grants WHERE project=? LIMIT 1", (store.key,)
+    ).fetchone()
+    if len(active) >= (MESH_LIMIT if shared else LIMIT):
         raise ValueError("Fleet queue full. Finish or cancel a job.")
     if role in WRITERS and any(
         j.role in WRITERS and canonical(path) == canonical(j.path) for j in active
@@ -224,6 +256,7 @@ def add(store, role, model, path, goal, digest, deps=()) -> Job:
                 json.dumps(job.deps),
             ),
         ).lastrowid
+        event(store, "queued", number, machine(model))
     return replace(job, id=number)
 
 
@@ -251,6 +284,7 @@ def _change(store, number, allowed, state, reply="", proposed=None, model=None):
             "UPDATE fleet_jobs SET state=?,reply=?,proposed=?,model=? WHERE project=? AND id=?",
             (state, reply, proposed, json.dumps(asdict(model)), store.key, number),
         )
+        event(store, state, number, machine(model))
     return updated
 
 
@@ -267,23 +301,91 @@ def ensure_machines(db):
         machine TEXT NOT NULL, paths TEXT NOT NULL, bytes INTEGER NOT NULL,
         at REAL NOT NULL, outcome TEXT NOT NULL)""")
 
+    db.execute("""CREATE TABLE IF NOT EXISTS fleet_events(
+        id INTEGER PRIMARY KEY, project TEXT NOT NULL, at REAL NOT NULL,
+        action TEXT NOT NULL, job INTEGER, machine TEXT)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS fleet_active(
+        project TEXT NOT NULL, job INTEGER NOT NULL, dispatch INTEGER NOT NULL,
+        stop INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(project,job))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS fleet_grants(
+        project TEXT NOT NULL, machine TEXT NOT NULL, generation TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'unchecked', at REAL, latency REAL,
+        PRIMARY KEY(project,machine))""")
+    # An old grant must not come back even if the same name and URL are reused.
+    node_registry._ensure(db)
+    for operation in ("DELETE", "UPDATE"):
+        db.execute(f"""CREATE TRIGGER IF NOT EXISTS fleet_scope_{operation}
+            AFTER {operation} ON fleet_machines BEGIN
+            DELETE FROM fleet_grants WHERE project=OLD.project AND machine=OLD.machine;
+            END""")
+        db.execute(f"""CREATE TRIGGER IF NOT EXISTS fleet_revoke_{operation}
+            AFTER {operation} ON inference_nodes BEGIN
+            DELETE FROM fleet_grants WHERE machine=OLD.name COLLATE NOCASE AND machine!='local';
+            END""")
 
-def sent(store, job, messages, paths):
+
+def request_stop(store, number):
+    """A second terminal may signal a particular in-flight attempt, never own it."""
+    ensure_machines(store.db)
+    with store.db as db:
+        if not db.execute(
+            "UPDATE fleet_active SET stop=1 WHERE project=? AND job=?",
+            (store.key, number),
+        ).rowcount:
+            raise Busy("No matching active shared job. Check /fleet list.")
+        event(store, "stop requested", number)
+
+
+def stopped(store):
+    return {
+        row[0]
+        for row in store.db.execute(
+            "SELECT job FROM fleet_active WHERE project=? AND stop=1", (store.key,)
+        )
+    }
+
+
+def retire(store, dispatch):
+    """Close the stop window atomically. A stop already received beats an answer."""
+    with store.db as db:
+        result = db.execute(
+            "DELETE FROM fleet_active WHERE project=? AND dispatch=? RETURNING stop,job",
+            (store.key, dispatch),
+        ).fetchone()
+        if result is None:
+            raise ValueError("Inactive fleet attempt.")
+        return cancel(store, result[1], in_transaction=True) if result[0] else ()
+
+
+def sent(store, job, messages, paths, *, shared=False):
     """Note which files leave for which machine, before they leave. Never their text."""
     ensure_machines(store.db)
     size = sum(len(m["content"].encode()) for m in messages)
     names = json.dumps(sorted(paths))
     with store.db as db:
-        return db.execute(
+        dispatch = db.execute(
             """INSERT INTO fleet_sent(project,job,machine,paths,bytes,at,outcome)
                VALUES(?,?,?,?,?,?,'sent')""",
             (store.key, job.id, machine(job.model), names, size, time.time()),
         ).lastrowid
+        if shared:
+            db.execute(
+                "INSERT INTO fleet_active(project,job,dispatch) VALUES(?,?,?)",
+                (store.key, job.id, dispatch),
+            )
+        event(store, "dispatch", job.id, machine(job.model))
+        return dispatch
 
 
 def received(store, number, outcome):
     with store.db as db:
-        db.execute("UPDATE fleet_sent SET outcome=? WHERE id=?", (outcome, number))
+        row = db.execute(
+            """UPDATE fleet_sent SET outcome=? WHERE project=? AND id=? AND outcome='sent'
+               RETURNING job,machine""",
+            (outcome, store.key, number),
+        ).fetchone()
+        if row:
+            event(store, outcome, *row)
 
 
 def start(store, id, model=None):
@@ -299,7 +401,7 @@ def fail(store, id):
     return _change(store, id, ("running", "failed", "done"), "failed")
 
 
-def cancel(store, id):
+def cancel(store, id, *, in_transaction=False):
     items = {j.id: j for j in jobs(store)}
     _find(items, id, (*_PENDING, "done"))
     # Dependencies point backwards, so one pass covers the entire subtree.
@@ -309,11 +411,13 @@ def cancel(store, id):
             if job.state == "staged":
                 raise ValueError("A dependent fleet job is already staged.")
             affected.add(job.id)
-    with store.db:
+    with nullcontext() if in_transaction else store.db:
         store.db.executemany(
             "UPDATE fleet_jobs SET state='cancelled',reply='',proposed=NULL WHERE project=? AND id=?",
             ((store.key, i) for i in affected),
         )
+        for number in sorted(affected):
+            event(store, "cancelled", number)
     return tuple(sorted(affected))
 
 
@@ -328,3 +432,5 @@ def staged(store, ids, *, in_transaction=False):
             "UPDATE fleet_jobs SET state='staged' WHERE project=? AND id=?",
             ((store.key, i) for i in ids),
         )
+        for number in ids:
+            event(store, "staged", number)

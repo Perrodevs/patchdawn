@@ -22,6 +22,12 @@ Connections and model choices are temporary. Discovery is a user-approved GET. A
 
 By default the server must support JSON schema and complete SSE framing. Use `stream=off` for buffered responses. The CLI assembles streaming fragments before validating any proposed edits. Set `tools=on` only for a server/model pair that supports forced function calls. The sole function, `submit_result`, describes a structured result subject to normal edit checks. It grants no shell or filesystem access. Profile hints apply to all models at that registration. Use separate aliases for different profiles.
 
+## Routing, Mesh and distributed inference
+
+* Routing chooses one model server for a request.
+* [PatchDawn Mesh](fleet.md) distributes separate approved jobs across machines. Each machine runs a complete request using its own model. Mesh requires HTTPS or numeric loopback even if a catalog can otherwise be reached over a private network.
+* Distributed inference would split the computation of a single model across servers. PatchDawn does not provide this and does not pool RAM or GPU memory across machines.
+
 ## Choosing a model
 
 `/router manual` (default) keeps your chosen chat model. `/router auto` scores installed local models and nodes explicitly connected in this chat. `/router economy` favors inexpensive requests. `/router local-only` drops node selections and blocks external inference, including reviews and node probes. The policy persists per project. Existing local role overrides in `/route` stay separate. Use `/router prefer` to favor the current model for this chat, `/router clear` to forget that preference and `/router preview TASK` to inspect a choice without sending a prompt.
