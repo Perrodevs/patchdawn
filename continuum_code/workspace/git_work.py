@@ -62,6 +62,10 @@ class GitError(ValueError):
     pass
 
 
+class Stopped(GitError):
+    """Git ran and refused. Any other error means that it could not run."""
+
+
 def program():
     for path in PROGRAMS:
         if os.access(path, os.X_OK):
@@ -134,7 +138,7 @@ def git(root, *args, write=False, text=None, okay=(0,)):
             raise
     if proc.returncode not in okay:
         detail = redact(clean((err or out).decode(errors="replace"))).strip()
-        raise GitError("Git stopped. " + (detail[-400:] or "No details."))
+        raise Stopped("Git stopped. " + (detail[-400:] or "No details."))
     return out.decode("utf-8", "surrogateescape")
 
 
@@ -152,7 +156,7 @@ def repository(root):
         found = git(
             root, "rev-parse", "--show-toplevel", "--git-dir", "--show-prefix"
         ).split("\n")
-    except GitError:
+    except Stopped:
         raise GitError(
             "This project is not a Git repository. Run git init yourself to start one."
         ) from None

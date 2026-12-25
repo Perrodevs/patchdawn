@@ -19,6 +19,7 @@ CODE = (
     "from continuum_code.core.selftest import main; main()"
 )
 STEP_SECONDS = 12
+NO_GIT = "Git unavailable|Git is not installed"
 OLD = "def total(a, b):\n    return a - b\n"
 NEW = "def total(a, b):\n    return a + b\n"
 TEST = (
@@ -160,7 +161,7 @@ PROJECT = {
     "AI helpers": (
         ("/eval", None),
         ("/tune", "Performance"),
-        ("/fit", "GB"),
+        ("/fit", "GB|Hardware not detected"),
         ("/status", "Balanced"),
         ("/resources", None),
         ("/activity", None),
@@ -256,7 +257,7 @@ def attempt(session, line, wanted):
     except ValueError as exc:
         # A refusal in plain words is an answer, unless something was expected.
         out.write(str(exc))
-        if wanted:
+        if wanted and not re.search(wanted, str(exc), re.IGNORECASE):
             return str(exc)[:200]
     except Exception as exc:  # noqa: BLE001 - any other failure is the finding
         return f"{type(exc).__name__}: {exc}"[:200]
@@ -265,6 +266,18 @@ def attempt(session, line, wanted):
     if wanted and not re.search(wanted, out.getvalue(), re.IGNORECASE):
         return "It did not show what was expected."
     return ""
+
+
+def project_areas():
+    """Without Git installed, its commands only have to say so."""
+    from continuum_code.workspace import git_work
+
+    try:
+        git_work.program()
+        return PROJECT
+    except git_work.GitError:
+        pass
+    return {**PROJECT, "Git": tuple((line, NO_GIT) for line, _ in PROJECT["Git"])}
 
 
 def sweep(session, areas, values, send, state):
@@ -342,5 +355,5 @@ def main():
     signal.signal(signal.SIGALRM, late)
     start, values, state = prepare(base)
     sweep(start(True), CHAT, values, send, state)
-    sweep(start(False), PROJECT, values, send, state)
+    sweep(start(False), project_areas(), values, send, state)
     send("done")

@@ -16,6 +16,16 @@ from continuum_code.core import app
 from continuum_code.workspace import git_work
 
 
+class WithoutGit(unittest.TestCase):
+    def test_a_missing_git_is_not_called_a_missing_repository(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(git_work, "PROGRAMS", ()),
+            self.assertRaisesRegex(git_work.GitError, "Git is not installed"),
+        ):
+            git_work.repository(Path(folder))
+
+
 @unittest.skipUnless(shutil.which("git"), "Git unavailable")
 class GitWork(unittest.TestCase):
     def setUp(self):

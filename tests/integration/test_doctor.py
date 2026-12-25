@@ -73,6 +73,8 @@ class Doctor(unittest.TestCase):
         self.s.interactive = True
         with (
             patch.object(checkup.view, "ask", return_value="1") as asked,
+            # What /setup finds on this computer is not part of this test.
+            patch.object(app, "pick_model", return_value=None),
             patch.object(self.s, "command", wraps=self.s.command) as run,
             patch.object(self.s, "_command", wraps=self.s._command) as inner,
         ):
