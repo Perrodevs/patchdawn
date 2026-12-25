@@ -1,6 +1,7 @@
 """Rewind an approved set of changes, preserving the original chat and manual edits."""
 
 import json
+import os
 import time
 from datetime import datetime
 
@@ -30,6 +31,10 @@ def ensure_tables(db):
         project TEXT PRIMARY KEY, source INTEGER NOT NULL, result INTEGER NOT NULL,
         revision INTEGER NOT NULL, watermark INTEGER NOT NULL,
         edits TEXT NOT NULL, tasks TEXT NOT NULL)""")
+    # The permissions of a file that PatchDawn took away, to bring it back the same.
+    db.execute("""CREATE TABLE IF NOT EXISTS file_modes(
+        project TEXT NOT NULL, name TEXT NOT NULL, mode INTEGER NOT NULL,
+        PRIMARY KEY(project,name))""")
 
 
 def _read(root, name):
@@ -46,8 +51,34 @@ def _made(edit):
     return {"created": True} if whole and new_test(edit["name"]) else {}
 
 
+def _permissions(store, name):
+    row = store.db.execute(
+        "SELECT mode FROM file_modes WHERE project=? AND name=?", (store.key, name)
+    ).fetchone()
+    return row[0] if row else None
+
+
+def _how(store, edit, there):
+    """What `write` has to know. A file that comes back has its permissions again."""
+    mode = _permissions(store, edit["name"]) if there is None else None
+    return _made(edit) | ({} if mode is None else {"mode": mode})
+
+
+def _remember(store, edits):
+    """Note the permissions of what goes away. A moved file takes them along."""
+    for edit in edits:
+        if edit["new"] is None and edit["old"] is not None:
+            info = os.stat(store.root / edit["name"], follow_symlinks=False)
+            for name in (edit["name"], edit.get("to")):
+                if name:
+                    store.db.execute(
+                        "INSERT OR REPLACE INTO file_modes VALUES(?,?,?)",
+                        (store.key, name, info.st_mode & 0o777),
+                    )
+
+
 def _put_back(store, edit):
-    """Return one file to how it was. A text that nobody expected is kept."""
+    """Return one file to how it was. False when a newer text was kept instead."""
     name, old, new = edit["name"], edit["old"], edit["new"]
     for text in (new, old):
         if text is not None:
@@ -57,11 +88,12 @@ def _put_back(store, edit):
     except (OSError, ValueError, RuntimeError):
         current = object()  # No longer a text file that PatchDawn may read.
     if current == old:
-        return
+        return True
     if current != new:
-        print("  Rewind interrupted · external change preserved ·", clean(name))
-        return
-    write(store.root, name, new, old, **_made(edit))
+        print("  ▲ Stopped halfway · external change preserved ·", clean(name))
+        return False
+    write(store.root, name, new, old, **_how(store, edit, new))
+    return True
 
 
 def recover(store):
@@ -75,10 +107,11 @@ def recover(store):
     ).fetchone()
     if not row:
         return False
-    stuck = []
+    stuck, kept = [], []
     for edit in reversed(json.loads(row["edits"])[: row["started"]]):
         try:
-            _put_back(store, edit)
+            if not _put_back(store, edit):
+                kept.append(edit["name"])
         except (OSError, ValueError, RuntimeError) as exc:
             stuck.append(edit["name"])
             print("  ▲ Not back yet ·", clean(edit["name"]), "·", clean(str(exc)))
@@ -88,8 +121,12 @@ def recover(store):
         return False
     with store.db:
         store.db.execute("DELETE FROM rewind_intents WHERE project=?", (store.key,))
-    print("  Interrupted rewind cancelled. Check /backups.")
-    print("  Your files are as they were before it · /timeline")
+    print("  The change stopped halfway and was cancelled. Check /backups.")
+    print(
+        "  The other files are as they were before it · /timeline"
+        if kept
+        else "  Your files are as they were before it · /timeline"
+    )
     return True
 
 
@@ -378,6 +415,8 @@ def write_group(store, edits, finish):
     The plan is saved first, so a closed program leaves nothing halfway: the next
     start puts every file back. `finish` records the result in the same transaction
     that forgets the plan, and only after reading every file again.
+
+    A file goes away only while everything written before it is still there.
     """
     db = store.db
     try:
@@ -394,6 +433,7 @@ def write_group(store, edits, finish):
                     "INSERT INTO rewind_intents VALUES(?,?,0)",
                     (store.key, json.dumps(edits)),
                 )
+                _remember(store, edits)
             for pos, edit in enumerate(edits, 1):
                 with db:
                     db.execute(
@@ -402,12 +442,18 @@ def write_group(store, edits, finish):
                     )
                 if edit["old"] == edit["new"]:
                     continue  # Such as a file made and deleted in between.
+                if edit["new"] is None:
+                    for done in edits[: pos - 1]:
+                        if done["new"] is not None:
+                            validate(
+                                store.root, done["name"], done["new"], **_made(done)
+                            )
                 write(
                     store.root,
                     edit["name"],
                     edit["old"],
                     edit["new"],
-                    **_made(edit),
+                    **_how(store, edit, edit["old"]),
                 )
         with db:
             db.execute("BEGIN IMMEDIATE")

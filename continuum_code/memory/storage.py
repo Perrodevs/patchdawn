@@ -643,6 +643,31 @@ class Store:
             (target,),
         )
 
+    def together(self, edits, finish, check=lambda: None):
+        """Write several files as one step, or none. See rewind.write_group.
+
+        `check` runs with the lock, to stop when the journal changed after the yes.
+        """
+        with self.exclusive():
+            self.recover()
+            self.check_revision()
+            check()
+            for edit in edits:
+                # What the person approved is what is still there.
+                validate(self.root, edit["name"], edit["old"], **rewind._made(edit))
+            return rewind.write_group(self, edits, finish)
+
+    def record_undo(self, steps):
+        """Mark changes as undone, after their files went back. In a transaction."""
+        for target, name, old, new in steps:
+            number = self.db.execute(
+                """INSERT INTO changes(project,chat,name,old,new,state,target)
+                   VALUES(?,?,?,?,?,'reverted',?)""",
+                (self.key, self.id, name, old, new, target),
+            ).lastrowid
+            origins.note(self, number, target)
+            self.mark_undone(target)
+
     def record_group(self, edits, batch):
         """Add writes that already reached the disk. Called inside a transaction."""
         numbers = []

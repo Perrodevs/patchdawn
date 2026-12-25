@@ -141,6 +141,26 @@ def _describe(before, after):
     return ", ".join(parts)
 
 
+def _write(session, rows, find, before, after, finish):
+    """Write every file or none. The operation must still be the approved one."""
+    ids = [row["id"] for row in rows]
+
+    def check():
+        if [row["id"] for row in find()] != ids:
+            raise ValueError("Another change arrived meanwhile. Nothing was written.")
+
+    edits = [{"name": n, "old": before[n], "new": after[n]} for n in before]
+    if names := _moved(before, after):
+        # The new place first. The old one goes only when that text is on disk.
+        edits.sort(key=lambda edit: edit["name"] == names[0])
+        edits[-1]["to"] = names[1]
+    try:
+        session.store.together(edits, finish, check)
+    except (OSError, ValueError):
+        session.reset()
+        raise
+
+
 def _finish(session, done, after, word):
     """Check the disk and say what was restored and what was not."""
     session.reset()
@@ -192,17 +212,19 @@ def undo(session, name, yes):
     if not yes(question):
         print("  Nothing was undone.")
         return False
-    done = []
-    try:
-        for row, current, restored in steps:
-            session.store.commit(row["name"], current, restored, row["id"])
-            done.append(row["name"])
-    finally:
-        _finish(session, done, after, "Undone")
-        if left := [n for n in before if n not in done]:
-            print("  ▲ Not undone ·", clean(", ".join(left)))
+    store = session.store
+    records = [(row["id"], row["name"], now, back) for row, now, back in steps]
+    _write(
+        session,
+        rows,
+        lambda: last(store, name),
+        before,
+        after,
+        lambda: store.record_undo(records),
+    )
+    good = _finish(session, before, after, "Undone")
     print("  /redo brings it back")
-    return True
+    return len(good) == len(before)
 
 
 def redo(session, yes):
@@ -217,15 +239,18 @@ def redo(session, yes):
     if not yes(f"Redo what you undid? It will {_describe(before, after)}."):
         print("  Nothing was redone.")
         return False
-    done, store.approval = [], "You asked to redo it"
-    store.batch = f"{REDO}{','.join(str(r['id']) for r in rows)}:{uuid.uuid4().hex}"
+    batch = f"{REDO}{','.join(str(r['id']) for r in rows)}:{uuid.uuid4().hex}"
+    records = [{"name": r["name"], "old": now, "new": back} for r, now, back in steps]
+    store.approval = "You asked to redo it"
     try:
-        for row, current, restored in steps:
-            store.commit(row["name"], current, restored, remove=restored is None)
-            done.append(row["name"])
+        _write(
+            session,
+            rows,
+            lambda: undone(store),
+            before,
+            after,
+            lambda: store.record_group(records, batch),
+        )
     finally:
-        store.batch, store.approval = None, ""
-        _finish(session, done, after, "Redone")
-        if left := [n for n in before if n not in done]:
-            print("  ▲ Not redone ·", clean(", ".join(left)))
-    return True
+        store.approval = ""
+    return len(_finish(session, before, after, "Redone")) == len(before)

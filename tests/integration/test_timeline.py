@@ -224,14 +224,14 @@ class Restore(Case):
         self.assertEqual(len(timeline.moments(self.s.store)), 3)
 
     def test_success_is_only_said_after_reading_the_disk(self):
-        real = time_machine.write_group
+        real = rewind.write_group
 
         def spoiled(*args):
             result = real(*args)
             self.page.write_text("something else\n")
             return result
 
-        with patch.object(time_machine, "write_group", spoiled):
+        with patch.object(rewind, "write_group", spoiled):
             text = self.run_line("/restore 0 index.html")
         self.assertNotIn("✓", text)
         self.assertIn("▲ Not as expected on disk · index.html", text)

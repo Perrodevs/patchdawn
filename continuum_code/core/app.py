@@ -789,21 +789,29 @@ class Session:
     def undo_batch(self, rows):
         if self.mode == "plan":
             raise ValueError("Undo is unavailable in plan mode.")
-        latest = {}
-        for row in self.store.active():
-            latest.setdefault(row["name"], row["id"])
-        if any(latest.get(r["name"]) != r["id"] for r in rows):
-            raise ValueError("Backup changed. Check /backups before undoing.")
+
+        def check():
+            latest = {}
+            for row in self.store.active():
+                latest.setdefault(row["name"], row["id"])
+            if any(latest.get(r["name"]) != r["id"] for r in rows):
+                raise ValueError("Backup changed. Check /backups before undoing.")
+
+        check()
         for r in rows:
             made = r["old"] is None
             validate(self.root, r["name"], r["new"], created=made)
             show_diff(r["name"], r["new"], r["old"])
         if not yes("Undo files written in this batch? Pending proposals will be kept."):
             return
+        self.store.together(
+            [{"name": r["name"], "old": r["new"], "new": r["old"]} for r in rows],
+            lambda: self.store.record_undo(
+                [(r["id"], r["name"], r["new"], r["old"]) for r in rows]
+            ),
+            check,
+        )
         for r in rows:
-            validate(self.root, r["name"], r["new"], created=r["old"] is None)
-        for r in rows:
-            self.store.commit(r["name"], r["new"], r["old"], r["id"])
             if r["name"] not in self.pending():
                 for tree in (self.base, self.files):
                     if r["old"] is None:

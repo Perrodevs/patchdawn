@@ -12,7 +12,7 @@ from continuum_code.workspace.workspace import (
     PROTECTED,
     clean,
     has_secret,
-    parent_fd,
+    read,
     safe_name,
 )
 
@@ -78,8 +78,23 @@ def _ready(session):
     session.reset()
 
 
-def _record(session, text, number, batch):
-    session.log("assistant", text, change_id=number, batch_id=batch)
+def _together(session, kind, approval, edits, gone):
+    """Write every step or none, and record them as one operation."""
+    store, batch = session.store, f"{kind}:{uuid.uuid4().hex}"
+    store.approval = approval
+    try:
+        numbers = store.together(edits, lambda: store.record_group(edits, batch))
+    except (OSError, ValueError):
+        session.reset()
+        raise
+    finally:
+        store.approval = ""
+    for edit, number in zip(edits, numbers, strict=True):
+        what = gone if edit["new"] is None else "Created by a move"
+        session.log(
+            "assistant", f"{what} · {edit['name']}", change_id=number, batch_id=batch
+        )
+    _done(session)
 
 
 def _done(session):
@@ -102,21 +117,13 @@ def delete(session, names, yes):
     if not yes(f"Delete {count}? /undo can bring it back."):
         print("  Nothing was deleted.")
         return False
-    store, batch, gone = session.store, f"delete:{uuid.uuid4().hex}", []
-    store.batch, store.approval = batch, "You asked to delete it"
-    try:
-        for name in chosen:
-            number = store.commit(name, session.files[name], None, remove=True)
-            _record(session, "Deleted · " + name, number, batch)
-            gone.append(name)
-    finally:
-        store.batch, store.approval = None, ""
-        _done(session)
-        left = [n for n in chosen if os.path.lexists(session.root / n)]
-        if gone := [n for n in gone if n not in left]:
-            print("  ✓ Deleted", clean(", ".join(gone)), "· /undo to bring it back")
-        if left:
-            print("  ▲ Still there ·", clean(", ".join(left)))
+    edits = [{"name": n, "old": session.files[n], "new": None} for n in chosen]
+    _together(session, "delete", "You asked to delete it", edits, "Deleted")
+    left = [n for n in chosen if os.path.lexists(session.root / n)]
+    if gone := [n for n in chosen if n not in left]:
+        print("  ✓ Deleted", clean(", ".join(gone)), "· /undo to bring it back")
+    if left:
+        print("  ▲ Still there ·", clean(", ".join(left)))
     return not left
 
 
@@ -157,31 +164,19 @@ def move(session, names, yes):
     if not yes(f"Move {clean(old)} to {clean(new)}? /undo can move it back."):
         print("  Nothing was moved.")
         return False
-    mode = os.stat(session.root / old, follow_symlinks=False).st_mode & 0o777
-    store, batch = session.store, f"move:{uuid.uuid4().hex}"
-    store.batch, store.approval = batch, "You asked to move it"
+    edits = [
+        {"name": new, "old": None, "new": text},
+        {"name": old, "old": text, "new": None, "to": new},
+    ]
+    _together(session, "move", "You asked to move it", edits, "Moved away")
     try:
-        number = store.commit(new, None, text)
-        _record(session, "Created by a move · " + new, number, batch)
-        with parent_fd(session.root, new, False) as folder:
-            fd = os.open(Path(new).name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=folder)
-            try:
-                os.fchmod(fd, mode)
-            finally:
-                os.close(fd)
-        number = store.commit(old, text, None, remove=True)
-        _record(session, "Moved away · " + old, number, batch)
-    finally:
-        store.batch, store.approval = None, ""
-        _done(session)
-        here = (session.root / new).is_file()
-        there = os.path.lexists(session.root / old)
-        if here and not there:
-            print("  ✓ Moved to", clean(new), "· /undo to move it back")
-        elif here:
-            print(
-                f"  ▲ Copied, but {clean(old)} is still there · /undo removes the copy"
-            )
+        same = read(session.root, new) == text
+    except (OSError, ValueError, RuntimeError):
+        same = False
+    if not same or os.path.lexists(session.root / old):
+        print("  ▲ It moved, and something changed it since · /timeline")
+        return False
+    print("  ✓ Moved to", clean(new), "· /undo to move it back")
     if used:
         print("  To update them, ask: change the imports after the move")
-    return here and not there
+    return True

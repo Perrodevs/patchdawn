@@ -178,11 +178,11 @@ class Rewind(unittest.TestCase):
         real = rewind.write
         calls = []
 
-        def interrupt(*args):
+        def interrupt(*args, **options):
             calls.append(args[1])
             if len(calls) == 2:
                 raise KeyboardInterrupt
-            real(*args)
+            real(*args, **options)
 
         with (
             patch.object(rewind, "write", interrupt),

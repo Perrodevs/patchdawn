@@ -9,7 +9,7 @@ import time
 import uuid
 
 from continuum_code.memory import timeline
-from continuum_code.memory.rewind import _made, write_group
+from continuum_code.memory.rewind import _made
 from continuum_code.memory.timeline import BACK, CLASH, KEPT, LOCKED, SAME, YOURS
 from continuum_code.terminal import console_view as view
 from continuum_code.workspace import file_ops, partial
@@ -465,13 +465,7 @@ def _write(session, state, edits, left):
 
     store.approval = "You asked to go back"
     try:
-        with store.exclusive():
-            store.recover()
-            store.check_revision()
-            for edit in edits:
-                # What the person approved is what is still there.
-                validate(store.root, edit["name"], edit["old"], **_made(edit))
-            numbers = write_group(store, edits, finish)
+        numbers = store.together(edits, finish)
     finally:
         store.approval = ""
         session.reset()

@@ -359,7 +359,8 @@ def parent_fd(root, name, create):
         os.close(fd)
 
 
-def create_file(root, name, text):
+def create_file(root, name, text, mode=None):
+    """Create a file that is complete, permissions too, before it gets its name."""
     with parent_fd(root, name, True) as directory:
         tmp = ".continuum-" + secrets.token_hex(12)
         fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=directory)
@@ -367,6 +368,8 @@ def create_file(root, name, text):
             with os.fdopen(fd, "wb") as f:
                 f.write(text.encode())
                 f.flush()
+                if mode is not None:
+                    os.fchmod(f.fileno(), mode & 0o777)
                 os.fsync(f.fileno())
             # Atomic publication without replacing a file created after preflight.
             os.link(tmp, Path(name).name, src_dir_fd=directory, dst_dir_fd=directory)
@@ -374,10 +377,11 @@ def create_file(root, name, text):
             os.unlink(tmp, dir_fd=directory)
 
 
-def write(root, name, old, new, *, created=False):
+def write(root, name, old, new, *, created=False, mode=None):
+    """Write one file. `mode` is only for a file that comes back or moves."""
     validate(root, name, old, created=created)
     if old is None:
-        return create_file(root, name, new)
+        return create_file(root, name, new, mode)
     if new is None:
         with parent_fd(root, name, False) as directory:
             validate(root, name, old, created=created)
