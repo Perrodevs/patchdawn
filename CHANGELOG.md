@@ -10,6 +10,7 @@
 - “Run the tests” runs them. It no longer offers `/doctor`.
 - A proposal is called a proposal until you accept it.
 - Fix a request that stopped when the AI also tried to change a protected test. It tries again without it.
+- Fix `/doctor` when its trial closes just as it is being stopped.
 
 ## 12.4.0 · Doctor mode and plain words
 
