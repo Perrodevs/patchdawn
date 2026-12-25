@@ -467,7 +467,8 @@ def command(store, arg, ask, yes, session=None):
     value = value.strip()
     if not arg or (arg.isascii() and arg.isdigit() and len(arg) <= 9 and int(arg)):
         page = int(arg or 1)
-        print("  Plans ·", USAGE)
+        asks = getattr(session, "interactive", False)
+        print("  Plans" if asks else f"  Plans · {USAGE}")
         rows = store.db.execute(
             """SELECT id,state,goal FROM goals WHERE project=?
                 ORDER BY id DESC LIMIT 20 OFFSET ?""",

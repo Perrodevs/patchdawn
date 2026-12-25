@@ -7,6 +7,7 @@ situation, without accents, because the search folds them away.
 # Each key is the text a suggestion types. None of them widens permissions.
 ASKS = {
     "/chats": """
+        ver mis chats anteriores; mis chats; show my old chats; my chats;
         buscar un chat; encontrar una conversacion anterior; recuperar una
         conversacion; donde hable de algo; recover a conversation; the chat about
         something; ver mis conversaciones guardadas; volver a una charla vieja;
@@ -166,10 +167,13 @@ ASKS = {
         about life; nothing technical; only for conversation; be my friend
     """,
     "/profile Balanced": """
+        quiero programar; programar en un proyecto; trabajar en mi proyecto; I want to
+        code; work on my project;
         volver a programar; usar herramientas de proyecto; trabajar con codigo otra
         vez; go back to coding; use project tools; work on code again
     """,
     "/theme": """
+        cambia el tema; cambiar el tema del programa; ver los temas; change the theme;
         cambiar el fondo; cambiar el tema; elegir otro mundo; poner el espacio de
         fondo; imagen de atras; ver los temas; fondo oscuro; dark background; change
         the background; change the theme; pick another world; wallpaper; scenery
@@ -219,6 +223,7 @@ ASKS = {
         I am colorblind; I am blind; read aloud; day mode
     """,
     "/ambient off": """
+        quita las animaciones; apagar las animaciones; turn off the animations;
         quitar la animacion; quitar el fondo animado; que deje de moverse; apagar el
         fondo; ahorrar bateria; me marea el movimiento; turn off the animation; stop
         the moving background; no motion; save battery; stop things moving; me
@@ -242,6 +247,8 @@ ASKS = {
         off; Reactive lighting on or off
     """,
     "/help": """
+        que puedes hacer; que puede hacer este programa; muestra los comandos; what can
+        you do; show the commands;
         ayuda; no se que escribir; que puedo hacer aqui; primeros pasos; como se usa
         esto; help; what can I do here; how does this work; first steps; getting
         started; estoy perdido; no se que hacer; acabo de abrir el programa; soy
@@ -337,12 +344,16 @@ ASKS = {
         get quotes; Pregunta a tus documentos y recibe citas
     """,
     "/library add": """
+        anade un documento a mi biblioteca; agregar un pdf; meter un documento;
+        anadir un archivo a la biblioteca; add a document to my library; add a pdf;
         leer un pdf; abrir un pdf; subir un documento; agregar mis apuntes; que lea un
         archivo de word; cargar una presentacion; read a pdf; open a pdf; upload a
         document; add my notes; read a word file; load a presentation; import a
         transcript; importar una transcripcion
     """,
     "/library ask ": """
+        preguntar a mis documentos; pregunta sobre mi pdf; que dicen mis apuntes;
+        ask my documents; ask about my pdf; what do my notes say;
         preguntar sobre un pdf; que dice mi documento; resumir un pdf; resumir mis
         apuntes; respuestas con citas; buscar la respuesta en mis apuntes; ask about a
         pdf; what does my document say; summarize a pdf; summarize my notes; answers
@@ -353,12 +364,16 @@ ASKS = {
         library; delete a pdf from here
     """,
     "/study": """
+        estudiar mis apuntes; quiero estudiar; tarjetas de estudio; quiero repasar;
+        study my notes; I want to study; flashcards; help me review my notes;
         estudiar mis apuntes; estudiar para un examen; que tengo que repasar hoy;
         mis tarjetas de estudio; study my notes; study for an exam; what do I have to
         review today; my study cards; my flashcards; Learn from your documents with
         cards and exams; Aprende de tus documentos con tarjetas y examenes
     """,
     "/study new": """
+        estudiar este pdf; estudiar un documento; estudiar con mi pdf; crea tarjetas
+        de estudio con mis apuntes; study this pdf; study a document;
         hacer tarjetas de estudio; crear preguntas de mis apuntes; crear un examen de
         un pdf; generar un cuestionario de mi documento; make flashcards; create
         questions from my notes; make an exam from a pdf; generate a quiz from my
@@ -369,6 +384,8 @@ ASKS = {
         continue my review; practice my flashcards; keep studying
     """,
     "/study exam": """
+        examen de mis apuntes; hazme un examen de mis apuntes; examen con mis
+        documentos; quiz me on my notes; exam from my notes;
         hacer un examen de practica; ponme a prueba con mis apuntes; continuar mi
         examen; take a practice exam; test me on my notes; continue my exam
     """,
@@ -470,6 +487,7 @@ ASKS = {
         has; approval mode
     """,
     "/privacy": """
+        que nadie vea mis datos; quien ve mis datos; who sees my data;
         es privado; es seguro; me preocupa que lean mis mensajes; is it safe; quien
         ve mis mensajes; a donde van mis datos; quien puede leer lo que escribo;
         mandan mi informacion; is it private; who sees my messages; where does my
@@ -521,6 +539,8 @@ ASKS = {
         does the model see; what does the model read; what is sent to the model
     """,
     "/remember ": """
+        recuerda que estudio por las noches; recuerda que me gusta algo; recuerda
+        que soy; recuerda que vivo; remember that I like something; remember that I am;
         recuerda algo sobre mi; que sepa como me llamo; guardar mis gustos; que se
         acuerde de mi; que recuerde que soy principiante; recordar mis preferencias
         en todos los chats; decirle quien soy; remember something about me; know my
@@ -590,6 +610,7 @@ ASKS = {
         used; how much are we using; usage so far
     """,
     "/project": """
+        abrir mi proyecto; cambiar de carpeta; open my project; switch folder;
         abrir otra carpeta; cambiar de proyecto; elegir una carpeta; trabajar en
         otro proyecto; open another folder; change project; choose a folder; work on
         a different project; tengo otra app en otra carpeta; cambiar a mi otra
@@ -630,6 +651,7 @@ ASKS = {
         changes
     """,
     "/commit": """
+        haz un commit; hacer commit; make a commit; commit the changes;
         guardar en git; hacer un commit; guardar una version; save to git; make a
         commit; keep a version; save my work in git; guardar esta version del
         proyecto; punto de guardado; store this version; snapshot in git; save
@@ -697,6 +719,7 @@ ASKS = {
         only mode
     """,
     "/diff": """
+        ensename los cambios; muestra los cambios; show me the changes;
         ver los cambios; que quiere cambiar; que archivos va a cambiar; which files
         will it change; revisar la propuesta; ver que modifico; see the changes;
         what does it want to change; review the proposal; show the edits; what is
@@ -1129,7 +1152,8 @@ SAME = [
     "olvidar forget",
     "ajuste configuracion opcion preferencia setting option preference configuration",
     "elegir escoger choose pick select",
-    "crear hacer inventar create make build design disenar",
+    "crear hacer haz hazme inventar create make build design disenar",
+    "agregar anadir anade anademe add append",
     "conectar connect enlazar vincular link hook",
     "leer read",
     "ver mostrar show see view display",

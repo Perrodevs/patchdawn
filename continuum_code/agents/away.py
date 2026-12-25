@@ -341,7 +341,8 @@ def summary(session):
     store = session.store
     found = rows(store)
     if not found:
-        print("  No plans in the queue. " + USAGE)
+        asks = getattr(session, "interactive", False)
+        print("  No plans in the queue." + ("" if asks else " " + USAGE))
         return
     print("  Away · nothing was applied")
     for row in found:

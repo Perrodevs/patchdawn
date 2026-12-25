@@ -154,6 +154,26 @@ The result is evidence for those tests only. The project code runs in the
 same process as its tests and can influence their output. A flaky test can
 also change its result. The comparison grants no additional write permission.
 
+## Asking for a function in plain words
+
+On 2026-12-24 Qwen3.5 9B in LM Studio decided whether plain messages in Spanish
+and English were about PatchDawn or for the AI. Most normal messages were written
+to look like a request, for example “make the title bigger” in a web project.
+
+| In a project | Right function | Nothing or wrong | Normal messages with a question |
+| --- | --- | --- | --- |
+| Lists used to adjust | 69 of 80 | 9 and 2 | 3 of 159 |
+| Last list | 33 of 40 | 7 and 0 | 0 of 70 |
+
+A right function counts when it was offered or left as a hint. In a chat the last
+list gave 27 of 34 and one normal message of 70 with a question. The last list
+helped to choose the second check, so it is not fully independent. No beginner has
+been observed yet. Each decision took about a quarter of a second on an M5 Pro.
+
+```sh
+python3 -B -m tests.acceptance.easy_wishes qwen/qwen3.5-9b project
+```
+
 ## Research statements against sources
 
 On 2026-12-24 two local models compared 29 short statements in Spanish with

@@ -415,7 +415,10 @@ def command(session, arg, yes):
                 f"  #{row['id']} {clean(redact(row['model']))} · "
                 f"{passed(results)}/{len(results)} · {row['seconds']:.0f} s"
             )
-        print("  " + ("" if rows else "No measurements yet. ") + USAGE)
+        asks = getattr(session, "interactive", False)
+        if not rows or not asks:
+            none = "" if rows else "No measurements yet. "
+            print("  " + none + ("" if asks else USAGE))
         return
     if action == "show" and (not value or value.isascii() and value.isdigit()):
         row = (

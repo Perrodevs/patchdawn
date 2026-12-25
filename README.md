@@ -64,7 +64,9 @@ Run `patchdawn` (or `pd`), press **C** and **Enter**, then type `/setup` to choo
 
 > Quiz me on the rings of Saturn. Ask one question at a time and give me a hint if I get stuck.
 
-**Forgot the command?** Type `/help find a chat about Saturn`. In the full-screen menu, press **Enter** to fill in `/chats Saturn` and **Enter** again to search. This works offline in English and Spanish, even if you never named the chat.
+**You do not need the commands.** Write “change the theme” or “I want to study my notes” and PatchDawn offers to open it. It always asks first.
+
+**Forgot a command?** Type `/help find a chat about Saturn`. In the full-screen menu, press **Enter** to fill in `/chats Saturn` and **Enter** again to search. This works offline in English and Spanish, even if you never named the chat.
 
 Check the profile and project above the results. If the search comes up empty, clear the filter or choose another profile to try the same words there. Use `/history` to read the chat you open.
 

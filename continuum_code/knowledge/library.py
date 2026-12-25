@@ -443,8 +443,14 @@ def command(session, arg, yes):
     if not action:
         rows = shelf(store)
         if not rows:
-            print("  Your library is empty. /library add to choose a document.")
+            interactive = getattr(session, "interactive", False)
+            print(
+                "  Your library is empty."
+                + ("" if interactive else " /library add to choose a document.")
+            )
             print(f"  It reads {documents.SUPPORTED}.")
+            if interactive and yes("Choose a document now?"):
+                _add(session, "", yes)
         elif view.current_composer():
             panel(session, yes)
         else:

@@ -427,13 +427,20 @@ def typos(names, prefix):
 
 def quick_start(project):
     lines = [
-        "Getting started · type a message or / for commands",
+        "Getting started · just write what you want",
+        "  Why is the sky blue?        The AI answers",
+        "  search the web for bees     Looks and cites",
+        "  I want to study my notes    Makes cards",
+        "  change the theme            Opens it",
+        "  It asks before it does anything.",
+        "",
+        "  The same with commands · type / to see them",
         "  /chats     Find chats by words you wrote",
-        "  /history   Read this chat",
         "  /new       Start another chat",
-        "  /rename    Give this chat a name",
+        "  /research  Look for answers on the web",
+        "  /library   Ask your own documents",
+        "  /study     Learn with cards and exams",
         "  /setup     Connect LM Studio or Ollama",
-        "  /theme     Preview backgrounds",
     ]
     if project:
         lines += [

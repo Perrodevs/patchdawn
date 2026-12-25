@@ -1,5 +1,16 @@
 # PatchDawn changes
 
+## 12.3.0 · Say what you want (local)
+
+- Write what you want and PatchDawn offers the function that does it.
+- It asks before it opens anything. A no sends your message to the AI.
+- A command without its word now asks for it.
+- `/study`, `/goal`, `/away`, `/eval`, `/hook` and `/export` end with numbered next steps.
+- The start menu says what each choice is for. Chat, study and research come first.
+- An empty library or study offers to choose a document right there.
+- An incomplete command shows a short list of what you can type instead of a line of syntax.
+- `/backups`, `/discard` and `/plan` no longer stay silent.
+
 ## 12.2.0 · Easier research (local)
 
 - Basic questions now get an answer. The model points to a sentence and the program copies it, so a badly copied quote no longer loses the answer.

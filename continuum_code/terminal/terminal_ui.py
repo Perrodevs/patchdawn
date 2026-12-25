@@ -11,12 +11,12 @@ from continuum_code.terminal import banner as wordmark
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "12.2.0"
+VERSION = "12.3.0"
 # tools/version.py writes both from CHANGELOG.md.
 HIGHLIGHTS = (
-    "Basic questions now get an answer.",
-    "Type /research alone and it asks what you want to know.",
-    "The answer comes first, with a short note on how far to trust it.",
+    "Write what you want and PatchDawn offers the function that does it.",
+    "It asks before it opens anything.",
+    "A command without its word now asks for it.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 
@@ -36,7 +36,7 @@ def fit(value, width):
 
 def message_hint(width):
     for text in (
-        "Type a message or / for commands   |   /chats for saved chats   /help to start",
+        "Type a message, or what to do like change the theme   |   /help",
         "Type a message or / for commands   |   /chats   /help",
         "Type a message   /chats   /help   / commands",
         "Type a message   /chats   /help",
@@ -154,15 +154,17 @@ class Terminal:
         return [indent + row for row in rows] + ([""] if space else [])
 
     def picker(self, cwd, favorite=None, note=""):
+        short = self.width < 48
+        work = "Code in " if short else "Work on code in "
         options = [
-            ("Enter", favorite.name if favorite else None),
+            ("C", "Chat, study or research" + ("" if short else " · no folder needed")),
+            ("Enter", work + favorite.name if favorite else None),
             (
                 "F" if favorite else "Enter",
-                "Choose project in Finder" if self.width >= 36 else "Open Finder",
+                ("Choose a folder" if short else "Work on code · choose a folder"),
             ),
-            ("2", f"Use {cwd.name}" if cwd else None),
-            ("C", "Companion · chat without a project"),
-            ("P", "AI Profiles"),
+            ("2", work + cwd.name if cwd else None),
+            ("P", "Change how the AI behaves"),
             ("q", "Quit"),
         ]
         rows = self.banner()

@@ -225,6 +225,12 @@ def new(session, value):
     if not 1 <= count <= MOST:
         raise ValueError(f"Ask for 1 to {MOST} questions.")
     used = [row["id"] for row in library.shelf(store) if row["used"]]
+    if not used and session.interactive and not library.shelf(store):
+        print("  First choose a document with what you want to learn.")
+        library.command(session, "add", None)
+        used = [row["id"] for row in library.shelf(store) if row["used"]]
+        if not used:
+            return
     if not used:
         raise ValueError("Study needs a document. Use /library add first.")
     if topic:
@@ -621,7 +627,11 @@ def command(session, arg, yes):
     if not action:
         rows = sets(store)
         if not rows:
-            print("  Nothing to study yet. /library add a document, then /study new.")
+            print("  Nothing to study yet. Cards are made from your documents.")
+            if not getattr(session, "interactive", False):
+                print("  /library add a document, then /study new.")
+            elif yes("Make the first cards now?"):
+                new(session, "")
             return
         for row in rows:
             print(
@@ -630,7 +640,8 @@ def command(session, arg, yes):
             )
         if _open_exam(store, None):
             print("  You have a paused exam · /study exam to continue")
-        print("  /study review · /study exam N · /study new [N] [TOPIC]")
+        if not getattr(session, "interactive", False):
+            print("  /study review · /study exam N · /study new [N] [TOPIC]")
     elif action == "new":
         new(session, value)
     elif action == "research":

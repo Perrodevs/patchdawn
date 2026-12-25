@@ -181,8 +181,9 @@ def command(session, text, yes):
             state = "on" if row["enabled"] else "off"
             print(f"  {row['id']} · {state} · after apply · {_text(row)}")
         if not found:
-            print("  No hooks.")
-        print("  " + USAGE)
+            print("  No hooks. A hook is a command that runs after you apply changes.")
+        if not getattr(session, "interactive", False):
+            print("  " + USAGE)
     elif action == "add" and value:
         add(session, value, yes)
     elif action == "run" and not value:

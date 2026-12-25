@@ -128,7 +128,7 @@
       ["/help find a chat about Saturn", ["Esta frase en inglés sugiere `/chats Saturn`.", "This suggests `/chats Saturn`. Change the search word before running it if needed."]],
       ["/help cambiar el fondo", ["Busca `/theme` para elegir un fondo.", "Look for `/theme` to choose a background."]]
     ],
-    then: ["Para hacer una pregunta al modelo, escribe un mensaje sin la diagonal inicial.", "To ask the model a question, send a message without a leading slash."],
+    then: ["Desde la 12.3 también puedes escribir un mensaje normal, como «cambia el tema» o «quiero estudiar mis apuntes». PatchDawn te propone la función y pregunta antes de abrirla. Si dices que no, el mensaje va a la IA.", "Since 12.3 you can also write a normal message, such as “change the theme” or “I want to study my notes”. PatchDawn offers the function and asks before opening it. If you say no, the message goes to the AI."],
     err: [["No matching command. Try other words, /help chats or /help all.", ["Prueba una frase más corta o escribe `/help all` para ver los comandos por tema.", "Try a shorter phrase or use `/help all` to browse commands by topic."]]], rel: ["chats", "theme", "doctor", "settings"], chat: 1,
     ask: ["ayuda; no sé qué escribir; lista de comandos; qué puedo hacer; buscar una acción con mis palabras; ayuda por frases", "help; what can I type; list of commands; what can I do; describe an action; find a command in my own words"]
   });

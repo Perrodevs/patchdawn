@@ -118,6 +118,7 @@ MODULES = (
     "continuum_code/terminal/banner",
     "continuum_code/terminal/console_view",
     "continuum_code/terminal/discovery",
+    "continuum_code/terminal/easy",
     "continuum_code/terminal/help_topics",
     "continuum_code/terminal/phrases",
     "continuum_code/terminal/picker",

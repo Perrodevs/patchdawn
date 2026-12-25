@@ -2,7 +2,7 @@
 
 Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or read the guide in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md). To use the simulator, open `docs/index.html` from an extracted copy of the repository.
 
-**12.2.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
+**12.3.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -37,6 +37,10 @@ The installer uses the selected Python interpreter and works offline. To make th
 Use **Page Up / Page Down** or the wheel to review recent output. **Ctrl+Home / Ctrl+End** jump to the oldest visible record or the latest output when the terminal forwards these keys. On Mac keyboards, Fn+Up and Fn+Down may send page keys. Use `/history` to see messages in the open chat. Try `/history 1` for its first message or `/history search pizza` to find a word. The shell returns on exit. Emulator scrollback and outer window padding depend on your terminal.
 
 ## Find a command
+
+You do not need to know the commands. Send a message such as “change the theme”, “quiero estudiar mis apuntes” or “undo the last change”. PatchDawn says which function does that and asks before opening it. If you answer no, the message goes to the AI and that function is not offered again until you restart. When it is not sure, it only leaves a line with the command and the message goes on. Your local model makes this decision, which takes a moment and only happens with messages that share words with a function. With an online provider nothing extra is sent, and only very clear phrases are recognized. Scripts never get these questions.
+
+A command without its word asks for it, for example `/btw`, `/read` or `/library ask`. `/study`, `/goal`, `/away`, `/eval`, `/hook` and `/export` end with a few numbered next steps. **Enter** goes back.
 
 Open `/help` for first steps, `/help topics` for offline guides or `/help all` for commands grouped by purpose. Try `/help model` to connect a local model, `/help theme` to change the background or `/help chats` to find an old conversation.
 

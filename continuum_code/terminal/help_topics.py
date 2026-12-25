@@ -61,6 +61,12 @@ Each profile has separate chats.
 Use /profile to switch profiles.""",
     "start": """Getting started
 
+Write what you want. For example
+"change the theme" or "I want to
+study my notes". PatchDawn asks
+before it opens anything. Answer no
+to send the message to the AI.
+
 Use C at startup to chat without a
 project. Use P to pick a profile.
 Find a saved chat or learn the keys.

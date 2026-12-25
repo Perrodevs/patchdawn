@@ -99,7 +99,13 @@ from continuum_code.models.providers import (
 )
 from continuum_code.security import network
 from continuum_code.security.exclusions import Exclusions
-from continuum_code.terminal import accessibility, discovery, help_topics, settings
+from continuum_code.terminal import (
+    accessibility,
+    discovery,
+    easy,
+    help_topics,
+    settings,
+)
 from continuum_code.terminal import console_view as view
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
@@ -2078,6 +2084,16 @@ class Session:
                 performance.save(self.store)
 
     def _command(self, line):
+        if line.startswith("/") and not (line := easy.complete(self, line)):
+            print("  Nothing was done.")
+            return None
+        result = None
+        if line not in easy.ONLY_NEXT or not self.interactive:
+            result = self._dispatch(line)
+        follow = easy.after(self, line)
+        return self._command(follow) if follow else result
+
+    def _dispatch(self, line):
         name, _, value = line.partition(" ")
         if name == "/profile" or (
             name == "/settings" and value.strip().casefold() == "profiles"
@@ -2101,6 +2117,10 @@ class Session:
                 return research.command(self, text, yes)
             except research.Declined:
                 print("  Not searched. The model answers without the web.")
+        elif not line.startswith("/") and (text := easy.offer(self, line, yes)):
+            if text == "/exit":
+                raise EOFError
+            return self._command(text)
         if self.profile.chat:
             if not line.startswith("/"):
                 return self.converse(line)
@@ -2360,6 +2380,7 @@ class Session:
                 raise ValueError("Use /apply or /discard first.")
             if cmd == "/plan":
                 self.mode = "plan"
+                print("  Plan mode · the AI only reads. /workspace to write again.")
             else:
                 self.choose_mode()
         elif cmd == "/offline":
@@ -2374,6 +2395,8 @@ class Session:
         elif cmd == "/discard":
             self.verified = None
             items = self.review(arg)
+            if not items:
+                print("  No pending proposals.")
             if items and yes("Discard selected proposals?"):
                 for name in items:
                     if self.base.get(name) is None:
@@ -2397,7 +2420,10 @@ class Session:
         elif cmd == "/undo":
             self.revert(arg)
         elif cmd == "/backups":
-            for entry in self.store.active():
+            entries = self.store.active()
+            if not entries:
+                print("  No backups. One is made each time you apply changes.")
+            for entry in entries:
                 print(entry["id"], clean(entry["name"]))
         elif cmd == "/new":
             self.start_fresh()
@@ -2875,7 +2901,7 @@ def chat(s, complete=None):
             subprocess.SubprocessError,
         ) as exc:
             view.event("ERROR")
-            print("  ×", clean(exc)[:450] or "No response. Check /provider.")
+            print("\n".join(easy.explain(str(exc) or "No response. Check /provider.")))
 
 
 if __name__ == "__main__":
