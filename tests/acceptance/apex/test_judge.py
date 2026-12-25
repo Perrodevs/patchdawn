@@ -12,6 +12,7 @@ from . import bench, isolation, opencode
 from .cases import cases
 from .judge import claims, judge, snapshot
 from .report import observed, report
+from .worker import account
 
 TASKS = {c.key: c for c in cases()}
 
@@ -146,6 +147,26 @@ class Controls(unittest.TestCase):
         with self.assertRaises(RuntimeError), bench.locked(path):
             raise RuntimeError()
         self.assertFalse(path.exists())
+
+    def test_usage_instrumentation_preserves_receipts_and_never_counts_twice(self):
+        from continuum_code.core import usage
+
+        payload = {"usage": {"prompt_tokens": 42, "completion_tokens": 10}}
+        notes = []
+
+        def record(result, provider="", model=""):
+            notes.append((provider, model))
+            usage.record(result)
+
+        with usage.capture() as ledger:
+            usage.record(payload)
+            self.assertEqual(
+                account(usage, record, payload, "local", model="fixture"),
+                [[42, 10, None, 0]],
+            )
+            self.assertEqual(len(ledger), 2)
+        self.assertEqual(account(usage, record, payload), [[42, 10, None, 0]])
+        self.assertEqual(notes, [("local", "fixture"), ("", "")])
 
     def test_model_window_mismatch(self):
         with patch.object(bench.http.client, "HTTPConnection") as client:

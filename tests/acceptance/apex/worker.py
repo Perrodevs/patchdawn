@@ -8,6 +8,18 @@ import sys
 from pathlib import Path
 
 
+def account(usage, record, result, *args, **kwargs):
+    """Forward the original call once, including any provider and model metadata."""
+    ledger = usage.ledger.get()
+    if ledger is None:
+        with usage.capture() as scratch:
+            record(result, *args, **kwargs)
+        return scratch
+    start = len(ledger)
+    record(result, *args, **kwargs)
+    return ledger[start:]
+
+
 def run(source, root, key):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from cases import TEST, cases
@@ -90,11 +102,8 @@ def run(source, root, key):
     providers.request = measure
     record = usage.record
 
-    def count(result):
-        with usage.capture() as scratch:
-            record(result)
-        turn["usage"].extend(scratch)
-        record(result)
+    def count(result, *args, **kwargs):
+        turn["usage"].extend(account(usage, record, result, *args, **kwargs))
         if case.policy == "interrupt":
             turn["interrupted"] = True
             (here / "checkpoint.json").write_text(json.dumps(turn))
