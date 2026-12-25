@@ -10,6 +10,7 @@ from pathlib import Path
 
 from continuum_code.execution import dependencies, diagnostics, project_tests
 from continuum_code.terminal import console_view
+from continuum_code.workspace import restore
 from continuum_code.workspace.workspace import clean, ends, has_secret, redact
 
 USAGE = (
@@ -136,6 +137,7 @@ def after_apply(session, names, yes):
     from continuum_code.core.app import show_diff
 
     active = [row for row in rows(session.store) if row["enabled"]]
+    batch = restore.batch(session.store, names) if active else None
     for row in active:
         try:
             present = [n for n in names if (session.root / n).is_file()]
@@ -155,10 +157,12 @@ def after_apply(session, names, yes):
                 continue
             for name, (old, new) in changed.items():
                 session.store.approval = "You approved what your hook changed"
+                # The same operation, so one /undo takes both back.
+                session.store.batch = batch
                 try:
                     session.store.commit(name, old, new)
                 finally:
-                    session.store.approval = ""
+                    session.store.approval, session.store.batch = "", None
                 if event := session.store.applied_event():
                     session.history.append(event)
                 for tree in (session.base, session.files):

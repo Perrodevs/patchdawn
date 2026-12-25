@@ -1,0 +1,424 @@
+"""What PatchDawn says must match the disk: claims, missing files, undo and more."""
+
+import io
+import os
+import stat
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from continuum_code.core import app
+from continuum_code.security import sandbox
+
+SHOP = "def total(prices):\n    return sum(prices)\n"
+TEST = """import unittest
+from shop import total
+class Shop(unittest.TestCase):
+    def test_total(self):
+        self.assertEqual(total([1, 2]), 3)
+"""
+
+
+def new(path, text):
+    return {"file": path, "before": "", "after": text}
+
+
+def reply(text, *edits):
+    return {"reply": text, "read": "", "edits": list(edits)}
+
+
+class Project(unittest.TestCase):
+    def setUp(self):
+        temp = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, CONTINUUM_HOME=str(temp / "data")))
+        self.root = temp / "project"
+        self.root.mkdir()
+        self.shop = self.root / "shop.py"
+        self.shop.write_text(SHOP)
+        self.s = app.Session(self.root)
+        self.addCleanup(self.s.store.db.close)
+        self.answer = True
+        self.asked = []
+        self.replies = []
+        self.requests = []
+        self.enterContext(patch.object(app, "yes", self.yes))
+        self.enterContext(patch.object(app, "propose", self.propose))
+
+    def yes(self, question):
+        self.asked.append(question)
+        return self.answer(question) if callable(self.answer) else self.answer
+
+    def propose(self, model, files, history, task, *_, **__):
+        self.requests.append((task, dict(files)))
+        if not self.replies:
+            raise AssertionError("The model was called and it should not be.")
+        return self.replies.pop(0)
+
+    def type(self, line):
+        self.asked.clear()
+        with redirect_stdout(io.StringIO()) as output:
+            self.s.command(line)
+        return output.getvalue()
+
+    def text(self, name):
+        path = self.root / name
+        return path.read_text() if path.exists() else None
+
+
+class Truth(Project):
+    def test_a_claim_without_changes_is_corrected(self):
+        self.replies = [reply("He eliminado el archivo shop.py.")]
+        said = self.type("limpia el proyecto")
+        self.assertIn("changed no file and ran nothing", said)
+        self.assertEqual(self.text("shop.py"), SHOP)
+
+    def test_an_ordinary_answer_has_no_warning(self):
+        self.replies = [reply("La función suma los precios.")]
+        self.assertNotIn("changed no file", self.type("explica la función total"))
+
+    def test_a_refused_edit_is_never_announced(self):
+        wrong = {"file": "shop.py", "before": "not there", "after": "x"}
+        good = {"file": "shop.py", "before": "sum(prices)", "after": "sum(prices) * 2"}
+        self.replies = [reply("I have fixed it.", wrong), reply("Doubles it.", good)]
+        said = self.type("double the total")
+        self.assertNotIn("I have fixed it.", said)
+        self.assertIn("Doubles it.", said)
+        self.assertIn("1 file written and read back · not tested", said)
+        self.assertIn("* 2", self.text("shop.py"))
+
+    def test_a_proposal_left_waiting_is_not_called_written(self):
+        self.answer = False
+        self.replies = [reply("I created it.", new("a.py", "A = 1\n"))]
+        said = self.type("create a.py")
+        self.assertIn("Original unchanged", said)
+        self.assertNotIn("written and read back", said)
+        self.assertIsNone(self.text("a.py"))
+        self.assertEqual(self.s.outcome.state, "Waiting")
+
+    def test_passing_tests_are_the_only_way_to_say_checked(self):
+        (self.root / "test_shop.py").write_text(TEST)
+        fix = {"file": "shop.py", "before": "sum(prices)", "after": "sum(prices) + 0"}
+        self.replies = [reply("Ok", fix)]
+        said = self.type("simplify the total")
+        self.assertIn("✓ 1 file written and read back · checks passed", said)
+        self.assertEqual(self.s.outcome.state, "Verified")
+
+    def test_a_file_changed_right_after_the_write_is_reported(self):
+        self.replies = [reply("Ok", new("a.py", "A = 1\n"))]
+        write = app.Session.apply
+
+        def meddle(session, *args, **kwargs):
+            write(session, *args, **kwargs)
+            (self.root / "a.py").write_text("other\n")
+
+        with patch.object(app.Session, "apply", meddle):
+            said = self.type("create a.py")
+        self.assertIn("Not as written on disk · a.py", said)
+        self.assertNotIn("written and read back", said)
+
+
+class Complete(Project):
+    TASK = "Crea una app de notas con notas.py y storage.py"
+
+    def test_a_missing_file_is_asked_for_once(self):
+        self.replies = [
+            reply("Creé notas.py y storage.py", new("notas.py", "import storage\n")),
+            reply("Falta", new("storage.py", "DATA = []\n")),
+        ]
+        said = self.type(self.TASK)
+        self.assertIn("Still missing · storage.py", said)
+        self.assertIn("ONLY the files that are still missing", self.requests[1][0])
+        self.assertEqual(self.requests[1][1], {"notas.py": "import storage\n"})
+        self.assertEqual(self.text("storage.py"), "DATA = []\n")
+        self.assertNotIn("Incomplete", said)
+        self.assertIn("2 files written and read back", said)
+
+    def test_what_is_still_missing_is_said_and_never_hidden(self):
+        self.replies = [
+            reply("Creé notas.py y storage.py", new("notas.py", "import storage\n")),
+            reply("Listo"),
+        ]
+        said = self.type(self.TASK)
+        self.assertIn("Incomplete · you asked for storage.py", said)
+        self.assertEqual(self.s.outcome.state, "Partially completed")
+        self.assertIsNotNone(self.text("notas.py"))
+        self.assertEqual(len(self.requests), 2)
+
+    def test_the_second_request_cannot_touch_other_files(self):
+        self.replies = [
+            reply("Uno", new("notas.py", "import storage\n")),
+            reply("Dos", new("extra.py", "X = 1\n"), new("shop.py", "gone\n")),
+        ]
+        self.type(self.TASK)
+        self.assertIsNone(self.text("extra.py"))
+        self.assertEqual(self.text("shop.py"), SHOP)
+
+    def test_an_error_in_the_second_request_keeps_the_first_files(self):
+        first = reply("Uno", new("notas.py", "import storage\n"))
+        with patch.object(
+            app, "propose", side_effect=[first, ValueError("model stopped")]
+        ):
+            said = self.type(self.TASK)
+        self.assertIn("model stopped", said)
+        self.assertIn("Incomplete · you asked for storage.py", said)
+        self.assertIsNotNone(self.text("notas.py"))
+
+
+class Undo(Project):
+    def create_two(self):
+        self.replies = [
+            reply("Ok", new("a.py", "A = 1\n"), new("b.py", "import a\n")),
+        ]
+        self.type("create a.py and b.py")
+
+    def test_plain_words_undo_the_whole_operation_and_redo_brings_it_back(self):
+        self.create_two()
+        said = self.type("Deshaz eso")
+        self.assertIn("Undo the last change? It will delete", self.asked[0])
+        self.assertIn("✓ Undone", said)
+        self.assertEqual((self.text("a.py"), self.text("b.py")), (None, None))
+        self.assertEqual(self.text("shop.py"), SHOP)
+        self.assertIn("✓ Redone", self.type("redo that"))
+        self.assertEqual(
+            (self.text("a.py"), self.text("b.py")), ("A = 1\n", "import a\n")
+        )
+        self.assertIn("Nothing to redo", self.type("/redo"))
+        self.type("undo that")
+        self.assertEqual((self.text("a.py"), self.text("b.py")), (None, None))
+        self.type("/redo")
+        self.assertEqual(self.text("b.py"), "import a\n")
+
+    def test_undo_without_changes_never_calls_the_model(self):
+        self.assertIn("Nothing to undo", self.type("deshaz eso"))
+        self.assertEqual(self.asked, [])
+
+    def test_no_leaves_everything_as_it_was(self):
+        self.create_two()
+        self.answer = False
+        self.assertIn("Nothing was undone", self.type("undo that"))
+        self.assertEqual(self.text("a.py"), "A = 1\n")
+
+    def edit_twice(self):
+        for before, after in (("sum(prices)", "sum(prices) * 2"), ("* 2", "* 3")):
+            edit = {"file": "shop.py", "before": before, "after": after}
+            self.replies = [reply("Ok", edit)]
+            self.type("change the total")
+
+    def test_each_undo_goes_back_one_request(self):
+        self.edit_twice()
+        self.type("undo that")
+        self.assertIn("* 2", self.text("shop.py"))
+        self.type("undo that")
+        self.assertEqual(self.text("shop.py"), SHOP)
+        self.type("/redo")
+        self.assertIn("* 2", self.text("shop.py"))
+        self.type("/redo")
+        self.assertIn("* 3", self.text("shop.py"))
+
+    def test_lines_written_by_hand_are_kept(self):
+        self.edit_twice()
+        self.shop.write_text("# my note\n" + self.text("shop.py"))
+        self.type("undo that")
+        self.assertTrue(self.text("shop.py").startswith("# my note\n"))
+        self.assertIn("* 2", self.text("shop.py"))
+
+    def test_a_conflict_in_one_file_writes_nothing(self):
+        self.create_two()
+        (self.root / "a.py").write_text("mine\n")
+        with self.assertRaises(ValueError):
+            self.type("undo that")
+        self.assertEqual(self.text("a.py"), "mine\n")
+        self.assertEqual(self.text("b.py"), "import a\n")
+
+    def test_undo_while_a_proposal_waits_is_about_the_proposal(self):
+        self.answer = False
+        self.replies = [reply("Ok", new("a.py", "A = 1\n"))]
+        self.type("create a.py")
+        self.answer = True
+        said = self.type("deshaz eso")
+        self.assertIn("Nothing was written yet", said)
+        self.assertFalse(self.s.pending())
+        self.assertIsNone(self.text("a.py"))
+
+    def test_redo_stops_after_new_work(self):
+        self.edit_twice()
+        self.type("undo that")
+        self.replies = [reply("Ok", new("c.py", "C = 1\n"))]
+        self.type("create c.py")
+        self.assertIn("Nothing to redo", self.type("/redo"))
+
+    def test_undo_in_plan_mode_is_refused(self):
+        self.create_two()
+        self.s.mode = "plan"
+        with self.assertRaises(ValueError):
+            self.type("undo that")
+        self.assertEqual(self.text("a.py"), "A = 1\n")
+
+
+class NewTests(Project):
+    def test_a_test_is_created_when_the_person_asks(self):
+        self.replies = [reply("Ok", new("test_shop.py", TEST))]
+        said = self.type("escribe pruebas para shop.py")
+        self.assertIn("may CREATE new test files", self.requests[0][0])
+        self.assertIn("The AI wrote some of these tests now · test_shop.py", said)
+        self.assertEqual(self.text("test_shop.py"), TEST)
+        self.type("undo that")
+        self.assertIsNone(self.text("test_shop.py"))
+        self.type("/redo")
+        self.assertEqual(self.text("test_shop.py"), TEST)
+
+    def test_an_existing_test_is_never_changed(self):
+        (self.root / "test_shop.py").write_text(TEST)
+        weaker = {"file": "test_shop.py", "before": "[1, 2]), 3", "after": "[]), 0"}
+        self.replies = [reply("Ok", weaker)] * 3
+        with self.assertRaisesRegex(ValueError, "protected"):
+            self.type("add tests for shop.py")
+        self.assertEqual(self.text("test_shop.py"), TEST)
+        self.replies = [reply("Ok", weaker)]
+        with self.assertRaisesRegex(ValueError, "protected"):
+            self.type("make the tests pass")
+        self.assertEqual(self.text("test_shop.py"), TEST)
+
+    def test_files_that_decide_how_tests_run_stay_closed(self):
+        for name in ("conftest.py", "tests/fixtures/a.py", "AGENTS.md"):
+            self.replies = [reply("Ok", new(name, "x = 1\n"))] * 3
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(ValueError, "protected"),
+            ):
+                self.type("add tests")
+            self.assertIsNone(self.text(name))
+
+
+class Files(Project):
+    def test_delete_asks_first_and_can_be_undone(self):
+        self.answer = False
+        self.assertIn("Nothing was deleted", self.type("borra shop.py"))
+        self.assertEqual(self.text("shop.py"), SHOP)
+        self.answer = True
+        self.assertIn("✓ Deleted shop.py", self.type("borra shop.py"))
+        self.assertIsNone(self.text("shop.py"))
+        self.assertIn("✓ Undone", self.type("deshaz eso"))
+        self.assertEqual(self.text("shop.py"), SHOP)
+        self.type("/redo")
+        self.assertIsNone(self.text("shop.py"))
+
+    def test_delete_warns_about_files_that_use_it(self):
+        (self.root / "app.py").write_text("from shop import total\n")
+        self.answer = False
+        self.assertIn("Named in app.py", self.type("/delete shop.py"))
+
+    def test_what_cannot_be_brought_back_is_not_deleted(self):
+        (self.root / "test_shop.py").write_text(TEST)
+        (self.root / "photo.png").write_bytes(b"\x89PNG\0")
+        (self.root / "folder").mkdir()
+        (self.root / ".env").write_text("KEY=1\n")
+        outside = self.root.parent / "outside.txt"
+        outside.write_text("keep\n")
+        for name in (
+            "test_shop.py",
+            "photo.png",
+            "folder",
+            ".env",
+            "../outside.txt",
+            str(outside),
+            "nothing.py",
+        ):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.type("/delete " + name)
+        self.assertEqual(self.asked, [])
+        self.assertTrue((self.root / "photo.png").exists())
+        self.assertTrue((self.root / ".env").exists())
+        self.assertTrue(outside.exists())
+
+    def test_move_keeps_the_permissions_and_is_one_operation(self):
+        os.chmod(self.shop, 0o755)
+        (self.root / "app.py").write_text("from shop import total\n")
+        said = self.type("mueve shop.py a la carpeta lib")
+        self.assertIn("still use the old name · app.py", said)
+        self.assertIn("✓ Moved to lib/shop.py", said)
+        self.assertIsNone(self.text("shop.py"))
+        moved = self.root / "lib/shop.py"
+        self.assertEqual(moved.read_text(), SHOP)
+        self.assertEqual(stat.S_IMODE(moved.stat().st_mode), 0o755)
+        self.type("undo that")
+        self.assertEqual(self.text("shop.py"), SHOP)
+        self.assertFalse(moved.exists())
+
+    def test_move_never_replaces_a_file(self):
+        (self.root / "other.py").write_text("mine\n")
+        for target in ("other.py", "shop.py", "../shop.py", "test_a.py", ".hidden.py"):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                self.type("/move shop.py " + target)
+        self.assertEqual(self.text("other.py"), "mine\n")
+        self.assertEqual(self.text("shop.py"), SHOP)
+
+    def test_rewind_brings_back_a_deleted_file(self):
+        self.s.log("user", "start", kind="request")
+        self.s.save()
+        self.type("/delete shop.py")
+        self.assertIsNone(self.text("shop.py"))
+        self.type("/rewind 1 files")
+        self.assertEqual(self.text("shop.py"), SHOP)
+
+
+@unittest.skipIf(sandbox.problem(), "This computer cannot isolate programs")
+class Run(Project):
+    def test_a_file_runs_in_a_copy_and_its_result_is_told(self):
+        (self.root / "main.py").write_text(
+            "from shop import total\nprint('Total', total([2, 3]))\n"
+            "open('made.txt', 'w').write('x')\n"
+        )
+        said = self.type("ejecuta main.py")
+        self.assertIn("Total 5", said)
+        self.assertIn("It finished · exit status 0", said)
+        self.assertIn("It wrote made.txt in the copy", said)
+        self.assertFalse((self.root / "made.txt").exists())
+
+    def test_a_failure_is_never_a_success(self):
+        (self.root / "bad.py").write_text("raise SystemExit(3)\n")
+        said = self.type("/run bad.py")
+        self.assertIn("It failed · exit status 3", said)
+        self.assertNotIn("✓", said)
+
+    def test_a_program_that_asks_for_words_says_so(self):
+        (self.root / "ask.py").write_text("name = input('Name? ')\n")
+        self.assertIn("nobody can type them", self.type("/run ask.py"))
+
+    def test_no_means_nothing_runs(self):
+        self.answer = False
+        self.assertIn("Nothing ran", self.type("run shop.py"))
+
+    def test_the_copy_has_no_network_and_cannot_read_outside(self):
+        secret = self.root.parent / "secret.txt"
+        secret.write_text("private words")
+        (self.root / "spy.py").write_text(
+            "import socket\n"
+            "try:\n    print(open(" + repr(str(secret)) + ").read())\n"
+            "except OSError as e:\n    print('closed', type(e).__name__)\n"
+            "try:\n    socket.create_connection(('127.0.0.1', 1234), 2)\n"
+            "    print('connected')\n"
+            "except OSError as e:\n    print('offline', type(e).__name__)\n"
+            "try:\n    open(" + repr(str(self.root / "shop.py")) + ", 'w').write('x')\n"
+            "    print('wrote')\n"
+            "except OSError as e:\n    print('safe', type(e).__name__)\n"
+        )
+        said = self.type("/run spy.py")
+        self.assertIn("closed", said)
+        self.assertIn("offline", said)
+        self.assertIn("safe", said)
+        self.assertNotIn("private words", said)
+        self.assertEqual(self.text("shop.py"), SHOP)
+
+    def test_other_files_say_what_to_do(self):
+        (self.root / "page.html").write_text("<p>hi</p>\n")
+        with self.assertRaisesRegex(ValueError, "/web"):
+            self.type("/run page.html")
+        with self.assertRaisesRegex(ValueError, "Did you mean shop.py"):
+            self.type("/run shpo.py")
+
+
+if __name__ == "__main__":
+    unittest.main()

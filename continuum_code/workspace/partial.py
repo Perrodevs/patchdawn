@@ -82,6 +82,22 @@ def added(before, after):
     )
 
 
+def size(old, new):
+    """Say how big a change is, such as 1 line changed."""
+    if old is None:
+        count, word = len(new.splitlines()), ""
+    else:
+        a, b = old.splitlines(), new.splitlines()
+        matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
+        count = sum(
+            max(i2 - i1, j2 - j1)
+            for tag, i1, i2, j1, j2 in matcher.get_opcodes()
+            if tag != "equal"
+        )
+        word = " changed"
+    return f"{count} line{'' if count == 1 else 's'}{word}"
+
+
 def ranges(numbers):
     """Turn 3, 4, 5, 9 into (3, 5), (9, 9)."""
     found = []

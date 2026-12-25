@@ -7,6 +7,8 @@ from datetime import datetime
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
+    invert,
+    new_test,
     read,
     redact,
     remove_partial,
@@ -33,8 +35,14 @@ def _read(root, name):
     try:
         return read(root, name)
     except FileNotFoundError:
-        validate(root, name, None)
+        validate(root, name, None, created=True)
         return None
+
+
+def _made(edit):
+    """The journal shows that this whole file came or went with PatchDawn."""
+    whole = None in (edit["old"], edit["new"])
+    return {"created": True} if whole and new_test(edit["name"]) else {}
 
 
 def recover(store):
@@ -61,7 +69,7 @@ def recover(store):
         if current != new:
             print("  Rewind interrupted · external change preserved ·", clean(name))
             continue
-        write(store.root, name, new, old)
+        write(store.root, name, new, old, **_made(edit))
     with store.db:
         store.db.execute("DELETE FROM rewind_intents WHERE project=?", (store.key,))
     print("  Interrupted rewind cancelled. Check /backups.")
@@ -138,12 +146,10 @@ def _backwards(store, history):
         if name in newer:
             raise ValueError("A newer edit overlaps this rewind. Review /backups.")
         if name not in groups:
-            current = _safe(read(store.root, name))
+            current = _safe(_read(store.root, name))
             groups[name] = {"name": name, "old": current, "new": current, "ids": []}
         edit = groups[name]
-        if edit["new"] is None:
-            raise ValueError("Ambiguous file history. Review /backups.")
-        edit["new"] = _safe(reverse(row["old"], row["new"], edit["new"]))
+        edit["new"] = _safe(invert(name, row["old"], row["new"], edit["new"]))
         edit["ids"].append(row["id"])
     return list(groups.values())
 
@@ -296,7 +302,7 @@ def command(session, arg, confirm, show_diff, details):
         if last:
             print("  Replaces the previous project rewind undo point.")
     for edit in edits:
-        validate(store.root, edit["name"], edit["old"])
+        validate(store.root, edit["name"], edit["old"], **_made(edit))
         print("  File ·", clean(edit["name"]))
         show_diff(edit["name"], edit["old"], edit["new"])
     if not edits:
@@ -324,7 +330,7 @@ def command(session, arg, confirm, show_diff, details):
         elif mode != "chat" and edits != _backwards(store, history[i:]):
             raise ValueError("Files changed during approval.")
         for edit in edits:
-            validate(store.root, edit["name"], edit["old"])
+            validate(store.root, edit["name"], edit["old"], **_made(edit))
         result = _apply(store, edits, prefix, last if arg == "undo" else None)
     session.resume(str(result))
     if original[3] == "plan":
@@ -354,14 +360,20 @@ def _apply(store, edits, prefix, last):
                         "UPDATE rewind_intents SET started=? WHERE project=?",
                         (pos, store.key),
                     )
-                write(store.root, edit["name"], edit["old"], edit["new"])
+                write(
+                    store.root,
+                    edit["name"],
+                    edit["old"],
+                    edit["new"],
+                    **_made(edit),
+                )
         with db:
             db.execute("BEGIN IMMEDIATE")
             store.check_revision()
             if last:
                 _check_last(store, last)
             for edit in edits:
-                validate(store.root, edit["name"], edit["new"])
+                validate(store.root, edit["name"], edit["new"], **_made(edit))
             return _finish(store, edits, prefix, last)
     except BaseException:
         recover(store)

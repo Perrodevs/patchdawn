@@ -787,6 +787,29 @@ ASKS = {
         mistake; Deshace el ultimo cambio aplicado; Undo the last applied change;
         Undo the last change optionally specify a file
     """,
+    "/redo": """
+        rehacer; rehacer el cambio; recuperar lo que deshice; poner otra vez lo que
+        quite; me arrepenti de deshacer; redo; redo the change; bring back what I
+        undid; I did not want to undo that; Recupera lo que acabas de deshacer; Bring
+        back what you just undid
+    """,
+    "/run": """
+        ejecutar un archivo; correr mi programa; ejecuta este script; ver que imprime
+        mi programa; run a file; run my program; execute this script; see what my
+        program prints; launch the script; Ejecuta uno de tus archivos en una copia
+        aparte; Run one of your files in a separate copy
+    """,
+    "/move": """
+        mover un archivo; cambiar un archivo de carpeta; renombrar un archivo; cambiar
+        el nombre de un archivo; move a file; put a file in another folder; rename a
+        file; change the name of a file; Mueve o renombra un archivo; Move or rename a
+        file
+    """,
+    "/delete": """
+        borrar un archivo; eliminar un archivo; quitar un archivo del proyecto; delete
+        a file; remove a file from the project; erase a file; Borra uno de tus
+        archivos; Delete one of your files
+    """,
     "/rewind": """
         volver varios pasos atras; regresar en el tiempo; volver a como estaba hace
         varios mensajes; go back several steps; go back in time; how everything was

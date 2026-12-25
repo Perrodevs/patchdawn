@@ -398,25 +398,12 @@ def verdict(runner, code, text):
     return passed, out if passed else ends(text, 1800)
 
 
-def run_suite(files, runner, project=None, *, reached=None):
-    if found := sandbox.problem():
-        return False, "No tests ran. " + found
-    if runner in ("rust", "go"):
-        from continuum_code.execution import compiled_tests
+def restricted(files, args, exe, label, *, writable=False, seconds=20, after=None):
+    """Run one program on a disposable copy, offline and without the user's files.
 
-        return compiled_tests.run(files, runner, project)
-    if runner not in ("unittest", "node", "typescript"):
-        raise ValueError("Unsupported test adapter.")
-    js = runner in ("node", "typescript")
-    if js:
-        node = node_executable(project)
-        if not node:
-            return False, "Node is not installed."
-        exe = os.path.realpath(node)
-    else:
-        exe = os.path.realpath(sys.executable)
-    args, token = arguments(files, runner, exe, reached)
-    print("  ›", runner, "· restricted temporary copy", flush=True)
+    Return its exit status, its output and why it was stopped, if it was. With
+    `writable` it may write inside the copy, and `after` can look at the result.
+    """
     with tempfile.TemporaryDirectory() as d:
         root = Path(d).resolve()
         for name, s in files.items():
@@ -454,14 +441,22 @@ def run_suite(files, runner, project=None, *, reached=None):
             + '))(allow sysctl-read)(allow file-read-metadata)(allow file-read* (literal "/"))(allow file-read* '
             + "".join("(subpath " + json.dumps(p) + ")" for p in paths)
             + ")"
+            + (
+                "(allow file-write* (subpath " + json.dumps(str(root)) + "))"
+                if writable
+                else ""
+            )
             + PRIVATE_PROCESSES
         )
         command, env = sandbox.wrap(
             profile,
             args,
             {"PATH": "/usr/bin:/bin", "OPENSSL_CONF": "/dev/null"},
-            read=paths[:4],
+            read=paths[1:4] if writable else paths[:4],
+            **({"write": [str(root)]} if writable else {}),
         )
+        stopped = ""
+        output = bytearray()
         with (
             subprocess.Popen(
                 command,
@@ -471,10 +466,9 @@ def run_suite(files, runner, project=None, *, reached=None):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
             ) as proc,
-            console_view.working("Test suite"),
+            console_view.working(label),
         ):
-            deadline = time.monotonic() + 20
-            output = bytearray()
+            deadline = time.monotonic() + seconds
             try:
                 while True:
                     remaining = deadline - time.monotonic()
@@ -482,30 +476,60 @@ def run_suite(files, runner, project=None, *, reached=None):
                         remaining <= 0
                         or not select.select([proc.stdout], [], [], remaining)[0]
                     ):
-                        return _stopped("Stopped after 20 seconds.")
+                        stopped = f"Stopped after {seconds} seconds."
+                        break
                     chunk = os.read(proc.stdout.fileno(), 8192)
                     if not chunk:
                         break
                     output.extend(chunk)
                     if len(output) > 1024 * 1024:
-                        return _stopped("Stopped after 1 MiB of output.")
-                proc.wait(timeout=max(0, deadline - time.monotonic()))
+                        stopped = "Stopped after 1 MiB of output."
+                        break
+                if not stopped:
+                    proc.wait(timeout=max(0, deadline - time.monotonic()))
             finally:
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
-            if token:
-                output = reached.take(bytes(output), token)
-            text = redact(clean(output.decode(errors="replace")))
-            out = text[-1800:]
-            if not console_view.active():
-                print(out)
-            elif proc.returncode:
-                print(out[-350:])
-            passed, log = verdict(runner, proc.returncode, text)
-            if token and reached.cases:
-                failed = "fail" in reached.cases.values()
-                if proc.returncode != int(failed) or passed == failed:
-                    reached.cases = None
-            activity.note("tests passed" if passed else "tests failed")
-            return passed, log
+        if after:
+            after(root)
+        return proc.returncode, bytes(output), stopped
+
+
+def run_suite(files, runner, project=None, *, reached=None):
+    if found := sandbox.problem():
+        return False, "No tests ran. " + found
+    if runner in ("rust", "go"):
+        from continuum_code.execution import compiled_tests
+
+        return compiled_tests.run(files, runner, project)
+    if runner not in ("unittest", "node", "typescript"):
+        raise ValueError("Unsupported test adapter.")
+    js = runner in ("node", "typescript")
+    if js:
+        node = node_executable(project)
+        if not node:
+            return False, "Node is not installed."
+        exe = os.path.realpath(node)
+    else:
+        exe = os.path.realpath(sys.executable)
+    args, token = arguments(files, runner, exe, reached)
+    print("  ›", runner, "· restricted temporary copy", flush=True)
+    code, output, stopped = restricted(files, args, exe, "Test suite")
+    if stopped:
+        return _stopped(stopped)
+    if token:
+        output = reached.take(output, token)
+    text = redact(clean(output.decode(errors="replace")))
+    out = text[-1800:]
+    if not console_view.active():
+        print(out)
+    elif code:
+        print(out[-350:])
+    passed, log = verdict(runner, code, text)
+    if token and reached.cases:
+        failed = "fail" in reached.cases.values()
+        if code != int(failed) or passed == failed:
+            reached.cases = None
+    activity.note("tests passed" if passed else "tests failed")
+    return passed, log

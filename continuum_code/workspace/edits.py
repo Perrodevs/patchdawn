@@ -14,6 +14,7 @@ from continuum_code.workspace.workspace import (
     ends,
     has_secret,
     is_masked,
+    new_test,
     safe_name,
 )
 
@@ -281,7 +282,12 @@ def _unsafe(text):
     return Counter(c for c in text.replace("\r\n", "\n") if not clean(c))
 
 
-def changes(files, edits):
+def changes(files, edits, *, tests_beyond=None):
+    """Apply the edits to a copy of `files`.
+
+    `tests_beyond` is the original project when the person asked for new tests.
+    Only then can a test be written, and only one the original does not have.
+    """
     if not isinstance(edits, list) or len(edits) > MAX_EDITS:
         raise EditError("Use up to eight replacements per attempt.")
     updated = files.copy()
@@ -302,7 +308,23 @@ def changes(files, edits):
         if not safe_name(name):
             raise ValueError(f"{where} invalid path.")
         if PROTECTED.search(name):
-            raise ValueError(f"{where} this file is protected.")
+            if not new_test(name):
+                raise ValueError(f"{where} this file is protected.")
+            if tests_beyond is None and name in files:
+                raise ValueError(
+                    f"{where} this file is protected. Tests that already exist stay "
+                    "as they are, so nobody can hide a failure by changing them."
+                )
+            if tests_beyond is None:
+                raise EditError(
+                    f"{where} nobody asked for new tests, so this file is protected. "
+                    "Do the request without it."
+                )
+            if name in tests_beyond:
+                raise EditError(
+                    f"{where} tests that already exist are protected. Put the new "
+                    "tests in a new file with another name."
+                )
         if is_masked(updated.get(name)):
             raise ValueError("This file is read-only because a credential was masked.")
         if "[REDACTED]" in old or "[REDACTED]" in new:

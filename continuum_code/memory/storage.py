@@ -28,6 +28,7 @@ from continuum_code.workspace import hooks, learn, project_rules
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
+    new_test,
     read,
     redact,
     remove_partial,
@@ -667,17 +668,24 @@ class Store:
             self.finish(row["id"], state, row["target"])
             print("  Recovered without repeating writes ·", clean(row["name"]), state)
 
-    def commit(self, name, old, new, target=None):
+    def commit(self, name, old, new, target=None, *, remove=False):
+        """Write one file through the journal and return the number of the change.
+
+        `remove` is only for a deletion that the person asked for and confirmed.
+        """
         self.attempt = None
         with self.exclusive():
             self.recover()
             try:
-                self._commit(name, old, new, target)
+                return self._commit(name, old, new, target, remove=remove)
             except BaseException:
                 self.recover()
                 raise
 
-    def _commit(self, name, old, new, target):
+    def _commit(self, name, old, new, target, *, remove=False):
+        # Tests can be added, or removed again when the journal shows who made them.
+        test = new_test(name)
+        made = {"created": True} if test and old is None else {}
         if target is not None:
             latest = self.db.execute(
                 "SELECT id FROM changes WHERE project=? AND name=? AND state='applied' ORDER BY id DESC LIMIT 1",
@@ -685,7 +693,7 @@ class Store:
             ).fetchone()
             if not latest or latest["id"] != target:
                 raise ValueError("Backup changed. Check /backups before undoing.")
-        if new is None:
+        if new is None and not remove:
             original = self.db.execute(
                 "SELECT name,new FROM changes WHERE id=? AND project=? AND old IS NULL AND state='applied'",
                 (target, self.key),
@@ -694,7 +702,8 @@ class Store:
                 raise ValueError(
                     "Only unchanged files created by PatchDawn can be removed."
                 )
-        validate(self.root, name, old)
+            made = {"created": True} if test else {}
+        validate(self.root, name, old, **made)
         with self.db:
             number = self.db.execute(
                 "INSERT INTO changes(project,chat,name,old,new,state,target) VALUES(?,?,?,?,?,'writing',?)",
@@ -712,5 +721,6 @@ class Store:
                     "INSERT INTO applying VALUES(?,?,?)", (self.id, self.rev, number)
                 )
                 self.attempt = number
-        write(self.root, name, old, new)
+        write(self.root, name, old, new, **made)
         self.finish(number, "applied", target)
+        return number

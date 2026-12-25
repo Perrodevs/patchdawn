@@ -31,13 +31,15 @@ from continuum_code.core import (
     assistant,
     checkup,
     desktop,
+    intents,
+    outcome,
     profiles,
     task_resources,
     tasks,
     usage,
 )
 from continuum_code.core.onboarding import doctor, preferred_model, remember_model
-from continuum_code.execution import diagnostics, project_tests
+from continuum_code.execution import diagnostics, project_tests, run_file
 from continuum_code.execution.runner import (
     Reached,
     is_python_test,
@@ -111,6 +113,7 @@ from continuum_code.terminal import console_view as view
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import (
+    file_ops,
     git_work,
     hooks,
     learn,
@@ -119,6 +122,7 @@ from continuum_code.workspace import (
     project_index,
     project_map,
     project_rules,
+    restore,
     review_export,
 )
 from continuum_code.workspace.edits import (
@@ -131,10 +135,9 @@ from continuum_code.workspace.edits import (
 from continuum_code.workspace.workspace import (
     clean,
     ends,
-    has_secret,
+    new_test,
     read,
     redact,
-    reverse,
     snapshot,
     validate,
 )
@@ -213,6 +216,10 @@ COMMANDS = {
     "/discard": "Reject the proposed changes · optionally name a file",
     "/rewind": "Go back to before a request · /rewind N chat|files|both · /rewind undo",
     "/undo": "Undo the last change · optionally name a file",
+    "/redo": "Bring back what you just undid",
+    "/run": "Run one of your files in a separate copy · /run main.py",
+    "/move": "Move or rename a file · /move old.py new.py",
+    "/delete": "Delete one of your files · /undo brings it back",
     "/backups": "See the changes you can undo",
     "/pause": "Put changes aside and start a chat · /pause [name]",
     "/goal": "Make a plan and do it step by step · /goal new|draft|template|edit|show|budget|accept|next|auto|verify|retry|link|cancel",
@@ -644,11 +651,11 @@ class Session:
             return self.diff()
         for path, (old, new) in items.items():
             print(
-                "  " + ("New" if old is None else "Modified") + " ·",
+                "  Proposed " + ("new file" if old is None else "change") + " ·",
                 clean(path),
                 "·",
-                len(new.splitlines()),
-                "lines · /diff",
+                partial.size(old, new),
+                "· /diff",
             )
         return bool(items)
 
@@ -771,12 +778,13 @@ class Session:
         if any(latest.get(r["name"]) != r["id"] for r in rows):
             raise ValueError("Backup changed. Check /backups before undoing.")
         for r in rows:
-            validate(self.root, r["name"], r["new"])
+            made = r["old"] is None
+            validate(self.root, r["name"], r["new"], created=made)
             show_diff(r["name"], r["new"], r["old"])
         if not yes("Undo files written in this batch? Pending proposals will be kept."):
             return
         for r in rows:
-            validate(self.root, r["name"], r["new"])
+            validate(self.root, r["name"], r["new"], created=r["old"] is None)
         for r in rows:
             self.store.commit(r["name"], r["new"], r["old"], r["id"])
             if r["name"] not in self.pending():
@@ -797,7 +805,7 @@ class Session:
         proposal = tasks.proposal_id(self.history)
         goals.guard(self.store, proposal, items)
         for path, (old, _) in items.items():
-            validate(self.root, path, old)
+            validate(self.root, path, old, created=old is None)
         if expected is not None and self.current_tree(items) != expected:
             raise ValueError("Project changed during confirmation. Run /test again.")
         self.save()
@@ -850,39 +858,26 @@ class Session:
                     goals.finish(self.store, proposal)
 
     def revert(self, name):
-        if self.mode == "plan" or self.pending():
-            raise ValueError(
-                "Use /workspace to leave plan mode and resolve pending proposals."
-            )
-        entry = next(
-            (e for e in self.store.active() if not name or name == e["name"]), None
-        )
-        if not entry:
-            print("  Nothing to undo.")
-            return
-        path = entry["name"]
-        current = read(self.root, path)
-        if has_secret(current):
-            raise ValueError("Sensitive file. Review it manually.")
-        restored = reverse(entry["old"], entry["new"], current)
-        show_diff(path, current, restored)
-        question = (
-            "Remove the newly created file " + path + "?"
-            if restored is None
-            else "Undo the last change to " + path + "?"
-        )
-        if yes(question):
-            self.store.commit(path, current, restored, entry["id"])
+        """Undo the last operation, or the last change of one file."""
+        restore.undo(self, name, yes)
+
+    def drop(self, items):
+        """Forget proposals. The files on disk stay as they are."""
+        for name in list(items):
+            if self.base.get(name) is None:
+                self.files.pop(name)
+                self.base.pop(name, None)
+            else:
+                self.files[name] = self.base[name]
+        self.log("assistant", "Proposals discarded · " + ", ".join(items))
+        self.save(step=None if self.pending() else "discarded")
+        if not self.pending():
             self.reset()
-            self.undo = list(self.store.active())
-            self.log("assistant", "Undone · " + path)
-            self.save()
-            print("  ✓ Undone", path)
 
     def current_tree(self, items):
         base = self.scan_project()
         for path, (old, new) in items.items():
-            validate(self.root, path, old)
+            validate(self.root, path, old, created=old is None)
             if base.get(path) != old:
                 raise ValueError("The file changed or was excluded. Check /diff.")
         return {**base, **{n: v for n, (_, v) in items.items()}}
@@ -923,7 +918,14 @@ class Session:
         standalone = bool(web_task and page and self.standalone_site(page))
         use_tests = bool(project_tests.suites(self, self.files)) and not standalone
         if page and not web_ready():
-            print("  Browser unavailable · page unverified. See /doctor.")
+            print(
+                "  Page not checked · "
+                + (
+                    "offline mode keeps Chrome closed"
+                    if network.active()
+                    else "it needs Chrome on a Mac"
+                )
+            )
             return False
         if not page and not use_tests:
             return False
@@ -1102,6 +1104,12 @@ class Session:
                 if passed
                 else "  × Verification failed or incomplete"
             )
+            if own := [name for name in self.pending() if new_test(name)]:
+                print(
+                    "  The AI wrote some of these tests now ·",
+                    clean(", ".join(own)),
+                    "· read them before you trust the result",
+                )
             evidence = ""
             if self.pending() and not page:
                 evidence = fix_evidence(baseline, reached, passed)
@@ -1197,11 +1205,50 @@ class Session:
             view.event("SUCCESS", "Changes applied")
         else:
             print("  Original unchanged · /diff, /apply or /discard [file]")
+            self.told = True
 
-    def complete_site(self, task, edits):
-        proposed = changes(self.files, edits)
+    def complete_files(self, task, edits, wanted, **allowed):
+        """Ask once for the files the person named and the model left out."""
+        proposed = changes(self.files, edits, **allowed)
+        missing = outcome.lacking(wanted, proposed)
+        if (
+            not missing
+            or self.model.provider not in LOCAL
+            or len(edits) + len(missing) > 8
+        ):
+            return
+        made = {n: t for n, t in proposed.items() if t != self.files.get(n)}
+        print("  ↳ Still missing ·", clean(", ".join(missing)), flush=True)
+        request = (
+            f"Original request: {task}\nThese files are done. Create ONLY the files "
+            f"that are still missing: {', '.join(missing)}. Use the names and "
+            "functions that the finished files expect. Each one needs before empty. "
+            "Do not repeat a finished file."
+        )
+        try:
+            followup = propose(
+                self.model, made, [], request, rules=self.project_rules()
+            )
+            self.prompt_tokens = followup.get("prompt_tokens")
+            extra = [
+                edit
+                for edit in followup["edits"]
+                if isinstance(edit, dict)
+                and edit.get("before") == ""
+                and len(outcome.lacking(missing, {str(edit.get("file")): ""}))
+                < len(missing)
+            ]
+            changes(proposed, extra, **allowed)
+        except (ValueError, OSError) as exc:
+            # The first files are good. What lacks is said at the end.
+            print("  × Not completed ·", clean(redact(str(exc)))[:200])
+            return
+        edits.extend(extra)
+
+    def complete_site(self, task, edits, **allowed):
+        proposed = changes(self.files, edits, **allowed)
         if split_page(task, edits) or normalize_links(task, edits, proposed):
-            proposed = changes(self.files, edits)
+            proposed = changes(self.files, edits, **allowed)
         pages = {
             k: v
             for k, v in proposed.items()
@@ -1235,7 +1282,7 @@ class Session:
                 for e in extra
             ):
                 break
-            proposed = changes(proposed, extra)
+            proposed = changes(proposed, extra, **allowed)
             edits.extend(extra)
         if missing_assets(pages, proposed):
             raise ValueError(
@@ -1383,6 +1430,9 @@ class Session:
                 project_memory.command(self.store, "conflicts", "")
                 return
         approved = bool(repair)
+        since, self.told = outcome.mark(self.store), False
+        wanted = [] if read_only or repair else outcome.named(task, self.files)
+        new_tests = not read_only and not repair and outcome.wants_tests(task)
         started = time.monotonic()
         checks = None
         tried = Attempts()
@@ -1390,10 +1440,8 @@ class Session:
             self.verified["runs"] if repair else self.preferences.options["attempts"]
         )
         for i in range(attempts):
-            if not view.active():
-                print(
-                    f"  Attempt {i + 1}/{attempts} · {'read-only' if read_only else self.mode}"
-                )
+            if i and not view.active():
+                print(f"  Attempt {i + 1}/{attempts}")
             previous = len(self.history)
             try:
                 instruction = (
@@ -1403,6 +1451,8 @@ class Session:
                     if read_only
                     else ""
                 ) + task
+                if new_tests:
+                    instruction += outcome.TESTS_GUIDE
                 if not read_only and self.current_tree(self.pending()) != self.files:
                     self.refresh()
                 if error and self.pending() and not repair:
@@ -1478,21 +1528,15 @@ class Session:
             result["reply"] = redact(clean(result["reply"]))
             if self.hinting:
                 result["reply"] = learn.withhold(result["reply"])
-            with view.output_stream():
-                if view.active():
-                    label = view.paint("Message · ", view.GRAY)
-                    print(
-                        "\n"
-                        + view.paint("• ", view.PURPLE)
-                        + label
-                        + clean(result["reply"])
-                    )
-                else:
-                    print("  " + clean(result["reply"]))
             self.log("assistant", result["reply"], kind="reply")
             edits = result.get("edits")
             if edits is None:
                 edits = [result] if result.get("file") else []
+            if not edits or read_only:
+                self.say(result["reply"])
+                if outcome.claims(result["reply"]):
+                    # The model has no hands of its own. Its word is not a fact.
+                    print("  ▲ This message changed no file and ran nothing.")
             self.save(
                 step="reply"
                 if read_only or (not edits and not self.pending())
@@ -1500,8 +1544,6 @@ class Session:
             )
             if read_only and edits:
                 print("  Read-only. No edits applied.")
-            if not edits and not read_only and not view.active():
-                print("  No changes proposed · no files written in this attempt.")
             if not edits and repair and i + 1 < attempts:
                 error = "The last response included no changes. Return edits with an exact nonempty before and a corrected after."
                 continue
@@ -1519,7 +1561,9 @@ class Session:
                         )
                     proposed = changes(self.files, edits)
                 else:
-                    proposed = self.complete_site(task, edits)
+                    allowed = {"tests_beyond": self.base} if new_tests else {}
+                    self.complete_files(task, edits, wanted, **allowed)
+                    proposed = self.complete_site(task, edits, **allowed)
             except EditError as exc:
                 if self.model.provider not in LOCAL or i + 1 >= attempts:
                     raise
@@ -1529,7 +1573,10 @@ class Session:
                 error = note + retry_note(str(exc))
                 continue
             for path in {edit["file"] for edit in edits}:
-                validate(self.root, path, self.base.get(path))
+                old = self.base.get(path)
+                validate(self.root, path, old, created=new_tests and old is None)
+            # Said only now, so a reply never announces edits that were refused.
+            self.say(result["reply"])
             previous_task = tasks.proposal_id(self.history) if self.pending() else None
             goals.guard(
                 self.store,
@@ -1630,6 +1677,12 @@ class Session:
                 approved = True
             elif page != self.verified["page"]:
                 raise ValueError("Test page changed. Check /web.")
+            elif new_tests and self.verified["tests"] != fingerprint(
+                self.check_inputs()
+            ):
+                print("  The AI changed the tests it is writing.")
+                if not self.authorize(page, attempts - i):
+                    break
             passed, log = self.check()
             if passed:
                 self.integrate(
@@ -1668,15 +1721,22 @@ class Session:
                     else ""
                 )
             )
+        self.outcome = outcome.settle(self, since, wanted)
+        for text in self.outcome.lines():
+            print(text)
+        spent = f"  {time.monotonic() - started:.1f} s"
         if view.active():
-            print(
-                view.paint(
-                    f"  {time.monotonic() - started:.1f} s · " + time.strftime("%H:%M"),
-                    view.GRAY,
-                )
-            )
+            print(view.paint(spent + time.strftime(" · %H:%M"), view.GRAY))
         else:
-            print(f"  {time.monotonic() - started:.1f} s · {i + 1} attempt(s)")
+            print(spent + (f" · {i + 1} attempts" if i else ""))
+
+    def say(self, reply):
+        with view.output_stream():
+            if view.active():
+                label = view.paint("Message · ", view.GRAY)
+                print("\n" + view.paint("• ", view.PURPLE) + label + clean(reply))
+            else:
+                print("  " + clean(reply))
 
     def available_commands(self):
         if self.profile.chat:
@@ -2162,6 +2222,11 @@ class Session:
                 return research.command(self, text, yes)
             except research.Declined:
                 print("  Not searched. The model answers without the web.")
+        elif (text := intents.command(self, line)) is not None:
+            if not text:
+                return restore.reject(self, yes)
+            print(f"  {clean(text)}")
+            return self._command(text)
         elif not line.startswith("/") and (text := easy.offer(self, line, yes)):
             if text == "/exit":
                 raise EOFError
@@ -2404,16 +2469,7 @@ class Session:
             if not items:
                 print("  No pending proposals.")
             if items and yes("Discard selected proposals?"):
-                for name in items:
-                    if self.base.get(name) is None:
-                        self.files.pop(name)
-                        self.base.pop(name, None)
-                    else:
-                        self.files[name] = self.base[name]
-                self.log("assistant", "Proposals discarded · " + ", ".join(items))
-                self.save(step=None if self.pending() else "discarded")
-                if not self.pending():
-                    self.reset()
+                self.drop(items)
         elif cmd == "/apply":
             if self.diff(arg):
                 self.integrate(arg)
@@ -2425,6 +2481,14 @@ class Session:
             rewind.command(self, arg, yes, show_diff, view.details)
         elif cmd == "/undo":
             self.revert(arg)
+        elif cmd == "/redo":
+            restore.redo(self, yes)
+        elif cmd == "/run":
+            run_file.run(self, arg, yes)
+        elif cmd == "/move":
+            file_ops.move(self, file_ops.words(arg), yes)
+        elif cmd == "/delete":
+            file_ops.delete(self, file_ops.words(arg), yes)
         elif cmd == "/backups":
             entries = self.store.active()
             if not entries:

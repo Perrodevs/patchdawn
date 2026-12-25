@@ -128,6 +128,8 @@ MISSING = {
     "/read": ("Which file?", "/files"),
     "/why": ("Which file?", "/files"),
     "/refs": ("Which name in the code?", ""),
+    "/run": ("Which file do you want to run?", "/files"),
+    "/delete": ("Which file do you want to delete?", "/files"),
     "/map impact": ("Which file or name in the code?", ""),
     "/router preview": ("Which task?", ""),
 }

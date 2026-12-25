@@ -45,7 +45,16 @@ EXT = {
     "txt",
 }
 PROTECTED = re.compile(
-    r"(^|/)(__?tests?__?|tests?|test[^/]*|specs?|fixtures?|agents\.md|package-lock\.json)(/|$)|[._-](?:test|spec)\.|_test\.go$",
+    r"(^|/)(__?tests?__?|tests?|test[^/]*|specs?|fixtures?|conftest\.py|agents\.md|package-lock\.json)(/|$)|[._-](?:test|spec)\.|_test\.go$",
+    re.IGNORECASE,
+)
+# A new file with one of these names adds tests. It cannot weaken those that exist.
+_TESTS = re.compile(
+    r"(^|/)(__?tests?__?|tests?|test[^/]*|specs?)(/|$)|[._-](?:test|spec)\.|_test\.go$",
+    re.IGNORECASE,
+)
+_NEVER = re.compile(
+    r"(^|/)(fixtures?|conftest\.py|agents\.md|package-lock\.json)(/|$)",
     re.IGNORECASE,
 )
 # JWT. The lookahead checks each run of characters once, keeping the scan linear.
@@ -297,8 +306,20 @@ def snapshot(root, *, omissions=None):
     return files
 
 
-def validate(root, name, expected):
-    if not safe_name(name) or PROTECTED.search(name):
+def new_test(name):
+    """Tell whether a protected name is a test that could be added."""
+    return bool(_TESTS.search(name)) and not _NEVER.search(name)
+
+
+def validate(root, name, expected, *, created=False):
+    """Check one write. Tests are closed, so nothing can hide a failure in them.
+
+    `created` opens only a test that does not exist yet, or one that the journal
+    shows PatchDawn made. It never comes from what a model says.
+    """
+    if not safe_name(name) or (
+        PROTECTED.search(name) and not (created and new_test(name))
+    ):
         raise ValueError("Unauthorized path or protected file.")
     path = root / name
     if path.resolve() != path or Exclusions(root).blocked(name):
@@ -353,13 +374,13 @@ def create_file(root, name, text):
             os.unlink(tmp, dir_fd=directory)
 
 
-def write(root, name, old, new):
-    validate(root, name, old)
+def write(root, name, old, new, *, created=False):
+    validate(root, name, old, created=created)
     if old is None:
         return create_file(root, name, new)
     if new is None:
         with parent_fd(root, name, False) as directory:
-            validate(root, name, old)
+            validate(root, name, old, created=created)
             os.unlink(Path(name).name, dir_fd=directory)
         return
     with parent_fd(root, name, False) as directory:
@@ -415,6 +436,17 @@ def remove_partial(root, name, text):
     except OSError:
         # Recovery of the journal matters more than a leftover copy.
         pass
+
+
+def invert(name, old, new, current):
+    """Undo one write, also of a file that was deleted. None means no file."""
+    if new is None:
+        if current is not None:
+            raise ValueError(f"{name} exists again. Your file was kept.")
+        return old
+    if current is None:
+        raise ValueError(f"{name} was removed or moved outside PatchDawn.")
+    return reverse(old, new, current)
 
 
 def reverse(old, new, current):

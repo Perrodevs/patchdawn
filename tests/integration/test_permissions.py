@@ -118,9 +118,22 @@ class Permissions(unittest.TestCase):
             patch.object(app.project_tests, "run") as run,
             self.assertRaisesRegex(ValueError, "protected"),
         ):
-            self.s.run("add tests")
+            self.s.run("fix the total")
         run.assert_not_called()
         consent.assert_not_called()
+        self.assertFalse((self.root / "test_cart.py").exists())
+
+    def test_auto_still_asks_before_running_tests_the_ai_wrote(self):
+        self.select("auto")
+        with (
+            patch.object(app, "yes", return_value=False) as consent,
+            patch.object(app, "propose", return_value=reply("test_cart.py", "", TEST)),
+            patch.object(app.project_tests, "run") as run,
+        ):
+            self.s.run("add tests")
+        run.assert_not_called()
+        consent.assert_called_once()
+        self.assertIn("test_cart.py", self.s.pending())
         self.assertFalse((self.root / "test_cart.py").exists())
 
     def test_changed_test_inputs_require_new_consent_even_in_full(self):
