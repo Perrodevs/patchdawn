@@ -312,8 +312,11 @@ def _closed(store, step):
 
 
 def _plan(session, state, names, exact, yes):
-    """Settle each file with the person. Nothing is written here."""
-    store = session.store
+    """Settle each file with the person. Nothing is written here.
+
+    Return what can be written and the files that will not be as they were.
+    """
+    store, left = session.store, []
     steps = {s.name: s for s in timeline.steps(store, state, names, exact=exact)}
     theirs = [s for s in steps.values() if s.kind in (YOURS, CLASH)]
     # A file that only the person made is not part of what can be put back.
@@ -334,18 +337,20 @@ def _plan(session, state, names, exact, yes):
             for step in timeline.steps(store, state, chosen, exact=True):
                 steps[step.name] = step
         else:
-            print("  Left as you have it ·", _names([s.name for s in theirs]))
+            left += [s.name for s in theirs]
+            print("  Left as you have it ·", _names(left))
     ready = []
     for step in steps.values():
         if step.kind == SAME or (step.kind != LOCKED and step.result == step.now):
             continue
         if why := _closed(store, step):
             print(f"  ▲ Left as it is · {clean(step.name)} · {why}")
+            left.append(step.name)
             continue
         if step.kind == KEPT:
             print(f"  {clean(step.name)} keeps the lines you changed yourself.")
         ready.append(step)
-    return ready
+    return ready, sorted(set(left))
 
 
 def _some_parts(steps):
@@ -408,9 +413,9 @@ def restore(session, arg, yes):
     else:
         raise ValueError(RESTORE)
     print(f"  Your files as they were {state.label}")
-    steps = _plan(session, state, names, "exact" in flags, yes)
+    steps, left = _plan(session, state, names, "exact" in flags, yes)
     if not steps:
-        print("  Nothing to restore.")
+        print("  Nothing was restored." if left else "  Nothing to restore.")
         return False
     if "parts" in flags:
         texts = _some_parts(steps)
@@ -431,10 +436,10 @@ def restore(session, arg, yes):
     if not yes(f"Go back? It will {_describe(edits)}."):
         print("  Nothing was restored.")
         return False
-    return _write(session, state, edits)
+    return _write(session, state, edits, left)
 
 
-def _write(session, state, edits):
+def _write(session, state, edits, left):
     store, batch = session.store, f"restore:{uuid.uuid4().hex}"
     names = [edit["name"] for edit in edits]
 
@@ -473,4 +478,6 @@ def _write(session, state, edits):
         print("  /undo takes it back")
     if wrong:
         print(f"  ▲ Not as expected on disk · {_names(wrong, 8)}")
-    return not wrong
+    if left:
+        print(f"  ▲ Not everything went back · {_names(left, 8)} stayed as it was")
+    return not wrong and not left

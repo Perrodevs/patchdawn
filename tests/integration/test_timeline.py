@@ -190,6 +190,19 @@ class Restore(Case):
         self.run_line("/undo")
         self.assertEqual(self.page.read_text(), mine)
 
+    def test_a_part_of_a_moment_is_not_called_the_whole(self):
+        mine = self.page.read_text().replace("Shop 2", "Mine")
+        self.page.write_text(mine)
+        self.answers = [False, True]
+        text = self.run_line("/restore 0")
+        self.assertIn("✓ Restored and checked on disk · style.css", text)
+        self.assertIn("▲ Not everything went back · index.html", text)
+        self.assertEqual(self.disk(), {"index.html": mine})
+        self.answers = [False]
+        text = self.run_line("/restore 0")
+        self.assertIn("Nothing was restored.", text)
+        self.assertNotIn("✓", text)
+
     def test_a_file_of_the_person_is_never_removed(self):
         (self.root / "mine.txt").write_text("mine\n")
         self.run_line("/restore 0 exact")
