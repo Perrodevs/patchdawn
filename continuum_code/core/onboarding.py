@@ -195,16 +195,20 @@ def guided_setup(ask=input):
     from continuum_code.models import model_fit
 
     try:
-        from continuum_code.terminal.language import t
+        from continuum_code.terminal.language import current, t
+
+        suffix = " [s/N] " if current() == "es" else " [y/N] "
     except ModuleNotFoundError as exc:
         if exc.name != "continuum_code.terminal.language":
             raise
+
+        suffix = " [y/N] "
 
         def t(key, **values):
             return key.format(**values)
 
     def confirm(prompt):
-        return ask(prompt + " [y/N] ").strip().casefold() in (
+        return ask(prompt + suffix).strip().casefold() in (
             "y",
             "yes",
             "s",

@@ -6,6 +6,7 @@ import importlib.util
 import io
 import os
 import re
+import secrets
 import shlex
 import shutil
 import sqlite3
@@ -532,6 +533,19 @@ _DATA = re.compile(
 )
 
 
+def _data_identity(info):
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_mode,
+        info.st_uid,
+        info.st_nlink,
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+    )
+
+
 def _data_files(folder):
     found = {}
     for name in os.listdir(folder):
@@ -546,8 +560,53 @@ def _data_files(folder):
             raise ValueError(
                 "Unexpected data file. Keep this folder for manual review."
             )
-        found[name] = (info.st_dev, info.st_ino, info.st_ctime_ns)
+        found[name] = _data_identity(info)
     return found
+
+
+def _retire_entry(folder, private, name, expected):
+    # Pin the inode so that rapid reuse cannot impersonate the entry.
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+    try:
+        if expected != _data_identity(os.fstat(fd)):
+            raise ValueError("Data changed. Stopped erasing. Inspect this folder.")
+        os.rename(name, name, src_dir_fd=folder, dst_dir_fd=private)
+        try:
+            os.stat(name, dir_fd=folder, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise ValueError("Data changed during removal.")
+        moved = os.stat(name, dir_fd=private, follow_symlinks=False)
+        # A rename may change ctime even when the bytes have not changed.
+        if expected[:-1] != _data_identity(moved)[:-1]:
+            raise ValueError("Data changed during removal.")
+        os.unlink(name, dir_fd=private)
+    finally:
+        os.close(fd)
+
+
+def _retire_data(folder, root, files):
+    """Capture the actual entry first. Never unlink a public filename after a check."""
+    stage = ".removal-" + secrets.token_hex(16)
+    os.mkdir(stage, 0o700, dir_fd=folder)
+    try:
+        private = os.open(
+            stage, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW, dir_fd=folder
+        )
+        try:
+            for name in sorted(files, key=lambda name: name == "schema.lock"):
+                _retire_entry(folder, private, name, files[name])
+        finally:
+            os.close(private)
+    finally:
+        # Never recursively clean an unexpected or replaced object.
+        try:
+            os.rmdir(stage, dir_fd=folder)
+        except OSError as exc:
+            raise ValueError(
+                f"Data changed or cleanup stopped. Keep {root / stage} for review."
+            ) from exc
 
 
 def _session_database(path):
@@ -608,13 +667,7 @@ def offer_delete_data(ask=input):
                 return
             if files != _data_files(folder) or not os.path.samestat(info, root.lstat()):
                 raise ValueError("Data changed during confirmation. Files preserved.")
-            for name in sorted(files, key=lambda name: name == "schema.lock"):
-                entry = os.stat(name, dir_fd=folder, follow_symlinks=False)
-                if files[name] != (entry.st_dev, entry.st_ino, entry.st_ctime_ns):
-                    raise ValueError(
-                        "Data changed. Stopped erasing. Inspect this folder."
-                    )
-                os.unlink(name, dir_fd=folder)
+            _retire_data(folder, root, files)
             print("Session files removed. Other files and folders were kept.")
     finally:
         os.close(folder)

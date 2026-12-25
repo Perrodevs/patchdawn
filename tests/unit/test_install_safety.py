@@ -130,6 +130,7 @@ class Removal(Isolated):
             self.records(), {"settings-export.json": b"export", "notes.txt": b"manual"}
         )
         self.assertEqual((project / "settings.json").read_text(), "unrelated")
+        self.assertFalse(list(self.data.glob(".removal-*")))
 
     def test_custom_location_stays(self):
         before = self.records()
@@ -160,6 +161,68 @@ class Removal(Isolated):
         with self.assertRaisesRegex(ValueError, "changed"):
             install.offer_delete_data(changed)
         self.assertEqual(self.records(), before | {"model.json": b"manual"})
+
+    def test_replacement_at_removal_boundary_is_preserved_even_with_same_bytes(self):
+        target = self.data / "model.json"
+        target.write_bytes(b"{}")
+        alternate = self.data / "editor"
+        alternate.write_bytes(target.read_bytes())
+        identity = alternate.stat()
+        rename = os.rename
+
+        def replace_first(name, *args, **kwargs):
+            if name == target.name:
+                os.replace(alternate, target)
+            return rename(name, *args, **kwargs)
+
+        with (
+            patch.object(os, "rename", side_effect=replace_first),
+            self.assertRaisesRegex(ValueError, "review"),
+        ):
+            install.offer_delete_data(lambda _: "DELETE")
+        kept = list(self.data.glob(".removal-*/model.json"))
+        self.assertEqual(len(kept), 1)
+        self.assertTrue(os.path.samestat(identity, kept[0].stat()))
+        self.assertEqual(kept[0].read_bytes(), b"{}")
+        self.assertTrue(self.db.exists())
+
+    def test_late_save_after_capture_stays_at_original_path(self):
+        target = self.data / "model.json"
+        target.write_bytes(b"{}")
+        rename = os.rename
+
+        def save_after(name, *args, **kwargs):
+            rename(name, *args, **kwargs)
+            if name == target.name:
+                target.write_bytes(b"new")
+
+        with (
+            patch.object(os, "rename", side_effect=save_after),
+            self.assertRaisesRegex(ValueError, "changed"),
+        ):
+            install.offer_delete_data(lambda _: "DELETE")
+        self.assertEqual(target.read_bytes(), b"new")
+        self.assertTrue(self.db.exists())
+
+    def test_in_place_save_before_capture_survives(self):
+        target = self.data / "model.json"
+        target.write_bytes(b"{}")
+        rename = os.rename
+
+        def edit_first(name, *args, **kwargs):
+            if name == target.name:
+                target.write_bytes(b"last edit")
+            return rename(name, *args, **kwargs)
+
+        with (
+            patch.object(os, "rename", side_effect=edit_first),
+            self.assertRaisesRegex(ValueError, "review"),
+        ):
+            install.offer_delete_data(lambda _: "DELETE")
+        self.assertEqual(
+            [f.read_bytes() for f in self.data.glob(".removal-*/model.json")],
+            [b"last edit"],
+        )
 
     def test_linked_data_file_stays(self):
         file = self.home / "other"

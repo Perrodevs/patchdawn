@@ -5,6 +5,7 @@
 - The new install script verifies the release before opening it.
 - Try a first reply before you save a local model.
 - Removing the command keeps chats unless you ask to erase them.
+- If a file changes during data removal, inspect the private folder shown in the warning.
 - Fix rollback for new command folders created with a shared group mask.
 
 ## 12.4.0 · Doctor mode and plain words
