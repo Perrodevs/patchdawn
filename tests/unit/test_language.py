@@ -19,6 +19,7 @@ from continuum_code.memory.storage import Store
 from continuum_code.models.providers import Model
 from continuum_code.terminal import (
     console_view,
+    discovery,
     help_topics,
     language,
     settings,
@@ -312,6 +313,21 @@ class Spanish(unittest.TestCase):
                     [line.split()[0] for line in lines if line.startswith("/")],
                 )
 
+    def test_quick_help_and_commands_at_three_widths(self):
+        for project in (True, False):
+            for line in discovery.quick_start(project):
+                if line:
+                    self.assertIn(line, MESSAGES)
+                    self.assertLessEqual(len(language.t(line)), 40)
+        descriptions = {k: language.t(v) for k, v in app.COMMANDS.items()}
+        for width in (40, 80, 120):
+            lines = list(app.command_lines(descriptions.items(), width))
+            self.assertTrue(all(len(line) <= width for line in lines))
+            for command in descriptions:
+                self.assertTrue(
+                    any(line.strip().split()[0] == command for line in lines), command
+                )
+
     def test_catalog_parameters_and_coverage(self):
         def fields(text):
             return sorted(
@@ -324,6 +340,9 @@ class Spanish(unittest.TestCase):
             self.assertTrue(text.strip(), key)
             self.assertEqual(fields(key), fields(text), key)
         keys = [
+            *app.COMMANDS.values(),
+            *discovery.GROUPS,
+            *discovery.DOES.values(),
             *settings.TABS,
             *profiles.DESCRIPTIONS.values(),
             *terminal_ui.HIGHLIGHTS,
