@@ -1,16 +1,16 @@
 # PatchDawn changes
 
-## Unreleased · Results you can trust (local)
+## 12.5.0 · Results you can trust (local)
 
+- `/proof` shows what changed, what was tested and what is left. It also keeps what you asked and what you allowed. Compare it with your files or save it as Markdown or JSON.
+- `/timeline` and `/restore` take your files back to any moment. See how they were, compare moments, save named points and return everything, one file or some parts. “Restore the page” and “restaura la página” work too.
+- Menus, messages and errors speak Spanish. Set it in `/language`, or from **Settings → General → Language**. The choice is private and separate from settings, chats and model instructions. Saved copies of receipts, technical names and instructions for the model stay in English.
 - PatchDawn says what is on disk after each request, and names any file you asked for that is still missing.
 - If the AI says it did something and nothing changed, PatchDawn tells you.
 - “Undo that” and “deshaz eso” reverse the whole last operation without the AI. `/redo` brings it back.
-- `/timeline` shows how your files were at each moment, compares them and saves named points.
-- `/restore` returns everything, one file or some parts to an earlier moment. “Restore the page” and “restaura la página” work too.
 - A return is all or nothing, even if the program closes halfway. It asks before replacing what you changed yourself, and says it is done only after checking the disk.
 - If the AI says it restored a file and it did not, PatchDawn tells you and offers the saved version.
 - “I liked the old version” shows the saved one first. Say no and the AI reads your message.
-- `/proof` shows a receipt of each change: what you asked, what is on disk, what was tested, what you allowed and what is still to check. Compare it with your files or save it as Markdown or JSON.
 - A change is called verified only when tests that already existed ran its new lines.
 - If the AI says it tested, made, changed, deleted or installed something and it did not happen, PatchDawn tells you.
 - `/router auto` chooses with what each model really did on your computer and says why. It no longer loads another model when the difference can be chance.
@@ -43,8 +43,6 @@
 - `/fleet allow` alone renews every permission that expired after one question. `/fleet machines` and `/doctor` name the computers that no longer receive jobs and say what to do.
 - Late, empty and invalid responses cannot finish a job. Remote cancellation needs [operator support](docs/node-agent.md#optional-cancellation).
 - Add 42 bilingual functional checks with per-turn disk evidence, private results and an isolated OpenCode editing pilot.
-- Choose Spanish or English with `/language`, or from **Settings → General → Language**. The choice is private and separate from settings, chats and model instructions.
-- The menus, guides, receipts, history and answers to `/undo`, `/restore`, `/move` and `/delete` are in Spanish too. So are plans, teams, tasks, plugins, computers, errors and saved reasons. Saved copies of receipts, technical names and instructions for the model stay in English.
 - PatchDawn installs even if others can write to its command folder, and says that `patchdawn rollback` will not work there. A link to a private folder of yours is fine.
 - Each shared job gets the time you gave to its machine. A blocked job no longer makes the others wait.
 - The first trial of a model asks it to answer without a long silent reasoning.

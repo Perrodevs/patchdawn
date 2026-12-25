@@ -186,7 +186,7 @@ Hay una guía para preparar un [servidor Linux](doc:linux-node.md) y otra con to
 
 ## Repartir trabajos {#share}
 
-\`/fleet allow src\` da permiso a un equipo para una carpeta. \`/fleet share\` reparte la cola. \`/fleet data\` muestra qué recibió cada uno. Se comprobó con varios servidores en una sola Mac, todavía no entre computadoras separadas.
+\`/fleet allow src\` da permiso a un equipo para una carpeta. \`/fleet allow\`, sin nada más, renueva los que caducaron. \`/fleet share\` reparte la cola. \`/fleet data\` muestra qué recibió cada uno. Se comprobó con varios servidores en una sola Mac, todavía no entre computadoras separadas.
 `, `
 A **node** is a model server you register. It must speak the OpenAI-compatible protocol, as LM Studio, Ollama or llama.cpp do.
 
@@ -204,7 +204,7 @@ There is a guide to prepare a [Linux server](doc:linux-node.md) and another with
 
 ## Share out jobs {#share}
 
-\`/fleet allow src\` gives a machine permission for a folder. \`/fleet share\` hands out the queue. \`/fleet data\` shows what each one received. This was checked with several servers on one Mac, not yet between separate computers.
+\`/fleet allow src\` gives a machine permission for a folder. \`/fleet allow\` alone renews the ones that expired. \`/fleet share\` hands out the queue. \`/fleet data\` shows what each one received. This was checked with several servers on one Mac, not yet between separate computers.
 `]);
 
   A("advanced", "extend", ["Extensiones", "Extensions"],
