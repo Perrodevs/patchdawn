@@ -409,6 +409,23 @@ class GoingBack(Project):
         said = self.type("todavía no se parece a la de antes, corrígela")
         self.assertNotIn("Not a restored version", said)
 
+    def test_a_point_is_a_saved_version_even_when_it_cannot_be_opened(self):
+        page = self.root / "index.html"
+        page.write_text(self.PAGE.replace("Pan", "A mano"))
+        self.type("/timeline save mine")
+        page.write_text(self.PAGE)
+        with self.s.store.db as db:
+            db.execute("UPDATE point_texts SET data=x'00'")
+        self.s.reset()
+        for title, doubted in (("A mano", False), ("Otra cosa", True)):
+            before = page.read_text()
+            after = self.PAGE.replace("Pan", title)
+            edit = {"file": "index.html", "before": before, "after": after}
+            self.replies = [reply("He restaurado la página.", edit)]
+            said = self.type("me gustaba más la página que hice yo, hazla así")
+            self.assertEqual("Not a restored version" in said, doubted, title)
+            self.type("/apply")
+
     def test_a_model_that_only_says_it(self):
         self.replies = [reply("He restaurado la página.")]
         said = self.type("quiero ver otra vez la página vieja")

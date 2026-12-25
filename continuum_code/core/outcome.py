@@ -234,12 +234,13 @@ def invented(session, since):
             known.setdefault(name, set()).add(old)
             if number <= since:
                 known[name].add(new)
-    points = [timeline.opened(store, row).files for row in timeline.points(store)]
+    # The number of each text is enough. A damaged point must not stop the request.
+    points = [timeline.numbers(row) for row in timeline.points(store)]
     return sorted(
         name
         for name, text in final.items()
         if text not in known.get(name, set())
-        and all(files.get(name, ...) != text for files in points)
+        and not any(timeline.same_text(files.get(name), text) for files in points)
     )
 
 

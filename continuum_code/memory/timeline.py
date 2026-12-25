@@ -387,6 +387,15 @@ def _point_key(row):
     return row["watermark"], row["rewinds"]
 
 
+def numbers(row):
+    """The number that identifies the text of each file of a point."""
+    return json.loads(row["files"])
+
+
+def same_text(number, text):
+    return text is not None and hashlib.sha256(text.encode()).hexdigest() == number
+
+
 def opened(store, row):
     """Read a point back. A text that does not match its number is never used."""
     listed, files = json.loads(row["files"]), {}
