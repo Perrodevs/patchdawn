@@ -378,6 +378,14 @@ def _members(scratch, decoy):
     if sandbox.LINUX:
         # The kernel ends all of them together with the first one.
         return []
+
+    def ready():
+        return os.path.isdir(scratch) and os.path.isdir(decoy)
+
+    if not ready():
+        # Nobody may write to a folder that is missing, so other people's programs
+        # and those of the system would look like part of this run.
+        return []
     try:
         system = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
         check, every = system.sandbox_check, system.proc_listallpids
@@ -393,7 +401,7 @@ def _members(scratch, decoy):
         value = ctypes.c_char_p(os.fsencode(path))
         return check(pid, b"file-write-data", 1, value) == 0
 
-    return [
+    found = [
         pid
         for pid in pids[: max(0, count)]
         if pid > 1
@@ -402,6 +410,7 @@ def _members(scratch, decoy):
         and writes(pid, scratch)
         and not writes(pid, decoy)
     ]
+    return found if ready() else []
 
 
 def _stop(proc, scratch, decoy):

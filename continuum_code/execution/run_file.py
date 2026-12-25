@@ -2,6 +2,7 @@
 
 import difflib
 import os
+import stat
 import sys
 import time
 from pathlib import Path
@@ -13,11 +14,22 @@ from continuum_code.workspace.workspace import clean, ends, redact
 
 SECONDS = 20
 # Isolated mode leaves out the folder of the script, which its imports need.
-_PYTHON = (
-    "import sys,runpy,os; n=sys.argv[1]; sys.argv=[n]; "
-    "sys.path[:0]=[os.path.dirname(os.path.abspath(n)),os.getcwd()]; "
-    "runpy.run_path(n,run_name='__main__')"
-)
+_PYTHON = """
+import os, runpy, sys, traceback
+name = sys.argv[1]
+sys.argv = [name]
+sys.path[:0] = [os.path.dirname(os.path.abspath(name)), os.getcwd()]
+try:
+    runpy.run_path(name, run_name="__main__")
+except Exception as error:
+    # Start at the person's own file and leave out the lines of this launcher.
+    trace = error.__traceback__
+    while trace and trace.tb_frame.f_code.co_filename != name:
+        trace = trace.tb_next
+    sys.stdout.flush()
+    traceback.print_exception(type(error), error, trace)
+    sys.exit(1)
+"""
 RUNS = {".py": "python", ".js": "node", ".mjs": "node", ".cjs": "node"}
 
 
@@ -68,10 +80,15 @@ def _written(root, files, found):
         for name in names:
             path = Path(folder) / name
             relative = path.relative_to(root).as_posix()
-            if path.is_symlink() or len(found) >= 20:
-                continue
+            if len(found) >= 20:
+                return
             try:
-                same = files.get(relative) == path.read_text()
+                info = path.lstat()
+                if not stat.S_ISREG(info.st_mode):
+                    continue  # Reading a pipe would never end.
+                same = info.st_size <= 400_000 and files.get(relative) == (
+                    path.read_text()
+                )
             except (OSError, UnicodeError):
                 same = False
             if not same:
@@ -121,6 +138,8 @@ def run(session, name, yes):
     if "EOFError" in text or "EOF when reading" in text:
         print("  It asks for typed answers, and here nobody can type them.")
         print(f"  Run it yourself in another window · python3 {clean(name)}")
+    if "Operation not permitted" in text and code:
+        print("  The copy has no internet and lets no program start another one.")
     if wrote:
         print(
             "  It wrote",

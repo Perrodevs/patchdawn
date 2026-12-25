@@ -4,12 +4,14 @@ import io
 import os
 import stat
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 from continuum_code.core import app
+from continuum_code.execution import runner
 from continuum_code.security import sandbox
 
 SHOP = "def total(prices):\n    return sum(prices)\n"
@@ -485,6 +487,47 @@ class Run(Project):
         self.assertIn("safe", said)
         self.assertNotIn("private words", said)
         self.assertEqual(self.text("shop.py"), SHOP)
+
+    def test_a_program_cannot_leave_others_running(self):
+        (self.root / "leave.py").write_text(
+            "import os, time\n"
+            "child = os.fork()\n"
+            "if child == 0:\n"
+            "    os.setsid()\n"
+            "    time.sleep(60)\n"
+            "    os._exit(0)\n"
+            "print('child', child, flush=True)\n"
+        )
+        start = time.monotonic()
+        said = self.type("/run leave.py")
+        self.assertLess(time.monotonic() - start, 15)
+        if not sandbox.LINUX:  # Linux ends all of them together with the first one.
+            self.assertIn("lets no program start another one", said)
+
+    def test_a_program_cannot_fill_the_disk_or_block_the_reading(self):
+        (self.root / "fill.py").write_text(
+            "import os\nos.mkfifo('pipe')\n"
+            "with open('big', 'wb') as f:\n"
+            "    while True:\n        f.write(b'x' * 1_000_000); f.flush()\n"
+        )
+        with patch.object(runner, "WRITTEN", 3_000_000):
+            said = self.type("/run fill.py")
+        self.assertIn("Stopped after writing", said)
+        self.assertNotIn("pipe", said)
+
+    def test_an_error_shows_only_the_lines_of_the_person(self):
+        (self.root / "bad.py").write_text("def f():\n    return 1 / 0\n\nf()\n")
+        said = self.type("/run bad.py")
+        self.assertIn('File "bad.py", line 2', said)
+        self.assertIn("ZeroDivisionError", said)
+        self.assertNotIn("runpy", said)
+
+    def test_a_program_that_never_ends_is_stopped(self):
+        (self.root / "loop.py").write_text("while True:\n    pass\n")
+        with patch.object(app.run_file, "SECONDS", 1):
+            said = self.type("/run loop.py")
+        self.assertIn("Stopped after 1 seconds", said)
+        self.assertNotIn("✓", said)
 
     def test_other_files_say_what_to_do(self):
         (self.root / "page.html").write_text("<p>hi</p>\n")

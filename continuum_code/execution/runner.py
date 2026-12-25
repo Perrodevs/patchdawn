@@ -398,6 +398,21 @@ def verdict(runner, code, text):
     return passed, out if passed else ends(text, 1800)
 
 
+WRITTEN = 200_000_000  # bytes a program may leave in its copy
+
+
+def _size(root):
+    """Bytes under a folder, without following links."""
+    total = 0
+    for folder, _, names in os.walk(root):
+        for name in names:
+            try:
+                total += os.lstat(os.path.join(folder, name)).st_blocks * 512
+            except OSError:
+                pass
+    return total
+
+
 def restricted(files, args, exe, label, *, writable=False, seconds=20, after=None):
     """Run one program on a disposable copy, offline and without the user's files.
 
@@ -465,6 +480,7 @@ def restricted(files, args, exe, label, *, writable=False, seconds=20, after=Non
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
+                start_new_session=writable,
             ) as proc,
             console_view.working(label),
         ):
@@ -472,12 +488,18 @@ def restricted(files, args, exe, label, *, writable=False, seconds=20, after=Non
             try:
                 while True:
                     remaining = deadline - time.monotonic()
-                    if (
-                        remaining <= 0
-                        or not select.select([proc.stdout], [], [], remaining)[0]
-                    ):
+                    if remaining <= 0:
                         stopped = f"Stopped after {seconds} seconds."
                         break
+                    if writable and _size(root) > WRITTEN:
+                        stopped = "Stopped after writing 200 MB."
+                        break
+                    # A program that writes is looked at often. The others wait.
+                    pause = min(remaining, 0.2) if writable else remaining
+                    if not select.select([proc.stdout], [], [], pause)[0]:
+                        if writable and proc.poll() is not None:
+                            break  # A background child still holds the output.
+                        continue
                     chunk = os.read(proc.stdout.fileno(), 8192)
                     if not chunk:
                         break
@@ -488,6 +510,7 @@ def restricted(files, args, exe, label, *, writable=False, seconds=20, after=Non
                 if not stopped:
                     proc.wait(timeout=max(0, deadline - time.monotonic()))
             finally:
+                # The profile lets no program start another, so this is the only one.
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
