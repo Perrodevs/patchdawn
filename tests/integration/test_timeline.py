@@ -446,6 +446,19 @@ class Points(Case):
         self.s = self.open()
         self.assertNotIn("config.py", timeline.paths(timeline.points(self.s.store)[0]))
 
+    def test_a_key_that_appears_later_is_never_shown(self):
+        self.edit("Settings", conf_py="A = 1\n")
+        self.run_line("/timeline save one")
+        secret = "sk-" + "a1B2" * 12
+        (self.root / "conf.py").write_text(f'A = 1\nAPI_KEY = "{secret}"\n')
+        self.s.reset()
+        for line in ("compare one", "compare 1", "compare 0 now conf.py", "", "1"):
+            self.assertNotIn(secret, self.run_line(f"/timeline {line}"))
+        text = self.run_line("/restore one exact")
+        self.assertNotIn(secret, text)
+        self.assertIn("it may hold a key", text)
+        self.assertIn(secret, (self.root / "conf.py").read_text())
+
     def test_tests_and_links_are_left_alone(self):
         (self.root / "test_shop.py").write_text("one\n")
         self.run_line("/timeline save one")

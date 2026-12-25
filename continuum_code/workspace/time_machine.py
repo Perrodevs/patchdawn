@@ -199,10 +199,21 @@ def _present(session):
     for name in timeline.last(session.store):
         if name not in files and name not in session.masked_files:
             try:
-                files[name] = timeline.now(session.store, name)
+                text = timeline.now(session.store, name)
             except (OSError, ValueError, RuntimeError):
                 continue
+            if text is None or not has_secret(text):
+                files[name] = text
     return timeline.State((0, 0), "now", files, True)
+
+
+def _hidden(store, name):
+    """There is a file on disk, and it cannot be shown."""
+    try:
+        text = timeline.now(store, name)
+    except (OSError, ValueError, RuntimeError):
+        return True
+    return bool(text and has_secret(text))
 
 
 def _compare(session, words):
@@ -225,9 +236,13 @@ def _compare(session, words):
     if words:
         names = {_pick(names, word) for word in words}
     print(f"  From {first.label} to {second.label}")
+    # A file with a possible key is never shown.
+    hidden = set(session.masked_files) | {
+        n for n in names if n not in second.files and _hidden(store, n)
+    }
     changed = [
         (name, first.files.get(name), second.files.get(name))
-        for name in sorted(names - set(session.masked_files))
+        for name in sorted(names - hidden)
         if first.files.get(name) != second.files.get(name)
     ]
     if not changed:
