@@ -203,6 +203,33 @@ class Spanish(unittest.TestCase):
         self.assertIn("No progress yet", next(study.progress(store)))
         self.assertEqual(store.db.total_changes, before)
 
+    def test_verdicts_and_actions_are_translated_only_on_display(self):
+        from continuum_code.knowledge import library, research, sources, study
+
+        templates = [
+            library.USAGE,
+            study.USAGE,
+            research.USAGE,
+            research.ASK,
+            *research.VERDICTS.values(),
+            *research.NOTES.values(),
+            *(v.about for v in sources.SERVICES.values()),
+            *(v for _, v in research.GROUPS),
+            *(v for _, v in research.SHOWN),
+        ]
+        self.assertFalse(set(templates) - MESSAGES.keys())
+        self.assertIn("1 día", study._wait(1))
+        self.assertIn("2 días", study._wait(2))
+        self.assertEqual(
+            language.t(research.VERDICTS["checked"], s=2),
+            "Lo respaldan 2 fuentes independientes",
+        )
+        self.assertEqual(
+            research.VERDICTS["checked"], "Supported by {s} independent sources"
+        )
+        with self.assertRaisesRegex(ValueError, "Usa /study"):
+            study.command(SimpleNamespace(store=self.store()), "wrong", None)
+
     def test_diagnostics_without_running_a_probe(self):
         model = Model("LM Studio", "Model")
         with patch.object(checkup.providers, "models", return_value=[]):

@@ -770,14 +770,16 @@ def lines(report):
     statements = report["statements"]
     if report["mode"] == "verify":
         for item in statements:
-            verdict = VERDICTS[item["state"]].format(
-                s=_voices(report, item["support"]), a=_voices(report, item["against"])
+            verdict = t(
+                VERDICTS[item["state"]],
+                s=_voices(report, item["support"]),
+                a=_voices(report, item["against"]),
             )
             yield f"  {item['text']}"
             yield f"  → {verdict}"
             for side, name in SHOWN:
                 for s in item[side]:
-                    yield f"    {name} [{s['source'] + 1}] “{s['quote']}”"
+                    yield f"    {t(name)} [{s['source'] + 1}] “{s['quote']}”"
                     if s["why"]:
                         yield f"      {s['why']}"
             yield ""
@@ -788,12 +790,12 @@ def lines(report):
             if state == "disputed":
                 chosen += [s for s in statements if s["state"] == "one against"]
             if chosen:
-                yield f"\n  {title}"
+                yield f"\n  {t(title)}"
             for item in chosen:
                 yield f"  · {item['text']} {_marks(item)}"
                 for side, name in SHOWN[1:]:
                     for s in item[side]:
-                        yield f"      {name} [{s['source'] + 1}] “{s['quote']}”"
+                        yield f"      {t(name)} [{s['source'] + 1}] “{s['quote']}”"
                         yield f"      {s['why']}"
         if statements and not any(s["state"] == "checked" for s in statements):
             yield t("\n  Not enough evidence to confirm any statement.")
@@ -882,21 +884,23 @@ def brief(report, number):
     yield ""
     if report["mode"] == "verify":
         for item in statements:
-            verdict = VERDICTS[item["state"]].format(
-                s=_voices(report, item["support"]), a=_voices(report, item["against"])
+            verdict = t(
+                VERDICTS[item["state"]],
+                s=_voices(report, item["support"]),
+                a=_voices(report, item["against"]),
             )
             if len(statements) > 1:
                 yield f"  {item['text']}"
             yield f"  → {verdict}"
             for side, name in SHOWN:
                 for s in item[side][:2]:
-                    yield f"    {name} {cite([s])} “{s['quote']}”"
+                    yield f"    {t(name)} {cite([s])} “{s['quote']}”"
             yield ""
     if report["mode"] != "verify":
         for item in statements:
             own = [item] * (item["source"] is not None)
             mark = "✓" if item["state"] == "checked" else "·"
-            note = NOTES.get(item["state"], "not settled")
+            note = t(NOTES.get(item["state"], "not settled"))
             yield f"  {mark} {item['text']} {cite(own + item['support'])} · {note}"
             for s in item["against"][:2]:
                 yield t(
@@ -984,7 +988,7 @@ def _first_version(report):
         for i in (a, b):
             yield f"      [{claims[i]['source'] + 1}] “{claims[i]['quote']}”"
     for number, (title, url) in enumerate(report["sources"], 1):
-        yield f"  [{number}] {title} · {url or 'your library'}"
+        yield f"  [{number}] {title} · {url or t('your library')}"
         yield from (
             f"      {c['place']} · “{c['quote']}”"
             for c in claims
@@ -1064,12 +1068,12 @@ def _sources_command(store, value, yes):
         for name, service in sources.SERVICES.items():
             lacks = settings.missing(name)
             state = "off" if name in settings.off else "needs" if lacks else "on"
-            print(f"  {state:<6}{name:<14}{service.about}")
+            print(f"  {t(state):<6}{name:<14}{t(service.about)}")
             if lacks:
                 print(f"        {lacks}")
         for url in settings.forums:
             print(t("        your forum {url}", url=url))
-        print("  /research sources off NAME · on NAME · searxng URL · forum URL")
+        print(t("  /research sources off NAME · on NAME · searxng URL · forum URL"))
     elif action in ("on", "off") and rest in sources.SERVICES:
         settings.save(
             rest,
@@ -1151,8 +1155,8 @@ def command(session, arg, yes):
         if rows:
             print("  /research open N · /research remove N")
         if not getattr(session, "interactive", False):
-            print("  " + USAGE)
-        elif text := view.ask(ASK).strip():
+            print("  " + t(USAGE))
+        elif text := view.ask(t(ASK)).strip():
             command(session, "quick " + text, yes)
     elif action == "open" and value.isdigit():
         view.details(_shown(lines(json.loads(find(store, value)["report"]))))
@@ -1176,7 +1180,7 @@ def command(session, arg, yes):
             raise ValueError(
                 t("Write what to look for after /research {action}.", action=action)
             )
-        if text := view.ask(ASK).strip():
+        if text := view.ask(t(ASK)).strip():
             command(session, f"{action} {text}", yes)
     else:
         mode, text = (action, value) if action in MODES else ("quick", arg)
@@ -1187,7 +1191,7 @@ def command(session, arg, yes):
         report = run(session, mode, text, only, yes)
         if not report["sources"]:
             if mode == "verify":
-                print(f"  → {VERDICTS['unknown']}")
+                print(f"  → {t(VERDICTS['unknown'])}")
             print(t("  Nothing found about that. Nothing saved."))
             print(t("  A more specific question or /research deep can find more."))
             print(

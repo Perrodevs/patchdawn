@@ -376,7 +376,7 @@ def use(store, value):
     else:
         numbers = {find(store, part)["id"] for part in value.replace(",", " ").split()}
     if not numbers:
-        raise ValueError(USAGE)
+        raise ValueError(t(USAGE))
     with store.db as db:
         db.executemany(
             "UPDATE library SET used=? WHERE id=?",
@@ -544,4 +544,4 @@ def command(session, arg, yes):
     elif action == "remove" and value:
         _remove(store, find(store, value), yes)
     else:
-        raise ValueError(USAGE)
+        raise ValueError(t(USAGE))

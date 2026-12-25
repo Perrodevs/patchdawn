@@ -14,7 +14,7 @@ from continuum_code.knowledge import answers, library, research
 from continuum_code.memory.context_window import Budget
 from continuum_code.models.providers import STRING, ask, obj
 from continuum_code.terminal import console_view as view
-from continuum_code.terminal.language import t
+from continuum_code.terminal.language import plural, t
 from continuum_code.workspace.workspace import clean, redact
 
 USAGE = (
@@ -433,7 +433,7 @@ def _wait(days):
     if not days:
         return t("again in 10 minutes")
     days = round(days)
-    return f"again in {days} day{'s' * (days != 1)}"
+    return plural(days, "again in 1 day", "again in {count} days")
 
 
 def review(session, value):
@@ -650,12 +650,19 @@ def progress(store, now=None):
         learning=len(cards) - long - fresh,
         new=fresh,
     )
-    yield f"  {len(done)} reviews · {streak} day{'s' * (streak != 1)} in a row"
+    yield plural(
+        streak,
+        "  {reviews} reviews · 1 day in a row",
+        "  {reviews} reviews · {count} days in a row",
+        reviews=len(done),
+    )
     if done:
         good = sum(r["grade"] > 0 for r in done)
         yield t("  Remembered {good} of {total} times", good=good, total=len(done))
     week = Counter(max(0, int((c["due"] - now) // DAY)) for c in cards)
-    soon = [f"{'today' if d == 0 else f'+{d}'} {week[d]}" for d in range(7) if week[d]]
+    soon = [
+        f"{t('today') if d == 0 else f'+{d}'} {week[d]}" for d in range(7) if week[d]
+    ]
     if soon:
         yield t("  Next reviews · ") + " · ".join(soon)
     exams = store.db.execute(
@@ -755,4 +762,4 @@ def command(session, arg, yes):
             remove(store, row["id"])
             print(t("  ✓ Set erased. Your documents were not touched."))
     else:
-        raise ValueError(USAGE)
+        raise ValueError(t(USAGE))
