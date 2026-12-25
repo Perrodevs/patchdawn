@@ -8,7 +8,13 @@ import hashlib
 import re
 from dataclasses import dataclass, field
 
-from continuum_code.workspace.workspace import EXT, clean, read, safe_name
+from continuum_code.workspace.workspace import (
+    EXT,
+    clean,
+    new_test,
+    read,
+    safe_name,
+)
 
 VERIFIED = "Verified"  # written, read back and covered by passing tests
 UNVERIFIED = "Unverified"  # written and read back, but no test ran
@@ -109,11 +115,23 @@ _NO_TESTS = re.compile(
     + r"\b",
     re.IGNORECASE,
 )
-TESTS_GUIDE = (
-    "\nThe person asked for tests, so you may CREATE new test files, such as "
-    "tests/test_NAME.py, with before empty. Python tests use unittest and import the "
-    "real code. Never change a test that already exists. Do not say they passed."
-)
+
+
+def tests_guide(names, tree):
+    """Tell the model where its new tests go. It may not touch those that exist."""
+    asked = [name for name in names if new_test(name)]
+    if asked:
+        place = "Name: " + ", ".join(asked)
+    elif any(name.startswith("tests/") for name in tree):
+        place = "Name: tests/test_NAME.py"
+    else:
+        # Beside the code, where "python3 -m unittest" finds them.
+        place = "Name: test_NAME.py, in the same folder as the code it tests"
+    return (
+        "\nThe person asked for tests, so you may CREATE new test files with before "
+        f"empty. {place}. Python tests use unittest and import the real code. Never "
+        "change a test that already exists. Do not say they passed."
+    )
 
 
 def wants_tests(task):

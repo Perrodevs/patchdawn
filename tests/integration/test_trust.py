@@ -129,7 +129,7 @@ class Complete(Project):
         ]
         said = self.type(self.TASK)
         self.assertIn("Still missing · storage.py", said)
-        self.assertIn("ONLY the files that are still missing", self.requests[1][0])
+        self.assertIn("asked for storage.py by name", self.requests[1][0])
         self.assertEqual(self.requests[1][1], {"notas.py": "import storage\n"})
         self.assertEqual(self.text("storage.py"), "DATA = []\n")
         self.assertNotIn("Incomplete", said)
@@ -139,21 +139,35 @@ class Complete(Project):
         self.replies = [
             reply("Creé notas.py y storage.py", new("notas.py", "import storage\n")),
             reply("Listo"),
+            reply("Ya está"),
         ]
         said = self.type(self.TASK)
         self.assertIn("Incomplete · you asked for storage.py", said)
         self.assertEqual(self.s.outcome.state, "Partially completed")
         self.assertIsNotNone(self.text("notas.py"))
-        self.assertEqual(len(self.requests), 2)
+        self.assertEqual(len(self.requests), 3)
 
     def test_the_second_request_cannot_touch_other_files(self):
         self.replies = [
             reply("Uno", new("notas.py", "import storage\n")),
             reply("Dos", new("extra.py", "X = 1\n"), new("shop.py", "gone\n")),
+            reply(
+                "Tres",
+                new("storage.py", "DATA = []\n"),
+                {"file": "shop.py", "before": "sum", "after": "max"},
+                {
+                    "file": "notas.py",
+                    "before": "import storage",
+                    "after": "import json",
+                },
+            ),
         ]
         self.type(self.TASK)
         self.assertIsNone(self.text("extra.py"))
         self.assertEqual(self.text("shop.py"), SHOP)
+        # A file of this same proposal can be adjusted to the new one.
+        self.assertEqual(self.text("notas.py"), "import json\n")
+        self.assertEqual(self.text("storage.py"), "DATA = []\n")
 
     def test_an_error_in_the_second_request_keeps_the_first_files(self):
         first = reply("Uno", new("notas.py", "import storage\n"))
@@ -276,10 +290,20 @@ class NewTests(Project):
         with self.assertRaisesRegex(ValueError, "protected"):
             self.type("add tests for shop.py")
         self.assertEqual(self.text("test_shop.py"), TEST)
-        self.replies = [reply("Ok", weaker)]
+        self.replies = [reply("Ok", weaker)] * 3
         with self.assertRaisesRegex(ValueError, "protected"):
             self.type("make the tests pass")
         self.assertEqual(self.text("test_shop.py"), TEST)
+
+    def test_a_fix_survives_a_first_try_that_touched_a_test(self):
+        (self.root / "test_shop.py").write_text(TEST.replace(", 3)", ", 6)"))
+        fix = {"file": "shop.py", "before": "sum(prices)", "after": "sum(prices) * 2"}
+        weaker = {"file": "test_shop.py", "before": "), 6)", "after": "), 3)"}
+        self.replies = [reply("Ok", fix, weaker), reply("Ok", fix)]
+        said = self.type("the total must be doubled")
+        self.assertIn("checks passed", said)
+        self.assertIn(", 6)", self.text("test_shop.py"))
+        self.assertIn("* 2", self.text("shop.py"))
 
     def test_files_that_decide_how_tests_run_stay_closed(self):
         for name in ("conftest.py", "tests/fixtures/a.py", "AGENTS.md"):

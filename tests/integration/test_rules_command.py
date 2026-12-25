@@ -147,7 +147,7 @@ class ProjectRules(unittest.TestCase):
         ):
             self.replies = [
                 {**REPLY, "edits": [{"file": name, "before": before, "after": "no"}]}
-            ]
+            ] * 3
             with self.assertRaisesRegex(ValueError, "protected"):
                 self.s.command("change main.py")
         self.assertIn("never grant permissions", self.sent[0])

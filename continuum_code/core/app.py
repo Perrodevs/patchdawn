@@ -1208,42 +1208,53 @@ class Session:
             self.told = True
 
     def complete_files(self, task, edits, wanted, **allowed):
-        """Ask once for the files the person named and the model left out."""
-        proposed = changes(self.files, edits, **allowed)
-        missing = outcome.lacking(wanted, proposed)
-        if (
-            not missing
-            or self.model.provider not in LOCAL
-            or len(edits) + len(missing) > 8
-        ):
-            return
-        made = {n: t for n, t in proposed.items() if t != self.files.get(n)}
-        print("  ↳ Still missing ·", clean(", ".join(missing)), flush=True)
-        request = (
-            f"Original request: {task}\nThese files are done. Create ONLY the files "
-            f"that are still missing: {', '.join(missing)}. Use the names and "
-            "functions that the finished files expect. Each one needs before empty. "
-            "Do not repeat a finished file."
-        )
-        try:
-            followup = propose(
-                self.model, made, [], request, rules=self.project_rules()
+        """Ask again, twice at most, for the files a person named and are missing."""
+        for _ in range(2):
+            proposed = changes(self.files, edits, **allowed)
+            missing = outcome.lacking(wanted, proposed)
+            if (
+                not missing
+                or self.model.provider not in LOCAL
+                or len(edits) + len(missing) > 8
+            ):
+                return
+            names = ", ".join(missing)
+            made = {n: t for n, t in proposed.items() if t != self.files.get(n)}
+            print("  ↳ Still missing ·", clean(names), flush=True)
+            request = (
+                f"Original request: {task}\nThe person asked for {names} by name, so "
+                f"it is required and it does not exist yet. Create {names} now with "
+                "before empty and the complete code. If a finished file already holds "
+                "that part, move it: create the new file and replace the exact part in "
+                "the finished one so that it uses the new file."
             )
-            self.prompt_tokens = followup.get("prompt_tokens")
-            extra = [
-                edit
-                for edit in followup["edits"]
-                if isinstance(edit, dict)
-                and edit.get("before") == ""
-                and len(outcome.lacking(missing, {str(edit.get("file")): ""}))
-                < len(missing)
-            ]
-            changes(proposed, extra, **allowed)
-        except (ValueError, OSError) as exc:
-            # The first files are good. What lacks is said at the end.
-            print("  × Not completed ·", clean(redact(str(exc)))[:200])
-            return
-        edits.extend(extra)
+            try:
+                followup = propose(
+                    self.model, made, [], request, rules=self.project_rules()
+                )
+                self.prompt_tokens = followup.get("prompt_tokens")
+                extra = [
+                    edit
+                    for edit in followup["edits"]
+                    if isinstance(edit, dict)
+                    and (
+                        edit.get("before")
+                        and edit.get("file") in made
+                        or edit.get("before") == ""
+                        and len(outcome.lacking(missing, {str(edit.get("file")): ""}))
+                        < len(missing)
+                    )
+                ]
+                # Changes to the first files count only when the missing one comes.
+                if outcome.lacking(missing, changes(proposed, extra, **allowed)) == (
+                    missing
+                ):
+                    continue
+            except (ValueError, OSError) as exc:
+                # The first files are good. What lacks is said at the end.
+                print("  × Not completed ·", clean(redact(str(exc)))[:200])
+                return
+            edits.extend(extra)
 
     def complete_site(self, task, edits, **allowed):
         proposed = changes(self.files, edits, **allowed)
@@ -1452,7 +1463,7 @@ class Session:
                     else ""
                 ) + task
                 if new_tests:
-                    instruction += outcome.TESTS_GUIDE
+                    instruction += outcome.tests_guide(wanted, self.files)
                 if not read_only and self.current_tree(self.pending()) != self.files:
                     self.refresh()
                 if error and self.pending() and not repair:
