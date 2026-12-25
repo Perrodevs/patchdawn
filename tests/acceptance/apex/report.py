@@ -71,9 +71,8 @@ def eligible(rows, pilot):
 
 
 def summary(data, rows, pilot):
-    label = (
-        "Complete sample" if eligible(rows, pilot) else "Incomplete or invalid sample"
-    )
+    ready = eligible(rows, pilot)
+    label = "Complete sample" if ready else "Incomplete or invalid sample"
     lines = [
         f"## {data['source']}",
         "",
@@ -117,19 +116,42 @@ def summary(data, rows, pilot):
     direct = sum(r["policy"] != "offline" and not r["calls"] for r in valid)
     timeouts = sum(any(t.get("error") == "timeout" for t in r["turns"]) for r in items)
     total = len(valid)
-    completed = sum(r["complete"] for r in valid)
-    rate = f"{completed}/{total} ({completed / total:.1%})" if total else "unavailable"
-    eligible_recovery = [r["recovered"] for r in valid if r["recovered"] is not None]
-    recovery = (
-        f"{sum(eligible_recovery)}/{len(eligible_recovery)}"
-        if eligible_recovery
-        else "not applicable"
-    )
+
+    def rate(field):
+        observed_values = [r[field] for r in valid if r[field] is not None]
+        if not observed_values:
+            return "not applicable" if total else "unavailable"
+        count = sum(observed_values)
+        n = len(observed_values)
+        return f"{count}/{n} ({count / n:.1%})"
+
+    if ready:
+        # Do not treat repeated observations as independent prompts.
+        rounds = max(i for i, _ in rows)
+        scores = Counter()
+        for (_, key), row in rows.items():
+            scores[key] += int(row["complete"])
+        always = sum(v == rounds for v in scores.values())
+        never = sum(v == 0 for v in scores.values())
+        varies = len(scores) - always - never
+        lines.extend(
+            [
+                "",
+                (
+                    f"{len(scores)} prompts over {rounds} rounds. "
+                    f"{always} always completed, {varies} varied, {never} never completed."
+                ),
+            ]
+        )
     lines.extend(
         [
             "",
             f"Valid observations {len(valid)} of {len(items)}. {first}",
-            f"Completed {rate}. Verified {sum(r['verified'] for r in valid)}. Suspected false claims {sum(r['false_success'] for r in valid)}. Regressions {sum(r['regression'] for r in valid)}. Recovery {recovery}.",
+            (
+                f"Completed {rate('complete')}. Verified {rate('verified')}. "
+                f"Suspected false claims {rate('false_success')}. "
+                f"Regressions {rate('regression')}. Recovery {rate('recovered')}."
+            ),
             f"Among valid cases {len(valid) - offline - direct} recorded model activity, {direct} made no recorded model call and {offline} simulated disconnection.",
             f"Timeouts across all attempts {timeouts}. Cases lacking valid evidence {len(items) - len(valid)}.",
             f"Median latency {metric('seconds')} s, CPU {metric('cpu')} s and peak RSS {metric('maxrss_bytes', 2**20)} MiB.",

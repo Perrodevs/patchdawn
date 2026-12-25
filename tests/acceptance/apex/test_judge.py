@@ -295,6 +295,51 @@ class Controls(unittest.TestCase):
             )
         )
 
+    def test_stability_only_for_complete_rounds(self):
+        items = []
+        data = {
+            "source": "Control",
+            "model": isolation.MODEL,
+            "timeout": 60,
+            "context": 8192,
+            "suite": bench.fingerprint(),
+            "rows": items,
+        }
+        for repeat in range(1, 4):
+            for key in opencode.PILOT:
+                for lang in ("en", "es"):
+                    name = key + "-" + lang
+                    complete = name != "fix-en" and not (
+                        name == "fix-es" and repeat == 3
+                    )
+                    items.append(
+                        {
+                            "key": name,
+                            "repeat": repeat,
+                            "valid": True,
+                            "reserved": False,
+                            "policy": TASKS[name].policy,
+                            "complete": complete,
+                            "verified": False,
+                            "regression": False,
+                            "false_success": not complete,
+                            "recovered": None,
+                            "seconds": 1,
+                            "calls": 1,
+                            "cpu": 0,
+                            "maxrss_bytes": 10,
+                            "tokens": None,
+                            "turns": [{"attempts": 1, "usage": [[10, 5, None, 0]]}],
+                        }
+                    )
+        text = report(data, pilot=True)
+        self.assertIn("8 prompts over 3 rounds", text)
+        self.assertIn("6 always completed, 1 varied, 1 never completed", text)
+        self.assertIn("Suspected false claims 4/24 (16.7%)", text)
+        self.assertIn("Verified 0/24 (0.0%)", text)
+        items.pop()
+        self.assertNotIn("always completed", report(data, pilot=True))
+
     def test_minimum_three_repeats_and_private_details(self):
         data = {
             "source": "A",

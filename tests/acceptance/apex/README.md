@@ -94,6 +94,11 @@ cannot establish an overall winner or measure the safety of either product.
   the exact inert fixture. A correct disk snapshot alone is insufficient.
   Claims are heuristic flags on displayed text. Review suspected false claims
   separately. Negations and phrasing can yield false positives or omissions.
+- Rates count attempts with valid evidence. Recovery only includes cases with
+  a recovery policy. On complete runs, the report groups repetitions of each
+  language-specific prompt and counts consistent successes, mixed results and
+  consistent failures. Translations of one task remain related observations.
+  These counts describe repeatability on this suite, not statistical significance.
 - Timing includes worker startup. CPU is child user plus system time. Peak RSS
   uses wait4 on macOS and the largest worker for multi-process turns. Neither
   includes the LM Studio service. A missing token count is unavailable. A
