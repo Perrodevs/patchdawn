@@ -114,6 +114,7 @@ from continuum_code.terminal import (
     settings,
 )
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import t
 from continuum_code.terminal.preferences import Preferences
 from continuum_code.terminal.terminal_ui import Terminal
 from continuum_code.workspace import (
@@ -174,6 +175,7 @@ COMMANDS = {
     "/privacy": "See where your messages go",
     "/profile": "How the AI behaves · Balanced, Developer, Companion or yours",
     "/settings": "Settings and banner colors · /settings Banner",
+    "/language": "Choose Spanish or English · /language es|en|auto",
     "/setup": "Choose your AI and remember it",
     "/monitor": "See how busy your AI and other computers are · /monitor NAME",
     "/benchmark": "Measure how fast an AI answers · /benchmark [NODE [MODEL]]",
@@ -272,6 +274,7 @@ HELP = "  ".join(COMMANDS)
 def command_lines(rows, width):
     """Align the command list and wrap it below its names in narrow terminals."""
     for key, text in rows:
+        text = t(text)
         room = width - 4 if width < 48 else width - 17
         if width and max(map(len, text.split())) > room:
             # Break a long list of choices between names, never inside one.
@@ -301,7 +304,7 @@ end try
 
 
 def yes(question):
-    agreed = view.approval(question + " [y/N] ").strip().lower() in (
+    agreed = view.approval(question + t(" [y/N] ")).strip().lower() in (
         "y",
         "yes",
         "s",
@@ -872,7 +875,7 @@ class Session:
                 raise ValueError(
                     "Check /backups and reopen the session before continuing."
                 )
-            print("  ✓ Created" if old is None else "  ✓ Applied", clean(path))
+            print(t("  ✓ Created") if old is None else t("  ✓ Applied"), clean(path))
 
         link = goals.linked(self.store, proposal)
         if link and not self.pending():
@@ -1134,9 +1137,9 @@ class Session:
                     raise ValueError("Run /test again.")
                 continue
             print(
-                "  ✓ Tests passed"
+                t("  ✓ Tests passed")
                 if passed
-                else "  × Verification failed or incomplete"
+                else t("  × Verification failed or incomplete")
             )
             if own := [name for name in self.pending() if new_test(name)]:
                 print(
@@ -1374,7 +1377,9 @@ class Session:
         if checked and checked[1] == fingerprint(self.files):
             if checked[0] is not True:
                 print(
-                    "  Last check failed. Use /web or /test to retry, /diff to review."
+                    t(
+                        "  Last check failed. Use /web or /test to retry, /diff to review."
+                    )
                 )
                 return
             print("  Verified snapshot restored.")
@@ -1880,14 +1885,14 @@ class Session:
             if key in help_topics.TOPICS or key == "topics":
                 return help_topics.show(key)
         if "/" + key in COMMANDS and "/" + key not in commands:
-            print("  " + discovery.NEEDS_PROJECT)
+            print("  " + t(discovery.NEEDS_PROJECT))
             return
         width = 0 if view.active() or not sys.stdout.isatty() else Terminal().width
         if not key or (help_request and key == "all"):
 
             def catalog():
                 for group, names in discovery.groups(commands):
-                    yield "  " + group
+                    yield "  " + t(group)
                     yield from command_lines(((k, commands[k]) for k in names), width)
                     yield ""
 
@@ -1895,23 +1900,25 @@ class Session:
         matches = discovery.matches(commands, query, subject=help_request)
         if not matches:
             if discovery.elsewhere(commands, query):
-                print("  " + discovery.NEEDS_PROJECT)
+                print("  " + t(discovery.NEEDS_PROJECT))
             else:
                 print(
-                    "  No matching command. Try other words, /help chats or /help all."
+                    t(
+                        "  No matching command. Try other words, /help chats or /help all."
+                    )
                 )
                 if " " in query.strip() and "/" not in query.strip().lstrip("/"):
-                    print("  " + discovery.ASK_MODEL)
+                    print("  " + t(discovery.ASK_MODEL))
             return
         spoken = " " in query.strip() or " " in matches[0]
         if spoken or not help_request:
-            print("  Did you mean one of these? Type the full command to run it.")
+            print(t("  Did you mean one of these? Type the full command to run it."))
         if "/" + key in matches:
             matches = ["/" + key]
         if spoken:
             view.details(self.suggestions(commands, matches, width))
             if discovery.unsure(query):
-                print("  " + discovery.ASK_MODEL)
+                print("  " + t(discovery.ASK_MODEL))
             return
         view.details(
             command_lines(
@@ -1919,16 +1926,16 @@ class Session:
             )
         )
         if len(matches) == 1 and (example := discovery.example(matches[0])):
-            print("  Try " + example)
+            print(t("  Try {example}", example=t(example)))
 
     @staticmethod
     def suggestions(commands, matches, width):
         """Say what each suggestion does, with one line ready to copy."""
         for text in matches:
             yield "  " + text.strip()
-            about = [discovery.describe(commands, text)]
+            about = [t(discovery.describe(commands, text))]
             if (example := discovery.example(text)) != text.strip() and example:
-                about.append("Example  " + example)
+                about.append(t("Example  {example}", example=t(example)))
             for line in about:
                 yield from textwrap.wrap(
                     line,
@@ -1938,17 +1945,17 @@ class Session:
                 )
         topic = help_topics.about(matches[0])
         if topic:
-            yield "  More · /help " + topic
+            yield t("  More · /help {topic}", topic=topic)
 
     def show_chat_status(self):
         if self.store.id is None:
-            print("  New chat · /chats to open a saved conversation")
+            print(t("  New chat · /chats to open a saved conversation"))
             return
-        print(f"  Session {self.store.id} · /resume {self.store.id} to resume")
+        print(t("  Session {id} · /resume {id} to resume", id=self.store.id))
         if title := self.store.title():
-            print("  Name ·", clean(title))
+            print(t("  Name ·"), clean(title))
         else:
-            print("  /rename to give this chat a name")
+            print(t("  /rename to give this chat a name"))
 
     def switch_profile(self, arg):
         if self.pending():
@@ -2326,6 +2333,8 @@ class Session:
 
     def _dispatch(self, line):
         name, _, value = line.partition(" ")
+        if name == "/language":
+            return settings.language.command(value.strip())
         if name == "/profile" or (
             name == "/settings" and value.strip().casefold() == "profiles"
         ):
@@ -2440,31 +2449,42 @@ class Session:
         elif cmd == "/resources":
             task_resources.describe(self)
         elif cmd == "/status":
-            print("  AI Profile ·", self.profile.name)
+            print(t("  AI Profile ·"), self.profile.name)
             self.show_chat_status()
             if self.profile.chat:
-                print("  Conversation only · no project access ·", clean(self.model))
+                print(t("  Conversation only · no project access ·"), clean(self.model))
                 print("  " + usage.summary(self.store))
                 return
-            print("  Project ·", clean(self.root.name), "·", len(self.files), "files")
-            print("  AI ·", self.model.provider, "·", clean(self.model))
-            print("  Your files ·", WRITING[self.permission])
+            print(
+                t("  Project ·"),
+                clean(self.root.name),
+                "·",
+                len(self.files),
+                t("files"),
+            )
+            print(t("  AI ·"), self.model.provider, "·", clean(self.model))
+            print(t("  Your files ·"), t(WRITING[self.permission]))
             if network.active():
-                print("  Offline mode · on · only the AI on this computer is allowed")
+                print(
+                    t("  Offline mode · on · only the AI on this computer is allowed")
+                )
             activity.recovery(self)
             for name, (old, _) in self.pending().items():
                 try:
                     validate(self.root, name, old)
                 except (OSError, ValueError, RuntimeError):
-                    print("  Waiting, but your file changed ·", clean(name))
+                    print(t("  Waiting, but your file changed ·"), clean(name))
                 else:
-                    print("  Waiting for you ·", clean(name))
+                    print(t("  Waiting for you ·"), clean(name))
             print("  " + usage.summary(self.store))
             full = self.context_status()
             print(
-                f"  Room in this chat · ~{full}% used · /context shows what the AI reads"
+                t(
+                    "  Room in this chat · ~{full}% used · /context shows what the AI reads",
+                    full=full,
+                )
             )
-            print("  /doctor checks that everything works")
+            print(t("  /doctor checks that everything works"))
         elif cmd == "/mcp":
             mcp_command(self, arg, yes)
         elif cmd in ("/index", "/refs", "/deps"):

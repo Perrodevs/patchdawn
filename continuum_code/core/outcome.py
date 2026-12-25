@@ -12,6 +12,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from continuum_code.terminal.language import plural, saved, t
 from continuum_code.workspace.workspace import (
     EXT,
     clean,
@@ -304,6 +305,22 @@ def unlike(session, final, since):
 
 # Result ------------------------------------------------------------------------
 
+# Receipts keep these in English. The screen translates them.
+SAID = (
+    "The AI says it deleted {shown}. It is still there.",
+    "The AI says it made {shown}. There is no such file.",
+    "The AI says it made {shown}. That file did not change.",
+    "The AI says it changed {shown}. That file did not change.",
+    "The AI said it restored {name}. It wrote something new.",
+)
+WHY = (
+    "{name} has a syntax error in line {line}",
+    "{name} has a syntax error",
+    "syntax error in line {line}",
+    "{count} new line never ran",
+    "{count} new lines never ran",
+)
+
 
 @dataclass
 class Outcome:
@@ -338,23 +355,30 @@ class Outcome:
         """What is on disk now, in the words a person uses."""
         if self.waiting and not self.told:
             yield (
-                f"  Not written yet · {_names(self.waiting)} · "
-                "/diff, /apply or /discard"
+                t(
+                    "  Not written yet · {waiting} · /diff, /apply or /discard",
+                    waiting=_names(self.waiting),
+                )
             )
         if self.written:
             count = len(self.written)
             checked = {
-                True: "checks passed",
-                False: "checks failed",
-                None: "not tested",
+                True: t("checks passed"),
+                False: t("checks failed"),
+                None: t("not tested"),
             }[self.tests]
             runs = self.levels.get("runs")
             if runs and runs.state == PARTLY:
-                checked += ", but " + runs.why
+                checked += t(", but ") + saved(runs.why, WHY)
             mark = "✓" if self.state == VERIFIED else "●"
             yield (
-                f"  {mark} {count} file{'' if count == 1 else 's'} written and read "
-                f"back · {checked}"
+                plural(
+                    count,
+                    "  {mark} {count} file written and read back · {checked}",
+                    "  {mark} {count} files written and read back · {checked}",
+                    mark=mark,
+                    checked=checked,
+                )
             )
         files = self.levels.get("files")
         if (
@@ -363,35 +387,48 @@ class Outcome:
             and files.state == BAD
             and "syntax error" in files.why
         ):
-            yield f"  ▲ {files.why}"
+            yield f"  ▲ {saved(files.why, WHY)}"
         if self.changed_since:
-            yield f"  ▲ Not as written on disk · {_names(self.changed_since)}"
+            yield t(
+                "  ▲ Not as written on disk · {changed_since}",
+                changed_since=_names(self.changed_since),
+            )
         if self.invented:
             yield (
-                f"  ▲ Not a restored version · {_names(self.invented)} · the AI wrote "
-                "it again and it is not equal to any version saved before"
+                t(
+                    "  ▲ Not a restored version · {invented} · the AI wrote it again and it is not equal to any version saved before",
+                    invented=_names(self.invented),
+                )
             )
-            yield f"  To return for real · /restore {clean(self.invented[0])}"
-        yield from (f"  ▲ {text}" for text in self.false)
+            yield t(
+                "  To return for real · /restore {value}", value=clean(self.invented[0])
+            )
+        yield from (f"  ▲ {saved(text, SAID)}" for text in self.false)
         lost = [name for name in self.missing if name not in self.away]
         if lost:
-            yield f"  ▲ Incomplete · you asked for {_names(lost)} and it is missing"
+            yield t(
+                "  ▲ Incomplete · you asked for {lost} and it is missing",
+                lost=_names(lost),
+            )
         for name, path in self.away.items():
             if name in self.missing:
                 yield (
-                    f"  ▲ Not where you asked · {clean(name)} is at {clean(path)} · "
-                    "/move puts it in its place"
+                    t(
+                        "  ▲ Not where you asked · {name} is at {path} · /move puts it in its place",
+                        name=clean(name),
+                        path=clean(path),
+                    )
                 )
             else:
-                yield f"  In a folder · {clean(path)}"
+                yield t("  In a folder · {path}", path=clean(path))
         if self.untested:
-            yield "  ▲ You asked for tests and the new files have none that can run"
+            yield t("  ▲ You asked for tests and the new files have none that can run")
 
 
 def _names(paths, limit=4):
     shown = ", ".join(clean(path) for path in paths[:limit])
     more = len(paths) - limit
-    return shown + (f" and {more} more" if more > 0 else "")
+    return shown + (t(" and {more} more", more=more) if more > 0 else "")
 
 
 def mark(store):

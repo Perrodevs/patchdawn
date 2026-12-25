@@ -175,18 +175,20 @@ class Mesh(unittest.TestCase):
         self.assertEqual([name for _, name, *_ in self.history], ["a", "b"])
         self.assertEqual(self.cmd("log 1").count("done"), 1)
 
-    def test_job_budget_is_shared_across_attempts(self):
+    def test_each_machine_keeps_the_time_that_it_was_given(self):
         self.machine("a", timeout=90)
         self.machine("b", timeout=600)
         self.add()
 
         def advance(pending, timeout):
-            self.now += 90 if len(self.history) == 1 else 30
-            return pending
+            self.assertLessEqual(timeout, 0.25)
+            self.now += 30
+            return []
 
         self.wait.side_effect = advance
         self.cmd("share")
-        self.assertEqual(self.now, 120)
+        self.assertEqual(self.now, 90 + 600)
+        self.assertEqual([name for _, name, *_ in self.history], ["a", "b"])
         self.assertEqual(self.states(), [("failed", "")])
         self.assertEqual(self.stop.call_count, 2)
         self.receive.assert_not_called()
@@ -328,6 +330,23 @@ class Mesh(unittest.TestCase):
         self.assertIn("not sent", self.cmd("data"))
         self.assertEqual(self.states(), [("failed", "")])
         self.stop.assert_not_called()
+
+    def test_blocked_jobs_do_not_leave_the_others_waiting(self):
+        """Three are blocked in a row, which says nothing about the machine."""
+        self.machine()
+        self.add(5)
+        original = mesh._Share.before_launch
+
+        def block(run, request):
+            if request[0] <= 3:
+                raise ValueError("Cancelled before launch.")
+            return original(run, request)
+
+        with patch.object(mesh._Share, "before_launch", block):
+            said = self.cmd("share")
+        self.assertEqual([number for number, *_ in self.history], [4, 5])
+        self.assertEqual([s for s, _ in self.states()], ["failed"] * 3 + ["done"] * 2)
+        self.assertNotIn("set aside", said)
 
     def test_direct_interruption_relays_opaque_id(self):
         node = self.machine()

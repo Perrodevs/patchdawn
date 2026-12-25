@@ -8,6 +8,7 @@ import re
 import uuid
 from pathlib import Path
 
+from continuum_code.terminal.language import plural, t
 from continuum_code.workspace.workspace import (
     PROTECTED,
     clean,
@@ -29,30 +30,42 @@ def _find(session, name):
     """The project file a person means by a name."""
     name = name.removeprefix("./")
     if name in session.masked_files:
-        raise ValueError(f"{clean(name)} may hold a key. Do this one yourself.")
+        raise ValueError(
+            t("{name} may hold a key. Do this one yourself.", name=clean(name))
+        )
     if name in session.files:
         found = name
     else:
         same = [n for n in session.files if n.rpartition("/")[2] == name]
         if len(same) > 1:
             raise ValueError(
-                "Several files have that name. Write one: " + clean(", ".join(same[:6]))
+                t("Several files have that name. Write one: ")
+                + clean(", ".join(same[:6]))
             )
         if not same:
             there = os.path.lexists(session.root / name)
             raise ValueError(
-                f"{clean(name)} is not a text file PatchDawn can read and bring back."
+                t(
+                    "{name} is not a text file PatchDawn can read and bring back.",
+                    name=clean(name),
+                )
                 if there
-                else f"There is no {clean(name)} in this project. See /files."
+                else t(
+                    "There is no {name} in this project. See /files.", name=clean(name)
+                )
             )
         found = same[0]
     if PROTECTED.search(found):
         raise ValueError(
-            f"{clean(found)} is a test or a rules file, so it is protected. "
-            "Do this one yourself."
+            t(
+                "{found} is a test or a rules file, so it is protected. Do this one yourself.",
+                found=clean(found),
+            )
         )
     if has_secret(session.files[found]):
-        raise ValueError(f"{clean(found)} may hold a key. Do this one yourself.")
+        raise ValueError(
+            t("{found} may hold a key. Do this one yourself.", found=clean(found))
+        )
     return found
 
 
@@ -72,9 +85,9 @@ def mentions(session, name):
 
 def _ready(session):
     if session.mode == "plan":
-        raise ValueError("The AI only reads now. Use /workspace first.")
+        raise ValueError(t("The AI only reads now. Use /workspace first."))
     if session.pending():
-        raise ValueError("Decide on the waiting changes first · /apply or /discard")
+        raise ValueError(t("Decide on the waiting changes first · /apply or /discard"))
     session.reset()
 
 
@@ -105,25 +118,34 @@ def _done(session):
 
 def delete(session, names, yes):
     if not names:
-        raise ValueError("Which file? Try /delete notes.txt")
+        raise ValueError(t("Which file? Try /delete notes.txt"))
     _ready(session)
     chosen = list(dict.fromkeys(_find(session, name) for name in names))
     for name in chosen:
         lines = len(session.files[name].splitlines())
-        print(f"  {clean(name)} · {lines} line{'' if lines == 1 else 's'}")
+        print(
+            plural(
+                lines,
+                "  {name} · {count} line",
+                "  {name} · {count} lines",
+                name=clean(name),
+            )
+        )
         if used := [n for n in mentions(session, name) if n not in chosen]:
-            print("    Named in", clean(", ".join(used[:4])))
-    count = f"{len(chosen)} files" if len(chosen) > 1 else clean(chosen[0])
-    if not yes(f"Delete {count}? /undo can bring it back."):
-        print("  Nothing was deleted.")
+            print(t("    Named in"), clean(", ".join(used[:4])))
+    count = (
+        t("{chosen} files", chosen=len(chosen)) if len(chosen) > 1 else clean(chosen[0])
+    )
+    if not yes(t("Delete {count}? /undo can bring it back.", count=count)):
+        print(t("  Nothing was deleted."))
         return False
     edits = [{"name": n, "old": session.files[n], "new": None} for n in chosen]
     _together(session, "delete", "You asked to delete it", edits, "Deleted")
     left = [n for n in chosen if os.path.lexists(session.root / n)]
     if gone := [n for n in chosen if n not in left]:
-        print("  ✓ Deleted", clean(", ".join(gone)), "· /undo to bring it back")
+        print(t("  ✓ Deleted"), clean(", ".join(gone)), t("· /undo to bring it back"))
     if left:
-        print("  ▲ Still there ·", clean(", ".join(left)))
+        print(t("  ▲ Still there ·"), clean(", ".join(left)))
     return not left
 
 
@@ -134,25 +156,30 @@ def _target(session, old, new):
         new = f"{new.rstrip('/')}/{Path(old).name}"
     if not safe_name(new):
         raise ValueError(
-            f"PatchDawn cannot write {clean(new)}. Use a text file inside this project."
+            t(
+                "PatchDawn cannot write {new}. Use a text file inside this project.",
+                new=clean(new),
+            )
         )
     if PROTECTED.search(new):
-        raise ValueError(f"{clean(new)} is a protected name. Choose another.")
+        raise ValueError(
+            t("{new} is a protected name. Choose another.", new=clean(new))
+        )
     if new == old:
-        raise ValueError("It already has that name.")
+        raise ValueError(t("It already has that name."))
     if os.path.lexists(session.root / new):
         same = (session.root / new).samefile(session.root / old)
         raise ValueError(
-            "Only the capital letters change. Do this one yourself."
+            t("Only the capital letters change. Do this one yourself.")
             if same
-            else f"{clean(new)} already exists. Nothing was moved."
+            else t("{new} already exists. Nothing was moved.", new=clean(new))
         )
     return new
 
 
 def move(session, names, yes):
     if len(names) != 2:
-        raise ValueError("Write the file and its new name. Try /move old.py new.py")
+        raise ValueError(t("Write the file and its new name. Try /move old.py new.py"))
     _ready(session)
     old = _find(session, names[0])
     new = _target(session, old, names[1])
@@ -160,9 +187,15 @@ def move(session, names, yes):
     used = mentions(session, old)
     print(f"  {clean(old)} → {clean(new)}")
     if used:
-        print("  These files still use the old name ·", clean(", ".join(used[:6])))
-    if not yes(f"Move {clean(old)} to {clean(new)}? /undo can move it back."):
-        print("  Nothing was moved.")
+        print(t("  These files still use the old name ·"), clean(", ".join(used[:6])))
+    if not yes(
+        t(
+            "Move {old} to {new}? /undo can move it back.",
+            old=clean(old),
+            new=clean(new),
+        )
+    ):
+        print(t("  Nothing was moved."))
         return False
     edits = [
         {"name": new, "old": None, "new": text},
@@ -174,9 +207,9 @@ def move(session, names, yes):
     except (OSError, ValueError, RuntimeError):
         same = False
     if not same or os.path.lexists(session.root / old):
-        print("  ▲ It moved, and something changed it since · /timeline")
+        print(t("  ▲ It moved, and something changed it since · /timeline"))
         return False
-    print("  ✓ Moved to", clean(new), "· /undo to move it back")
+    print(t("  ✓ Moved to"), clean(new), t("· /undo to move it back"))
     if used:
-        print("  To update them, ask: change the imports after the move")
+        print(t("  To update them, ask: change the imports after the move"))
     return True

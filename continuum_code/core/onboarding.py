@@ -61,7 +61,8 @@ def _greeting(model):
         ],
     }
     if model.provider == "Ollama":
-        body.update(stream=False, options={"num_predict": 128})
+        # Reasoning would spend the whole limit before the first word.
+        body.update(stream=False, think=False, options={"num_predict": 128})
         reply = request(model.provider, "/api/chat", body)
         if (
             not isinstance(reply, dict)
@@ -71,7 +72,7 @@ def _greeting(model):
         ):
             return None
     else:
-        body["max_tokens"] = 128
+        body.update(max_tokens=128, reasoning_effort="none")
         result = request(model.provider, "/v1/chat/completions", body)
         choices = (
             result.get("choices")

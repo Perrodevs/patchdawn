@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from continuum_code.core import app, checkup, profiles
+from continuum_code.core import app, checkup, outcome, profiles, proof
 from continuum_code.locales.es import MESSAGES
 from continuum_code.memory.storage import Store
 from continuum_code.models.providers import Model
@@ -317,8 +317,9 @@ class Spanish(unittest.TestCase):
         for project in (True, False):
             for line in discovery.quick_start(project):
                 if line:
-                    self.assertIn(line, MESSAGES)
-                    self.assertLessEqual(len(language.t(line)), 40)
+                    # The quick help comes translated already.
+                    self.assertIn(line, MESSAGES.values())
+                    self.assertLessEqual(len(line), 40)
         descriptions = {k: language.t(v) for k, v in app.COMMANDS.items()}
         for width in (40, 80, 120):
             lines = list(app.command_lines(descriptions.items(), width))
@@ -327,6 +328,73 @@ class Spanish(unittest.TestCase):
                 self.assertTrue(
                     any(line.strip().split()[0] == command for line in lines), command
                 )
+
+    def test_ways_back_and_receipts_have_every_text_in_spanish(self):
+        root = Path(app.__file__).parents[1]
+        for name in (
+            "core/proof.py",
+            "core/outcome.py",
+            "core/returning.py",
+            "memory/rewind.py",
+            "memory/timeline.py",
+            "workspace/file_ops.py",
+            "workspace/placing.py",
+            "workspace/restore.py",
+            "workspace/time_machine.py",
+        ):
+            for node in ast.walk(ast.parse((root / name).read_text("utf-8"))):
+                if not isinstance(node, ast.Call) or not node.args:
+                    continue
+                called = getattr(node.func, "id", "")
+                texts = {"t": node.args[:1], "plural": node.args[1:3]}.get(called, ())
+                for text in texts:
+                    if isinstance(text, ast.Constant):
+                        self.assertIn(text.value, MESSAGES, name)
+
+    def test_a_saved_text_is_translated_with_its_fields(self):
+        said = "The AI says it made {a}.py. There is no such file."
+        self.assertEqual(
+            language.saved(said, outcome.SAID),
+            "La IA dice que creó {a}.py. Ese archivo no existe.",
+        )
+        self.assertEqual(language.saved("Something new", outcome.SAID), "Something new")
+
+    def test_a_saved_copy_of_a_receipt_stays_in_english(self):
+        body = {
+            "request": "",
+            "command": "/move",
+            "started": 0,
+            "seconds": 1,
+            "state": outcome.VERIFIED,
+            "patchdawn": "1",
+            "python": "3",
+            "system": "x",
+            "levels": {
+                "files": {"state": outcome.GOOD, "why": "Written and read back"}
+            },
+            "files": [{"name": "a.py", "did": "created", "on_disk": "as written"}],
+            "false_claims": ["The AI says it made b.py. There is no such file."],
+            **dict.fromkeys(
+                [
+                    "waiting",
+                    "missing",
+                    "checks",
+                    "runs",
+                    "answers",
+                    "models",
+                    "errors",
+                    "to_check",
+                ],
+                [],
+            ),
+        }
+        shown = str(list(proof.sections(body)))
+        self.assertIn("comprobado en el disco", shown)
+        self.assertIn("Ese archivo no existe", shown)
+        copy = proof.markdown({"id": 1, "digest": "0" * 64, "body": json.dumps(body)})
+        self.assertIn("checked on disk", copy)
+        self.assertIn("There is no such file", copy)
+        self.assertNotIn("comprobado", copy)
 
     def test_catalog_parameters_and_coverage(self):
         def fields(text):

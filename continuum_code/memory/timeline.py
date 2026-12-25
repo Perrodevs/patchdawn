@@ -11,6 +11,7 @@ import time
 import zlib
 from dataclasses import dataclass, field
 
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import (
     clean,
     has_secret,
@@ -128,7 +129,11 @@ def moments(store):
     result, group, chats, titles = [], None, {}, {}
     for key, row in events:
         if key[1]:
-            title = "Returned from /rewind" if row["back"] else "Went back with /rewind"
+            title = (
+                t("Returned from /rewind")
+                if row["back"]
+                else t("Went back with /rewind")
+            )
             names = [edit["name"] for edit in json.loads(row["edits"])]
             result.append(Moment(len(result) + 1, key, row["at"], title, names))
             group = None
@@ -147,11 +152,11 @@ def moments(store):
         if not moment.title:
             if row["target"] is not None:
                 before = titles.get(row["target"], "")
-                moment.title = "Undid" + (f" · {before}" if before else "")
+                moment.title = t("Undid") + (f" · {before}" if before else "")
             else:
-                kind = KINDS.get((row["batch"] or "").partition(":")[0], "")
+                kind = t(KINDS.get((row["batch"] or "").partition(":")[0], ""))
                 asked = _requests(store, row["chat"], chats).get(row["id"], "")
-                moment.title = kind or asked or "A change without its message"
+                moment.title = kind or asked or t("A change without its message")
         titles[row["id"]] = moment.title
     return result
 
@@ -251,12 +256,16 @@ def at(store, moment):
 
 def _label(moment):
     if not moment.number:
-        return "before PatchDawn changed anything"
-    return f"right after {moment.number} · {moment.title[:60]}"
+        return t("before PatchDawn changed anything")
+    return t(
+        "right after {number} · {title}",
+        number=moment.number,
+        title=moment.title[:60],
+    )
 
 
 def start():
-    return Moment(0, START, None, "Before PatchDawn changed anything")
+    return Moment(0, START, None, t("Before PatchDawn changed anything"))
 
 
 def last(store):
@@ -279,8 +288,10 @@ def _name(text):
         or has_secret(name)
     ):
         raise ValueError(
-            f"Choose another name, with letters and up to {NAME} characters. "
-            "Try /timeline save before the redesign"
+            t(
+                "Choose another name, with letters and up to {name} characters. Try /timeline save before the redesign",
+                name=NAME,
+            )
         )
     return name
 
@@ -334,14 +345,18 @@ def save(store, text, files):
         store.recover()
         for path, seen in files.items():
             if now(store, path) != seen:
-                raise ValueError(f"{clean(path)} changed meanwhile. Nothing was saved.")
+                raise ValueError(
+                    t("{path} changed meanwhile. Nothing was saved.", path=clean(path))
+                )
         saved = points(store)
         if any(row["lookup"] == name.casefold() for row in saved):
-            raise ValueError(f"There is already a point called {name}.")
+            raise ValueError(t("There is already a point called {name}.", name=name))
         if len(saved) >= POINTS:
             raise ValueError(
-                f"This project already has {POINTS} points. "
-                "Remove one with /timeline forget NAME."
+                t(
+                    "This project already has {points} points. Remove one with /timeline forget NAME.",
+                    points=POINTS,
+                )
             )
         listed = {}
         with store.db:
@@ -354,8 +369,10 @@ def save(store, text, files):
                 )
             if used(store) > SPACE:
                 raise ValueError(
-                    f"The points of this project would use more than "
-                    f"{SPACE // 1_000_000} MB. Remove one with /timeline forget NAME."
+                    t(
+                        "The points of this project would use more than {value} MB. Remove one with /timeline forget NAME.",
+                        value=SPACE // 1_000_000,
+                    )
                 )
             store.db.execute(
                 """INSERT INTO points VALUES(?,?,?,?,
@@ -413,15 +430,18 @@ def opened(store, row):
             files[path] = data.decode()
         except (KeyError, TypeError, ValueError, zlib.error) as exc:
             raise ValueError(
-                f"The point {row['name']} is damaged in {clean(path)}. "
-                "Nothing was changed."
+                t(
+                    "The point {name} is damaged in {path}. Nothing was changed.",
+                    name=row["name"],
+                    path=clean(path),
+                )
             ) from exc
     key = _point_key(row)
     # These appeared later, by the hand of PatchDawn, so they were not there.
     for name, old in _next(store, key).items():
         if name not in files and old is None:
             files[name] = None
-    return State(key, f"at the point {row['name']}", files, True)
+    return State(key, t("at the point {name}", name=row["name"]), files, True)
 
 
 # Going back -------------------------------------------------------------------
@@ -507,7 +527,9 @@ def versions(store, name):
     try:
         current = now(store, name)
     except (OSError, ValueError, RuntimeError):
-        raise ValueError(f"{clean(name)} cannot be read as text now.") from None
+        raise ValueError(
+            t("{name} cannot be read as text now.", name=clean(name))
+        ) from None
     listed = {moment.key: moment for moment in [start(), *moments(store)]}
     every = writes(store, name=name)
     states = []
@@ -529,5 +551,5 @@ def versions(store, name):
             moment = listed[key]
             found.append((str(moment.number), moment.at, moment.title, text))
         else:
-            found.append((row["name"], row["at"], "Point you saved", text))
+            found.append((row["name"], row["at"], t("Point you saved"), text))
     return found

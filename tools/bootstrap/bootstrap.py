@@ -16,7 +16,7 @@ if __name__ == "__main__":
 
 from continuum_code.core import onboarding, updates
 from continuum_code.terminal.terminal_ui import VERSION
-from install import command_directory
+from install import command_directory, installed_native, rollback_note
 
 
 def bootstrap():
@@ -29,7 +29,8 @@ def bootstrap():
         # on Debian. Remove only newly created, still empty folders on failure.
         created = []
         try:
-            command_directory(target, created=created)
+            shared = command_directory(target, created=created)
+            native = installed_native(target)
             if not os.access(target.parent, os.W_OK | os.X_OK):
                 raise PermissionError("Cannot write to the command folder.")
             env = {
@@ -64,6 +65,12 @@ def bootstrap():
                         directory.rmdir()
             raise
     print(f"Verified · PatchDawn {VERSION} · {target}")
+    if shared:
+        print(rollback_note(shared))
+    if native:
+        print(
+            "The optional Rust helper is not part of this install · install.py --native"
+        )
     if str(target.parent) not in os.get_exec_path():
         print('For this terminal, run\nexport PATH="$HOME/.local/bin:$PATH"')
 

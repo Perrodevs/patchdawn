@@ -7,6 +7,7 @@ changed since is merged when it does not overlap. Otherwise nothing is written.
 import uuid
 
 from continuum_code.memory.rewind import _read
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean, has_secret, invert
 
 REDO = "redo:"
@@ -40,8 +41,10 @@ def last(store, name=""):
     for row in rows:
         if row["id"] not in ids and row["id"] > oldest.get(row["name"], row["id"]):
             raise ValueError(
-                f"{clean(row['name'])} was changed by another request in between. "
-                "Undo one file with /undo FILE."
+                t(
+                    "{name} was changed by another request in between. Undo one file with /undo FILE.",
+                    name=clean(row["name"]),
+                )
             )
     return group
 
@@ -88,7 +91,9 @@ def _plan(session, rows):
         current = now[name]
         restored = invert(name, row["old"], row["new"], current)
         if any(text and has_secret(text) for text in (current, restored)):
-            raise ValueError(f"{clean(name)} may hold a key. Review it yourself.")
+            raise ValueError(
+                t("{name} may hold a key. Review it yourself.", name=clean(name))
+            )
         steps.append((row, current, restored))
         now[name] = restored
     return steps
@@ -96,9 +101,11 @@ def _plan(session, rows):
 
 def _ready(session, action):
     if session.mode == "plan":
-        raise ValueError(f"The AI only reads now. Use /workspace before /{action}.")
+        raise ValueError(
+            t("The AI only reads now. Use /workspace before /{action}.", action=action)
+        )
     if session.pending():
-        raise ValueError("Decide on the waiting changes first · /apply or /discard")
+        raise ValueError(t("Decide on the waiting changes first · /apply or /discard"))
 
 
 def _moved(before, after):
@@ -127,7 +134,7 @@ def _show(session, steps):
 
 def _describe(before, after):
     if names := _moved(before, after):
-        return "move {} to {}".format(*map(clean, names))
+        return t("move {old} to {new}", old=clean(names[0]), new=clean(names[1]))
     parts = []
     for name, text in before.items():
         verb = (
@@ -137,7 +144,7 @@ def _describe(before, after):
             if text is None
             else "restore"
         )
-        parts.append(f"{verb} {clean(name)}")
+        parts.append(f"{t(verb)} {clean(name)}")
     return ", ".join(parts)
 
 
@@ -147,7 +154,9 @@ def _write(session, rows, find, before, after, finish):
 
     def check():
         if [row["id"] for row in find()] != ids:
-            raise ValueError("Another change arrived meanwhile. Nothing was written.")
+            raise ValueError(
+                t("Another change arrived meanwhile. Nothing was written.")
+            )
 
     edits = [{"name": n, "old": before[n], "new": after[n]} for n in before]
     if names := _moved(before, after):
@@ -172,21 +181,21 @@ def _finish(session, done, after, word):
     wrong = [name for name in names if _read(session.root, name) != after[name]]
     good = [name for name in names if name not in wrong]
     if good:
-        print(f"  ✓ {word}", clean(", ".join(good)))
+        print("  ✓", t(word), clean(", ".join(good)))
     if wrong:
-        print("  ▲ The disk does not match after it ·", clean(", ".join(wrong)))
+        print(t("  ▲ The disk does not match after it ·"), clean(", ".join(wrong)))
     return good
 
 
 def reject(session, yes):
     """Undo said while a proposal waits means the proposal, which is not on disk."""
     names = clean(", ".join(session.pending()))
-    print("  Nothing was written yet, so there is nothing to undo on disk.")
-    if yes(f"Reject the proposed changes to {names}?"):
+    print(t("  Nothing was written yet, so there is nothing to undo on disk."))
+    if yes(t("Reject the proposed changes to {names}?", names=names)):
         session.drop(session.pending())
-        print("  ✓ Rejected. Your files are as they were.")
+        print(t("  ✓ Rejected. Your files are as they were."))
     else:
-        print("  Kept · /diff to see them, /apply or /discard")
+        print(t("  Kept · /diff to see them, /apply or /discard"))
 
 
 def undo(session, name, yes):
@@ -194,23 +203,23 @@ def undo(session, name, yes):
     rows = last(session.store, name)
     if not rows:
         print(
-            "  Nothing to undo."
+            t("  Nothing to undo.")
             if not name
-            else f"  PatchDawn has no change of {clean(name)} to undo."
+            else t("  PatchDawn has no change of {name} to undo.", name=clean(name))
         )
         return False
     steps = _plan(session, rows)
     before, after = _show(session, steps)
     only = clean(rows[0]["name"])
     question = (
-        f"Undo the last change? It will {_describe(before, after)}."
+        t("Undo the last change? It will {what}.", what=_describe(before, after))
         if len(before) > 1
-        else f"Remove the newly created file {only}?"
+        else t("Remove the newly created file {name}?", name=only)
         if after[rows[0]["name"]] is None
-        else f"Undo the last change to {only}?"
+        else t("Undo the last change to {name}?", name=only)
     )
     if not yes(question):
-        print("  Nothing was undone.")
+        print(t("  Nothing was undone."))
         return False
     store = session.store
     records = [(row["id"], row["name"], now, back) for row, now, back in steps]
@@ -223,7 +232,7 @@ def undo(session, name, yes):
         lambda: store.record_undo(records),
     )
     good = _finish(session, before, after, "Undone")
-    print("  /redo brings it back")
+    print(t("  /redo brings it back"))
     return len(good) == len(before)
 
 
@@ -232,12 +241,14 @@ def redo(session, yes):
     store = session.store
     rows = undone(store)
     if not rows:
-        print("  Nothing to redo.")
+        print(t("  Nothing to redo."))
         return False
     steps = _plan(session, rows)
     before, after = _show(session, steps)
-    if not yes(f"Redo what you undid? It will {_describe(before, after)}."):
-        print("  Nothing was redone.")
+    if not yes(
+        t("Redo what you undid? It will {before}.", before=_describe(before, after))
+    ):
+        print(t("  Nothing was redone."))
         return False
     batch = f"{REDO}{','.join(str(r['id']) for r in rows)}:{uuid.uuid4().hex}"
     records = [{"name": r["name"], "old": now, "new": back} for r, now, back in steps]

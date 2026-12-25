@@ -2,6 +2,7 @@
 
 import os
 import plistlib
+import re
 import stat
 import sys
 import tempfile
@@ -102,6 +103,20 @@ def t(english, /, **fields):
 
         template = MESSAGES.get(english, english)
     return template.format(**fields) if fields else template
+
+
+def plain(english, /, **fields):
+    """The same text without translation, for copies that a person saves."""
+    return english.format(**fields) if fields else english
+
+
+def saved(text, templates):
+    """Translate a text that was saved in English after its fields were filled."""
+    for template in templates:
+        pattern = re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>.+)", re.escape(template))
+        if match := re.fullmatch(pattern, text):
+            return t(template, **match.groupdict())
+    return t(text)
 
 
 def plural(count, one, many, /, **fields):

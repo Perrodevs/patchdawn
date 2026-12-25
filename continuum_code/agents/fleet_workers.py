@@ -133,6 +133,11 @@ def run(requests):
                     yield job, _receive(pipe, meter, record)
 
 
+def allowance(model):
+    """The seconds for one answer. A machine has the time that the person gave it."""
+    return model.node.timeout if model.node else SECONDS
+
+
 def stream(pull, cancelled=None, before_launch=None):
     """Yield (job_id, result[, attempt]) and refill each free machine.
 
@@ -144,12 +149,12 @@ def stream(pull, cancelled=None, before_launch=None):
     stop = None
     try:
         while True:
-            for request in () if stop else pull():
+            asked = [] if stop else pull()
+            for request in asked:
                 try:
                     output = task_resources.reserve(1, 1200)
-                    node = request[1].node
-                    seconds = min(SECONDS, node.timeout) if node else SECONDS
-                    end = time.monotonic() + task_resources.timeout(seconds)
+                    seconds = task_resources.timeout(allowance(request[1]))
+                    end = time.monotonic() + seconds
                 except ValueError as exc:
                     # A spent limit starts nothing new. Work under way may finish.
                     stop = exc
@@ -168,6 +173,9 @@ def stream(pull, cancelled=None, before_launch=None):
                     pipe, entry = _launch(stack, request, output, meter)
                     pending[pipe] = (*entry, request[4:], end, stack.pop_all())
             if not pending:
+                # One blocked job must not leave the others waiting.
+                if asked and not stop:
+                    continue
                 break
             left = min(end for *_, end, _ in pending.values()) - time.monotonic()
             if cancelled:

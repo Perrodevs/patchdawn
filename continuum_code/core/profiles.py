@@ -26,6 +26,7 @@ CHAT_COMMANDS = frozenset(
         "/exit",
         "/profile",
         "/settings",
+        "/language",
         "/theme",
         "/ambient",
         "/effects",

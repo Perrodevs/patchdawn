@@ -179,6 +179,7 @@ PROJECT = {
 }
 # Not tried, with the reason. The first four are checked by the checkup itself.
 LEFT_OUT = {
+    "/language": "changes your private language preference",
     "/doctor": "this is the doctor",
     "/setup": "checked with your AI",
     "/model": "checked with your AI",

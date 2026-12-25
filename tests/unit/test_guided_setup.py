@@ -58,7 +58,11 @@ class Guided(unittest.TestCase):
         self.assertEqual(self.names.call_count, 2)
         provider, endpoint, body = self.request.call_args.args
         self.assertEqual((provider, endpoint), ("LM Studio", "/v1/chat/completions"))
-        self.assertEqual(set(body), {"model", "messages", "max_tokens"})
+        self.assertEqual(
+            set(body), {"model", "messages", "max_tokens", "reasoning_effort"}
+        )
+        # Otherwise a model that reasons spends its whole reply before a word.
+        self.assertEqual(body["reasoning_effort"], "none")
         self.assertEqual(len(body["messages"]), 1)
         self.assertIn("My answer.", self.output.getvalue())
         self.assertIn("qwen3.5-9b · suggested", self.output.getvalue())
@@ -71,6 +75,7 @@ class Guided(unittest.TestCase):
         }
         onboarding.guided_setup(Mock(side_effect=["y", "2", "y", ""]))
         self.assertEqual(self.request.call_args.args[:2], ("Ollama", "/api/chat"))
+        self.assertIs(self.request.call_args.args[2]["think"], False)
         self.assertIn("I can help.", self.output.getvalue())
         self.save.assert_not_called()
 

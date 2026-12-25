@@ -156,6 +156,14 @@
     out: "  Settings / Accessibility / global\n   1  Interface colors  dark\n   2  Status colors  standard\n   3  Screen reader text  auto\n   4  Vim keys  off\n   5  macOS alerts  off", rel: ["theme", "profile", "ambient"], chat: 1,
     ask: ["configuración; preferencias; accesibilidad; modo claro; opciones", "configuration; preferences; accessibility; light mode; options"]
   });
+  add("prefs", "keep", "language", {
+    title: ["Elige el idioma del programa", "Choose the language of the program"],
+    about: ["Elige español, inglés o automático. Se aplica en todos los proyectos y perfiles. No cambia tus mensajes ni el idioma en que responde la IA. Algunas pantallas aún salen en inglés.", "Choose Spanish, English or automatic. It applies to every project and profile. It does not change your messages or the language the AI answers in. Some screens are still in English."],
+    use: [["/language", ["Muestra el idioma actual y te deja elegir.", "Shows the current language and lets you choose."]], ["/language es", ["Pone el programa en español.", "Puts the program in Spanish."]], ["/language en", ["Pone el programa en inglés.", "Puts the program in English."]], ["/language auto", ["Usa el idioma de tu sistema.", "Uses the language of your system."]]],
+    ex: [["/language es", ["Cambia al español en ese momento.", "Switches to Spanish right away."]]], out: "  ✓ Idioma · Español",
+    err: [["Use /language en, /language es or /language auto.", ["Solo hay español e inglés.", "Only Spanish and English are available."]]], rel: ["settings", "profile"], chat: 1,
+    ask: ["cambiar el idioma; poner en español; cambiar a inglés", "change the language; switch to Spanish; switch to English"]
+  });
   add("prefs", "keep", "ambient", {
     title: ["Muestra u oculta la escena de fondo", "Show or hide the background scene"],
     about: ["Apágala si quieres una pantalla más tranquila o gastar menos batería.", "Turn it off for a calmer screen or to use less battery."],

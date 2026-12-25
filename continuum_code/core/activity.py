@@ -5,6 +5,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
+from continuum_code.terminal.language import t
+
 active = ContextVar("command_trace", default=None)
 
 
@@ -66,7 +68,11 @@ def recovery(session):
         (session.store.key,),
     ).fetchone()[0]
     print(
-        f"  {pending} proposed · /diff · {reversible} reversible in project · /backups · /undo"
+        t(
+            "  {pending} proposed · /diff · {reversible} reversible in project · /backups · /undo",
+            pending=pending,
+            reversible=reversible,
+        )
     )
     if session.store.unfinished():
         print("  Unfinished work · /tasks · /continue ID · /cancel ID")

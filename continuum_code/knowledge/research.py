@@ -1153,7 +1153,7 @@ def command(session, arg, yes):
             when = time.strftime("%d/%m/%Y", time.localtime(row["created"]))
             print(f"  {row['id']} · {when} · {view.fit(clean(row['question']), 70)}")
         if rows:
-            print("  /research open N · /research remove N")
+            print(t("  /research open N · /research remove N"))
         if not getattr(session, "interactive", False):
             print("  " + t(USAGE))
         elif text := view.ask(t(ASK)).strip():

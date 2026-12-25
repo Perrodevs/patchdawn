@@ -10,6 +10,7 @@ import re
 from continuum_code.core import intents, outcome
 from continuum_code.memory import timeline
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import t
 from continuum_code.workspace.workspace import clean
 
 _LONGEST = 160
@@ -125,7 +126,7 @@ def maybe(session, line):
             return None
     elif _NAMED.search(text):
         # A name comes back by undoing the move, and only when that was the last thing.
-        return "/undo" if moments[-1].title == timeline.KINDS["move"] else None
+        return "/undo" if moments[-1].title == t(timeline.KINDS["move"]) else None
     elif re.search(intents._PAGE, text):
         kind = "!" if intents._FIRST.search(text) else ""
         kind = kind or ("<" if _previous(text) else "")
@@ -161,8 +162,8 @@ def offer(session, line, reject, yes):
     if not command:
         reject(session, yes)
         return True
-    print(f"  This sounds like going back · {clean(command)}")
-    print("  Say no and the AI reads your message instead.")
+    print(t("  This sounds like going back · {command}", command=clean(command)))
+    print(t("  Say no and the AI reads your message instead."))
     before = outcome.mark(session.store)
     try:
         session._command(command)
@@ -170,7 +171,7 @@ def offer(session, line, reject, yes):
         print("  ×", clean(str(exc))[:300])
     if outcome.mark(session.store) != before:
         return True
-    print("  The AI reads your message now.")
+    print(t("  The AI reads your message now."))
     session.declined_return = line  # Asking the same twice would only annoy.
     return False
 
@@ -193,8 +194,10 @@ def instead(session, line, reply, proposed, since, yes):
     if not names:
         return ""
     shown = clean(", ".join(names[:4]))
-    print(f"  ▲ Not a restored version · {shown} · the AI wrote it again")
-    if not yes("Use a version saved before instead? No keeps the text of the AI."):
+    print(
+        t("  ▲ Not a restored version · {shown} · the AI wrote it again", shown=shown)
+    )
+    if not yes(t("Use a version saved before instead? No keeps the text of the AI.")):
         return ""
     return f"/restore {intents._quoted(names[0])}" if len(names) == 1 else "/restore"
 
@@ -203,10 +206,10 @@ def choose(session, names):
     """Ask which file, when a message can mean several. Empty means none."""
     if not session.interactive:
         return ""
-    print("  Which one?")
+    print(t("  Which one?"))
     for number, name in enumerate(names[:9], 1):
         print(f"  {number} · {clean(name)}")
-    answer = view.ask("  Number? [Enter to cancel] › ").strip()
+    answer = view.ask(t("  Number? [Enter to cancel] › ")).strip()
     if answer.isdecimal() and 1 <= int(answer[:3]) <= len(names[:9]):
         return names[int(answer) - 1]
     return ""

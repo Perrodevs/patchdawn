@@ -402,38 +402,49 @@ def _short_command(short, shortcut):
 
 
 def command_directory(path, *, created=None):
-    """Create private-write directories even on Linux with umask 0002."""
-    # The previous-command store refuses group-writable parents. Do not
-    # silently lose rollback, change permissions on shared folders or follow links.
+    """Create private-write directories even on Linux with umask 0002.
+
+    Return the folder that others can change, or None. The previous command is not
+    kept there. The person hears it, and permissions of existing folders stay.
+    """
     folder = path.parent
     folders = [folder]
     if folder == Path.home() / ".local/bin":
         folders.insert(0, folder.parent)
+    shared = None
     for directory in folders:
         try:
             directory.mkdir(mode=0o755, parents=True)
         except FileExistsError:
-            info = directory.lstat()
+            pass
         else:
-            info = directory.lstat()
             if created is not None:
-                created.append((directory, info))
+                created.append((directory, directory.lstat()))
+        # A link to a private folder, as with dotfiles, is as good as the folder.
+        info = directory.stat()
         if (
             not stat.S_ISDIR(info.st_mode)
             or info.st_uid != os.getuid()
             or info.st_mode & 0o022
         ):
-            raise ValueError(
-                f"Cannot protect rollback in {directory}. Use a directory you own "
-                "that only you can write to. Permissions were not changed."
-            )
+            shared = directory
+    return shared
+
+
+def rollback_note(folder):
+    return f"'patchdawn rollback' will not work · others can change {folder}"
+
+
+def installed_native(path):
+    """Tell whether the command that is there now uses the Rust helper."""
+    return bool(os.path.lexists(path) and _native(path))
 
 
 def install(path, remove=False, *, native=False):
     if remove and not os.path.lexists(path.parent):
         print("Command already absent. Sessions and backups preserved.")
         return
-    command_directory(path)
+    shared = None if remove else command_directory(path)
     original = identity(path)
     legacy = False
     previous = path.with_name("continuum")
@@ -540,6 +551,8 @@ def install(path, remove=False, *, native=False):
         if digest != old:
             retire()
     print("Ready ·", path)
+    if shared:
+        print(rollback_note(shared))
     if path.name == "patchdawn":
         _short_command(short, shortcut)
 
@@ -614,7 +627,12 @@ def _retire_data(folder, root, files):
             stage, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW, dir_fd=folder
         )
         try:
-            for name in sorted(files, key=lambda name: name == "schema.lock"):
+            # Chats go last, the main file first of them. A change in any other
+            # file, or in the chats, stops before they are touched.
+            def order(name):
+                return (name == "schema.lock", name.startswith("sessions."), name)
+
+            for name in sorted(files, key=order):
                 _retire_entry(folder, private, name, files[name])
         finally:
             os.close(private)

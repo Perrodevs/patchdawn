@@ -172,6 +172,13 @@ ASKS = {
         volver a programar; usar herramientas de proyecto; trabajar con codigo otra
         vez; go back to coding; use project tools; work on code again
     """,
+    "/language": """
+        cambiar el idioma; poner el programa en español; hablame en español; cambiar a
+        ingles; quiero verlo en español; elegir idioma; en que idioma esta; change the
+        language; switch to spanish; switch to english; put the program in spanish;
+        choose a language; interface language; Choose Spanish or English; Elige español
+        o inglés; Elige el idioma del programa; Choose the language of the program
+    """,
     "/theme": """
         cambia el tema; cambiar el tema del programa; ver los temas; change the theme;
         cambiar el fondo; cambiar el tema; elegir otro mundo; poner el espacio de

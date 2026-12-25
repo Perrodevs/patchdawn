@@ -6,12 +6,13 @@ import re
 import unicodedata
 from functools import lru_cache
 
+from continuum_code.terminal.language import t
 from continuum_code.terminal.phrases import ASKS, DOES, SAME, STOP
 
 # Keep common actions close together in both the slash menu and /help all.
 GROUPS = {
     "Conversations": "chats history resume new rename favorite archive fork sessions btw copy",
-    "Preferences": "profile theme settings help ambient effects exit",
+    "Preferences": "profile theme settings language help ambient effects exit",
     "Models": "setup model provider doctor tune fit eval benchmark",
     "Session": "status permissions privacy offline context compact library study research remember memory activity resources",
     "Project": "project files read run move delete finder git commit branch map index refs deps rules languages workspace",
@@ -37,6 +38,7 @@ KEYWORDS = {
     "/copy": "copiar respuesta clipboard",
     "/profile": "perfil perfiles companion personalidad",
     "/theme": "temas tema fondo mundos background worlds",
+    "/language": "idioma español ingles english spanish cambiar interfaz",
     "/settings": "ajustes configuracion opciones banner color colores appearance",
     "/help": "ayuda comandos guia commands guide",
     "/exit": "salir cerrar quit",
@@ -100,6 +102,7 @@ EXAMPLES = {
     "/btw": "/btw How do rainbows form?",
     "/profile": "/profile Companion",
     "/settings": "/settings Banner",
+    "/language": "/language es",
     "/theme": "/theme Aurora",
     "/help": "/help find a chat  or  /help all",
     "/ambient": "/ambient off",
@@ -471,4 +474,4 @@ def quick_start(project):
         "  /help topics  Offline guides",
         "  /help all     All commands by task",
     ]
-    return lines
+    return [t(line) for line in lines]

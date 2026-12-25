@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from continuum_code.agents.team import CHECK_VERSION, fingerprint, latest_check
 from continuum_code.terminal import console_view
+from continuum_code.terminal.language import plural
 from continuum_code.workspace.workspace import clean, has_secret, redact
 
 KEYS = "[y] keep  [n] reject  [c] comment  [b] back  [a] keep rest  [d] reject rest"
@@ -86,7 +87,8 @@ def added(before, after):
 def size(old, new):
     """Say how big a change is, such as 1 line changed."""
     if old is None:
-        count, word = len(new.splitlines()), ""
+        count = len(new.splitlines())
+        return plural(count, "{count} line", "{count} lines")
     else:
         a, b = old.splitlines(), new.splitlines()
         matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
@@ -95,8 +97,7 @@ def size(old, new):
             for tag, i1, i2, j1, j2 in matcher.get_opcodes()
             if tag != "equal"
         )
-        word = " changed"
-    return f"{count} line{'' if count == 1 else 's'}{word}"
+    return plural(count, "{count} line changed", "{count} lines changed")
 
 
 def ranges(numbers):

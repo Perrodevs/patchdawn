@@ -27,6 +27,7 @@ from continuum_code.memory import (
 )
 from continuum_code.memory.session_schema import home
 from continuum_code.models import eval_cases, evaluation, performance
+from continuum_code.terminal.language import t
 from continuum_code.workspace import hooks, learn, project_rules
 from continuum_code.workspace.workspace import (
     clean,
@@ -703,7 +704,7 @@ class Store:
                 traces.settle(self, row["id"], row["name"], row["old"], row["new"])
             except OSError as exc:
                 # The next start tries again. Until then the journal keeps it.
-                print("  ▲ Not back yet ·", clean(row["name"]), "·", clean(str(exc)))
+                print(t("  ▲ Not back yet ·"), clean(row["name"]), "·", clean(str(exc)))
                 continue
             try:
                 text = read(self.root, row["name"])
@@ -720,7 +721,9 @@ class Store:
                 else "conflict"
             )
             self.finish(row["id"], state, row["target"])
-            print("  Recovered without repeating writes ·", clean(row["name"]), state)
+            print(
+                t("  Recovered without repeating writes ·"), clean(row["name"]), state
+            )
 
     def commit(self, name, old, new, target=None, *, remove=False):
         """Write one file through the journal and return the number of the change.

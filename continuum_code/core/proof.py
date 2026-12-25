@@ -18,6 +18,7 @@ from continuum_code.core import outcome, witness
 from continuum_code.memory import timeline
 from continuum_code.memory.session_schema import home
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import plain, saved, t
 from continuum_code.terminal.terminal_ui import VERSION
 from continuum_code.workspace.workspace import clean, has_secret, read, redact
 
@@ -109,7 +110,7 @@ def record(session, line):
                 if session.store is store:
                     _finish(session, line, since, waiting, notes, started, clock)
             except (OSError, ValueError, RuntimeError, store.db.Error) as exc:
-                print("  Receipt not saved ·", clean(str(exc))[:120])
+                print(t("  Receipt not saved ·"), clean(str(exc))[:120])
 
 
 def _finish(session, line, since, waiting, notes, started, clock):
@@ -124,7 +125,7 @@ def _finish(session, line, since, waiting, notes, started, clock):
     number = save(session.store, body)
     session.receipt = number
     if changed:
-        print(f"  Receipt {number} · /proof")
+        print(t("  Receipt {number} · /proof", number=number))
 
 
 def _files(session, changed):
@@ -333,10 +334,12 @@ def find(store, number=None):
     ).fetchone()
     if not row:
         raise ValueError(
-            "There is no receipt with that number here. See /proof list."
+            t("There is no receipt with that number here. See /proof list.")
             if number
-            else "No receipts yet. PatchDawn makes one when it writes a file or runs "
-            "something."
+            else t(
+                "No receipts yet. PatchDawn makes one when it writes a file or runs "
+                "something."
+            )
         )
     return row
 
@@ -349,71 +352,89 @@ def _when(body):
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(body["started"]))
 
 
-def _file(row):
-    did = f"moved from {row['moved_from']}" if row.get("moved_from") else row["did"]
+def _file(row, say):
+    did = (
+        say("moved from {name}", name=row["moved_from"])
+        if row.get("moved_from")
+        else say(row["did"])
+    )
     parts = [row["name"], did]
     if "added" in row and row["did"] == "changed":
         parts.append(f"+{row['added']} −{row['removed']}")
     if row.get("syntax") not in (None, "fine"):
-        parts.append(row["syntax"])
+        parts.append(_saved(row["syntax"], say))
     parts.append(
-        {"as written": "checked on disk"}.get(
-            row["on_disk"], row["on_disk"] + " on disk"
+        say(
+            {"as written": "checked on disk"}.get(
+                row["on_disk"], row["on_disk"] + " on disk"
+            )
         )
     )
     return " · ".join(parts)
 
 
-def _check(row):
-    parts = [row["what"], "passed" if row["passed"] else "failed"]
+def _check(row, say):
+    parts = [say(row["what"]), say("passed" if row["passed"] else "failed")]
     if row.get("count"):
-        parts.append(f"{row['count']} test{'' if row['count'] == 1 else 's'}")
+        count = row["count"]
+        parts.append(
+            say("{count} test" if count == 1 else "{count} tests", count=count)
+        )
     if row.get("detail"):
-        parts.append(row["detail"])
+        parts.append(say(row["detail"]))
     return " · ".join(parts)
 
 
-def sections(body, levels=True):
-    """The receipt as (title, lines), for the screen and for Markdown."""
+def _model(row, say):
+    count = row["calls"]
+    text = say("{count} answer" if count == 1 else "{count} answers", count=count)
+    if "received" in row:
+        text += say(
+            " · {received} tokens in, {generated} out",
+            received=row.get("received", 0),
+            generated=row.get("generated", 0),
+        )
+    return f"{row['provider']} · {row['model']} · {text}"
+
+
+def _saved(text, say):
+    """A text of the program that the receipt keeps in English."""
+    return saved(text, (*outcome.SAID, *outcome.WHY)) if say is t else text
+
+
+def sections(body, levels=True, say=t):
+    """The receipt as (title, lines). A saved copy stays in English."""
     yield (
-        "What you asked",
-        [body["request"] or f"The command {body['command']}"],
+        say("What you asked"),
+        [body["request"] or say("The command {name}", name=body["command"])],
     )
     if levels:
         yield (
-            "What was proved",
+            say("What was proved"),
             [
-                f"{_MARKS[level['state']]} {_TITLES[key]} · {level['state']} · {level['why']}"
+                f"{_MARKS[level['state']]} {say(_TITLES[key])} · "
+                f"{say(level['state'])} · {_saved(level['why'], say)}"
                 for key, level in body["levels"].items()
             ],
         )
-    yield "Files", [_file(row) for row in body["files"]]
-    yield "Not written yet", body["waiting"]
-    yield "Asked for and missing", body["missing"]
-    yield "What the AI said and did not happen", body["false_claims"]
-    yield "Checks", [_check(row) for row in body["checks"] + body["runs"]]
+    yield say("Files"), [_file(row, say) for row in body["files"]]
+    yield say("Not written yet"), body["waiting"]
+    yield say("Asked for and missing"), body["missing"]
     yield (
-        "Your answers",
+        say("What the AI said and did not happen"),
+        [_saved(text, say) for text in body["false_claims"]],
+    )
+    yield say("Checks"), [_check(row, say) for row in body["checks"] + body["runs"]]
+    yield (
+        say("Your answers"),
         [
-            ("yes" if a["yes"] else "no") + " · " + a["question"]
+            say("yes" if a["yes"] else "no") + " · " + a["question"]
             for a in body["answers"]
         ],
     )
-    yield (
-        "AI",
-        [
-            f"{row['provider']} · {row['model']} · {row['calls']} "
-            f"answer{'' if row['calls'] == 1 else 's'}"
-            + (
-                f" · {row.get('received', 0)} tokens in, {row.get('generated', 0)} out"
-                if "received" in row
-                else ""
-            )
-            for row in body["models"]
-        ],
-    )
-    yield "Errors", body["errors"]
-    yield "Still to check", body["to_check"]
+    yield say("AI"), [_model(row, say) for row in body["models"]]
+    yield say("Errors"), body["errors"]
+    yield say("Still to check"), [say(text) for text in body["to_check"]]
 
 
 def _back(store, body):
@@ -429,21 +450,26 @@ def _back(store, body):
 def show(session, row):
     body = json.loads(row["body"])
     print(
-        f"  Receipt {row['id']} · pd-{row['digest'][:6]} · {_when(body)} · "
-        f"{body['seconds']} s"
+        t(
+            "  Receipt {id} · pd-{code} · {when} · {seconds} s",
+            id=row["id"],
+            code=row["digest"][:6],
+            when=_when(body),
+            seconds=body["seconds"],
+        )
     )
-    print(f"  Result · {body['state']}")
+    print(t("  Result · {state}", state=t(body["state"])))
     for title, lines in sections(body):
         if lines:
             print("  " + title)
             for line in lines[:12]:
                 print("    " + clean(line))
             if len(lines) > 12:
-                print(f"    and {len(lines) - 12} more")
+                print(t("    and {value} more", value=len(lines) - 12))
     if back := _back(session.store, body):
-        print(f"  {back} returns your files to before this")
+        print(t("  {back} returns your files to before this", back=back))
     if body["files"]:
-        print(f"  /proof check {row['id']} compares it with your files now")
+        print(t("  /proof check {id} compares it with your files now", id=row["id"]))
 
 
 def listing(session):
@@ -453,18 +479,18 @@ def listing(session):
     ).fetchall()
     if not rows:
         find(session.store)
-    print("  Receipts of this project · the newest first")
+    print(t("  Receipts of this project · the newest first"))
     for row in rows:
         body = json.loads(row["body"])
         names = [file["name"] for file in body["files"]] or body["waiting"]
         text = body["request"] or body["command"]
         print(
             clean(
-                f"  {row['id']} · {_when(body)[5:]} · {body['state']} · {text[:60]}"
+                f"  {row['id']} · {_when(body)[5:]} · {t(body['state'])} · {text[:60]}"
                 + (f" · {', '.join(names[:3])}" if names else "")
             )
         )
-    print(f"  /proof {rows[0]['id']} opens one")
+    print(t("  /proof {id} opens one", id=rows[0]["id"]))
 
 
 def verify(session, number=None):
@@ -473,21 +499,23 @@ def verify(session, number=None):
     row = find(store, number)
     body = json.loads(row["body"])
     good = digest(body) == row["digest"]
-    print(f"  Receipt {row['id']} · pd-{row['digest'][:6]}")
+    print(t("  Receipt {id} · pd-{code}", id=row["id"], code=row["digest"][:6]))
     print(
-        "  ✓ The receipt is as it was saved"
+        t("  ✓ The receipt is as it was saved")
         if good
-        else "  × The receipt was changed after it was saved. Do not trust it."
+        else t("  × The receipt was changed after it was saved. Do not trust it.")
     )
     before = store.db.execute(
         "SELECT id,digest FROM receipts WHERE project=? AND id<? ORDER BY id DESC LIMIT 1",
         (store.key, row["id"]),
     ).fetchone()
     if before and before["digest"] == body["previous"]:
-        print(f"  ✓ It follows receipt {before['id']}")
+        print(t("  ✓ It follows receipt {id}", id=before["id"]))
     elif before or body["previous"]:
         print(
-            "  · A receipt before this one is no longer here, so the order is not checked"
+            t(
+                "  · A receipt before this one is no longer here, so the order is not checked"
+            )
         )
     later = {
         name: new
@@ -503,23 +531,25 @@ def verify(session, number=None):
         except (OSError, ValueError, RuntimeError):
             now = "?"
         if now == file["after"]:
-            print("  ✓", clean(name), "· still the same")
+            print("  ✓", clean(name), t("· still the same"))
             continue
         same = False
         if now == "?":
-            text = "cannot be read now"
+            text = t("cannot be read now")
         elif name in later and _number(later[name]) == now:
-            text = "PatchDawn changed it later"
+            text = t("PatchDawn changed it later")
         else:
-            text = "changed outside PatchDawn since then"
+            text = t("changed outside PatchDawn since then")
         print("  ▲", clean(name), "·", text)
     if not good:
         return False
     if same and body["files"]:
-        print("  Your files are exactly the ones in this receipt.")
+        print(t("  Your files are exactly the ones in this receipt."))
     print(
-        "  This finds changes made by mistake. Someone who can edit your data folder "
-        "could also rewrite the receipt."
+        t(
+            "  This finds changes made by mistake. Someone who can edit your data folder "
+            "could also rewrite the receipt."
+        )
     )
     return same
 
@@ -544,7 +574,7 @@ def markdown(row):
         f"- PatchDawn {body['patchdawn']} · Python {body['python']} · {body['system']}",
         f"- Digest: {row['digest']}",
     ]
-    for title, rows in sections(body):
+    for title, rows in sections(body, say=plain):
         if rows:
             lines += ["", f"## {title}", "", *(f"- {quoted(text)}" for text in rows)]
     lines += [
@@ -561,7 +591,7 @@ def export(session, words, yes):
     kinds = [w.lower() for w in words if w.lower() in ("json", "md", "markdown")]
     numbers = [w for w in words if w.isascii() and w.isdigit() and len(w) < 18]
     if len(kinds) + len(numbers) != len(words) or len(numbers) > 1 or len(kinds) > 1:
-        raise ValueError(USAGE)
+        raise ValueError(t(USAGE))
     row = find(session.store, int(numbers[0]) if numbers else None)
     if kinds == ["json"]:
         text = (
@@ -579,15 +609,15 @@ def export(session, words, yes):
     else:
         text = markdown(row)
     if has_secret(text):
-        raise ValueError("The receipt could contain a key. Nothing was saved.")
+        raise ValueError(t("The receipt could contain a key. Nothing was saved."))
     view.details(text.splitlines())
-    if not yes("Save this receipt in the PatchDawn data folder?"):
-        print("  Nothing was saved.")
+    if not yes(t("Save this receipt in the PatchDawn data folder?")):
+        print(t("  Nothing was saved."))
         return None
     name = _save(
         home(), f"receipt-{row['id']}", text, ".json" if kinds == ["json"] else ".md"
     )
-    print(f"  ✓ Saved in the PatchDawn data folder · {name}")
+    print(t("  ✓ Saved in the PatchDawn data folder · {name}", name=name))
     return name
 
 
@@ -599,24 +629,25 @@ def forget(session, word, yes):
         ).fetchone()[0]
         if not count:
             find(store)
-        question = (
-            f"Delete the {count} receipts of this project? This cannot be undone."
+        question = t(
+            "Delete the {count} receipts of this project? This cannot be undone.",
+            count=count,
         )
         rows = None
     else:
         if not re.fullmatch(r"[1-9][0-9]{0,16}", word):
-            raise ValueError(USAGE)
+            raise ValueError(t(USAGE))
         rows = find(store, int(word))["id"]
-        question = f"Delete receipt {rows}? This cannot be undone."
-    if not yes(question + " Your files and your history stay."):
-        print("  Nothing was deleted.")
+        question = t("Delete receipt {rows}? This cannot be undone.", rows=rows)
+    if not yes(question + t(" Your files and your history stay.")):
+        print(t("  Nothing was deleted."))
         return
     with store.db:
         store.db.execute(
             "DELETE FROM receipts WHERE project=? AND (? IS NULL OR id=?)",
             (store.key, rows, rows),
         )
-    print("  ✓ Deleted. Your files did not change.")
+    print(t("  ✓ Deleted. Your files did not change."))
 
 
 def command(session, arg, yes):
@@ -629,7 +660,7 @@ def command(session, arg, yes):
     if action == "check" and len(words) <= 2:
         number = words[1] if len(words) == 2 else ""
         if number and not re.fullmatch(r"[1-9][0-9]{0,16}", number):
-            raise ValueError(USAGE)
+            raise ValueError(t(USAGE))
         return verify(session, int(number) if number else None)
     if action == "export":
         return export(session, words[1:], yes)
@@ -637,4 +668,4 @@ def command(session, arg, yes):
         return forget(session, words[1].lower(), yes)
     if len(words) == 1 and re.fullmatch(r"[1-9][0-9]{0,16}", action):
         return show(session, find(session.store, int(action)))
-    raise ValueError(USAGE)
+    raise ValueError(t(USAGE))

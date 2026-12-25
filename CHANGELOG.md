@@ -31,28 +31,22 @@
 - A proposal is called a proposal until you accept it.
 - Fix a request that stopped when the AI also tried to change a protected test. It tries again without it.
 - Fix `/doctor` when its trial closes just as it is being stopped.
-## Unreleased
-
 - Choose which commands appear first in /settings View. The original layout remains the default.
-
-- Choose Spanish or English from **Settings → General → Language** or with `/settings Language`. The choice is private and separate from settings, chats and model instructions.
-- The project picker, permission menu, diagnostics and offline guides follow this preference. An unsupported locale defaults to English.
-## Unreleased · Install and try a local model (local)
-
 - The new install script verifies the release before opening it.
 - Try a first reply before you save a local model.
 - Removing the command keeps chats unless you ask to erase them.
 - If a file changes during data removal, inspect the private folder shown in the warning.
 - Fix rollback for new command folders created with a shared group mask.
-## Unreleased · PatchDawn Mesh (local)
-
 - Check approved machines with `/fleet heartbeat`, see recent activity with `/fleet log` and cancel a running shared job from a second terminal.
 - Queue up to 50 jobs with a Mesh grant. Idle machines share work within your call limits. Each job can move once to another permitted machine during a run.
 - Fleet requires HTTPS or numeric loopback. Renew older grants with `/fleet allow`. A changed registration cannot inherit access.
 - Late, empty and invalid responses cannot finish a job. Remote cancellation needs [operator support](docs/node-agent.md#optional-cancellation).
-## Unreleased
-
 - Add 42 bilingual functional checks with per-turn disk evidence, private results and an isolated OpenCode editing pilot.
+- Choose Spanish or English with `/language`, or from **Settings → General → Language**. The choice is private and separate from settings, chats and model instructions.
+- The menus, guides, receipts, history and answers to `/undo`, `/restore`, `/move` and `/delete` are in Spanish too. Some screens are still in English. Saved copies of receipts stay in English.
+- PatchDawn installs even if others can write to its command folder, and says that `patchdawn rollback` will not work there. A link to a private folder of yours is fine.
+- Each shared job gets the time you gave to its machine. A blocked job no longer makes the others wait.
+- The first trial of a model asks it to answer without a long silent reasoning.
 
 ## 12.4.0 · Doctor mode and plain words
 

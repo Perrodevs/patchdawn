@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from continuum_code.core import witness
+from continuum_code.terminal.language import t
 
 ledger = ContextVar("usage", default=None)
 
@@ -78,7 +79,7 @@ def summary(store):
         (store.id,),
     ).fetchone()
     if received is None and generated is None:
-        return "Tokens · no usage reported"
+        return t("Tokens · no usage reported")
     note = " (partial)" if partial else ""
     cache = f" · cached tokens included {cached}" if cached is not None else ""
     return f"Tokens{note} · total {(received or 0) + (generated or 0)} · input {received or 0} · output {generated or 0}{cache}"

@@ -12,6 +12,7 @@ from continuum_code.memory import timeline
 from continuum_code.memory.rewind import _made
 from continuum_code.memory.timeline import BACK, CLASH, KEPT, LOCKED, SAME, YOURS
 from continuum_code.terminal import console_view as view
+from continuum_code.terminal.language import plural, t
 from continuum_code.workspace import file_ops, partial
 from continuum_code.workspace.workspace import clean, has_secret, validate
 
@@ -27,7 +28,7 @@ RESTORE = (
 
 def _when(stamp):
     if not stamp:
-        return "earlier"
+        return t("earlier")
     today = time.strftime("%Y-%m-%d") == time.strftime(
         "%Y-%m-%d", time.localtime(stamp)
     )
@@ -37,11 +38,13 @@ def _when(stamp):
 def _names(names, limit=3):
     names = list(names)
     more = len(names) - limit
-    return clean(", ".join(names[:limit])) + (f" and {more} more" if more > 0 else "")
+    return clean(", ".join(names[:limit])) + (
+        t(" and {more} more", more=more) if more > 0 else ""
+    )
 
 
 def _files(count):
-    return f"{count} file{'' if count == 1 else 's'}"
+    return plural(count, "{count} file", "{count} files")
 
 
 # Look -------------------------------------------------------------------------
@@ -49,7 +52,7 @@ def _files(count):
 
 def _list(store, found):
     points = timeline.points(store)
-    yield "  Your files over time · the newest first"
+    yield t("  Your files over time · the newest first")
     rows = [((*m.key, 0), m) for m in found]
     rows += [((p["watermark"], p["rewinds"], 1), p) for p in points]
     for _, item in sorted(rows, key=lambda row: row[0], reverse=True):
@@ -60,11 +63,16 @@ def _list(store, found):
             )
         else:
             count = _files(len(timeline.paths(item)))
-            yield f"  ★ {clean(item['name'])} · {_when(item['at'])} · point with {count}"
+            yield t(
+                "  ★ {name} · {at} · point with {count}",
+                name=clean(item["name"]),
+                at=_when(item["at"]),
+                count=count,
+            )
     if found:
-        yield "  0 · Before PatchDawn changed anything"
+        yield t("  0 · Before PatchDawn changed anything")
     if changed := _by_hand(store):
-        yield f"  Since then you changed {_names(changed)} yourself."
+        yield t("  Since then you changed {changed} yourself.", changed=_names(changed))
 
 
 def _by_hand(store):
@@ -86,7 +94,9 @@ def _state(store, words):
         number = 0 if words[0].casefold() == "start" else int(words[0][:9])
         found = [timeline.start(), *timeline.moments(store)]
         if number >= len(found):
-            raise ValueError(f"There is no moment {number}. See /timeline.")
+            raise ValueError(
+                t("There is no moment {number}. See /timeline.", number=number)
+            )
         return timeline.at(store, found[number]), words[1:]
     for size in range(len(words), 0, -1):
         if row := timeline.find(store, " ".join(words[:size])):
@@ -106,12 +116,14 @@ def _pick(names, word):
     ]
     if len(same) > 1:
         raise ValueError(
-            "Several files have that name. Write one: " + clean(", ".join(same[:6]))
+            t("Several files have that name. Write one: ") + clean(", ".join(same[:6]))
         )
     if not same:
         raise ValueError(
-            f"PatchDawn has no saved version of {clean(word)}. It keeps the files it "
-            "wrote and the points you save with /timeline save."
+            t(
+                "PatchDawn has no saved version of {word}. It keeps the files it wrote and the points you save with /timeline save.",
+                word=clean(word),
+            )
         )
     return same[0]
 
@@ -130,11 +142,11 @@ def command(session, arg, yes):
         return _show(session, words)
     found = timeline.moments(store)
     if not found and not timeline.points(store):
-        print("  No history yet. It starts with the first file PatchDawn writes.")
-        print("  /timeline save NAME keeps your files as they are now.")
+        print(t("  No history yet. It starts with the first file PatchDawn writes."))
+        print(t("  /timeline save NAME keeps your files as they are now."))
         return None
     view.details(_list(store, found))
-    print("  /timeline 1 shows what changed · /restore 1 returns to right after it")
+    print(t("  /timeline 1 shows what changed · /restore 1 returns to right after it"))
     return None
 
 
@@ -147,13 +159,20 @@ def _show(session, words):
         there = [name for name, text in state.files.items() if text is not None]
         print(f"  ★ {clean(row['name'])} · {_when(row['at'])} · {_files(len(there))}")
         print("  " + _names(there, 12))
-        print(f"  /restore {clean(row['name'])} · /timeline compare {row['name']}")
+        print(
+            t(
+                "  /restore {name} · /timeline compare {name}",
+                name=clean(row["name"]),
+            )
+        )
         return
     if len(words) != 1 or not words[0].isdecimal():
-        raise ValueError(USAGE)
+        raise ValueError(t(USAGE))
     found, number = timeline.moments(store), int(words[0][:9])
     if not 1 <= number <= len(found):
-        raise ValueError(f"There is no moment {number}. See /timeline.")
+        raise ValueError(
+            t("There is no moment {number}. See /timeline.", number=number)
+        )
     moment = found[number - 1]
     print(f"  {number} · {_when(moment.at)} · {moment.title}")
     before = found[number - 2] if number > 1 else timeline.start()
@@ -164,8 +183,8 @@ def _show(session, words):
         first.setdefault(name, old)
     for name in moment.files:
         show_diff(name, first[name], after.files[name])
-    print(f"  /restore {number} · your files right after it")
-    print(f"  /restore {number - 1} · your files before it")
+    print(t("  /restore {number} · your files right after it", number=number))
+    print(t("  /restore {value} · your files before it", value=number - 1))
 
 
 def _save(session, name):
@@ -173,36 +192,50 @@ def _save(session, name):
 
     if name and returning.taken(name):
         raise ValueError(
-            f'"{clean(name)}" already means something when you ask to go back. '
-            "Choose another name, such as /timeline save before the redesign"
+            t(
+                '"{name}" already means something when you ask to go back. Choose another name, such as /timeline save before the redesign',
+                name=clean(name),
+            )
         )
     files = session.scan_project()
     if not files:
-        raise ValueError("There are no text files here to keep.")
+        raise ValueError(t("There are no text files here to keep."))
     name = timeline.save(
         session.store,
         name,
         {n: text for n, text in files.items() if n not in session.masked_files},
     )
     kept = len(files) - len(session.masked_files)
-    print(f"  ✓ Saved · {clean(name)} · {_files(kept)}")
+    print(t("  ✓ Saved · {name} · {kept}", name=clean(name), kept=_files(kept)))
     if left := len(session.masked_files) + session.sensitive_count:
-        print(f"  Not saved, they may hold keys · {_files(left)}")
+        print(t("  Not saved, they may hold keys · {left}", left=_files(left)))
     if session.pending():
-        print("  The proposed changes are not part of it. They are not on disk yet.")
+        print(t("  The proposed changes are not part of it. They are not on disk yet."))
     room = timeline.used(session.store) / 1_000_000
-    print(f"  /restore {clean(name)} · {room:.1f} of {timeline.SPACE // 1_000_000} MB")
+    print(
+        t(
+            "  /restore {name} · {room:.1f} of {value} MB",
+            name=clean(name),
+            room=room,
+            value=timeline.SPACE // 1_000_000,
+        )
+    )
 
 
 def _forget(store, name, yes):
     row = timeline.find(store, name) if name else None
     if not row:
-        raise ValueError("Which point? See their names with /timeline.")
-    if not yes(f"Remove the point {clean(row['name'])}? Your files stay as they are."):
-        print("  Nothing was removed.")
+        raise ValueError(t("Which point? See their names with /timeline."))
+    if not yes(
+        t(
+            "Remove the point {name}? Your files stay as they are.",
+            name=clean(row["name"]),
+        )
+    ):
+        print(t("  Nothing was removed."))
         return
     timeline.forget(store, row)
-    print("  ✓ Removed. Your files did not change.")
+    print(t("  ✓ Removed. Your files did not change."))
 
 
 def _present(session):
@@ -215,7 +248,7 @@ def _present(session):
                 continue
             if text is None or not has_secret(text):
                 files[name] = text
-    return timeline.State((0, 0), "now", files, True)
+    return timeline.State((0, 0), t("now"), files, True)
 
 
 def _hidden(store, name):
@@ -233,8 +266,8 @@ def _compare(session, words):
     store = session.store
     first, words = _state(store, words)
     if not first:
-        raise ValueError(USAGE)
-    if words and words[0].casefold() == "now":
+        raise ValueError(t(USAGE))
+    if words and words[0].casefold() in ("now", t("now")):
         second, words = _present(session), words[1:]
     else:
         second, words = _state(store, words)
@@ -246,7 +279,7 @@ def _compare(session, words):
             names &= set(state.files)
     if words:
         names = {_pick(names, word) for word in words}
-    print(f"  From {first.label} to {second.label}")
+    print(t("  From {label} to {label2}", label=first.label, label2=second.label))
     # A file with a possible key is never shown.
     hidden = set(session.masked_files) | {
         n for n in names if n not in second.files and _hidden(store, n)
@@ -257,17 +290,17 @@ def _compare(session, words):
         if first.files.get(name) != second.files.get(name)
     ]
     if not changed:
-        print("  No differences.")
+        print(t("  No differences."))
         return
     for name, old, new in changed:
         sign = "+" if old is None else "-" if new is None else "~"
-        size = "removed" if new is None else partial.size(old, new)
+        size = t("removed") if new is None else partial.size(old, new)
         print(f"  {sign} {clean(name)} · {size}")
     if words or len(changed) <= 3:
         for name, old, new in changed:
             show_diff(name, old, new)
     else:
-        print("  Add a file name to see its lines.")
+        print(t("  Add a file name to see its lines."))
 
 
 # Go back ----------------------------------------------------------------------
@@ -275,9 +308,9 @@ def _compare(session, words):
 
 def _ready(session):
     if session.mode == "plan":
-        raise ValueError("The AI only reads now. Use /workspace before /restore.")
+        raise ValueError(t("The AI only reads now. Use /workspace before /restore."))
     if session.pending():
-        raise ValueError("Decide on the waiting changes first · /apply or /discard")
+        raise ValueError(t("Decide on the waiting changes first · /apply or /discard"))
 
 
 def _choose(session, name, previous=False):
@@ -289,23 +322,42 @@ def _choose(session, name, previous=False):
     name = _pick(known, name)
     found = timeline.versions(store, name)
     if not found:
-        print(f"  {clean(name)} is as in its only saved version. Nothing to restore.")
+        print(
+            t(
+                "  {name} is as in its only saved version. Nothing to restore.",
+                name=clean(name),
+            )
+        )
         return None, name
     where = found[0][0]
     if previous and timeline.went_back(store, name):
         # "The previous one" of a file that just went back can be either side.
         previous = False
     if len(found) > 1 and not previous:
-        print(f"  {clean(name)} · {len(found)} saved versions, the newest first")
+        print(
+            t(
+                "  {name} · {found} saved versions, the newest first",
+                name=clean(name),
+                found=len(found),
+            )
+        )
         current = timeline.now(store, name)
         for number, (_, stamp, title, text) in enumerate(found, 1):
-            size = partial.size(current, text) if current is not None else "missing now"
+            size = (
+                partial.size(current, text) if current is not None else t("missing now")
+            )
             print(f"  {number} · {_when(stamp)} · {title[:60]} · {size}")
         if not session.interactive:
-            raise ValueError(f"Say which moment. Try /restore {where} {clean(name)}")
-        answer = view.ask("  Which one? [Enter to cancel] › ").strip()
+            raise ValueError(
+                t(
+                    "Say which moment. Try /restore {where} {name}",
+                    where=where,
+                    name=clean(name),
+                )
+            )
+        answer = view.ask(t("  Which one? [Enter to cancel] › ")).strip()
         if not answer.isdecimal() or not 1 <= int(answer[:9]) <= len(found):
-            print("  Nothing was restored.")
+            print(t("  Nothing was restored."))
             return None, name
         where = found[int(answer) - 1][0]
     return _state(store, [where])[0], name
@@ -314,14 +366,14 @@ def _choose(session, name, previous=False):
 def _closed(store, step):
     """Say why PatchDawn may not write this file, or nothing."""
     if step.kind == LOCKED:
-        return "it cannot be read as text"
+        return t("it cannot be read as text")
     if any(text and has_secret(text) for text in (step.now, step.result)):
-        return "it may hold a key"
+        return t("it may hold a key")
     edit = {"name": step.name, "old": step.now, "new": step.result}
     try:
         validate(store.root, step.name, step.now, **_made(edit))
     except (OSError, ValueError, RuntimeError):
-        return "it is protected, excluded or behind a link"
+        return t("it is protected, excluded or behind a link")
     return ""
 
 
@@ -342,27 +394,48 @@ def _plan(session, state, names, exact, yes):
     ]
     if theirs:
         for step in theirs:
-            how = "in the same place" if step.kind == CLASH else "after that moment"
-            gone = "removed" if step.now is None else "changed"
-            print(f"  ▲ You {gone} {clean(step.name)} yourself, {how}.")
-        it = "it" if len(theirs) == 1 else "them"
-        if yes(f"Replace {it} too? /undo brings your version back."):
+            how = (
+                t("in the same place") if step.kind == CLASH else t("after that moment")
+            )
+            print(
+                t(
+                    "  ▲ You removed {name} yourself, {how}."
+                    if step.now is None
+                    else "  ▲ You changed {name} yourself, {how}.",
+                    name=clean(step.name),
+                    how=how,
+                )
+            )
+        if yes(
+            plural(
+                len(theirs),
+                "Replace it too? /undo brings your version back.",
+                "Replace them too? /undo brings your version back.",
+            )
+        ):
             chosen = [s.name for s in theirs]
             for step in timeline.steps(store, state, chosen, exact=True):
                 steps[step.name] = step
         else:
             left += [s.name for s in theirs]
-            print("  Left as you have it ·", _names(left))
+            print(t("  Left as you have it ·"), _names(left))
     ready = []
     for step in steps.values():
         if step.kind == SAME or (step.kind != LOCKED and step.result == step.now):
             continue
         if why := _closed(store, step):
-            print(f"  ▲ Left as it is · {clean(step.name)} · {why}")
+            print(
+                t("  ▲ Left as it is · {name} · {why}", name=clean(step.name), why=why)
+            )
             left.append(step.name)
             continue
         if step.kind == KEPT:
-            print(f"  {clean(step.name)} keeps the lines you changed yourself.")
+            print(
+                t(
+                    "  {name} keeps the lines you changed yourself.",
+                    name=clean(step.name),
+                )
+            )
         ready.append(step)
     return ready, sorted(set(left))
 
@@ -395,7 +468,7 @@ def _describe(edits):
         )
         verbs[verb].append(edit["name"])
     return ", ".join(
-        f"{verb} {_names(names, 5)}" for verb, names in verbs.items() if names
+        f"{t(verb)} {_names(names, 5)}" for verb, names in verbs.items() if names
     )
 
 
@@ -422,9 +495,9 @@ def restore(session, arg, yes):
         command(session, "", yes)
         if not session.interactive or not timeline.moments(store):
             return False
-        words = file_ops.words(view.ask("  Return to which? [Enter to cancel] › "))
+        words = file_ops.words(view.ask(t("  Return to which? [Enter to cancel] › ")))
         if not words:
-            print("  Nothing was restored.")
+            print(t("  Nothing was restored."))
             return False
     state, rest = _state(store, words)
     if state:
@@ -435,11 +508,11 @@ def restore(session, arg, yes):
             return False
         names = [name]
     else:
-        raise ValueError(RESTORE)
-    print(f"  Your files as they were {state.label}")
+        raise ValueError(t(RESTORE))
+    print(t("  Your files as they were {label}", label=state.label))
     steps, left = _plan(session, state, names, "exact" in flags, yes)
     if not steps:
-        print("  Nothing was restored." if left else "  Nothing to restore.")
+        print(t("  Nothing was restored.") if left else t("  Nothing to restore."))
         return False
     if "parts" in flags:
         texts = _some_parts(steps)
@@ -449,7 +522,7 @@ def restore(session, arg, yes):
             if s.name in texts
         ]
         if not edits:
-            print("  Nothing was restored.")
+            print(t("  Nothing was restored."))
             return False
     else:
         edits = [
@@ -458,10 +531,10 @@ def restore(session, arg, yes):
     for edit in edits:
         show_diff(edit["name"], edit["old"], edit["new"])
     if "exact" in flags and (mine := _yours(store, state, edits)):
-        print(f"  ▲ This also replaces your own changes · {_names(mine)}")
-        print("  /undo brings them back. Without exact, they stay where possible.")
-    if not yes(f"Go back? It will {_describe(edits)}."):
-        print("  Nothing was restored.")
+        print(t("  ▲ This also replaces your own changes · {mine}", mine=_names(mine)))
+        print(t("  /undo brings them back. Without exact, they stay where possible."))
+    if not yes(t("Go back? It will {edits}.", edits=_describe(edits))):
+        print(t("  Nothing was restored."))
         return False
     return _write(session, state, edits, left)
 
@@ -495,10 +568,15 @@ def _write(session, state, edits, left):
         if not same:
             wrong.append(edit["name"])
     if good := [name for name in names if name not in wrong]:
-        print(f"  ✓ Restored and checked on disk · {_names(good, 8)}")
-        print("  /undo takes it back")
+        print(t("  ✓ Restored and checked on disk · {good}", good=_names(good, 8)))
+        print(t("  /undo takes it back"))
     if wrong:
-        print(f"  ▲ Not as expected on disk · {_names(wrong, 8)}")
+        print(t("  ▲ Not as expected on disk · {wrong}", wrong=_names(wrong, 8)))
     if left:
-        print(f"  ▲ Not everything went back · {_names(left, 8)} stayed as it was")
+        print(
+            t(
+                "  ▲ Not everything went back · {left} stayed as it was",
+                left=_names(left, 8),
+            )
+        )
     return not wrong and not left

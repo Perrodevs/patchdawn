@@ -1,12 +1,13 @@
 """Exercise deletion and rollback with synthetic records and inert zip files."""
 
 import fcntl
+import io
 import os
 import sqlite3
 import tempfile
 import unittest
 import zipfile
-from contextlib import closing
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -82,22 +83,35 @@ class CommandDirectory(Isolated):
         finally:
             os.umask(mask)
 
-    def test_existing_group_write_is_reported_without_chmod(self):
+    def test_existing_group_write_installs_and_warns_without_chmod(self):
         for path in (self.target.parent, self.target.parent.parent):
             path.mkdir(mode=0o755, parents=True, exist_ok=True)
             path.chmod(0o775)
-            with self.assertRaisesRegex(ValueError, "rollback"):
-                install.command_directory(self.target)
+            self.assertEqual(install.command_directory(self.target), path)
+            said = io.StringIO()
+            with redirect_stdout(said):
+                install.install(self.target)
+            self.assertIn("rollback' will not work", said.getvalue())
+            self.assertTrue(self.target.is_file())
+            self.assertEqual(path.stat().st_mode & 0o777, 0o775)
+            with redirect_stdout(io.StringIO()):
+                install.install(self.target, remove=True)
+            self.assertFalse(self.target.exists())
             self.assertEqual(path.stat().st_mode & 0o777, 0o775)
             path.chmod(0o755)
 
-    def test_refuses_linked_parent_before_creating_anything_below_it(self):
-        other = self.home / "somewhere"
+    def test_a_linked_private_folder_keeps_rollback(self):
+        other = self.home / "dotfiles"
         other.mkdir(mode=0o700)
-        (self.home / ".local").symlink_to(other)
-        with self.assertRaisesRegex(ValueError, "rollback"):
-            install.command_directory(self.target)
-        self.assertEqual(list(other.iterdir()), [])
+        self.target.parent.parent.mkdir(mode=0o755)
+        self.target.parent.symlink_to(other)
+        said = io.StringIO()
+        with redirect_stdout(said):
+            install.install(self.target)
+            install.install(self.target, remove=True)
+        self.assertNotIn("rollback", said.getvalue())
+        self.assertTrue(self.target.parent.is_symlink())
+        self.assertFalse((other / "patchdawn").exists())
 
 
 class Removal(Isolated):

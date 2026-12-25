@@ -286,8 +286,6 @@ class _Share:
                 number in self.sent
                 or name in self.tried[number]
                 or len(self.tried[number]) >= 2
-                or number in self.deadlines
-                and time.monotonic() >= self.deadlines[number]
                 or any(by_id[d].state not in ("done", "staged") for d in job.deps)
                 or not all(covers(paths, p) for p in _sources(job, by_id))
             ):
@@ -310,7 +308,8 @@ class _Share:
             )
             token = secrets.token_hex(16)
             now = time.monotonic()
-            self.deadlines.setdefault(number, now + fleet_workers.SECONDS)
+            # The second machine gets its own time. A job has two attempts at most.
+            self.deadlines[number] = now + fleet_workers.allowance(model)
             self.sent[number] = _Attempt(name, job, source, row, token, now)
             self.busy.add(name)
             self._mark(name, "busy")
@@ -398,8 +397,9 @@ class _Share:
             if attempt.token not in self.dispatched:
                 outcome = "not sent"
             print(f"  #{number} · {label(name)} · {redact(clean(exc))[:200]}")
-            self.strikes[name] += 1
-            if self.strikes[name] == STRIKES:
+            # A job that never left says nothing about the machine.
+            self.strikes[name] += attempt.token in self.dispatched
+            if outcome != "not sent" and self.strikes[name] == STRIKES:
                 print(f"  {label(name)} set aside until the next /fleet share")
         else:
             outcome = "answered"

@@ -19,6 +19,8 @@ import sys
 from contextlib import contextmanager
 from pathlib import Path
 
+from continuum_code.terminal.language import t
+
 _SWAP = 2  # RENAME_SWAP on a Mac, RENAME_EXCHANGE on Linux.
 _UNSUPPORTED = {errno.ENOTSUP, errno.EOPNOTSUPP, errno.EINVAL, errno.ENOSYS}
 _GONE = {errno.ENOENT, errno.ENOTDIR, errno.ELOOP}
@@ -166,7 +168,9 @@ def _approved(directory, name, before, old):
 
 
 def _changed(target):
-    return ValueError(f"{target} changed at the last moment. Your file is kept.")
+    return ValueError(
+        t("{target} changed at the last moment. Your file is kept.", target=target)
+    )
 
 
 def create(directory, target, text, mode, trace):
@@ -266,8 +270,11 @@ def settle(directory, target, hidden, own, marks, texts):
             number += 1
             copy = f"{target}.kept{number}"
         print(
-            f"  ▲ Somebody saved {target} twice while it was changing. "
-            f"The other version is in {copy}"
+            t(
+                "  ▲ Somebody saved {target} twice while it was changing. The other version is in {copy}",
+                target=target,
+                copy=copy,
+            )
         )
 
 
