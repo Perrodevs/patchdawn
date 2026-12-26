@@ -1,6 +1,18 @@
 """Spanish display strings. Keep command names and argument syntax intact."""
 
 MESSAGES = {
+    "  /agents new NAME review|tests disk|pending|both studio|ollama MODEL": "  /agents new NOMBRE review|tests disk|pending|both studio|ollama MODELO",
+    "  /agents edit uses the same fields · /agents list · /agents delete NAME": "  /agents edit usa los mismos campos · /agents list · /agents delete NOMBRE",
+    "  /agents use NAME disk|pending FILE [ | goal]": "  /agents use NOMBRE disk|pending ARCHIVO [ | objetivo]",
+    "Invalid agent. Check /agents and choose a local model.": "Agente no válido. Consulta /agents y elige un modelo local.",
+    "Check the agent name with /agents list.": "Comprueba el nombre del agente con /agents list.",
+    "This agent cannot read that source. Check /agents list.": "Este agente no puede leer esa fuente. Consulta /agents list.",
+    "Use /agents delete NAME.": "Usa /agents delete NOMBRE.",
+    "Delete this agent from this project?": "¿Eliminar este agente de este proyecto?",
+    "  disk reads a file, pending reads a proposal, both allows either. No tools or writes.": "  disk lee un archivo, pending lee una propuesta y both permite cualquiera. Sin herramientas ni escritura.",
+    "Save this agent with these permissions for this project?": "¿Guardar este agente con estos permisos para este proyecto?",
+    "Agent changed. Check /agents list.": "El agente cambió. Consulta /agents list.",
+    "  Agent list updated. See /agents list.": "  Lista de agentes actualizada. Consulta /agents list.",
     "PDF, Word, slides, Markdown, text, saved web pages, SRT and VTT": "PDF, Word, presentaciones, Markdown, texto, páginas guardadas, SRT y VTT",
     "Doctor mode": "Diagnóstico",
     "Check that everything works. It tries the commands in a copy and says what to do.": "Prueba los comandos en una copia y te indica cómo resolver los problemas.",
