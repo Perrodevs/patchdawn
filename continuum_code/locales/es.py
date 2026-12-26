@@ -1,6 +1,17 @@
 """Spanish display strings. Keep command names and argument syntax intact."""
 
 MESSAGES = {
+    "Use /web tour index.html | fill name Ada | click save | expect result Saved": "Usa /web tour index.html | fill name Ada | click save | expect result Guardado",
+    "Check for missing files or private data before the tour.": "Comprueba si faltan archivos o hay datos privados antes del recorrido.",
+    "  Local tour · only these files in a temporary browser": "  Recorrido local · solo estos archivos en un navegador temporal",
+    "  Use sample data. One final screenshot stays in your private data folder.": "  Usa datos ficticios. La captura final se guarda en tu carpeta privada de datos.",
+    "Allow this tour and screenshot?": "¿Autorizar este recorrido y la captura?",
+    "Tour unavailable. Check offline mode, Chrome and Playwright.": "Recorrido no disponible. Comprueba el modo sin conexión, Chrome y Playwright.",
+    "  Tour passed.": "  Recorrido correcto.",
+    "  Tour failed.": "  Falló el recorrido.",
+    "Invalid screenshot.": "Captura no válida.",
+    "  Screenshot ·": "  Captura ·",
+    "  No screenshot available.": "  No hay captura disponible.",
     "Choose an agent with pending or both. See /agents list.": "Elige un agente con pending o both. Consulta /agents list.",
     "  /away watch NAME CALLS · after /diff FILE · /away cancel": "  /away watch NOMBRE CONSULTAS · después de /diff ARCHIVO · /away cancel",
     "  Active · {agent} · {remaining} calls left": "  Activa · {agent} · quedan {remaining} consultas",

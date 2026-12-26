@@ -2834,6 +2834,10 @@ class Session:
             project_tests.container.command(self, arg, yes)
         elif cmd in ("/test", "/web"):
             self.refresh()
+            if cmd == "/web" and (arg == "tour" or arg.startswith("tour ")):
+                from continuum_code.execution.web_check import tour
+
+                return tour(self.files, arg[4:].strip(), yes)
             if cmd == "/test" and arg:
                 return project_tests.command(self, arg, yes)
             page = page_for(self.files, self.pending())
