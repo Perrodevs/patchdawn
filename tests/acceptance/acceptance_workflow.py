@@ -64,7 +64,9 @@ def installed(binary, phase, folder):
 def trial(root):
     from package_macos import NAME, package
 
-    browser = ".local/share/continuum-code/browser-venv/bin/python"
+    browser = ".local/share/continuum-code/browser-venv"
+    # Link the whole environment. On a Mac, Python looks for its packages from
+    # the folder of the link, so a link to the interpreter alone misses Playwright.
     target = root / browser
     target.parent.mkdir(parents=True)
     target.symlink_to(Path.home() / browser)

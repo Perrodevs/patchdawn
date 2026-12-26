@@ -1,12 +1,13 @@
 """Exercise the exact README shell command with a local release fixture."""
 import hashlib
 import os
+import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from package_macos import package, SOURCE
+from package_macos import NAME, SOURCE, package
 
 
 class InstallLine(unittest.TestCase):
@@ -28,9 +29,13 @@ class InstallLine(unittest.TestCase):
     def test_install_and_replace(self):
         archive = package(self.root / "build")
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        self.line = self.line.replace(
-            "0605b4ecc44777e81fb861c507e8624b88b22b571d72f465ee0d789d52cf6248", digest
-        )
+        # The README names the published release. Its digest only exists once that
+        # ZIP is built, so the line may name an older version than this checkout.
+        published = set(re.findall(r"PatchDawn-\d+\.\d+\.\d+", self.line))
+        pinned = re.findall(r"\b[0-9a-f]{64}\b", self.line)
+        self.assertEqual((len(published), len(pinned)), (1, 1))
+        self.assertIn("/v" + min(published).removeprefix("PatchDawn-") + "/", self.line)
+        self.line = self.line.replace(min(published), NAME).replace(pinned[0], digest)
         for attempt in range(2):
             result = self.shell(f'cp "{archive}" pd.zip')
             self.assertEqual(result.returncode, 0, result.stderr)
