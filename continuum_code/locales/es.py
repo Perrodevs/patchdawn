@@ -1,6 +1,14 @@
 """Spanish display strings. Keep command names and argument syntax intact."""
 
 MESSAGES = {
+    "Choose an agent with pending or both. See /agents list.": "Elige un agente con pending o both. Consulta /agents list.",
+    "  /away watch NAME CALLS · after /diff FILE · /away cancel": "  /away watch NOMBRE CONSULTAS · después de /diff ARCHIVO · /away cancel",
+    "  Active · {agent} · {remaining} calls left": "  Activa · {agent} · quedan {remaining} consultas",
+    "Use /away watch NAME CALLS (1–10) or /away cancel.": "Usa /away watch NOMBRE CONSULTAS (1–10) o /away cancel.",
+    "A routine is active. Use /away cancel first.": "Ya hay una rutina activa. Usa primero /away cancel.",
+    "  After /diff FILE, ask before each local review. No writes.": "  Después de /diff ARCHIVO, preguntar antes de cada revisión local. Sin escritura.",
+    "Enable this routine for this project?": "¿Activar esta rutina para este proyecto?",
+    "  Routine cancelled or budget exhausted.": "  Rutina cancelada o presupuesto agotado.",
     "  Personal skill for all projects on this computer. Omit private data.": "  Habilidad personal para todos los proyectos de este equipo. Omite datos privados.",
     "Remove invisible characters before saving.": "Elimina los caracteres invisibles antes de guardar.",
     "  Preview · personal skill for all projects on this computer": "  Vista previa · habilidad personal para todos los proyectos de este equipo",

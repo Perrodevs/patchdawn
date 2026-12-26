@@ -2728,7 +2728,8 @@ class Session:
             self.refresh()
             diagnostics.command(self, arg, yes)
         elif cmd == "/diff":
-            self.diff(arg)
+            if self.diff(arg) and arg and " | " not in arg:
+                away.after_diff(self, arg, yes)
         elif cmd == "/pick":
             partial.command(self, arg, yes)
         elif cmd == "/discard":
@@ -3036,7 +3037,7 @@ def launch():
         elif prefix == "/rules":
             choices = ["review", *s.files]
         elif prefix == "/away":
-            choices = ("add", "start", "review", "remove")
+            choices = ("add", "start", "review", "remove", "watch", "cancel")
         elif prefix == "/hints":
             choices = ("on", "off")
         elif prefix == "/explain":

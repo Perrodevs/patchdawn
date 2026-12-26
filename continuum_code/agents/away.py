@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import subprocess
 import time
 from contextlib import contextmanager
@@ -471,11 +472,86 @@ def _remove(store, number):
         ).rowcount
 
 
+def watch_row(store):
+    store.db.execute("""CREATE TABLE IF NOT EXISTS diff_reviews(
+        project TEXT PRIMARY KEY, agent TEXT NOT NULL, remaining INTEGER NOT NULL,
+        token TEXT NOT NULL)""")
+    return store.db.execute(
+        "SELECT * FROM diff_reviews WHERE project=?", (store.key,)
+    ).fetchone()
+
+
+def show_watch(store):
+    row = watch_row(store)
+    print(t("  /away watch NAME CALLS · after /diff FILE · /away cancel"))
+    if row:
+        print(t("  Active · {agent} · {remaining} calls left",
+                agent=clean(row["agent"]), remaining=row["remaining"]))
+
+
+def watch(session, action, value, yes):
+    from continuum_code.agents import subagents
+
+    store = session.store
+    row = watch_row(store)
+    if action == "cancel" and not value:
+        if row:
+            with store.db as db:
+                db.execute("DELETE FROM diff_reviews WHERE project=? AND token=?",
+                           (store.key, row["token"]))
+        return show_watch(store)
+    name, _, count = value.partition(" ")
+    if action != "watch" or not re.fullmatch(r"[1-9]|10", count):
+        raise ValueError(t("Use /away watch NAME CALLS (1–10) or /away cancel."))
+    if row:
+        raise ValueError(t("A routine is active. Use /away cancel first."))
+    subagents.pending_profile(store, name)
+    print(t("  After /diff FILE, ask before each local review. No writes."))
+    print(f"  {name} · {count}")
+    if yes(t("Enable this routine for this project?")):
+        with store.db as db:
+            db.execute("INSERT OR IGNORE INTO diff_reviews VALUES(?,?,?,?)",
+                       (store.key, name, int(count), secrets.token_hex(16)))
+    show_watch(store)
+
+
+def after_diff(session, path, yes):
+    """One explicit file, one approved attempt. Never interpret model output."""
+    from continuum_code.agents import subagents
+
+    store = session.store
+    row = watch_row(store)
+    if not row:
+        return
+    show_watch(store)
+
+    def approve(question):
+        if not yes(question):
+            return False
+        # Reserve before inference. A cancelled/replaced routine cannot spend.
+        with store.db as db:
+            used = db.execute(
+                "UPDATE diff_reviews SET remaining=remaining-1 "
+                "WHERE project=? AND token=? AND remaining BETWEEN 1 AND 10",
+                (store.key, row["token"]),
+            )
+            db.execute("DELETE FROM diff_reviews WHERE project=? AND remaining=0",
+                       (store.key,))
+        if not used.rowcount:
+            print(t("  Routine cancelled or budget exhausted."))
+        return bool(used.rowcount)
+
+    subagents.profile_command(session, "use", f'{row["agent"]} pending {path}', approve)
+
+
 def command(session, text, yes):
     action, _, value = text.partition(" ")
     value = value.strip()
     if not text:
+        show_watch(session.store)
         return summary(session)
+    if action in ("watch", "cancel"):
+        return watch(session, action, value, yes)
     with _alone(session.store):
         if action in ("add", "remove") and goals._id(value):
             if action == "add":

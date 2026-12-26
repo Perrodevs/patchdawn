@@ -285,12 +285,24 @@ def validate_profile(name, role, access, provider, model):
         raise ValueError(t("Invalid agent. Check /agents and choose a local model."))
 
 
-def profile_command(session, action, rest, confirm):
-    db, key = session.store.db, session.store.key
+def profile_query(db):
     db.execute("""CREATE TABLE IF NOT EXISTS local_reviewers(
         project TEXT, name TEXT, role TEXT, access TEXT, provider TEXT, model TEXT,
         PRIMARY KEY(project,name))""")
-    query = "SELECT name,role,access,provider,model FROM local_reviewers WHERE project=?"
+    return "SELECT name,role,access,provider,model FROM local_reviewers WHERE project=?"
+
+
+def pending_profile(store, name):
+    row = store.db.execute(profile_query(store.db) + " AND name=?", (store.key, name)).fetchone()
+    if not row or row["access"] not in ("pending", "both"):
+        raise ValueError(t("Choose an agent with pending or both. See /agents list."))
+    validate_profile(*row)
+    print("  " + " · ".join(row))
+
+
+def profile_command(session, action, rest, confirm):
+    db, key = session.store.db, session.store.key
+    query = profile_query(db)
     if action == "list":
         profile_help()
         for row in db.execute(query + " ORDER BY name", (key,)):
