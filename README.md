@@ -50,6 +50,16 @@ Without these, `/research` still reads Wikipedia, documentation, papers, Stack O
 
 ### Install
 
+Close PatchDawn first. Paste this line to install or replace the app with **12.5.1** using curl. It checks the official ZIP before opening it. Keep a backup and avoid downgrading.
+
+Cierra PatchDawn y guarda una copia de seguridad. Esta línea instala o reemplaza la aplicación con **12.5.1** usando curl. Comprueba el ZIP oficial antes de abrirlo. Evita volver a una versión anterior.
+
+```sh
+( set -e; p=; for i in python3.15 python3.14 python3.13 python3.12 python3; do if "$i" -I -B -c 'import sys;sys.exit(not (3,12)<=sys.version_info<(3,16))' 2>/dev/null; then p=$(command -v "$i"); break; fi; done; case "$p" in /*) ;; *) echo "Install Python 3.12–3.15 first / Instala primero Python 3.12–3.15 (python.org). Nothing installed / Nada instalado."; exit 1;; esac; d=$(mktemp -d /tmp/patchdawn.XXXXXXXX); trap 'rm -rf "$d"' EXIT; cd "$d"; curl -q -fsSL --proto '=https' --max-time 120 --max-filesize 33554432 -o pd.zip https://github.com/Perrodevs/patchdawn/releases/download/v12.5.1/PatchDawn-12.5.1-macOS.zip || { echo "Download failed / Comprueba tu conexión"; exit 1; }; "$p" -I -B -c 'import hashlib,sys;sys.exit(0 if hashlib.sha256(open("pd.zip","rb").read()).hexdigest()=="0605b4ecc44777e81fb861c507e8624b88b22b571d72f465ee0d789d52cf6248" else "SHA-256 mismatch / Descarga dañada")'; "$p" -I -B -m zipfile -e pd.zip .; cd PatchDawn-12.5.1; "$p" -I -B install.py; "$p" -I -B install.py --check )
+```
+
+#### Manual installation
+
 Download the [ZIP](https://github.com/Perrodevs/patchdawn/releases/download/v12.5.1/PatchDawn-12.5.1-macOS.zip) and [SHA256SUMS.txt](https://github.com/Perrodevs/patchdawn/releases/download/v12.5.1/SHA256SUMS.txt) into the same folder. Both platforms use the same archive. Run these commands in that folder to verify the download and install PatchDawn.
 
 ```sh
