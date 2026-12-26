@@ -1,12 +1,12 @@
 # PatchDawn changes
 
-## Unreleased · Local reviews and browser tours (local)
+## 12.6.0 · Local reviews and browser tours (local)
 
+- Save your own reviewers with /agents new. Each one uses a local model and reads only saved files or proposals, as you allow.
+- Get a review offer after /diff FILE with /away watch. It asks each time, stops at your limit and ends with `/away cancel`.
+- Try the forms of a local page with /web tour. It fills, clicks and checks the text on pages you approve, and keeps a private screenshot.
+- Preview a personal skill in full and confirm its installation separately from edit permissions.
 - Install the published build with one command pinned to its SHA-256.
-- Create project reviewers with a local model and explicit file or proposal access.
-- Preview personal skills and confirm installation separately from edit permissions.
-- Offer a bounded review after an explicit file diff. Cancel with `/away cancel`.
-- Run approved form tours on selected local pages and keep a private screenshot.
 
 ## 12.5.1 · Python 3.12 and Intel programs
 

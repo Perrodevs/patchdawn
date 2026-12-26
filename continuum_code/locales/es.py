@@ -2966,7 +2966,7 @@ MESSAGES = {
     "Writing": "Escribiendo",
     "reading": "leyendo",
     "writing": "escribiendo",
-    "/proof shows what changed, what was tested and what is left.": "/proof muestra qué cambió, qué se probó y qué falta.",
-    "/timeline and /restore take your files back to any moment.": "/timeline y /restore devuelven tus archivos a otro momento.",
-    "Menus, messages and errors speak Spanish. Set it in /language.": "Menús, mensajes y errores en español. Elígelo con /language.",
+    "Save your own reviewers with /agents new.": "Guarda tus propios revisores con /agents new.",
+    "Get a review offer after /diff FILE with /away watch.": "Recibe una revisión tras /diff ARCHIVO con /away watch.",
+    "Try the forms of a local page with /web tour.": "Prueba los formularios de una página local con /web tour.",
 }

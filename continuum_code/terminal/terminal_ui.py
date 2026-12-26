@@ -12,12 +12,12 @@ from continuum_code.terminal.language import plural, t
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "12.5.1"
+VERSION = "12.6.0"
 # tools/version.py writes both from CHANGELOG.md.
 HIGHLIGHTS = (
-    "/proof shows what changed, what was tested and what is left.",
-    "/timeline and /restore take your files back to any moment.",
-    "Menus, messages and errors speak Spanish. Set it in /language.",
+    "Save your own reviewers with /agents new.",
+    "Get a review offer after /diff FILE with /away watch.",
+    "Try the forms of a local page with /web tour.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 
