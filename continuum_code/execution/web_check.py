@@ -14,7 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 from continuum_code.execution import owned
 from continuum_code.execution.web_assets import Links
 from continuum_code.security import network
-from continuum_code.terminal.language import t
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, redact
 
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -175,7 +175,8 @@ def tour(files, text, confirm):
     ok = result["ok"] is True
     report = _diagnostic(" · ".join([result["report"], *result["errors"]]))[:600]
     witness.note("runs", what="web tour", passed=ok, detail=report)
-    print(t("  Tour passed.") if ok else t("  Tour failed."), report)
+    shown = " · ".join([result["report"], *(said(_diagnostic(e)) for e in result["errors"])])
+    print(t("  Tour passed.") if ok else t("  Tour failed."), _diagnostic(shown)[:600])
     if result.get("image"):
         image = base64.b64decode(result["image"], validate=True)
         if not image.startswith(b"\xff\xd8\xff") or not image.endswith(b"\xff\xd9"):
@@ -211,8 +212,16 @@ def tour_steps(tab, files, actions, steps):
         elif verb == "click":
             node.click()
         else:
-            expect(node).to_be_visible(timeout=2000)
-            expect(node).to_have_text(value, timeout=2000)
+            try:
+                expect(node).to_be_visible(timeout=2000)
+            except AssertionError:
+                raise ValueError("Expected element is not visible.") from None
+            try:
+                expect(node).to_have_text(value, use_inner_text=True, timeout=2000)
+            except AssertionError:
+                # Do not put the browser's full accessibility snapshot in a receipt.
+                actual = _diagnostic(node.inner_text(timeout=500))[:120]
+                raise ValueError(f"Expected text {value}. Visible text {actual}.") from None
         authorized()
 
 
@@ -505,7 +514,7 @@ def worker():
                     image = base64.b64encode(
                         tab.screenshot(type="jpeg", quality=75, timeout=3000)
                     ).decode()
-                else:
+                elif "Page outside the authorized tour" not in errors:
                     error("Page outside the authorized tour")
             elif canvas.count():
                 start = tab.evaluate("typeof gameState==='undefined'?null:gameState")

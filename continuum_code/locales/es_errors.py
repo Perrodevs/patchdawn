@@ -5,6 +5,10 @@ Only the screen translates them. {1} is the first value, {2} the second.
 """
 
 ERRORS = {
+    "Page outside the authorized tour": "La página está fuera del recorrido autorizado.",
+    "Expected element is not visible.": "El elemento esperado no está visible.",
+    "Expected text {1}. Visible text {2}.": "Se esperaba {1}. Se ve {2}.",
+    "Blocked or missing resource · {1}": "Recurso bloqueado o ausente · {1}",
     "This plan has already ended.": "Este plan ya terminó.",
     "Every step needs its files. Set them with /goal edit.": "Cada paso necesita sus archivos. Indícalos con /goal edit.",
     "Review /goal show {1} first.": "Revisa antes /goal show {1}.",

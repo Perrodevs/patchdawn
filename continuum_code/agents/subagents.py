@@ -113,7 +113,7 @@ def reply_text(response):
 
 
 def show_reply(role, text, elapsed):
-    print(f"  {ROLES[role][0]} · {elapsed:.1f} s")
+    print(f"  {t(ROLES[role][0])} · {elapsed:.1f} s")
     for line in text.splitlines():
         print("  │", line)
 
@@ -210,7 +210,7 @@ def analyze(session, model, report, roles, pending):
                         "  [{step}/{jobs}] {value} · Ctrl+C cancels all",
                         step=step,
                         jobs=len(jobs),
-                        value=ROLES[role][0],
+                        value=t(ROLES[role][0]),
                     ),
                     flush=True,
                 )
@@ -325,6 +325,7 @@ def profile_command(session, action, rest, confirm):
         original = session.model
         try:
             session.model = Model(PROVIDERS[provider], model)
+
             def approve_current(question):
                 if not confirm(question):
                     return False
