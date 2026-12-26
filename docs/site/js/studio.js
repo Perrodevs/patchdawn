@@ -6,6 +6,18 @@
 
   /* ── Worlds, played from frames drawn by the real engine ── */
   PD.worlds = [
+    ["Supernova", "supernova", ["Una estrella estalla en filamentos de luz.", "A stellar shell expands into glowing filaments."]],
+    ["Binary Black Hole", "binary-black-hole", ["Dos discos se acercan en espiral.", "Two luminous disks spiral together."]],
+    ["Solar Storm", "solar-storm", ["Arcos de plasma sobre la superficie solar.", "Plasma arches above solar granules."]],
+    ["Wormhole", "wormhole", ["Anillos en perspectiva hacia un horizonte curvo.", "A curved tunnel of receding rings."]],
+    ["Eclipse", "eclipse", ["La Luna atraviesa la corona dorada.", "The Moon crosses a golden corona."]],
+    ["Alien Planet", "alien-planet", ["Dos lunas sobre un valle luminiscente.", "Two moons above a glowing valley."]],
+    ["Cyberpunk Tokyo", "cyberpunk-tokyo", ["Trenes, neón y lluvia en tres planos.", "Trains and neon behind a curtain of rain."]],
+    ["Sakura", "sakura", ["Pétalos al viento sobre el valle.", "Wind carries blossoms across the valley."]],
+    ["Volcano", "volcano", ["Lava y rocas en trayectorias balísticas.", "Molten rocks follow ballistic arcs."]],
+    ["Ancient Ruins", "ancient-ruins", ["Un templo entre niebla y enredaderas.", "Vines and mist surround an ancient temple."]],
+    ["Space Station", "space-station", ["Paneles solares sobre el horizonte terrestre.", "Solar wings over the curved Earth."]],
+    ["Quantum Core", "quantum-core", ["Órbitas que reaccionan a la actividad.", "Six orbits react to model activity."]],
     ["TON 618", "ton-618", ["El agujero negro inicial. El disco gira más rápido mientras trabaja.", "The default black hole. Its disk spins faster while it works."]],
     ["Winter Wonderland", "winter-wonderland", ["Una cabaña junto al lago, con nieve y un cielo que sigue tu hora.", "A cabin by the lake, with snow and a sky that follows your clock."]],
     ["Milky Way", "milky-way", ["Una franja de estrellas y polvo que se desplaza despacio.", "A band of stars and dust that drifts slowly."]],
@@ -33,6 +45,7 @@
     s.onload = function () { done(PD.worldFrames[slug]); }; s.onerror = function () { done(null); }; document.head.appendChild(s);
   }
   PD.playWorld = function (canvas, slug) {
+    if (canvas.stopWorld) canvas.stopWorld();
     var token = canvas.token = {}, timer;
     loadWorld(slug, function (data) {
       if (canvas.token !== token || !data) return;
@@ -53,6 +66,12 @@
         draw(); if (!PD.motion) return;
         if (n + step >= frames.length || n + step < 0) step = -step; n += step; timer = setTimeout(next, document.hidden ? 1200 : 220);
       }
+      canvas.stopWorld = function () {
+        clearTimeout(timer);
+        document.removeEventListener("pd-motion", next);
+        canvas.token = null;
+        canvas.stopWorld = null;
+      };
       document.addEventListener("pd-motion", next); next();
     });
   };
@@ -108,7 +127,7 @@
     f.kind.onchange = load; f.oninput = function (e) { if (e.target !== f.kind) draw(); }; f.onsubmit = function (e) { e.preventDefault(); }; load();
   };
 
-  A("customize", "worlds", ["Los 21 mundos", "The 21 worlds"], ["Fondos animados hechos solo con caracteres. Elige uno y míralo moverse.", "Animated backgrounds made only of characters. Choose one and watch it move."], [`
+  A("customize", "worlds", ["Los 33 mundos", "The 33 worlds"], ["Fondos animados hechos solo con caracteres. Elige uno y míralo moverse.", "Animated backgrounds made only of characters. Choose one and watch it move."], [`
 {{worlds}}
 
 Cada vista previa son ocho cuadros que dibujó el motor real de PatchDawn. En tu Terminal se mueven de forma continua, llenan la ventana y reaccionan al trabajo.
@@ -117,7 +136,9 @@ Cada vista previa son ocho cuadros que dibujó el motor real de PatchDawn. En tu
 
 \`/theme\` abre la galería con vista previa en vivo. También puedes escribir el comienzo del nombre, como \`/theme neon\`.
 
-El número 21 es *Original PatchDawn*, el símbolo infinito. Es el más ligero.
+Con \`/theme project Sakura\` guardas el fondo solo para la carpeta abierta. En \`/settings Appearance\` puedes ajustar la rotación en segundos, el clima y el color. Sube la intensidad del color para ver la mezcla de rojo, verde y azul.
+
+El número 33 es *Original PatchDawn*, el símbolo infinito. Es el más ligero.
 
 ## Si quieres menos {#less}
 
@@ -134,7 +155,9 @@ Each preview is eight frames drawn by PatchDawn’s real engine. In your Termina
 
 \`/theme\` opens the gallery with a live preview. You can also type the start of a name, such as \`/theme neon\`.
 
-Number 21 is *Original PatchDawn*, the infinity symbol. It is the lightest.
+Use \`/theme project Sakura\` to save a world just for the open folder. In \`/settings Appearance\`, choose a rotation interval in seconds, set the weather and raise Color strength to see your RGB mix.
+
+Number 33 is *Original PatchDawn*, the infinity symbol. It is the lightest.
 
 ## If you want less {#less}
 

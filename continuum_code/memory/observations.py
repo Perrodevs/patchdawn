@@ -34,6 +34,13 @@ _stats = {}
 _active = 0
 _writing = 0
 _MISSING = object()
+_latest = (None, None)
+
+
+def latest():
+    """Most recent generated token count and writing rate, without model text."""
+    with _lock:
+        return _latest
 
 
 def _key(provider, node):
@@ -114,7 +121,9 @@ def timing(provider, model, result, reading, total):
     writing = total - reading
     if type(tokens) is not int or tokens < 20 or writing < 0.1:
         writing = tokens = None
+    global _latest
     with _lock:
+        _latest = (_tokens(result), tokens / writing if writing else None)
         _timings.append((time(), provider, model, max(0, reading), writing, tokens))
 
 

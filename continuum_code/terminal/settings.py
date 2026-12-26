@@ -98,6 +98,22 @@ PAGES = {
             "Stellar Genesis",
             "Open quality, camera, gas, wind and other options for WR 124.",
         ),
+        ("monitor", "Live metrics", "Process CPU, memory and last model response."),
+        (
+            "rotation",
+            "World rotation",
+            "Seconds between worlds. Zero keeps the selected world.",
+        ),
+        ("cinematic", "Opening animation", "Reveal the scene gradually on launch."),
+        ("weather", "Weather", "Rain, snow or a changing breeze in outdoor scenes."),
+        (
+            "color_mix",
+            "Color strength",
+            "Mix a custom color into gallery worlds. Zero disables it.",
+        ),
+        ("red", "Red", "Red channel of the gallery color."),
+        ("green", "Green", "Green channel of the gallery color."),
+        ("blue", "Blue", "Blue channel of the gallery color."),
         (
             "scene_time",
             "Scene Time",
@@ -1354,6 +1370,13 @@ def open_menu(session, tab, confirm, *, focus=None, page=None):
 def shortcut(session, cmd, arg, confirm):
     prefs = session.preferences
     key = {"/theme": "theme", "/ambient": "ambient", "/effects": "reactive"}[cmd]
+    if cmd == "/theme" and arg.startswith("project "):
+        previous = prefs.scope
+        prefs.scope = "project"
+        try:
+            return shortcut(session, cmd, arg[8:].strip(), confirm)
+        finally:
+            prefs.scope = previous
     if not arg:
         if cmd == "/theme":
             return open_menu(session, "Appearance", confirm, page=WORLDS)

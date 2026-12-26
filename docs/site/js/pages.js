@@ -207,7 +207,13 @@
 
   /* ── Home ── */
   function home() {
-    var h = '<section class="hero"><canvas aria-hidden="true"></canvas><div class="say"><h1 class="block" tabindex="-1">' + t(["Pide un cambio.<br>Decide tú.", "Ask for a change.<br>You decide."]) + '</h1><p class="lead">' + t(["PatchDawn es una app de Terminal para conversar y programar con una inteligencia artificial que corre en tu computadora. Aquí aprendes a usarla desde cero.", "PatchDawn is a Terminal app for chatting and coding with an artificial intelligence that runs on your computer. Here you learn to use it from zero."]) + '</p><form class="asker" role="search"><span aria-hidden="true">›</span><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="' + t(["¿Qué quieres hacer?", "What do you want to do?"]) + '" placeholder="' + t(["¿Qué quieres hacer?", "What do you want to do?"]) + '"><button class="button main" type="submit">' + t(["Buscar", "Search"]) + '</button></form><ul class="tries">' + [["estudiar para un examen", "study for an exam"], ["corregir un error", "fix a bug"], ["recuperar un chat", "recover a chat"], ["elegir un modelo", "choose a model"]].map(function (x) { return '<li><button type="button" class="chip" data-ask="' + esc(t(x)) + '">' + esc(t(x)) + "</button></li>"; }).join("") + '</ul></div><p class="caption">' + t(["TON 618, el fondo inicial de PatchDawn. Aquí se calcula con caracteres, igual que en tu Terminal.", "TON 618, PatchDawn’s default background. It is computed here with characters, as in your Terminal."]) + "</p></section>";
+    var h = '<section class="launch"><div class="field"><div class="kicker">PATCHDAWN &nbsp; / &nbsp; ' + t(["GUÍA LOCAL", "LOCAL GUIDE"]) + '</div>' +
+      '<h1 tabindex="-1">'+ t(["Tu código.<br>Tu <em>órbita.</em>", "Your code.<br>Your <em>orbit.</em>"]) + '</h1>' +
+      '<p>' + t(["Programa con una IA local, revisa cada cambio y retoma tus proyectos desde la terminal.", "Code with a local model, review each change and return to your projects in the terminal."]) + '</p>' +
+      '<div class="launch-links"><a class="button main" href="'+PD.href("start/install")+'">'+t(["Instalar PatchDawn","Install PatchDawn"])+'</a><a class="button" href="'+PD.href("terminal")+'">'+t(["Abrir simulador","Try the terminal"])+' ↗</a></div></div>' +
+      '<figure class="viewer"><header><span>◉ &nbsp; '+t(["MUNDOS","WORLDS"])+'</span><span class="position"></span></header><canvas role="img"></canvas>' +
+      '<figcaption><button class="prev" aria-label="'+t(["Anterior","Previous"])+'">←</button><a href="'+PD.href("customize/worlds")+'"></a><button class="next" aria-label="'+t(["Siguiente","Next"])+'">→</button></figcaption></figure></section>' +
+      '<section class="lookup"><form class="asker" role="search"><span aria-hidden="true">›</span><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="' + t(["¿Qué quieres hacer?", "What do you want to do?"]) + '" placeholder="' + t(["¿Qué quieres hacer?", "What do you want to do?"]) + '"><button class="button main" type="submit">' + t(["Buscar", "Search"]) + '</button></form><ul class="tries">' + [["estudiar para un examen", "study for an exam"], ["corregir un error", "fix a bug"], ["recuperar un chat", "recover a chat"], ["elegir un modelo", "choose a model"]].map(function (x) { return '<li><button type="button" class="chip" data-ask="' + esc(t(x)) + '">' + esc(t(x)) + "</button></li>"; }).join("") + '</ul></section>';
     var p = PD.progress(), last = PD.store.get("recent", []).map(PD.page).filter(Boolean)[0];
     h += '<section class="doors wide"><h2>' + t(["¿Desde dónde empiezas?", "Where are you starting from?"]) + "</h2><ul>" + [
       ["academy/open", ["Nunca abrí una Terminal", "I have never opened a Terminal"], ["Practica en una simulada. No instalas nada.", "Practise in a simulated one. Nothing to install."]],
@@ -218,8 +224,18 @@
     h += '<section class="map wide"><h2>' + t(["Todo lo que hay aquí", "Everything here"]) + "</h2>" + rows(PD.areas.map(function (a) { return { path: a.id, title: esc(t(a.title)), sub: esc(t(a.short)) }; })) + "</section>";
     h += '<section class="truth wide"><h2>' + t(["En qué punto está", "Where it stands"]) + '</h2><dl><div><dt>' + PD.current + '</dt><dd><b>' + t(["Publicada", "Published"]) + "</b>" + t(["La que describe esta guía. Mac y Linux.", "The one this guide describes. Mac and Linux."]) + '</dd></div><div><dt>' + PD.commands.length + '</dt><dd><b>' + t(["Comandos", "Commands"]) + "</b>" + PD.commands.filter(function (c) { return c.chat; }).length + t([" funcionan sin abrir un proyecto.", " work without opening a project."]) + '</dd></div><div><dt>?</dt><dd><b>' + t(["Después", "Later"]) + "</b>" + t(["Pruebas con principiantes y menos errores de los modelos locales.", "Trials with beginners and fewer errors from local models."]) + '</dd></div></dl><p><a href="' + PD.href("versions") + '">' + t(["Ver qué trajo cada versión", "See what each version brought"]) + '</a> · <a href="' + PD.href("security/honest") + '">' + t(["Lo que aún no se ha comprobado", "What has not been verified yet"]) + "</a></p></section>";
     return { title: "", path: "", html: h, mount: function (root) {
-      var first = !PD.awake; PD.awake = true;
-      PD.sky(root.querySelector(".hero canvas"), "blackhole", { quiet: root.querySelector(".hero"), cell: innerWidth < 700 ? 7 : 8, fps: 20, wake: first ? 1.4 : 0, place: function (w, h) { return w < 900 ? { x: 0.72, y: 0.2, unit: 0.3 } : { x: 0.735, y: 0.46 }; } });
+      var pos = 1, view = root.querySelector(".viewer");
+      function select(delta) {
+        pos = (pos + delta + PD.worlds.length) % PD.worlds.length;
+        var world = PD.worlds[pos], canvas = view.querySelector("canvas");
+        view.querySelector(".position").textContent = String(pos + 1).padStart(2,"0") + " / " + PD.worlds.length;
+        view.querySelector("a").textContent = world[0];
+        canvas.setAttribute("aria-label", t(world[2]));
+        PD.playWorld(canvas, world[1]);
+      }
+      view.querySelector(".next").onclick = function () { select(1); };
+      view.querySelector(".prev").onclick = function () { select(-1); };
+      select(0);
       root.querySelector(".asker").onsubmit = function (e) { e.preventDefault(); PD.finder.open(root.querySelector(".asker input").value); };
       root.querySelector(".tries").onclick = function (e) { var b = e.target.closest("[data-ask]"); if (b) PD.finder.open(b.dataset.ask); };
       if (PD.player) PD.player(root.querySelector(".tape"));

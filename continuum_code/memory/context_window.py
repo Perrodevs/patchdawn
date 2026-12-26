@@ -239,7 +239,7 @@ def summarize(history, limit, cost, *, originals=False):
             "Retry after failure",
             "Reintento tras fallo",
         ):
-            goal = text[:349] + "…" if len(text) > 350 else text
+            goal = text[:225] + "…" + text[-124:] if len(text) > 350 else text
             goals.pop(goal, None)
             goals[goal] = number
             for line in text.splitlines():
@@ -474,11 +474,20 @@ def omissions(history):
 def memory_view(history, arg):
     """Only inspect the open chat. Never request a model or expose private fields."""
     action, _, value = arg.partition(" ")
+    if action == "recover":
+        from continuum_code.memory.continuity import recall
+
+        print(
+            recall(history, value, Budget(), 512) or t("No matching omitted requests.")
+        )
+        return
     if action == "search":
         return search_history(history, value)
     if action not in ("", "pins", "omitted", "sources"):
         raise ValueError(
-            "Use /memory [sources|omitted|pins|search text|pin N|unpin N]."
+            t(
+                "Use /memory [sources|omitted|pins|search text|recover text|pin N|unpin N]."
+            )
         )
     if value and not re.fullmatch(r"[1-9][0-9]{0,8}", value):
         raise ValueError("Choose a positive page number.")

@@ -51,7 +51,21 @@ def _load(path, digest):
 
     if _verified_bytes(path, digest) is None:
         return None
-    fn = ctypes.CDLL(str(path)).continuum_tokens_v1
+    library = ctypes.CDLL(str(path))
+    fn = library.continuum_tokens_v1
+    cells = getattr(library, "continuum_cells_v1", None)
+    if cells is not None:
+        cells.argtypes = (
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_size_t,
+            ctypes.c_double,
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.c_ubyte,
+        )
+        cells.restype = ctypes.c_bool
+        fn.cells = cells
     fn.argtypes = (
         ctypes.c_char_p,
         ctypes.c_size_t,
@@ -97,3 +111,25 @@ def tokens(text, lang):
         else (text[start:end], None, line)
         for start, end, line in rows
     ]
+
+
+def pack_cells(px, buf, width, key, upper):
+    """Use only the installer's pinned helper, falling back on older builds."""
+    from array import array
+
+    cells = getattr(backend(), "cells", None)
+    if not cells or width < 1 or len(px) != 2 * len(buf) or len(buf) % width:
+        return False
+    row = array("Q", [0]) * width
+    for i in range(0, len(buf), width):
+        pair = array("I", px[2 * i : 2 * (i + width)])
+        if (
+            pair.itemsize != 4
+            or row.itemsize != 8
+            or not cells(
+                pair.buffer_info()[0], row.buffer_info()[0], width, *key, upper
+            )
+        ):
+            return False
+        buf[i : i + width] = row
+    return True

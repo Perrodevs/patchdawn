@@ -183,6 +183,7 @@ class Scene:
         self.opt = options
         self.amount = options["particles"] / 28
         self.rng = random.Random(self.seed)
+        self.detail = 1.0
         self.still = False
 
     def bind(self, react, mode):
@@ -192,6 +193,7 @@ class Scene:
         self.mood = react.gallery
         self.coarse = self.opt["ascii"] or mode in ("16", "mono")
         self.vivid = mode == "256"
+        self.native = mode == "truecolor" and not self.coarse
         self.hour, self.season = self.now()
         self.tones = None
         self._rebuild()
@@ -248,8 +250,21 @@ class Scene:
         key = round(gain * 40) / 40, mood.tint, round(mood.glow * 64)
         if self.still:
             key = key[0], 0, 0
+        gain, tint, part = key
+        strength = self.opt.get("color_mix", 0)
+        if strength:
+            accent = self.opt["red"] << 16 | self.opt["green"] << 8 | self.opt["blue"]
+            tint = mix(accent, tint, part, strength + part)
+            part = min(64, part + strength)
+        key = gain * getattr(self, "fade", 1.0), tint, part
         if self.tones is None or self.tones.args != key or len(self.tones) > 30000:
             self.tones = Tones(*key, {} if self.vivid else None)
+        if self.native:
+            from continuum_code.workspace.native_index import pack_cells
+
+            if pack_cells(px, buf, self.w, key, UPPER):
+                self._marks(buf)
+                return
         out = list(map(self.tones.__getitem__, px))
         w = self.w
         if self.vivid:
@@ -267,6 +282,9 @@ class Scene:
                     a << 32 if a == b else UPPER | a << 8 | b << 32 for a, b in pairs
                 ]
             buf[row * w : row * w + w] = cells
+        self._marks(buf)
+
+    def _marks(self, buf):
         tone = self.tones
         for i, (glyph, color) in self.marks.items():
             buf[i] = buf[i] >> 32 << 32 & 0xFFFFFF00000000 | tone[color] << 8 | glyph

@@ -1,5 +1,11 @@
 # PatchDawn changes
 
+## Unreleased · Horizons and chat recovery (local)
+
+- Keep the start and end of long requests in summaries. Recover matching requests from earlier in the same chat for local models. Inspect matches with `/memory recover`.
+- Add twelve terminal worlds, project themes, color and weather controls, scene rotation, an opening transition, CPU-aware detail and a smaller memory footprint. The optional Rust helper now also processes truecolor rows.
+- Refresh the terminal picker and bilingual guide. Show process and model statistics and progress for paired agents. Open the Spanish desktop client with `--desktop` for a project tree, Ollama chat, session recovery and numbered diffs.
+
 ## 12.5.1 · Python 3.12 and Intel programs
 
 - Fix programs left open on a Mac with Python 3.12. It happened when a run finished at once. That Python lacks a system call that the check needs, so PatchDawn asks macOS itself.

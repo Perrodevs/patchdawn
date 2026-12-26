@@ -90,7 +90,7 @@ class GuideTests(unittest.TestCase):
         shown = re.findall(
             r'^    \["([^"]+)", "([\w-]+)", \[', read("js/studio.js"), re.MULTILINE
         )
-        self.assertEqual(len(shown), 20)
+        self.assertEqual(len(shown), 32)
         for _, slug in shown:
             self.assertIn(f'PD.worldFrames["{slug}"]', read(f"worlds/{slug}.js"))
         self.assertLessEqual(set(catalog.WORLDS), {name for name, _ in shown})

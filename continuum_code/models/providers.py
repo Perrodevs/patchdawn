@@ -22,6 +22,7 @@ from continuum_code.memory.context_window import (
     projected,
     summarize,
 )
+from continuum_code.memory.continuity import recall
 from continuum_code.security import network
 from continuum_code.terminal import console_view
 from continuum_code.terminal.language import said, t
@@ -883,6 +884,7 @@ def messages_for(
     guide="",
     chat_only=False,
     profile=None,
+    recall_history=None,
 ):
     budget = budget or Budget()
     last = joined(task, error)
@@ -897,6 +899,16 @@ def messages_for(
         )
     condense(history, budget, available)
     recent = active(history)
+    if recall_history is not None:
+        extra = recall(
+            recall_history,
+            task,
+            budget,
+            min(512, budget.capacity // 8, available - budget.cost(recent) - 32),
+            summary_visible=recall_history is history,
+        )
+        if extra:
+            recent.append({"role": "user", "content": extra})
     if files is not None:
         recent = [dict(item, content=_history_message(item, files)) for item in recent]
     # Some chat templates reject an assistant-first conversation or repeated roles.
@@ -1192,6 +1204,7 @@ def propose(
     index=None,
     rules=None,
     profile=None,
+    recover=True,
 ):
     if isinstance(model, str):
         model = Model(name=model)
@@ -1210,6 +1223,7 @@ def propose(
         and (not profile or profile.base == "Balanced")
         and _conversation_only(task)
     )
+    recall_history = history if local and recover else None
     if chat_only and not (profile and profile.chat):
         # Keep the dialogue, without injecting tool records or mutating the
         # saved history when compacting this temporary view. A summary can hold
@@ -1263,6 +1277,7 @@ def propose(
             guide=guide,
             chat_only=chat_only,
             profile=profile,
+            recall_history=recall_history,
         )
         if local and not chat_only and context:
             hint = _coding_hint(task, context, error)

@@ -50,7 +50,10 @@ def trial(folder, binary):
             "/bin/sh",
             [
                 "-c",
-                """echo SHELL_START
+                # dash also receives the terminal SIGINT in this non-interactive
+                # shell. Catch it here while leaving the child disposition intact.
+                """trap ':' INT
+echo SHELL_START
 read ready
 /bin/sh -c 'echo APP_PID=$$; exec "$1"' trial "$1"
 code=$?

@@ -198,15 +198,18 @@ class Terminal:
         for line in letter:
             print(line)
         rows += len(letter) + 1
-        print(self.rule("∞  PatchDawn", VERSION))
-        for key, label in options:
-            if label:
-                rows += 1
-                print(
-                    "  "
-                    + self.ink(f"[{key}]".ljust(9), BLUE)
-                    + fit(label, self.width - 11)
-                )
+        print(self.rule("∞  PatchDawn", "LOCAL   /   " + VERSION))
+        visible = [(key, label) for key, label in options if label]
+        for i, (key, label) in enumerate(visible):
+            rows += 1
+            marker = "┌" if not i else "└" if i == len(visible) - 1 else "│"
+            accent = LILAC if key == "Enter" else MUTED if key == "q" else BLUE
+            lead = "  " if short else self.ink(f"  {marker}  ", accent)
+            keys = self.ink(f"[{key}]".ljust(9), accent)
+            caption = fit(label, self.width - (11 if short else 14))
+            print(
+                lead + keys + (self.ink(caption, accent) if key == "Enter" else caption)
+            )
         for line in notes:
             print("  " + line)
         return rows + len(notes)

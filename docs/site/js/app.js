@@ -62,6 +62,7 @@
     var same = !first && page.path !== null && page.path === now.path && PD.lang === now.lang && page.section;
     if (!same) {
       if (now.leave) now.leave();
+      main.querySelectorAll('canvas').forEach(function (c) { if (c.stopWorld) c.stopWorld(); });
       body.dataset.page = page.path === "" ? "home" : parts[0] || "none";
       main.innerHTML = page.html; now = { path: page.path, lang: PD.lang, leave: page.leave };
       if (page.mount) page.mount(main);

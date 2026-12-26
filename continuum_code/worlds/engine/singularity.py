@@ -352,6 +352,19 @@ class Engine:
         )
         self.motion = options["motion"] and not os.getenv("CONTINUUM_REDUCE_MOTION")
 
+        self.world = options["theme"]
+        self.next_world = None
+        self.opening = False
+        self.fade_start = self.fade_length = 0
+        self.detail = 0.55 if self.slow else 1.0
+        self.cpu_sample = time.monotonic(), time.process_time()
+
+    def reveal(self, now, opening=False):
+        if self.motion and not self.slow and self.options["transition"]:
+            self.opening = opening
+            self.fade_start = now
+            self.fade_length = self.options["transition"] * (2 if opening else 1)
+
     def clear(self):
         self.region = None
         self.scene = None
@@ -413,8 +426,20 @@ class Engine:
         now = time.monotonic() if now is None else now
         region = (top, left, width, height)
         opt = self.options
+        interval = opt.get("rotation", 0)
+        if self.motion and not self.slow and interval and self.world in THEMES:
+            if self.next_world is None:
+                self.next_world = now + interval
+            elif now >= self.next_world:
+                worlds = tuple(THEMES)
+                self.world = worlds[(worlds.index(self.world) + 1) % len(worlds)]
+                self.next_world = now + interval
+                self.region = None
+                self.reveal(now)
+        else:
+            self.world = opt["theme"]
         visible = (
-            opt["theme"] in THEMES
+            self.world in THEMES
             and opt["ambient"]
             and not accessibility.light()
             and (
@@ -439,7 +464,7 @@ class Engine:
             return ""
         if new:
             self.scene = (
-                THEMES[opt["theme"]](width, height, opt, inset, aspect)
+                THEMES[self.world](width, height, opt, inset, aspect)
                 if visible
                 else None
             )
@@ -452,7 +477,23 @@ class Engine:
             self.lines = {}
         dt = now - self.react.last
         direct = getattr(self.scene, "direct", False)
+        if opt["adaptive"] and now - self.cpu_sample[0] >= 1:
+            cpu = time.process_time()
+            load = (cpu - self.cpu_sample[1]) / (now - self.cpu_sample[0])
+            self.cpu_sample = now, cpu
+            if load > 0.38:
+                self.detail = max(0.35, self.detail - 0.15)
+            elif load < 0.2:
+                self.detail = min(0.55 if self.slow else 1.0, self.detail + 0.05)
+        fade = 1.0
+        if self.fade_length:
+            fade = min(1.0, max(0.0, (now - self.fade_start) / self.fade_length))
+            fade = fade * fade * (3 - 2 * fade)
+            if fade == 1:
+                self.fade_length = 0
         if direct:
+            self.scene.detail = self.detail if self.motion else 1.0
+            self.scene.fade = fade
             self.scene.advance(dt, not self.motion)
         clock, power, palette, active = self.react.step(now, opt)
         progress = float(chat)
@@ -494,7 +535,20 @@ class Engine:
                 self.samples[:] = self.back
         else:
             self.back[:] = [0] * len(self.back)
-        tones = self.react.tones(palette, gain, dt, moving)
+        if self.fade_length:
+            # Open from the horizon on launch. Later transitions sweep across
+            # the new world. Text overlays are composed after the reveal.
+            if self.opening:
+                border = int((1 - fade) * height / 2) * width
+                if border:
+                    self.back[:border] = self.back[-border:] = [0] * border
+            else:
+                cut = int(fade * width)
+                for row in range(height):
+                    self.back[row * width + cut : (row + 1) * width] = [0] * (
+                        width - cut
+                    )
+        tones = self.react.tones(palette, gain * fade, dt, moving)
         if not direct:
             chars, codes = paints(tones, self.mode, opt["ascii"])
             changes = [

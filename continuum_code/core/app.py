@@ -684,8 +684,13 @@ class Session:
             task = tasks.proposal_id(self.history)
         self.store.save(self.history, pending, task=task, step=step)
 
+    def recovery_options(self):
+        return {"recover": False} if project_memory.paused(self.store) else {}
+
     def log(self, role, text, **metadata):
         if role == "user" and metadata.get("kind") in ("request", "goal_request"):
+            if project_memory.paused(self.store):
+                metadata["skip_recovery"] = True
             metadata["rewind_at"] = time.time()
             metadata["model"] = str(self.model)
         self.history.append({"role": role, "content": redact(clean(text)), **metadata})
@@ -1454,7 +1459,12 @@ class Session:
         )
         try:
             result = propose(
-                self.model, {}, [] if transient else self.history, text, profile=profile
+                self.model,
+                {},
+                [] if transient else self.history,
+                text,
+                profile=profile,
+                **self.recovery_options(),
             )
         except PermissionError:
             print(t("  Request cancelled."))
@@ -1600,6 +1610,7 @@ class Session:
                     instruction,
                     error,
                     rules=self.project_rules(),
+                    **self.recovery_options(),
                     **({"profile": voice} if voice.scope or voice.preference else {}),
                     **({"decisions": decisions} if decisions else {}),
                     **(
@@ -2525,6 +2536,8 @@ class Session:
                 print("  " + t(project_memory.HELP))
             if action in project_memory.ACTIONS:
                 project_memory.command(self.store, action, value.strip(), approve=yes)
+            elif action == "recover" and project_memory.paused(self.store):
+                raise ValueError(t("Project memory is off. Use /memory on first."))
             elif action in ("pin", "unpin"):
                 history, notice = memory_change(self.history, action, value)
                 self.save_memory(history)
@@ -2928,6 +2941,10 @@ def start_session():
 
 
 def main():
+    if sys.argv[1:2] == ["--desktop"]:
+        from continuum_code.core.studio import main as desktop_main
+
+        return desktop_main(sys.argv[2:])
     if sys.argv[1:] == ["acp"]:
         from continuum_code.integrations import editor
 

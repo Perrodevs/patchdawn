@@ -100,3 +100,35 @@ pub unsafe extern "C" fn continuum_tokens_v1(
     let out = unsafe { std::slice::from_raw_parts_mut(output, len) };
     scan(src, lang, out)
 }
+
+// Bound the gallery's scratch space to one pair of rows. No global color cache.
+fn tone(color: u32, tint: u32, part: u32, gain: f64) -> u64 {
+    let channel = |shift: u32| {
+        let a = (color >> shift) & 255;
+        let b = (tint >> shift) & 255;
+        let mixed = (a * (64 - part) + b * part) / 64;
+        (f64::from(mixed) * gain) as u8 as u64 & 252
+    };
+    channel(16) << 16 | channel(8) << 8 | channel(0)
+}
+
+/// # Safety
+/// pixels holds two adjacent rows of width u32s; output holds width u64s.
+/// They must be aligned, non-overlapping and valid throughout this call.
+#[no_mangle]
+pub unsafe extern "C" fn continuum_cells_v1(
+    pixels: *const u32, output: *mut u64, width: usize,
+    gain: f64, tint: u32, part: u32, upper: u8,
+) -> bool {
+    if pixels.is_null() || output.is_null() || width > 65536 || part > 64 {
+        return false;
+    }
+    let rows = std::slice::from_raw_parts(pixels, width * 2);
+    let cells = std::slice::from_raw_parts_mut(output, width);
+    for (i, cell) in cells.iter_mut().enumerate() {
+        let a = tone(rows[i], tint, part, gain);
+        let b = tone(rows[i + width], tint, part, gain);
+        *cell = (b << 32) | if a == b { 0 } else { (a << 8) | u64::from(upper) };
+    }
+    true
+}
