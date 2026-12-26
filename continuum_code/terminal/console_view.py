@@ -21,6 +21,7 @@ from enum import Enum, auto
 from functools import lru_cache
 
 from continuum_code.core import activity
+from continuum_code.core.monitor import Monitor
 from continuum_code.memory import chat_library, observations
 from continuum_code.terminal import accessibility, discovery, sky_ui
 from continuum_code.terminal.language import t
@@ -94,7 +95,10 @@ def configure(options):
         ui = _active
         ui.options = options
         if ui._engine:
-            ui.engine = Engine(ui.options, ui.engine.react)
+            old = ui.engine
+            ui.engine = Engine(ui.options, old.react)
+            if old.options["theme"] != ui.options["theme"]:
+                ui.engine.reveal(time.monotonic())
         ui.badge = None
         ui.size = None
         if ui.session:
@@ -369,6 +373,7 @@ class Composer:
         self.started = None
         self.options = (options or DEFAULTS).copy()
         self._engine = None
+        self.meter = Monitor()
         self.stage = Stage.BOOT
         self.from_welcome = False
         self.notice = ""
@@ -395,6 +400,8 @@ class Composer:
     def engine(self):
         if self._engine is None:
             self._engine = Engine(self.options)
+            if self.options.get("cinematic"):
+                self._engine.reveal(time.monotonic(), opening=True)
         return self._engine
 
     @engine.setter
@@ -453,7 +460,18 @@ class Composer:
         header = 3 if height >= 8 else 1
         available = max(1, height - header)
         self.log.layout(self.text_width, available)
+        panel = ""
+        if header == 3 and w >= 64 and self.options.get("monitor", True):
+            tokens, speed = observations.latest()
+            panel = self.meter.sample()
+            if tokens is not None:
+                panel += f"   {tokens} tok"
+            if speed is not None:
+                panel += f"   {speed:.1f} tok/s"
+            if observations.active():
+                panel += f"   [{observations.active()} active]"
         badge = (
+            panel,
             state,
             self.label,
             self.log.version,
@@ -497,6 +515,8 @@ class Composer:
                 f"  {state}  {self.label}" + (scroll if header == 1 else ""),
                 color,
             )
+            if panel:
+                row(2, "  " + panel, "87caca")
             for i, (text, tint) in enumerate(self.log.visible(), header):
                 if text:
                     row(i, "  " + text, tint)

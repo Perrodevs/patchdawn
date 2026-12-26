@@ -30,7 +30,7 @@ On startup the installed command checks GitHub for a newer stable release. Press
 The installer uses the selected Python interpreter and works offline. To make the command available in future zsh windows, add the export line once to your `~/.zshrc`. If you replace Python or remove its environment, reinstall with the new interpreter.
 
 1. Press **C** and Enter to chat without a project, or **P** to pick an AI profile. Press **F** to choose a project in Finder. **2** opens the current folder when eligible. **Enter** opens your last project or the picker.
-2. In a project, press **Enter** for Isolated mode. TON 618 appears after setup. The first message moves the disk to the right and dims it behind the conversation. Select `/theme WR 124` for a star inside a living nebula, `/theme Milky Way` for a drifting star field, `/theme Winter Wonderland` for a snowy valley that follows the time of day, or `/theme Original` for the lavender infinity. Run `/theme` to browse all 21 worlds. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
+2. In a project, press **Enter** for Isolated mode. TON 618 appears after setup. The first message moves the disk to the right and dims it behind the conversation. Select `/theme WR 124` for a star inside a living nebula, `/theme Milky Way` for a drifting star field, `/theme Winter Wonderland` for a snowy valley that follows the time of day, or `/theme Original` for the lavender infinity. Run `/theme` to browse all 33 worlds. Set `CONTINUUM_REDUCE_MOTION=1` for still art, `CONTINUUM_SIMPLE=1` for the line interface or `NO_COLOR=1` for plain text.
 3. Start LM Studio at `127.0.0.1:1234` with a JSON-capable chat model such as `qwen/qwen3.5-9b`, or Ollama at `127.0.0.1:11434`. Run `/setup` to remember a local server and model, then check `/status`. `/doctor` checks that everything works. You can explore commands and run the example tests without a model.
 4. Type `/` and use the arrows to browse. **Enter** runs your selection from the unfiltered list or an exact command. For partial names, keywords and typos, **Enter** fills in the suggestion first. Review it, add arguments if needed, then press **Enter** to run. **Tab** fills without running, **Esc** closes the menu and **Ctrl+U** clears back to the start. During inference Esc interrupts the request. A draft typed while waiting stays in the composer until you send it.
 
@@ -58,7 +58,8 @@ En **General → Idioma** puedes elegir español, inglés o el idioma del sistem
 
 | Command | Effect |
 |---|---|
-| `/theme` | Open PATCHDAWN WORLDS with a live preview of 21 worlds. Set one directly with its name or the start of it, such as `/theme Saturn` or `/theme neon`. |
+| `/theme project Sakura` | Store a theme for this project only. |
+| `/theme` | Open PATCHDAWN WORLDS with a live preview of 33 worlds. Set one directly with its name or the start of it, such as `/theme Saturn` or `/theme neon`. |
 | `/ambient off` | Hide the scene. Use `/ambient on` to restore it. |
 | `/effects off` | Disable reactive lighting. Keep the status text and tool indicators. |
 | `/profile` | Switch AI Profiles or create your own. Also available as `/settings Profiles`. |
@@ -483,6 +484,7 @@ Open a conversation with `/chats`. Pins and summaries belong to that chat. A new
 |---|---|
 | `/memory` | See how many originals were omitted or shortened and which entries supplied the active summary, in summary order. |
 | `/memory sources 2` | Open the second page of sources. |
+| `/memory recover Galatea` | Preview matching requests omitted or shortened in the current summary. |
 | `/memory omitted` | List missing and partial entries, ten at a time. Add a page number to continue. |
 | `/memory search checkout` | Search original text locally. See up to ten recent matches, then use `/history 7` to open entry 7. |
 | `/memory pin 7` | Keep your own request in ordinary chat context, even if an earlier summary omitted it. |
@@ -669,3 +671,17 @@ Open **Settings → General → View** or type `/settings View` (`/settings Vist
 4. **Original view** restores the previous layout and deletes the view preference.
 
 The choice changes welcome suggestions and message hints. It never enables tools, switches models or changes approvals. `/help all` lists the commands available to the current AI profile. For example, a Companion chat still has no project commands. The private `experience` file lives beside `language` and stays out of settings exports. Upgrading does not create it.
+
+## Chat recovery
+
+After a summary, local models can see up to three relevant extracts from earlier user requests in the open chat. Matches use shared words of four or more characters, with recent messages winning ties. The preview command is `/memory recover KEYWORDS`. The final prompt depends on available space, the chat profile and whether the summary itself will be sent. A request already present in a visible summary is skipped. The maximum allowance is 512 estimated tokens or one eighth of the available model capacity, whichever is smaller.
+
+These extracts never authorize actions. Tool results, assistant answers, excluded messages and slash commands are ineligible. The recovery step runs locally without embeddings and without a separate index. It does not attach recovered extracts to external model requests. `/memory off` pauses recovery as well as the project decision index. New requests logged by this version during the pause remain in the conversation and are skipped by future automatic recovery. Normal active history and summaries still apply. Use `/memory recall` for decisions across chats within the project.
+
+Try `/context summary`, inspect `/memory omitted` and use `/history 7` to check the original. A search can miss synonyms or return an obsolete instruction. Pin critical requirements explicitly with `/memory pin 7` or undo the latest summary with `/compact undo`.
+
+## Horizons controls
+
+In the terminal, open `/settings Appearance`. World rotation is in seconds. Set it to zero to stay on one world. Opening animation, Live metrics, Weather, Color strength and the RGB channels are separate options. The color mix applies to gallery scenes and weather applies to the outdoor scenes that support it. Scene Time follows the local clock or holds a fixed hour. Reduced motion, remote sessions and Low power suppress transitions and automatic rotation. The CPU measurement covers the PatchDawn process. Linux shows current resident memory and macOS shows peak memory. Model counters depend on the provider returning timing and token data.
+
+Use `patchdawn --desktop` to choose a folder, or supply its path as an argument. This preview uses Tk and Ollama. Select a file to inspect the current proposal, use **Reanudar** for the latest chat, or **Fijar petición** to toggle the newest eligible request. Review added and removed lines before **Aplicar**. The desktop does not run project tests. The terminal can resume the saved chat and run tests in isolation.

@@ -41,7 +41,7 @@ def split(color):
     return color >> 16, color >> 8 & 255, color & 255
 
 
-@lru_cache(maxsize=16384)
+@lru_cache(maxsize=4096)
 def mix(a, b, part, whole=16):
     """Blend two packed colors. Integer steps keep the cache small."""
     if part <= 0:
@@ -62,7 +62,7 @@ _STEPS = (0, 95, 135, 175, 215, 255)
 _CUBE = tuple(min(range(6), key=lambda i: abs(v - _STEPS[i])) for v in range(256))
 
 
-@lru_cache(maxsize=8192)
+@lru_cache(maxsize=2048)
 def nearest(color):
     """Closest xterm color. Grays use their own finer ramp."""
     r, g, b = split(color)
@@ -76,21 +76,21 @@ def nearest(color):
     return 16 + x * 36 + y * 6 + z
 
 
-@lru_cache(maxsize=8192)
+@lru_cache(maxsize=2048)
 def ink_code(color, mode):
     if mode == "truecolor":
         return f"\033[38;2;{color >> 16};{color >> 8 & 255};{color & 255}m"
     return f"\033[38;5;{nearest(color)}m"
 
 
-@lru_cache(maxsize=8192)
+@lru_cache(maxsize=2048)
 def paper_code(color, mode):
     if mode == "truecolor":
         return f"\033[48;2;{color >> 16};{color >> 8 & 255};{color & 255}m"
     return f"\033[48;5;{nearest(color)}m"
 
 
-@lru_cache(maxsize=16384)
+@lru_cache(maxsize=4096)
 def flat(cell, mode, ascii_only):
     """Without paper colors, tone comes from the density of the glyph itself."""
     from continuum_code.worlds.engine.singularity import ink
@@ -116,7 +116,7 @@ def flat(cell, mode, ascii_only):
     return ink(vivid, mode), char
 
 
-@lru_cache(maxsize=16384)
+@lru_cache(maxsize=4096)
 def _appearance(cell, mode, ascii_only):
     """Project a packed cell to exactly the colors and glyph the TTY sees."""
     if mode not in ("256", "truecolor"):

@@ -160,6 +160,12 @@ def _run_batch(model, prompts, indices, results):
                 child.start()
                 activity.note("Agent " + "AB"[index] + " started")
         while running:
+            if console_view.active():
+                labels = "   ".join(
+                    f"[{label} {'working' if i in running.values() else 'done' if results[i] else 'queued'}]"
+                    for i, label in enumerate("AB")
+                )
+                console_view.event("EXECUTING", labels)
             for pipe in wait(running):
                 index = running[pipe]
                 label = "AB"[index]

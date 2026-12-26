@@ -66,6 +66,31 @@ class IndexBackend(unittest.TestCase):
         lib.rename(install.library(self.binary, digest))
         self.enterContext(patch.object(native_index, "NATIVE_SHA256", digest))
         self.assertIsNotNone(native_index.backend())
+        from continuum_code.worlds.engine.singularity import DEFAULTS, Engine
+
+        for theme in ("Sakura", "Space Station", "Eclipse"):
+
+            def frame(theme=theme):
+                engine = Engine(
+                    DEFAULTS
+                    | {
+                        "theme": theme,
+                        "color": "truecolor",
+                        "scene_time": "night",
+                        "color_mix": 24,
+                    }
+                )
+                engine.draw(1, 1, 68, 22, now=engine.react.last + 0.125)
+                return engine.front
+
+            with patch.dict("os.environ", TERM="xterm", NO_COLOR=""):
+                with patch.object(
+                    native_index, "pack_cells", wraps=native_index.pack_cells
+                ) as pack:
+                    actual = frame()
+                    self.assertTrue(pack.called)
+                with patch.object(native_index, "backend", return_value=None):
+                    self.assertEqual(actual, frame(), theme)
         rng = random.Random(370)
         for lang in ("web", "go", "rs"):
             fragments = [

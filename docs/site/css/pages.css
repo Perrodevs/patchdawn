@@ -295,3 +295,50 @@ body[data-page=home] .truth{padding-bottom:clamp(64px,8vw,110px)}
   .anchor{opacity:1}
 }
 .prose p+.cmds{margin-top:18px}
+
+/* Horizon edition. Shared surfaces for the guide, search, academy and simulator. */
+:root[data-theme=night] {
+ --bg:#090f19;--panel:#0f1928;--raised:#19283d;--line:#223249;--line-strong:#425772;
+ --sun:#73efd0;--sun-hover:#9cffe3;--link:#8ddcff;--on-sun:#052322;
+ --text:#eff6ff;--soft:#bfd0e5;--dim:#95a8c3;--focus:#b1f8d5;
+ --code:#060c15;--code-line:#2b3d55;--code-text:#e3f4ff;--ember:#ffc388
+}
+.bar{background:var(--panel);height:var(--bar);box-shadow:0 4px 30px #0001}
+.bar .brand{font-family:var(--sans);font-size:1.25rem;font-weight:780;letter-spacing:-.045em}
+.bar .ask,.finder,.finder input,.button,button.chip{border-radius:12px}
+.side nav h2,.kicker,.viewer header{font:600 .74rem/1.4 var(--mono);text-transform:uppercase;letter-spacing:.12em}
+.side nav h2{margin-top:24px;color:var(--dim)}
+.side nav a{border-left:2px solid transparent;font-size:.93rem}
+.side nav a[aria-current]{border-color:var(--sun);background:var(--panel);color:var(--sun)}
+main .block:not(.logo){font-family:var(--sans);font-weight:780;letter-spacing:-.048em}
+main h2{letter-spacing:-.035em}
+main pre,main .sky,.tape,.world,.finder{border-radius:16px;overflow:hidden}
+main pre{overflow:auto;border:1px solid var(--line)}
+main table{font-size:.94rem}
+main thead th{background:var(--panel);color:var(--sun)}
+main .sky{border:1px solid var(--line)}
+.launch{display:grid;grid-template-columns:1fr 1.15fr;gap:5%;align-items:center;padding:clamp(44px,6vw,96px) 5%;background:radial-gradient(ellipse at 74% 45%,#4267bb22,transparent 64%)}
+.launch .kicker{color:var(--sun);margin-bottom:1.45rem}
+.launch h1{font:780 clamp(3.1rem,5.1vw,5.65rem)/.99 var(--sans);letter-spacing:-.066em}
+.launch h1 em{font-style:normal;color:var(--sun)}
+.launch .field>p{margin:1.3rem 0 1.7rem;font-size:1.1rem;max-width:38ch;color:var(--soft)}
+.launch-links{display:flex;flex-wrap:wrap;gap:10px}
+.launch .button{font-size:.94rem;min-height:46px;padding:10px 16px;display:inline-flex;align-items:center}
+.viewer{min-width:0;overflow:hidden;border-radius:20px;background:#070919;border:1px solid #35465c;color:#dce8fa;box-shadow:0 28px 70px -32px #0009}
+.viewer header,.viewer figcaption{display:flex;align-items:center;justify-content:space-between;background:#101927;padding:15px 20px;color:#8de4d6}
+.viewer canvas{width:100%;display:block;aspect-ratio:46/27;image-rendering:pixelated}
+.viewer figcaption{padding:9px 16px}
+.viewer figcaption a{font-weight:700;color:#edf6fc;text-decoration:none}
+.viewer button{border-radius:50%;background:#213148;color:#fff;width:42px;height:42px;font-size:1.3rem;border:1px solid #30455e;cursor:pointer}
+.viewer button:hover{background:#39516c}
+.lookup{margin:0 5%;border-block:1px solid var(--line);padding:22px 0}
+.lookup .tries{max-width:none}
+.lookup .asker{border-radius:12px;background:var(--panel)}
+body[data-page=home] .wide{padding:50px 5% 0}
+.doors ul{gap:12px;border:0;grid-template-columns:repeat(3,1fr)}
+.doors li,.doors li+li{border:1px solid var(--line);background:var(--panel);border-radius:16px}
+.doors li a,.doors li+li a{padding:24px}
+.doors li:hover{border-color:var(--sun)}
+.doors li a::before{content:'↗';color:var(--sun);font:1.4rem var(--mono);margin-bottom:16px}
+@media(max-width:1100px){.launch{gap:24px;grid-template-columns:1fr 1fr}.launch h1{font-size:3.3rem}}
+@media(max-width:840px){.launch,.doors ul{grid-template-columns:1fr}.launch h1{font-size:clamp(3rem,10vw,4.5rem)}.launch{padding-top:32px}.launch-links .button{font-size:.86rem;padding:10px}.viewer{max-width:580px;width:100%;justify-self:center}.launch .field>p{max-width:50ch}}

@@ -671,7 +671,7 @@ When you choose one, your message leaves the computer. PatchDawn shows what it w
 /theme
 \`\`\`
 
-Hay 20 mundos animados y el logotipo original. Puedes [verlos aquí](customize/worlds) antes de elegir. Reaccionan al trabajo. En *Living Network*, por ejemplo, el color indica si el modelo lee, escribe o prueba.
+Hay 32 mundos animados y el logotipo original. Puedes [verlos aquí](customize/worlds) antes de elegir. Reaccionan al trabajo. En *Living Network*, por ejemplo, el color indica si el modelo lee, escribe o prueba.
 
 ## El letrero {#banner}
 
@@ -706,7 +706,7 @@ Escribe una preferencia, como «da primero un ejemplo», y confírmala. Para alg
 /theme
 \`\`\`
 
-There are 20 animated worlds and the original logo. You can [see them here](customize/worlds) before choosing. They react to work. In *Living Network*, for example, the color shows whether the model reads, writes or tests.
+There are 32 animated worlds and the original logo. You can [see them here](customize/worlds) before choosing. They react to work. In *Living Network*, for example, the color shows whether the model reads, writes or tests.
 
 ## The banner {#banner}
 
