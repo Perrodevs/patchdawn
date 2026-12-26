@@ -1,6 +1,12 @@
 """Spanish display strings. Keep command names and argument syntax intact."""
 
 MESSAGES = {
+    "  Personal skill for all projects on this computer. Omit private data.": "  Habilidad personal para todos los proyectos de este equipo. Omite datos privados.",
+    "Remove invisible characters before saving.": "Elimina los caracteres invisibles antes de guardar.",
+    "  Preview · personal skill for all projects on this computer": "  Vista previa · habilidad personal para todos los proyectos de este equipo",
+    "  Full instruction follows. No scripts or extra permissions.": "  Instrucción completa a continuación. Sin scripts ni permisos adicionales.",
+    "Install this exact skill?": "¿Instalar esta habilidad tal como aparece?",
+    "  Cancelled. No skill installed.": "  Cancelado. No se instaló ninguna habilidad.",
     "  /agents new NAME review|tests disk|pending|both studio|ollama MODEL": "  /agents new NOMBRE review|tests disk|pending|both studio|ollama MODELO",
     "  /agents edit uses the same fields · /agents list · /agents delete NAME": "  /agents edit usa los mismos campos · /agents list · /agents delete NOMBRE",
     "  /agents use NAME disk|pending FILE [ | goal]": "  /agents use NOMBRE disk|pending ARCHIVO [ | objetivo]",
