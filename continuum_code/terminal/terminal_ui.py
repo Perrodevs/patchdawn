@@ -12,12 +12,12 @@ from continuum_code.terminal.language import plural, t
 from continuum_code.worlds.engine.singularity import _ink, depth, ink, rgb
 
 LOGO, SMALL_LOGO = wordmark.LOGO, wordmark.SMALL_LOGO
-VERSION = "12.5.1"
+VERSION = "12.6.0"
 # tools/version.py writes both from CHANGELOG.md.
 HIGHLIGHTS = (
-    "/proof shows what changed, what was tested and what is left.",
-    "/timeline and /restore take your files back to any moment.",
-    "Menus, messages and errors speak Spanish. Set it in /language.",
+    "Save your own reviewers with /agents new.",
+    "Get a review offer after /diff FILE with /away watch.",
+    "Try the forms of a local page with /web tour.",
 )
 LILAC, BLUE, MUTED = 183, 117, 103
 
@@ -198,15 +198,21 @@ class Terminal:
         for line in letter:
             print(line)
         rows += len(letter) + 1
-        print(self.rule("∞  PatchDawn", "LOCAL   /   " + VERSION))
+        reader = accessibility.reader()
+        print(
+            self.rule(
+                "PatchDawn" if reader else "∞  PatchDawn",
+                VERSION if reader else "LOCAL   /   " + VERSION,
+            )
+        )
         visible = [(key, label) for key, label in options if label]
         for i, (key, label) in enumerate(visible):
             rows += 1
             marker = "┌" if not i else "└" if i == len(visible) - 1 else "│"
             accent = LILAC if key == "Enter" else MUTED if key == "q" else BLUE
-            lead = "  " if short else self.ink(f"  {marker}  ", accent)
+            lead = "  " if short or reader else self.ink(f"  {marker}  ", accent)
             keys = self.ink(f"[{key}]".ljust(9), accent)
-            caption = fit(label, self.width - (11 if short else 14))
+            caption = fit(label, self.width - (11 if short or reader else 14))
             print(
                 lead + keys + (self.ink(caption, accent) if key == "Enter" else caption)
             )

@@ -4,7 +4,15 @@
 
 - Keep the start and end of long requests in summaries. Recover matching requests from earlier in the same chat for local models. Inspect matches with `/memory recover`.
 - Add twelve terminal worlds, project themes, color and weather controls, scene rotation, an opening transition, CPU-aware detail and a smaller memory footprint. The optional Rust helper now also processes truecolor rows.
-- Refresh the terminal picker and bilingual guide. Show process and model statistics and progress for paired agents. Open the Spanish desktop client with `--desktop` for a project tree, Ollama chat, session recovery and numbered diffs.
+- Refresh the terminal picker. Show process and model statistics and progress for paired agents. Open the experimental desktop client with `--desktop` for a project tree, local chat with Ollama or LM Studio, session recovery and numbered diffs in English or Spanish.
+
+## 12.6.0 · Local reviews and browser tours (local)
+
+- Save your own reviewers with /agents new. Each one uses a local model and reads only saved files or proposals, as you allow.
+- Get a review offer after /diff FILE with /away watch. It asks each time, stops at your limit and ends with `/away cancel`.
+- Try the forms of a local page with /web tour. It fills, clicks and checks the text on pages you approve, and keeps a private screenshot.
+- Preview a personal skill in full and confirm its installation separately from edit permissions.
+- Install the published build with one command pinned to its SHA-256.
 
 ## 12.5.1 · Python 3.12 and Intel programs
 

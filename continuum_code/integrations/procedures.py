@@ -150,12 +150,24 @@ def skill_command(session, arg, confirm):
         return
     if action == "add":
         validate_skill(rest, "instruction")
-        print(t("  Saved for your projects on this Mac. Omit private data."))
+        print(t("  Personal skill for all projects on this computer. Omit private data."))
         prompt = console_view.ask(t("  Instruction › ")).strip()
         if not prompt:
             return
         validate_skill(rest, prompt)
         edit = confirm(t("Allow proposed edits when the current mode permits them?"))
+        if open_skills.hidden(prompt):
+            raise ValueError(t("Remove invisible characters before saving."))
+        skill = Skill(prompt, edit)
+        console_view.details([
+            t("  Preview · personal skill for all projects on this computer"),
+            f"  /skill {rest} · {skill.label}",
+            t("  Full instruction follows. No scripts or extra permissions."),
+            prompt,
+        ])
+        if not confirm(t("Install this exact skill?")):
+            print(t("  Cancelled. No skill installed."))
+            return
         save(db, rest, prompt, edit)
         print(
             t(

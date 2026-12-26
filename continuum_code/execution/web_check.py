@@ -1,6 +1,8 @@
 """Run untrusted web content in a disposable Chrome profile behind a virtual origin."""
 
+import base64
 import json
+import sys
 import re
 import subprocess
 import tempfile
@@ -12,6 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 from continuum_code.execution import owned
 from continuum_code.execution.web_assets import Links
 from continuum_code.security import network
+from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import clean, redact
 
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -118,16 +121,111 @@ def stop_worker(proc, family):
     family.stop()
 
 
-def inspect_web(files, page, model):
-    from continuum_code.models.providers import vision_available, vision_review
+def tour_plan(files, text):
+    """Select only named pages and their direct local script/style references."""
+    from continuum_code.workspace.workspace import has_secret, safe_name
 
-    if not web_ready():
-        raise ValueError("Chrome or Playwright missing. See /doctor.")
-    assets = {k: v for k, v in files.items() if Path(k).suffix.lower() in TYPES}
-    if page not in assets or not page.lower().endswith(".html"):
-        raise ValueError("Page outside the copy.")
-    vision = vision_available(model)
-    payload = json.dumps([assets, page, vision]).encode()
+    usage = t("Use /web tour index.html | fill name Ada | click save | expect result Saved")
+    if not text.isprintable() or len(text) > 1600 or has_secret(text):
+        raise ValueError(usage)
+    pages, *steps = (part.strip() for part in text.split("|"))
+    pages = pages.split()
+    if not 1 <= len(pages) <= 5 or not 1 <= len(steps) <= 10:
+        raise ValueError(usage)
+    assets = {}
+    for page in pages:
+        if not safe_name(page) or not page.endswith(".html") or page not in files:
+            raise ValueError(usage)
+        for name in sorted(related_files(files, page)):
+            if name not in files or has_secret(files[name]):
+                raise ValueError(t("Check for missing files or private data before the tour."))
+            assets[name] = files[name]
+    actions = []
+    for step in steps:
+        verb, _, rest = step.partition(" ")
+        target, _, value = rest.partition(" ")
+        if (verb not in ("click", "fill", "expect")
+                or not re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,63}", target)
+                or (verb == "click") != (not value)
+                or len(value) > 120):
+            raise ValueError(usage)
+        actions.append((verb, target, value))
+    if actions[-1][0] != "expect":
+        raise ValueError(usage)
+    return assets, pages[0], actions
+
+
+def tour(files, text, confirm):
+    from continuum_code.core import witness
+    from continuum_code.memory.session_schema import home
+    from continuum_code.terminal import console_view
+
+    assets, page, actions = tour_plan(files, text)
+    console_view.details([
+        t("  Local tour · only these files in a temporary browser"),
+        *("  " + name for name in assets),
+        text,
+        t("  Use sample data. One final screenshot stays in your private data folder."),
+    ])
+    if not confirm(t("Allow this tour and screenshot?")):
+        return
+    if network.active() or not PYTHON.is_file() or not tour_browser().is_file():
+        raise ValueError(t("Tour unavailable. Check offline mode, Chrome and Playwright."))
+    result = browser_run(json.dumps([assets, page, False, actions]).encode())
+    ok = result["ok"] is True
+    report = _diagnostic(" · ".join([result["report"], *result["errors"]]))[:600]
+    witness.note("runs", what="web tour", passed=ok, detail=report)
+    shown = " · ".join([result["report"], *(said(_diagnostic(e)) for e in result["errors"])])
+    print(t("  Tour passed.") if ok else t("  Tour failed."), _diagnostic(shown)[:600])
+    if result.get("image"):
+        image = base64.b64decode(result["image"], validate=True)
+        if not image.startswith(b"\xff\xd8\xff") or not image.endswith(b"\xff\xd9"):
+            raise ValueError(t("Invalid screenshot."))
+        with tempfile.NamedTemporaryFile(dir=home(), prefix="tour-", suffix=".jpg",
+                                         delete=False) as shot:
+            shot.write(image)
+        print(t("  Screenshot ·"), clean(shot.name))
+    else:
+        print(t("  No screenshot available."))
+
+
+def tour_browser():
+    return Path("/usr/bin/chromium") if sys.platform.startswith("linux") else CHROME
+
+
+def tour_steps(tab, files, actions, steps):
+    from playwright.sync_api import expect
+
+    def authorized():
+        url = urlsplit(tab.url)
+        path = unquote(url.path[1:])
+        if not tab.url.startswith(ORIGIN) or path not in files or not path.endswith(".html"):
+            raise ValueError("Page outside the authorized tour")
+
+    for number, (verb, target, value) in enumerate(actions, 1):
+        authorized()
+        steps.append(f"{number} {verb} #{target}")
+        node = tab.locator("#" + target)
+        if verb == "fill":
+            node = node.and_(tab.locator('textarea,input:not([type]),input[type="text"],input[type="search"]'))
+            node.fill(value)
+        elif verb == "click":
+            node.click()
+        else:
+            try:
+                expect(node).to_be_visible(timeout=2000)
+            except AssertionError:
+                raise ValueError("Expected element is not visible.") from None
+            try:
+                expect(node).to_have_text(value, use_inner_text=True, timeout=2000)
+            except AssertionError:
+                # Do not put the browser's full accessibility snapshot in a receipt.
+                actual = _diagnostic(node.inner_text(timeout=500))[:120]
+                raise ValueError(f"Expected text {value}. Visible text {actual}.") from None
+        authorized()
+
+
+def browser_run(payload):
     entry = "import sys; sys.path.insert(0,sys.argv[1]); from continuum_code.execution.web_check import worker; worker()"
     with (
         tempfile.TemporaryDirectory(prefix="continuum-web-") as tmp,
@@ -164,7 +262,20 @@ def inspect_web(files, page, model):
                 "Browser interrupted. Check Chrome and Playwright. "
                 + _diagnostic(err.decode(errors="replace"))[-160:]
             )
-    result = json.loads(raw)
+    return json.loads(raw)
+
+
+def inspect_web(files, page, model):
+    from continuum_code.models.providers import vision_available, vision_review
+
+    if not web_ready():
+        raise ValueError("Chrome or Playwright missing. See /doctor.")
+    assets = {k: v for k, v in files.items() if Path(k).suffix.lower() in TYPES}
+    if page not in assets or not page.lower().endswith(".html"):
+        raise ValueError("Page outside the copy.")
+    vision = vision_available(model)
+    payload = json.dumps([assets, page, vision]).encode()
+    result = browser_run(payload)
     # Only this process knows the configured provider credentials. Keep each
     # error intact until it has been redacted against the local environment.
     diagnostics = [_diagnostic(result["report"])]
@@ -302,12 +413,10 @@ def check_buttons(tab, steps, error):
 
 
 def worker():
-    import base64
-    import sys
-
     from playwright.sync_api import Error, sync_playwright
 
-    files, page, vision = json.load(sys.stdin)
+    files, page, vision, *extra = json.load(sys.stdin)
+    actions = extra[0] if extra else None
     errors = []
     steps = []
     geometry = []
@@ -319,6 +428,9 @@ def worker():
     def error(text):
         if len(errors) < 10:
             text = str(text)
+            if actions and "Content Security Policy" in text:
+                # Keep external URLs and query strings out of local receipts.
+                text = "Blocked or missing resource · Content Security Policy"
             errors.append(
                 redact(clean(text)) if len(text) <= 8192 else "Browser error too long"
             )
@@ -336,7 +448,8 @@ def worker():
     def route(r):
         url = r.request.url
         name = unquote(urlsplit(url).path[1:])
-        if not url.startswith(ORIGIN) or name not in files or r.request.method != "GET":
+        if (not url.startswith(ORIGIN) or name not in files or r.request.method != "GET"
+                or (actions and r.request.is_navigation_request() and not name.endswith(".html"))):
             if name != "favicon.ico":
                 error("Blocked or missing resource · " + name)
             r.abort()
@@ -352,7 +465,7 @@ def worker():
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
-            executable_path=str(CHROME),
+            executable_path=str(tour_browser() if actions else CHROME),
             chromium_sandbox=True,
             args=[
                 "--disable-background-networking",
@@ -390,7 +503,20 @@ def worker():
             ):
                 error("Empty page")
             canvas = tab.locator("canvas").first
-            if canvas.count():
+            if actions:
+                try:
+                    tour_steps(tab, files, actions, steps)
+                except (Error, AssertionError, ValueError) as exc:
+                    error(exc)
+                url = urlsplit(tab.url)
+                path = unquote(url.path[1:])
+                if tab.url.startswith(ORIGIN) and path in files and path.endswith(".html"):
+                    image = base64.b64encode(
+                        tab.screenshot(type="jpeg", quality=75, timeout=3000)
+                    ).decode()
+                elif "Page outside the authorized tour" not in errors:
+                    error("Page outside the authorized tour")
+            elif canvas.count():
                 start = tab.evaluate("typeof gameState==='undefined'?null:gameState")
                 canvas.click()
                 click = tab.evaluate("typeof gameState==='undefined'?null:gameState")

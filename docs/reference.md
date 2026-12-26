@@ -2,7 +2,7 @@
 
 Every feature of PatchDawn in detail. New here? Start with the [README](../README.md) or read the guide in [English](https://github.com/Perrodevs/patchdawn/blob/main/docs/guide.md) or [Spanish](https://github.com/Perrodevs/patchdawn/blob/main/docs/guia.md). To use the simulator, open `docs/index.html` from an extracted copy of the repository.
 
-**12.5.1 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
+**12.6.0 · macOS and Linux · Python 3.12–3.15 · [MIT](../LICENSE)**
 
 PatchDawn is a terminal assistant for everyday conversations and coding. Choose a project, describe a change, inspect the proposed diff and run tests in a temporary copy. Start with a local model in LM Studio or Ollama. External providers are optional.
 
@@ -529,6 +529,48 @@ Chrome checks missing resources, script errors, keyboard interaction and up to t
 
 Authorized repairs can change only the approved page files in the copy. Recover a failed creation with `/resume` and `/web path/index.html`. Review changes after the rerun before applying. A visual assessment alone cannot verify gameplay.
 
+### Named agents, routines and skills · Agentes, rutinas y habilidades
+
+Use a project profile. Replace `my-model` with the exact local model name. These commands are available in this development checkout. The README installer downloads the published version.
+
+Usa un perfil de proyecto y sustituye `my-model` por el nombre exacto del modelo local. Estos comandos están en la rama de desarrollo. La línea del README descarga la versión publicada.
+
+~~~text
+/agents new luna tests pending studio my-model
+/agents list
+/agents edit luna review both ollama my-model
+/agents use luna disk store.py
+/skill add tutor
+/skill show tutor
+/skill tutor store.py
+/away watch luna 3
+/away
+/diff store.py
+/away cancel
+/agents delete luna
+~~~
+
+- **Agents.** Choose `review` to find problems or `tests` to suggest cases. Choose `disk` for saved files, `pending` for proposals or `both` for either. Use `studio` for LM Studio or `ollama` for Ollama. Saving and each query require approval. No tools, writes or chat history. Names start with a lowercase letter and use up to 32 lowercase letters, digits, underscores or hyphens.
+- **Agentes.** Elige `review` para buscar problemas o `tests` para proponer pruebas. Usa `disk` para archivos guardados, `pending` para propuestas y `both` para ambos. Elige `studio` para LM Studio u `ollama` para Ollama. Hay que aprobar el guardado y cada consulta. Sin herramientas, escritura ni historial. Usa hasta 32 minúsculas, números, guiones o guiones bajos. Empieza con una letra.
+- **Skills.** Enter an instruction without secrets. Decide if it can propose edits under the current mode. Check the entire preview and approve installation separately. Enter cancels at the final question. Personal skills are shared across projects.
+- **Habilidades.** Escribe una instrucción sin secretos. Elige si puede proponer cambios según el modo actual. Revisa la vista previa completa y aprueba la instalación por separado. Enter cancela en la última pregunta. Las habilidades personales se comparten entre proyectos.
+- **Routines.** One routine per project and profile persists across sessions. Use an agent with `pending` or `both`. Only an explicit `/diff FILE` with a pending change triggers the offer. An approved attempt costs one of 1–10 calls even if it fails. Declining costs nothing. Cancel with `/away cancel`, or Ctrl+C during a run. Changing or deleting the agent cancels the routine.
+- **Rutinas.** Se conserva una por proyecto y perfil entre sesiones. Elige un agente con `pending` o `both`. Solo `/diff ARCHIVO` con cambios pendientes ofrece la revisión. Cada intento aprobado consume una de las 1–10 consultas aunque falle. Rechazarlo no gasta nada. Usa `/away cancel` o Ctrl+C durante la ejecución. Cambiar o borrar el agente cancela la rutina.
+
+### Local tours · Recorridos locales
+
+Open `examples/tour` as your project. Use the optional Playwright environment described above and Chrome on macOS or Chromium at `/usr/bin/chromium` on Linux. Offline mode keeps the browser closed.
+
+Abre `examples/tour` como proyecto. Usa el entorno opcional de Playwright indicado arriba y Chrome en macOS o Chromium en `/usr/bin/chromium` en Linux. El modo sin conexión mantiene el navegador cerrado.
+
+~~~text
+/web tour index.html | fill name Ada | click save | expect result Guardado
+~~~
+
+The sample fails on purpose. The button leaves “Pendiente” on screen. Use element IDs without #. List up to five local HTML paths without spaces after `tour`, starting with the first page. Separate up to ten steps with | and end with an exact visible text check. Only the listed pages and their directly linked local scripts and styles enter the copy. External sites and form submissions are blocked. Use sample text only. Check the files and steps before approving. The final JPEG stays in the private data directory and is never sent to a model.
+
+El ejemplo falla a propósito. El botón deja “Pendiente” en pantalla. Usa identificadores sin #. Después de `tour`, indica hasta cinco rutas HTML locales sin espacios, empezando por la página inicial. Separa hasta diez pasos con | y termina comprobando el texto visible exacto. La copia solo incluye esas páginas, sus scripts y estilos locales enlazados directamente. Se bloquean sitios externos y envíos de formularios. Usa datos ficticios. Revisa archivos y pasos antes de autorizar. El JPEG final queda en la carpeta privada de datos y no se envía al modelo.
+
 ## Task models and limits
 
 Use `/route` to list choices. Run `/route team`, `/route agents` or `/route parallel` and select a server and an available local chat model. A route lasts until project switch or exit. For example, `/route team reset` restores use of the current model. A team checkpoint requires the original model on resumption. Ordinary chat keeps its own selection. There is no cloud fallback.
@@ -684,4 +726,4 @@ Try `/context summary`, inspect `/memory omitted` and use `/history 7` to check 
 
 In the terminal, open `/settings Appearance`. World rotation is in seconds. Set it to zero to stay on one world. Opening animation, Live metrics, Weather, Color strength and the RGB channels are separate options. The color mix applies to gallery scenes and weather applies to the outdoor scenes that support it. Scene Time follows the local clock or holds a fixed hour. Reduced motion, remote sessions and Low power suppress transitions and automatic rotation. The CPU measurement covers the PatchDawn process. Linux shows current resident memory and macOS shows peak memory. Model counters depend on the provider returning timing and token data.
 
-Use `patchdawn --desktop` to choose a folder, or supply its path as an argument. This preview uses Tk and Ollama. Select a file to inspect the current proposal, use **Reanudar** for the latest chat, or **Fijar petición** to toggle the newest eligible request. Review added and removed lines before **Aplicar**. The desktop does not run project tests. The terminal can resume the saved chat and run tests in isolation.
+Use `patchdawn --desktop` to choose a folder, or supply its path as an argument. This experimental client uses Tk and follows the language saved with `/language`. On macOS, install Python with Tk from python.org if needed. Check it with `python3 -m tkinter`. Start Ollama or the LM Studio local server, select the provider and click **Refresh**. Select a file to inspect the current proposal, use **Resume** for the latest chat, or **Pin request** to toggle the newest eligible request. Review added and removed lines before **Apply**. The desktop does not run project tests. The terminal can resume the saved chat and run tests in isolation.

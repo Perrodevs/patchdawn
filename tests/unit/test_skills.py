@@ -38,7 +38,7 @@ class Skills(unittest.TestCase):
         return session
 
     def test_personal_across_projects(self):
-        with patch("builtins.input", side_effect=["Explica el resultado", ""]):
+        with patch("builtins.input", side_effect=["Explica el resultado", "", "y"]):
             self.s.command("/skill add summary")
         with patch("continuum_code.core.app.propose", return_value=EDIT) as ask:
             for s in (self.s, self.project("b")):

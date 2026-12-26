@@ -3,6 +3,7 @@
 import difflib
 import json
 import queue
+import sys
 import threading
 import time
 from pathlib import Path
@@ -11,7 +12,7 @@ from continuum_code.core import monitor, usage
 from continuum_code.memory import observations
 from continuum_code.memory.context_window import Budget, active, memory_change
 from continuum_code.models import providers
-from continuum_code.terminal.language import said
+from continuum_code.terminal.language import plural, said, t
 from continuum_code.workspace.edits import changes, leave_tests
 from continuum_code.workspace.workspace import clean
 
@@ -68,15 +69,16 @@ class Studio:
         self.meter = monitor.Monitor()
         self.tokens = 0
         self.speed = "—"
-        root.title("PatchDawn   /   " + folder.name)
+        root.title(t("PatchDawn · Experimental") + "   /   " + folder.name)
         root.geometry("1150x750")
         root.minsize(960, 540)
         root.configure(bg=BG)
-        self.status = tk.StringVar(value="Listo")
+        self.status = tk.StringVar(value=t("Ready"))
         self.load = tk.StringVar()
         self.context = tk.StringVar()
+        self.provider = tk.StringVar(value="Ollama")
         self.model = tk.StringVar()
-        self.name = tk.StringVar(value="Proyecto")
+        self.name = tk.StringVar(value=t("Project"))
 
         def label(parent, text, color=INK, size=11):
             options = (
@@ -137,22 +139,31 @@ class Studio:
         main.pack(fill="both", expand=True)
         tools = tk.Frame(main, bg=BG)
         tools.pack(fill="x")
-        btn(tools, "Conversación", self.chat)
-        btn(tools, "Cambios", self.diff)
-        btn(tools, "Reanudar", self.resume)
-        btn(tools, "Fijar petición", self.pin)
-        btn(tools, "Descartar", self.discard)
-        btn(tools, "Aplicar…", self.apply)
+        btn(tools, t("Conversation"), self.chat)
+        btn(tools, t("Changes"), self.diff)
+        btn(tools, t("Resume"), self.resume)
+        btn(tools, t("Pin request"), self.pin)
+        btn(tools, t("Discard"), self.discard)
+        btn(tools, t("Apply…"), self.apply)
         label(main, self.name, SOFT, 10).pack(fill="x", pady=12)
         entry = tk.Frame(main, bg=BG)
         entry.pack(side="bottom", fill="x", pady=6)
+        self.servers = ttk.Combobox(
+            entry,
+            textvariable=self.provider,
+            values=("Ollama", "LM Studio"),
+            width=11,
+            state="readonly",
+        )
+        self.servers.pack(side="left", padx=3)
+        self.servers.bind("<<ComboboxSelected>>", self.switch_provider)
         self.models = ttk.Combobox(
             entry, textvariable=self.model, width=22, state="readonly"
         )
         self.models.pack(side="left", padx=3)
-        btn(entry, "↻ Ollama", self.discover)
-        btn(entry, "Enviar  ↵", self.send, True)
-        label(entry, "Solo local", SOFT, 9).pack(side="right")
+        btn(entry, t("Refresh"), self.discover)
+        btn(entry, t("Send  ↵"), self.send, True)
+        label(entry, t("Local only"), SOFT, 9).pack(side="right")
         self.prompt = tk.Text(
             main,
             bg=SIDE,
@@ -191,7 +202,7 @@ class Studio:
 
     def close(self):
         if self.busy and not self.alert.askyesno(
-            "PatchDawn", "¿Salir y perder la respuesta en curso?"
+            "PatchDawn", t("Exit and lose the current response?")
         ):
             return
         self.session.store.db.close()
@@ -230,7 +241,12 @@ class Studio:
                     )
                 parent = path
         self.context.set(
-            f"Contexto activo ≈ {Budget().cost(active(self.session.history))} tokens   ·   {len(pending)} {'cambio' if len(pending) == 1 else 'cambios'}"
+            t(
+                "Active context ≈ {tokens} tokens",
+                tokens=Budget().cost(active(self.session.history)),
+            )
+            + "   ·   "
+            + plural(len(pending), "1 change", "{count} changes")
         )
 
     def show_file(self, event=None):
@@ -243,25 +259,27 @@ class Studio:
         for i, r in enumerate(self.session.history, 1):
             if r.get("excluded") or r.get("checkpoint"):
                 continue
-            title = "Tú" if r["role"] == "user" else "PatchDawn"
+            title = t("You") if r["role"] == "user" else "PatchDawn"
             lines.extend([("note", f"{i:02}  {title}\n"), ("", r["content"] + "\n\n")])
         self.render(
-            "Conversación  /  Ollama",
+            t("Conversation") + "  /  " + self.provider.get(),
             lines
             or [
-                ("add", "¿Qué quieres cambiar?\n\n"),
+                ("add", t("What would you like to change?\n\n")),
                 (
                     "",
-                    "Elige un archivo a la izquierda para leerlo.\nPulsa ↻ Ollama para ver los modelos locales.\n\n",
+                    t(
+                        "Choose a file on the left to read it.\nSelect a server and click Refresh to list local models.\n\n"
+                    ),
                 ),
                 (
                     "note",
-                    "Las propuestas se guardan en el chat. Revisa Cambios antes de aplicar.\n",
+                    t(
+                        "Proposals are saved in this chat. Review Changes before applying.\n"
+                    ),
                 ),
             ],
         )
-        self.text.see("end")
-
         self.text.see("end")
 
     def diff(self):
@@ -269,7 +287,8 @@ class Studio:
         for name, (old, new) in self.session.pending().items():
             rows.extend(diff_rows(name, old, new))
         self.render(
-            "Cambios  /  antes   después", rows or [("note", "Sin cambios pendientes.")]
+            t("Changes  /  before   after"),
+            rows or [("note", t("No pending changes."))],
         )
 
     def resume(self):
@@ -285,7 +304,7 @@ class Studio:
                 self.session.save_memory(h)
                 self.tree_files()
                 self.status.set(
-                    "Petición fijada" if action == "pin" else "Petición sin fijar"
+                    t("Request pinned") if action == "pin" else t("Request unpinned")
                 )
                 return
 
@@ -293,7 +312,7 @@ class Studio:
         s = self.session
         if s.pending() and self.alert.askyesno(
             "PatchDawn",
-            "¿Descartar la propuesta sin escribir en el proyecto?",
+            t("Discard the proposal without writing to the project?"),
             default="no",
         ):
             s.files = s.base.copy()
@@ -309,7 +328,7 @@ class Studio:
         self.root.update_idletasks()
         if self.alert.askyesno(
             "PatchDawn",
-            "No se ejecutaron pruebas aquí. ¿Escribir en el proyecto?\n"
+            t("No tests were run here. Write to the project?\n")
             + "\n".join(s.pending()),
             default="no",
         ):
@@ -317,11 +336,33 @@ class Studio:
             self.tree_files()
             self.diff()
 
+    def switch_provider(self, event=None):
+        # Never reuse an ID discovered on the other server.
+        self.model.set("")
+        self.models.configure(values=())
+        self.chat()
+        self.safe(self.discover)
+
     def discover(self):
-        names = list(providers.models("Ollama"))
+        provider = self.provider.get()
+        self.model.set("")
+        self.models.configure(values=())
+        self.status.set(t("Looking for models on {provider}…", provider=provider))
+        try:
+            names = list(providers.models(provider))
+        except (OSError, ValueError) as exc:
+            self.status.set(t("No connection to {provider}", provider=provider))
+            raise ValueError(
+                t(
+                    "Start the local {provider} server and click Refresh.",
+                    provider=provider,
+                )
+            ) from exc
         self.models.configure(values=names)
         self.model.set(names[0] if names else "")
-        self.status.set(f"Ollama · {len(names)} modelos")
+        self.status.set(
+            provider + " · " + plural(len(names), "1 model", "{count} models")
+        )
 
     def enter(self, event):
         if event.state & 1:
@@ -337,7 +378,12 @@ class Studio:
         if not self.model.get():
             self.discover()
         if not self.model.get():
-            raise ValueError("Ollama has no local models.")
+            raise ValueError(
+                t(
+                    "Load a local model in {provider} and click Refresh.",
+                    provider=self.provider.get(),
+                )
+            )
         if s.pending():
             raise ValueError(
                 "Review the proposal or resume it in the terminal with /resume."
@@ -345,8 +391,9 @@ class Studio:
         if task.startswith("/"):
             raise ValueError("Use the terminal for commands.")
         s.reset()
-        s.model = providers.Model("Ollama", self.model.get())
+        s.model = providers.Model(self.provider.get(), self.model.get())
         options = s.recovery_options()
+        self.servers.configure(state="disabled")
         self.models.configure(state="disabled")
         self.prompt.configure(state="disabled")
         self.busy = True
@@ -385,13 +432,17 @@ class Studio:
         self.prompt.delete("1.0", "end")
         self.tree_files()
         self.diff() if s.pending() else self.chat()
-        self.status.set("Propuesta pendiente" if s.pending() else "Listo")
+        self.status.set(t("Pending proposal") if s.pending() else t("Ready"))
 
     def tick(self):
         if self.busy:
-            phase = "Generando" if observations.writing() else "Consultando"
+            phase = t("Generating") if observations.writing() else t("Querying")
             self.status.set(
-                f"{phase} · {self.model.get()} · {observations.active()} solicitudes activas · {time.monotonic() - self.start:.0f} s"
+                f"{phase} · {self.model.get()} · "
+                + plural(
+                    observations.active(), "1 active request", "{count} active requests"
+                )
+                + f" · {time.monotonic() - self.start:.0f} s"
             )
             try:
                 data = self.out.get_nowait()
@@ -400,8 +451,9 @@ class Studio:
             else:
                 self.busy = False
                 self.prompt.configure(state="normal")
+                self.servers.configure(state="readonly")
                 self.models.configure(state="readonly")
-                self.status.set("Respuesta recibida")
+                self.status.set(t("Response received"))
                 self.safe(lambda: self.finish(data))
         self.load.set(
             f"{self.meter.sample()}    ·    {self.tokens} tokens    ·    {self.speed} tok/s"
@@ -410,12 +462,35 @@ class Studio:
 
 
 def main(args):
-    import tkinter as tk
-    from tkinter import filedialog
-
-    root = tk.Tk()
+    try:
+        import tkinter as tk
+        from tkinter import filedialog, messagebox, ttk  # noqa: F401 - check Tk components before opening a project
+    except (ImportError, OSError):
+        print(
+            "El escritorio experimental necesita Tk. En macOS, instala Python 3.12 o posterior "
+            "desde python.org. En Linux, instala el paquete Tk de tu Python (python3-tk en Debian). "
+            "Comprueba que se abre una ventana con python3 -m tkinter y usa ese Python para iniciar PatchDawn.\n"
+            "The experimental desktop requires Tk. On macOS, install Python 3.12 or later "
+            "from python.org. On Linux, install Tk for your Python (python3-tk on Debian). "
+            "Check that python3 -m tkinter opens a window and use that Python to start PatchDawn.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        print(
+            "No se pudo abrir el escritorio experimental. Comprueba Tk y la sesión gráfica con python3 -m tkinter.\n"
+            "Cannot open the experimental desktop. Check Tk and your graphical session with python3 -m tkinter.",
+            file=sys.stderr,
+        )
+        return 1
     root.withdraw()
-    folder = args[0] if args else filedialog.askdirectory(title="PatchDawn")
+    folder = (
+        args[0]
+        if args
+        else filedialog.askdirectory(title=t("PatchDawn · Experimental"))
+    )
     if folder:
         Studio(root, Path(folder).resolve(strict=True))
         root.deiconify()

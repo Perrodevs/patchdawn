@@ -1,6 +1,7 @@
 """Bounded, independent local reviewers. No tool loop or session history."""
 
 import json
+import re
 import signal
 import time
 from contextlib import contextmanager
@@ -8,7 +9,7 @@ from dataclasses import dataclass, field
 
 from continuum_code.core import activity, task_resources
 from continuum_code.memory.context_window import Budget
-from continuum_code.models.providers import LOCAL, ask, models, usable_model
+from continuum_code.models.providers import LOCAL, Model, ask, models, usable_model
 from continuum_code.security.exclusions import Exclusions
 from continuum_code.terminal.language import said, t
 from continuum_code.workspace.workspace import (
@@ -44,7 +45,7 @@ ROLES = {
         ),
     ),
 }
-ACTIONS = ("run", "pending", *ROLES, "last", "clear")
+REVIEW_ACTIONS = ("run", "pending", *ROLES, "last", "clear")
 HELP = """  Local subagents · read-only
   /agents run file       Review and design tests for a file on disk
   /agents pending file   Both roles on an unapplied proposal
@@ -112,7 +113,7 @@ def reply_text(response):
 
 
 def show_reply(role, text, elapsed):
-    print(f"  {ROLES[role][0]} · {elapsed:.1f} s")
+    print(f"  {t(ROLES[role][0])} · {elapsed:.1f} s")
     for line in text.splitlines():
         print("  │", line)
 
@@ -209,7 +210,7 @@ def analyze(session, model, report, roles, pending):
                         "  [{step}/{jobs}] {value} · Ctrl+C cancels all",
                         step=step,
                         jobs=len(jobs),
-                        value=ROLES[role][0],
+                        value=t(ROLES[role][0]),
                     ),
                     flush=True,
                 )
@@ -264,10 +265,122 @@ def analyze(session, model, report, roles, pending):
     report.summary()
 
 
+PROFILE_ACTIONS = ("new", "edit", "delete", "list", "use")
+PROVIDERS = {"ollama": "Ollama", "studio": "LM Studio"}
+
+
+def profile_help():
+    print(t("  /agents new NAME review|tests disk|pending|both studio|ollama MODEL"))
+    print(t("  /agents edit uses the same fields · /agents list · /agents delete NAME"))
+    print(t("  /agents use NAME disk|pending FILE [ | goal]"))
+
+
+def validate_profile(name, role, access, provider, model):
+    if not (
+        re.fullmatch("[a-z][a-z0-9_-]{0,31}", name)
+        and role in ROLES and access in ("disk", "pending", "both")
+        and provider in PROVIDERS and usable_model(model)
+        and not has_secret(name)
+    ):
+        raise ValueError(t("Invalid agent. Check /agents and choose a local model."))
+
+
+def profile_query(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS local_reviewers(
+        project TEXT, name TEXT, role TEXT, access TEXT, provider TEXT, model TEXT,
+        PRIMARY KEY(project,name))""")
+    return "SELECT name,role,access,provider,model FROM local_reviewers WHERE project=?"
+
+
+def pending_profile(store, name):
+    row = store.db.execute(profile_query(store.db) + " AND name=?", (store.key, name)).fetchone()
+    if not row or row["access"] not in ("pending", "both"):
+        raise ValueError(t("Choose an agent with pending or both. See /agents list."))
+    validate_profile(*row)
+    print("  " + " · ".join(row))
+    return row
+
+
+def profile_command(session, action, rest, confirm):
+    db, key = session.store.db, session.store.key
+    query = profile_query(db)
+    if action == "list":
+        profile_help()
+        for row in db.execute(query + " ORDER BY name", (key,)):
+            validate_profile(*row)
+            print("  " + " · ".join(row))
+        return
+    name, _, args = rest.strip().partition(" ")
+    old = db.execute(query + " AND name=?", (key, name)).fetchone()
+    if (old is None) != (action == "new"):
+        raise ValueError(t("Check the agent name with /agents list."))
+    if old:
+        validate_profile(*old)
+        print("  " + " · ".join(old))
+    if action == "use":
+        _, role, access, provider, model = old
+        source, _, file_goal = args.partition(" ")
+        if source not in ("disk", "pending") or access not in ("both", source):
+            raise ValueError(t("This agent cannot read that source. Check /agents list."))
+        original = session.model
+        try:
+            session.model = Model(PROVIDERS[provider], model)
+
+            def approve_current(question):
+                if not confirm(question):
+                    return False
+                current = db.execute(query + " AND name=?", (key, name)).fetchone()
+                if current != old:
+                    raise ValueError(t("Agent changed. Check /agents list."))
+                return True
+
+            return review_file(session, file_goal, (role,), source == "pending", approve_current)
+        finally:
+            session.model = original
+    if action == "delete":
+        if args:
+            raise ValueError(t("Use /agents delete NAME."))
+        if not confirm(t("Delete this agent from this project?")):
+            return
+    else:
+        fields = rest.split(maxsplit=4)
+        if len(fields) != 5:
+            profile_help()
+            return
+        validate_profile(*fields)
+        print("  → " + " · ".join(fields))
+        print(t("  disk reads a file, pending reads a proposal, both allows either. No tools or writes."))
+        if not confirm(t("Save this agent with these permissions for this project?")):
+            return
+    with db:
+        if old:
+            changed = db.execute(
+                "DELETE FROM local_reviewers WHERE project=? AND name=? AND role=? "
+                "AND access=? AND provider=? AND model=?", (key, *old)
+            )
+            if not changed.rowcount:
+                raise ValueError(t("Agent changed. Check /agents list."))
+            cancelled = db.execute(
+                "DELETE FROM diff_reviews WHERE project=? AND agent=?", (key, name)
+            ).rowcount
+        if action != "delete":
+            saved = db.execute("INSERT OR IGNORE INTO local_reviewers VALUES(?,?,?,?,?,?)",
+                               (key, *fields))
+            if not saved.rowcount:
+                raise ValueError(t("Agent changed. Check /agents list."))
+    if old and cancelled:
+        print(t("  Routine cancelled because the agent changed."))
+    print(t("  Agent list updated. See /agents list."))
+
+
+ACTIONS = REVIEW_ACTIONS + PROFILE_ACTIONS
+
+
 def agents_command(session, arg, confirm):
     action, _, rest = arg.strip().partition(" ")
     if not action:
         print(t(HELP))
+        profile_help()
         return
     if action in ("last", "clear") and rest:
         raise ValueError("This command takes no arguments.")
@@ -278,19 +391,26 @@ def agents_command(session, arg, confirm):
         session.agent_report = None
         print(t("  Report removed."))
         return
+    if action in PROFILE_ACTIONS:
+        return profile_command(session, action, rest, confirm)
+    if action not in REVIEW_ACTIONS:
+        raise ValueError("Use /agents run file [ | goal]. See /agents.")
+    roles = (action,) if action in ROLES else tuple(ROLES)
+    return review_file(session, rest, roles, action == "pending", confirm)
+
+
+def review_file(session, rest, roles, pending, confirm):
     path, _, goal = rest.partition(" | ")
     path, goal = path.strip(), goal.strip()
-    if action not in ACTIONS or not path or not safe_name(path) or has_secret(path):
+    if not path or not safe_name(path) or has_secret(path):
         raise ValueError("Use /agents run file [ | goal]. See /agents.")
     if len(goal) > 500 or (goal and (not goal.isprintable() or has_secret(goal))):
         raise ValueError("Use a goal without secrets, up to 500 characters.")
     model = session.model
     if model.provider not in LOCAL or not usable_model(model.name):
         raise ValueError("Subagents require a local model. Use /setup.")
-    pending = action == "pending"
     if pending and path not in session.pending():
         raise ValueError("No proposal for this file. Check /diff.")
-    roles = (action,) if action in ROLES else tuple(ROLES)
     task_resources.preflight(len(roles))
     source = "proposal" if pending else "disk"
     report = Report(

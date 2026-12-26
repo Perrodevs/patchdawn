@@ -2741,7 +2741,8 @@ class Session:
             self.refresh()
             diagnostics.command(self, arg, yes)
         elif cmd == "/diff":
-            self.diff(arg)
+            if self.diff(arg) and arg and " | " not in arg:
+                away.after_diff(self, arg, yes)
         elif cmd == "/pick":
             partial.command(self, arg, yes)
         elif cmd == "/discard":
@@ -2846,6 +2847,10 @@ class Session:
             project_tests.container.command(self, arg, yes)
         elif cmd in ("/test", "/web"):
             self.refresh()
+            if cmd == "/web" and (arg == "tour" or arg.startswith("tour ")):
+                from continuum_code.execution.web_check import tour
+
+                return tour(self.files, arg[4:].strip(), yes)
             if cmd == "/test" and arg:
                 return project_tests.command(self, arg, yes)
             page = page_for(self.files, self.pending())
@@ -3053,7 +3058,7 @@ def launch():
         elif prefix == "/rules":
             choices = ["review", *s.files]
         elif prefix == "/away":
-            choices = ("add", "start", "review", "remove")
+            choices = ("add", "start", "review", "remove", "watch", "cancel")
         elif prefix == "/hints":
             choices = ("on", "off")
         elif prefix == "/explain":
