@@ -37,6 +37,9 @@ LABELS = {
 
 
 def ensure_tables(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS diff_reviews(
+        project TEXT PRIMARY KEY, agent TEXT NOT NULL, remaining INTEGER NOT NULL,
+        token TEXT NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS away_plans(
         id INTEGER PRIMARY KEY, project TEXT NOT NULL, goal INTEGER NOT NULL,
         state TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '',
@@ -473,9 +476,6 @@ def _remove(store, number):
 
 
 def watch_row(store):
-    store.db.execute("""CREATE TABLE IF NOT EXISTS diff_reviews(
-        project TEXT PRIMARY KEY, agent TEXT NOT NULL, remaining INTEGER NOT NULL,
-        token TEXT NOT NULL)""")
     return store.db.execute(
         "SELECT * FROM diff_reviews WHERE project=?", (store.key,)
     ).fetchone()
@@ -505,13 +505,19 @@ def watch(session, action, value, yes):
         raise ValueError(t("Use /away watch NAME CALLS (1–10) or /away cancel."))
     if row:
         raise ValueError(t("A routine is active. Use /away cancel first."))
-    subagents.pending_profile(store, name)
+    profile = subagents.pending_profile(store, name)
     print(t("  After /diff FILE, ask before each local review. No writes."))
     print(f"  {name} · {count}")
     if yes(t("Enable this routine for this project?")):
         with store.db as db:
-            db.execute("INSERT OR IGNORE INTO diff_reviews VALUES(?,?,?,?)",
-                       (store.key, name, int(count), secrets.token_hex(16)))
+            added = db.execute(
+                "INSERT OR IGNORE INTO diff_reviews "
+                "SELECT project,name,?,? FROM local_reviewers WHERE project=? AND name=? "
+                "AND role=? AND access=? AND provider=? AND model=?",
+                (int(count), secrets.token_hex(16), store.key, *profile),
+            )
+            if not added.rowcount:
+                raise ValueError(t("Agent changed. Check /agents list."))
     show_watch(store)
 
 

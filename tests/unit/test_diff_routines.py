@@ -60,3 +60,19 @@ class DiffRoutines(unittest.TestCase):
         self.yes.return_value = False
         self.cmd("/away watch helper 1")
         self.assertIsNone(watch_row(self.s.store))
+
+    def test_replacing_agent_drops_watch(self):
+        self.cmd("/away watch helper 4")
+        self.cmd("/agents edit helper tests both studio small")
+        self.assertIsNone(watch_row(self.s.store))
+        self.cmd("/diff a.py")
+        self.ask.assert_not_called()
+
+    def test_agent_changed_during_setup(self):
+        def edit(question):
+            self.s.store.db.execute("UPDATE local_reviewers SET role='review'")
+            return True
+        self.yes.side_effect = edit
+        with self.assertRaisesRegex(ValueError, "Agent changed"):
+            self.cmd("/away watch helper 4")
+        self.assertIsNone(watch_row(self.s.store))

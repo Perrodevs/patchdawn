@@ -117,6 +117,8 @@ Run **`/test`** to check all three tests in a temporary copy. Ask **`/explain`**
 | Research and compare sources | `/research deep Is coffee healthy?` |
 | Find a command while you work | Type `/` or [browse the command reference](https://perrodevs.github.io/patchdawn/#/en/commands) |
 
+[Development guide · Guía de desarrollo](docs/reference.md#named-agents-routines-and-skills--agentes-rutinas-y-habilidades) · Agents, skills, routines and local tours / Agentes, habilidades, rutinas y recorridos locales.
+
 ## Pick a world
 
 [![Six ASCII worlds — Winter Wonderland, Neon City, Saturn, Japanese Garden, TON 618 and Pillars of Creation](docs/assets/worlds.png)](https://perrodevs.github.io/patchdawn/#/en/customize/worlds)

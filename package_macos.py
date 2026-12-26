@@ -89,6 +89,7 @@ CONTENTS = (
     "examples/plugins/notes.json",
     "examples/store/AGENTS.md",
     "examples/store/store.py",
+    "examples/tour/index.html",
     "examples/store/test_store.py",
 )
 

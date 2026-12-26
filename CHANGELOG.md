@@ -1,5 +1,13 @@
 # PatchDawn changes
 
+## Unreleased · Local reviews and browser tours (local)
+
+- Install the published build with one command pinned to its SHA-256.
+- Create project reviewers with a local model and explicit file or proposal access.
+- Preview personal skills and confirm installation separately from edit permissions.
+- Offer a bounded review after an explicit file diff. Cancel with `/away cancel`.
+- Run approved form tours on selected local pages and keep a private screenshot.
+
 ## 12.5.1 · Python 3.12 and Intel programs
 
 - Fix programs left open on a Mac with Python 3.12. It happened when a run finished at once. That Python lacks a system call that the check needs, so PatchDawn asks macOS itself.

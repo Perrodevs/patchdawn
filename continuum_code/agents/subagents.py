@@ -298,6 +298,7 @@ def pending_profile(store, name):
         raise ValueError(t("Choose an agent with pending or both. See /agents list."))
     validate_profile(*row)
     print("  " + " · ".join(row))
+    return row
 
 
 def profile_command(session, action, rest, confirm):
@@ -324,7 +325,15 @@ def profile_command(session, action, rest, confirm):
         original = session.model
         try:
             session.model = Model(PROVIDERS[provider], model)
-            return review_file(session, file_goal, (role,), source == "pending", confirm)
+            def approve_current(question):
+                if not confirm(question):
+                    return False
+                current = db.execute(query + " AND name=?", (key, name)).fetchone()
+                if current != old:
+                    raise ValueError(t("Agent changed. Check /agents list."))
+                return True
+
+            return review_file(session, file_goal, (role,), source == "pending", approve_current)
         finally:
             session.model = original
     if action == "delete":
@@ -350,11 +359,16 @@ def profile_command(session, action, rest, confirm):
             )
             if not changed.rowcount:
                 raise ValueError(t("Agent changed. Check /agents list."))
+            cancelled = db.execute(
+                "DELETE FROM diff_reviews WHERE project=? AND agent=?", (key, name)
+            ).rowcount
         if action != "delete":
             saved = db.execute("INSERT OR IGNORE INTO local_reviewers VALUES(?,?,?,?,?,?)",
                                (key, *fields))
             if not saved.rowcount:
                 raise ValueError(t("Agent changed. Check /agents list."))
+    if old and cancelled:
+        print(t("  Routine cancelled because the agent changed."))
     print(t("  Agent list updated. See /agents list."))
 
 

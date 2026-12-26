@@ -1,6 +1,7 @@
 """Spanish display strings. Keep command names and argument syntax intact."""
 
 MESSAGES = {
+    "  Routine cancelled because the agent changed.": "  Rutina cancelada porque cambió el agente.",
     "Use /web tour index.html | fill name Ada | click save | expect result Saved": "Usa /web tour index.html | fill name Ada | click save | expect result Guardado",
     "Check for missing files or private data before the tour.": "Comprueba si faltan archivos o hay datos privados antes del recorrido.",
     "  Local tour · only these files in a temporary browser": "  Recorrido local · solo estos archivos en un navegador temporal",
