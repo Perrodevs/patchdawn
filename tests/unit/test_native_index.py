@@ -1,4 +1,4 @@
-"""Check the optional Rust lexer against the original source token stream."""
+"""Check optional Rust paths against their Python references."""
 
 import random
 import tempfile
@@ -58,14 +58,71 @@ class IndexBackend(unittest.TestCase):
                 self.assertIsNone(native_index.tokens(text, "web"))
             load.assert_not_called()
 
-    @unittest.skipUnless(compiled_tests.executable("rust"), "Rust compiler unavailable")
-    def test_compiled_lexer_parity(self):
+    def _compile(self):
         lib, digest = install.compile_index(
             self.binary, compiled_tests.executable("rust")
         )
         lib.rename(install.library(self.binary, digest))
         self.enterContext(patch.object(native_index, "NATIVE_SHA256", digest))
         self.assertIsNotNone(native_index.backend())
+
+    @unittest.skipUnless(compiled_tests.executable("rust"), "Rust compiler unavailable")
+    def test_gallery_pixels_and_cells_match_through_occlusion(self):
+        from continuum_code.worlds.engine.singularity import DEFAULTS
+        from continuum_code.worlds.gallery.catalog import HORIZONS
+
+        self._compile()
+        width, rows = 83, 27
+        hidden = (width, 13, 0) * (rows // 3)
+        for name, (world, *_) in HORIZONS.items():
+            with self.subTest(theme=name):
+                options = DEFAULTS | {"theme": name, "scene_time": "night"}
+                rust = world(width, rows, options, inset=2)
+                python = world(width, rows, options, inset=2)
+                rust.bind(SimpleNamespace(), "truecolor")
+                with patch.object(native_index, "backend", return_value=None):
+                    python.bind(SimpleNamespace(), "truecolor")
+                self.assertIsNone(python.raster)
+                self.assertIsNotNone(rust.raster)
+                self.assertEqual(list(rust.base), python.base)
+                buffers = None
+                for t, cover, fade, weather in (
+                    (0.125, (), 1.0, "rain"),
+                    (0.375, hidden, 1.0, "rain"),
+                    (0.375, hidden, 0.7, "rain"),
+                    (0.375, (), 0.7, "rain"),
+                    (8.5, hidden, 0.7, "snow"),
+                    (11.25, (), 0.7, "clear"),
+                ):
+                    with self.subTest(t=t, fade=fade, covered=bool(cover)):
+                        expected = [-2] * (width * rows)
+                        actual = expected[:]
+                        options["weather"] = weather
+                        for scene in (python, rust):
+                            scene.cover = cover
+                            scene.fade = fade
+                            scene.detail = 0.55 if t > 1 else 1.0
+                        with patch.object(native_index, "backend", return_value=None):
+                            python.sample(expected, t, 0, 0)
+                        rust.sample(actual, t, 0, 0)
+                        self.assertEqual(list(rust.px), python.px)
+                        self.assertEqual(actual, expected)
+                        self.assertIsNotNone(rust.raster.output)
+                        addresses = tuple(
+                            data.buffer_info()[0]
+                            for data in (
+                                rust.px,
+                                rust.raster.output,
+                                rust.raster.previous,
+                            )
+                        )
+                        if buffers is None:
+                            buffers = addresses
+                        self.assertEqual(addresses, buffers)
+
+    @unittest.skipUnless(compiled_tests.executable("rust"), "Rust compiler unavailable")
+    def test_compiled_lexer_parity(self):
+        self._compile()
         from continuum_code.worlds.engine.singularity import DEFAULTS, Engine
 
         for theme in ("Sakura", "Space Station", "Eclipse"):

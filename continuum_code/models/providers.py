@@ -904,11 +904,13 @@ def messages_for(
             recall_history,
             task,
             budget,
-            min(512, budget.capacity // 8, available - budget.cost(recent) - 32),
+            min(1024, budget.capacity // 4, available - budget.cost(recent) - 32),
             summary_visible=recall_history is history,
+            include_recent=True,
         )
         if extra:
-            recent.append({"role": "user", "content": extra})
+            # Historical text comes before newer live requests and corrections.
+            recent.insert(0, {"role": "user", "content": extra})
     if files is not None:
         recent = [dict(item, content=_history_message(item, files)) for item in recent]
     # Some chat templates reject an assistant-first conversation or repeated roles.
@@ -1006,8 +1008,9 @@ def mentioned(files, task):
     return selected
 
 
-def excerpts(files, task, error, limits, index=None, guide=""):
-    hits = index.focus(files, task) if index else {}
+def excerpts(files, task, error, limits, index=None, guide="", *, hits=None):
+    if hits is None:
+        hits = index.focus(files, task) if index else {}
     words = set(re.findall(r"\w+", task.lower()))
 
     def rank(name):
@@ -1241,18 +1244,21 @@ def propose(
     context, seen = "", []
     missing = ""
     guide, sent, shown = "", [], set()
+    hits = {}
     if local and not chat_only:
-        context, seen = excerpts(files, task, error, limits, index)
+        hits = index.focus(files, task) if index else {}
+        context, seen = excerpts(files, task, error, limits, hits=hits)
         # Without a store no instruction file counts as accepted.
         rules = rules or project_rules.Rules(files)
         if rules.found:
-            hits = index.focus(files, task) if index else {}
             paths = project_rules.targets({**files, **rules.found}, task, hits, seen)
             guide, sent = _reviewed_guidance(
                 rules, paths, joined(task, error), limits, shown
             )
             if guide:
-                context, seen = excerpts(files, task, error, limits, index, guide)
+                context, seen = excerpts(
+                    files, task, error, limits, guide=guide, hits=hits
+                )
         if not console_view.active():
             print(t("  Local read ·"), clean(", ".join(seen)) or "no excerpts")
     for step in range(2):
@@ -1403,7 +1409,7 @@ def propose(
                 rules, paths, joined(task, error), limits, shown
             )
         if instructions:
-            context, seen = excerpts(files, task, error, limits, index, guide)
+            context, seen = excerpts(files, task, error, limits, guide=guide, hits=hits)
             continue
         if whole and guide == previous:
             continue

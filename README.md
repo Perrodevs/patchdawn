@@ -129,7 +129,7 @@ Try `/theme Saturn` or browse 33 backgrounds with `/theme`. Set a background for
 
 - The experimental desktop client supports English and Spanish. Launch `python3 continuum.py --desktop /path/to/project` with Python 3.12+ and Tk installed. Choose Ollama or LM Studio, refresh the local model list and review **Changes** before confirming **Apply**. Use the terminal for test execution and agent teams.
 - After a long chat, try `/memory recover Galatea` to preview matches in omitted requests. Keep a critical requirement visible with `/memory pin 7`, where 7 is its history number. [How recovery works](docs/reference.md#chat-recovery).
-- Install with `python3 -I install.py --native` and Rust to enable row-by-row processing in truecolor gallery scenes. The standard Python installation remains supported.
+- Use `python3 -I install.py --native` with Rust for faster particles, lighting and geometry in the twelve new worlds. The standard Python installation remains supported. Terminals that report focus changes pause the background when you switch away.
 
 <details>
 <summary><strong>What stays on my computer?</strong></summary>

@@ -148,3 +148,51 @@ class ProjectMap(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IncrementalMapTests(unittest.TestCase):
+    def test_reuse_syntax_and_resolve_against_current_inventory(self):
+        import ast
+
+        index = Index()
+        files = {"app.py": "from prices import total\n", "broken.py": "def bad("}
+        with patch.object(ast, "parse", wraps=ast.parse) as parse:
+            first = project_map.build(files, index)
+            self.assertEqual(parse.call_count, 2)
+            self.assertEqual(first.unread, ["broken.py"])
+            self.assertEqual(first.outside["app.py"], {"prices"})
+            second = project_map.build(files.copy(), index)
+            self.assertEqual(parse.call_count, 2)
+            self.assertEqual(second.unread, ["broken.py"])
+            files["prices.py"] = "total=12"
+            self.assertEqual(
+                project_map.build(files, index).links["app.py"], {"prices.py": True}
+            )
+            self.assertEqual(parse.call_count, 3)
+            files["prices.py"] = "other=12"
+            self.assertEqual(
+                project_map.build(files, index).links["app.py"], {"prices.py": False}
+            )
+            self.assertEqual(parse.call_count, 4)
+            del files["prices.py"]
+            self.assertFalse(project_map.build(files, index).links["app.py"])
+            self.assertNotIn("prices.py", index.python_facts)
+            self.assertEqual(parse.call_count, 4)
+
+    def test_rerank_only_changed_sources_and_drop_masked_or_removed(self):
+        from continuum_code.workspace.workspace import masked_source
+
+        index = Index()
+        files = {"a.py": "def total(): pass", "b.py": "value=0"}
+        hits = index.focus(files, "total")
+        hits.clear()
+        self.assertEqual(index.focus(files.copy(), "total"), {"a.py": (0, 1)})
+        self.assertEqual(index.changed, 0)
+        files["b.py"] = "total=0"
+        self.assertEqual(len(index.focus(files, "total")), 2)
+        self.assertEqual(index.changed, 1)
+        self.assertFalse(index.focus(files, "value"))
+        files["a.py"] = masked_source("a.py", 'password="sensitive"\ntotal=2')[0]
+        del files["b.py"]
+        self.assertEqual(index.focus(files, "total"), {})
+        self.assertFalse(index.entries)

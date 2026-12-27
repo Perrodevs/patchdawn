@@ -171,6 +171,8 @@ class Tones(dict):
 
 class Scene:
     direct = True
+    contiguous = False
+    raster = None
     seed = 1
     # Worlds that follow the clock on the wall repaint when the light changes.
     daylight = False
@@ -200,13 +202,21 @@ class Scene:
 
     def _rebuild(self):
         self.rng.seed(self.seed)
-        self.base = [0] * (self.w * self.h)
+        if self.contiguous:
+            from continuum_code.workspace.native_index import raster
+
+            self.raster = raster(self.w, self.h, RAND)
+        self.base = self.raster.pixels if self.raster else [0] * (self.w * self.h)
         self.sparks = []
         self.marks = {}
         self.build()
         # Leave out the stars that something was painted over.
         self.sparks = [s for s in self.sparks if self.base[s[0]] == s[4]]
-        self.px = self.base[:]
+        # Keep drawing into the same pinned array after the first build.
+        if self.raster:
+            self.px, self.base = self.base, self.base[:]
+        else:
+            self.px = self.base[:]
 
     def now(self):
         clock = time.localtime()
@@ -262,31 +272,60 @@ class Scene:
         if self.native:
             from continuum_code.workspace.native_index import pack_cells
 
-            if pack_cells(px, buf, self.w, key, UPPER):
+            if pack_cells(
+                px, buf, self.w, key, UPPER, self.raster, getattr(self, "cover", ())
+            ):
                 self._marks(buf)
                 return
-        out = list(map(self.tones.__getitem__, px))
+        # Only store the current exposed part of each row. Marks are composed
+        # afterwards so a disappearing glyph always reveals the original cell.
         w = self.w
-        if self.vivid:
-            other = list(map(self.tones.other.__getitem__, px))
-            for y in range(self.h):
-                part = slice(y * w + (y & 1), y * w + w, 2)
-                out[part] = other[part]
+        cover = getattr(self, "cover", ())
+        tone = self.tones
+        if getattr(self, "_row_key", None) != key:
+            self._row_key = key
+            self._rows = [None] * self.rows
+
+        def colors(values, start):
+            # __missing__ populates both palettes on first lookup. Anchor
+            # dithering to the absolute column, including odd-width overlays.
+            out = list(map(tone.__getitem__, values))
+            out[start::2] = map(tone.other.__getitem__, values[start::2])
+            return out
+
         for row in range(self.rows):
+            skip = cover[row] if cover else 0
+            if skip == w:
+                self._rows[row] = None
+                continue
             i = row * 2 * w
-            pairs = zip(out[i : i + w], out[i + w : i + 2 * w])
+            upper = px[i + skip : i + w]
+            lower = px[i + w + skip : i + 2 * w]
+            previous = self._rows[row]
+            start, end = row * w + skip, (row + 1) * w
+            if previous and upper == previous[0] and lower == previous[1]:
+                buf[start:end] = previous[2]
+                continue
+            if self.vivid:
+                pairs = zip(colors(upper, skip & 1), colors(lower, (skip + 1) & 1))
+            else:
+                pairs = zip(map(tone.__getitem__, upper), map(tone.__getitem__, lower))
             if self.coarse:
                 cells = [mix(a, b, 1, 2) << 32 for a, b in pairs]
             else:
                 cells = [
                     a << 32 if a == b else UPPER | a << 8 | b << 32 for a, b in pairs
                 ]
-            buf[row * w : row * w + w] = cells
+            self._rows[row] = upper, lower, cells
+            buf[start:end] = cells
         self._marks(buf)
 
     def _marks(self, buf):
         tone = self.tones
+        cover = getattr(self, "cover", ())
         for i, (glyph, color) in self.marks.items():
+            if cover and i % self.w < cover[i // self.w]:
+                continue
             buf[i] = buf[i] >> 32 << 32 & 0xFFFFFF00000000 | tone[color] << 8 | glyph
 
     # Drawing. Coordinates are pixels from the top left corner.
@@ -297,13 +336,22 @@ class Scene:
         if not (-radius < x < w + radius and -radius < y < h + radius):
             return
         gain = strength * 64
+        if self.raster and power == 2:
+            self.raster.light(x, y, radius, color, gain)
+            return
         for dx, dy, part in disk(radius, power):
+            intensity = int(part * gain)
+            if intensity <= 0:
+                continue
             a, b = x + dx, y + dy
             if 0 <= a < w and 0 <= b < h:
                 i = b * w + a
-                px[i] = mix(px[i], color, int(part * gain), 64)
+                px[i] = mix(px[i], color, intensity, 64)
 
     def ball(self, px, x, y, radius, color):
+        if self.raster:
+            self.raster.ball(round(x), round(y), radius, self.k, color)
+            return
         for dy in range(-int(radius), int(radius) + 1):
             half = round(math.sqrt(max(0, radius**2 - (dy * self.k) ** 2)) - 0.3)
             self.rect(px, round(x) - half, round(y) + dy, 2 * half + 1, 1, color)
@@ -315,6 +363,9 @@ class Scene:
             px[i] = color if part >= 64 else mix(px[i], color, int(part), 64)
 
     def line(self, px, x0, y0, x1, y1, color, part=64):
+        if self.raster:
+            self.raster.line(x0, y0, x1, y1, color, int(part))
+            return
         steps = max(1, round(max(abs(x1 - x0), abs(y1 - y0))))
         if steps > 4 * (self.w + self.h):
             return
@@ -325,8 +376,20 @@ class Scene:
     def rect(self, px, x, y, width, height, color):
         x0, x1 = max(0, int(x)), min(self.w, int(x + width))
         if x1 > x0:
+            start, end = max(0, int(y)), min(self.h, int(y + height))
+            if end <= start:
+                return
+            if self.raster:
+                self.raster.rect(x0, x1, start, end, color)
+                return
+            if x1 == x0 + 1:
+                # Fill a terrain column in one slice instead of one per pixel.
+                px[start * self.w + x0 : end * self.w + x0 : self.w] = [color] * (
+                    end - start
+                )
+                return
             row = [color] * (x1 - x0)
-            for b in range(max(0, int(y)), min(self.h, int(y + height))):
+            for b in range(start, end):
                 px[b * self.w + x0 : b * self.w + x1] = row
 
     def sprite(self, px, x, y, art, colors, flip=False, size=1):
@@ -345,7 +408,10 @@ class Scene:
         end = self.h if end is None else end
         for y, color in enumerate(ramp(stops, max(1, end - start)), start):
             if 0 <= y < self.h:
-                self.base[y * self.w : (y + 1) * self.w] = [color] * self.w
+                if self.raster:
+                    self.raster.rect(0, self.w, y, y + 1, color)
+                else:
+                    self.base[y * self.w : (y + 1) * self.w] = [color] * self.w
 
     def scatter(self, count, bottom=None, colors=(0xC4DFFF, 0xFFF8F0, 0xF5DCC2)):
         """Still stars. A few of them twinkle."""

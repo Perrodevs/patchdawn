@@ -133,19 +133,17 @@ def _appearance(cell, mode, ascii_only):
     return paper, ink, char
 
 
-def encode(front, back, width, top, left, mode, ascii_only):
+def encode(front, back, width, top, left, mode, ascii_only, cover=()):
     """Emit only changed cells, sharing cursor moves and color changes."""
     chunks = []
     add = chunks.append
     ink = paper = None
     cursor = -2
     for start in range(0, len(back), width):
-        row = back[start : start + width]
-        before = front[start : start + width]
-        if row == before:
-            continue
-        for n, cell in enumerate(row, start):
-            old = before[n - start]
+        first = start + cover[start // width] if cover else start
+        for n in range(first, start + width):
+            cell = back[n]
+            old = front[n]
             if cell == old or cell < 0:
                 continue
             # Palette fades can change thousands of RGB values with no

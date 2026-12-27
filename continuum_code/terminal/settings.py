@@ -968,6 +968,14 @@ class Menu:
         )
 
     def draw(self, ui):
+        focused = getattr(ui, "focused", True)
+        if self.preview and self.preview.focused != focused:
+            before = self.react.last
+            self.preview.set_focused(focused)
+            if self.transition_start is not None:
+                self.transition_start += self.react.last - before
+        if not focused and not self.dirty:
+            return
         rows = self.rows()
         w, h = ui.width, ui.bottom - ui.margin
         y = ui.margin + 1
@@ -1118,6 +1126,7 @@ class Menu:
         if preview:
             if not self.preview:
                 self.preview = Engine(options, self.react)
+                self.preview.set_focused(focused)
                 self.transition_start = (
                     self.preview.react.last if selected_key == "transition" else None
                 )
@@ -1257,7 +1266,9 @@ def select_item(menu, ui):
                     menu.dirty = True
                 menu.draw(ui)
                 if select.select([fd], [], [], 0.08)[0]:
-                    k = view.key(fd, decoder)
+                    k = view.key(fd, decoder, pasting=menu.paste)
+                    if not k:
+                        continue
                     if ui.width < 40 or ui.bottom - ui.margin < 10:
                         if k in ("\033", "\x04"):
                             return "close"

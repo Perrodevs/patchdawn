@@ -497,7 +497,7 @@ A pin reserves space in the conversation. It does not grant permissions or make 
 
 ## Run checks
 
-Use `/index` to inspect definitions, `/refs name` to find uses and `/deps` to view imports with source locations. Results come from the current bounded project snapshot, including staged proposals. The in-memory index reuses unchanged files. Python uses its syntax tree. JavaScript, TypeScript, Rust and Go use approximate token matching, without cross-file type or alias resolution.
+Use `/index` to inspect definitions, `/refs name` to find uses and `/deps` to view imports with source locations. Results come from the current bounded project snapshot, including staged proposals. The in-memory index compares visible contents on each snapshot and reuses unchanged symbol matches for the same request. The Python project map caches import names, routes and entry points. It resolves links again when files appear or disappear. JavaScript, TypeScript, Rust and Go use approximate token matching, without cross-file type or alias resolution.
 
 Use `/languages` to inspect tool paths and matching files without executing them. `/test` asks before compiling or running. Nothing is downloaded or installed by the CLI.
 
@@ -716,13 +716,19 @@ The choice changes welcome suggestions and message hints. It never enables tools
 
 ## Chat recovery
 
-After a summary, local models can see up to three relevant extracts from earlier user requests in the open chat. Matches use shared words of four or more characters, with recent messages winning ties. The preview command is `/memory recover KEYWORDS`. The final prompt depends on available space, the chat profile and whether the summary itself will be sent. A request already present in a visible summary is skipped. The maximum allowance is 512 estimated tokens or one eighth of the available model capacity, whichever is smaller.
+Summaries prioritize the three latest eligible requests and the most recent explicit instruction, correction and decision. PatchDawn recognizes common English and Spanish phrases, including “I meant”, “corrijo” and “decidimos”. Up to six original requests can be selected, with duplicates removed. When space permits, their wording and line breaks survive compaction and restart. Control characters and suspected secrets are filtered. Oversized messages remain in local history.
+
+Local models can recover missing originals from the same chat, followed by up to three relevant extracts. Matches use shared words of four or more characters, with recent messages winning ties. Preview keyword matches with `/memory recover KEYWORDS`. The final prompt depends on available space, the chat profile and whether the summary itself will be sent. A request already present in a visible summary is skipped. The recovery allowance is at most 1,024 estimated tokens, one quarter of usable model capacity and the space remaining after active history.
 
 These extracts never authorize actions. Tool results, assistant answers, excluded messages and slash commands are ineligible. The recovery step runs locally without embeddings and without a separate index. It does not attach recovered extracts to external model requests. `/memory off` pauses recovery as well as the project decision index. New requests logged by this version during the pause remain in the conversation and are skipped by future automatic recovery. Normal active history and summaries still apply. Use `/memory recall` for decisions across chats within the project.
 
 Try `/context summary`, inspect `/memory omitted` and use `/history 7` to check the original. A search can miss synonyms or return an obsolete instruction. Pin critical requirements explicitly with `/memory pin 7` or undo the latest summary with `/compact undo`.
 
 ## Horizons controls
+
+When the terminal reports focus changes, PatchDawn freezes the animated background while another window is active. Text and ongoing model work can continue. Switching back resumes the scene, including transitions and world rotation. Terminal multiplexers may need focus reporting enabled. The screen reader path remains text only.
+
+The optional `--native` installation uses Rust to paint particles, lighting and geometry in the twelve Horizons worlds. The renderer skips covered cells during color conversion, reuses unchanged pixels or rows, and restores the background as menus close. Simulations can still advance under an overlay. Python remains available without the compiled library.
 
 In the terminal, open `/settings Appearance`. World rotation is in seconds. Set it to zero to stay on one world. Opening animation, Live metrics, Weather, Color strength and the RGB channels are separate options. The color mix applies to gallery scenes and weather applies to the outdoor scenes that support it. Scene Time follows the local clock or holds a fixed hour. Reduced motion, remote sessions and Low power suppress transitions and automatic rotation. The CPU measurement covers the PatchDawn process. Linux shows current resident memory and macOS shows peak memory. Model counters depend on the provider returning timing and token data.
 

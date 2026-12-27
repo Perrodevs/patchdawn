@@ -10,6 +10,8 @@ BONE, DARK, MINT = 0xFFF4D4, 0x070B1D, 0x66F4C1
 
 
 class Horizon(Scene):
+    contiguous = True
+
     def build(self):
         self.cx, self.cy = self.w * 0.57, (self.top + self.h) * 0.5
         self.r = max(1, min(self.w * 0.29, (self.h - self.top) * 0.31))
@@ -20,6 +22,9 @@ class Horizon(Scene):
     def dust(self, px, t):
         self.twinkle(px, t)
         count = int(self.w * self.h * 0.013 * self.amount * self.detail)
+        if self.raster:
+            self.raster.dust(max(0, count), t, ICE)
+            return
         for i in range(count):
             z = 1 + i % 3
             x = (chance(i, 4) * self.w + t * z * 0.6) % self.w
@@ -39,22 +44,31 @@ class Horizon(Scene):
 
     def sphere(self, px, x, y, radius, color, angle):
         n = max(1, round(radius))
+        if self.raster:
+            self.raster.sphere(x, y, n, DARK, color, angle)
+            return
+        ca, sa = cos(angle), sin(angle)
         for v in range(-n, n + 1):
             for u in range(-n, n + 1):
                 z = n * n - u * u - v * v
                 if z >= 0:
-                    light = (u * cos(angle) - v * 0.45 + sqrt(z) * sin(angle)) / n
+                    light = (u * ca - v * 0.45 + sqrt(z) * sa) / n
                     self.dot(
                         px, x + u, y + v, mix(DARK, color, int(9 + 52 * light), 64)
                     )
 
     def orbit(self, px, t, radius, tilt, roll, color):
         c, s = cos(roll), sin(roll)
-        for i in range(max(12, int(7 * radius * self.detail))):
-            a = tau * i / max(12, int(7 * radius * self.detail)) + t
-            depth = sin(a) * sin(tilt)
+        count = max(12, int(7 * radius * self.detail))
+        ct, st = cos(tilt), sin(tilt)
+        if self.raster:
+            self.raster.orbit(self.cx, self.cy, radius, count, t, tilt, roll, color)
+        for i in range(0, count, 11 if self.raster else 1):
+            a = tau * i / count + t
+            sa = sin(a)
+            depth = sa * st
             r = radius / (1.1 - depth * 0.27)
-            u, v = r * cos(a), r * sin(a) * cos(tilt)
+            u, v = r * cos(a), r * sa * ct
             x, y = self.cx + u * c - v * s, self.cy + u * s + v * c
             if i % 11 == 0:
                 self.spark(x, y, color)
@@ -69,15 +83,17 @@ class Supernova(Horizon):
         blast = max(0, age - 0.25)
         x, y, r = self.cx, self.cy, self.r
         self.light(px, x, y, round(2 * r), PINK, 0.28 + 0.62 * exp(-blast * 6))
-        for i in range(int(680 * self.detail * self.amount)):
+        count = max(0, int(680 * self.detail * self.amount))
+        expansion = blast**0.6
+        part = int(56 * (1 - age))
+        if self.raster:
+            self.raster.nova(x, y, r, count, expansion, part, ICE, FIRE)
+        for i in range(0, count, 9 if self.raster else 1):
             a = i * 2.39996
-            d = (
-                r
-                * (1 + 0.17 * sin(a * 7))
-                * (blast**0.6 * (1 + chance(i) * 1.9) + 0.08)
-            )
+            d = r * (1 + 0.17 * sin(a * 7)) * (expansion * (1 + chance(i) * 1.9) + 0.08)
             u, v = x + cos(a) * d, y + sin(a) * d * 0.81
-            self.dot(px, u, v, ICE if i % 3 else FIRE, 56 * (1 - age))
+            if not self.raster:
+                self.dot(px, u, v, ICE if i % 3 else FIRE, part)
             if i % 9 == 0:
                 self.spark(u, v, mix(GOLD, 0x33235C, round(age * 16)))
         self.ball(px, x, y, r * (0.34 - age if not blast else 0.07), BONE)
@@ -97,7 +113,11 @@ class Binary(Horizon):
             self.light(px, x, y, round(2.7 * r), color, 0.61)
             self.ball(px, x, y, r + 1, color)
             self.ball(px, x, y, r, 0x010108)
-            for i in range(int(245 * self.detail)):
+            count = int(245 * self.detail)
+            if self.raster:
+                self.raster.ring(x, y, r, max(0, count), t * side, color)
+                continue
+            for i in range(count):
                 angle = i * 2.4 + t * side
                 d = r * (1.1 + chance(i, 3))
                 self.dot(
@@ -114,11 +134,15 @@ class Storm(Horizon):
         self.dust(px, t)
         x, y, r = self.cx, self.cy, self.r
         self.light(px, x, y, round(2 * r), FIRE, 0.92)
+        if self.raster:
+            self.raster.storm(x, y, r, t, FIRE, 0xA82413, 0xFFF2A8)
+            return
         for j in range(32):
             a = j * 2.4 + t * 0.04
+            strength = 0.6 + 0.4 * sin(j + t)
             for i in range(30):
                 b = i / 30 * pi
-                d = r * (1 + 0.55 * sin(b) * (0.6 + 0.4 * sin(j + t)))
+                d = r * (1 + 0.55 * sin(b) * strength)
                 self.dot(
                     px, x + d * cos(a + b * 0.13), y + d * sin(a + b * 0.13), FIRE, 37
                 )
@@ -148,7 +172,9 @@ class Tunnel(Horizon):
             r = self.r * 0.25 / (0.05 + z)
             x = self.cx + self.r * z * sin(t * 0.47 + z * 3)
             y = self.cy + self.r * z * 0.44 * cos(t * 0.63 + z * 3)
-            for j in range(64):
+            if self.raster:
+                self.raster.tunnel(x, y, r, z, t, 0x704EE8)
+            for j in range(0, 64, 4 if self.raster else 1):
                 a = tau * j / 64 + z * 2.1 + t * 0.24
                 u, v = x + r * cos(a), y + r * sin(a) * 0.75
                 if j % 4:
@@ -191,6 +217,13 @@ class Core(Horizon):
 class Station(Horizon):
     def paint(self, px, t):
         self.dust(px, t)
+        if self.raster:
+            self.raster.earth(t, 0x1853A1, ICE, BONE)
+        else:
+            self.earth(px, t)
+        self.station(px, t)
+
+    def earth(self, px, t):
         y = self.h * 0.83
         for x in range(self.w):
             top = round(y + self.h * 0.45 * (x / self.w - 0.5) ** 2)
@@ -199,6 +232,8 @@ class Station(Horizon):
             for j in range(top + 1, self.h):
                 if noise(x * 0.08 + t * 0.14, j * 0.22) > 0.56:
                     self.dot(px, x, j, BONE, 36)
+
+    def station(self, px, t):
         x, y, r = self.cx, self.cy, self.r
         for side in (-1, 1):
             for k in (-1, 1):
@@ -237,7 +272,11 @@ class Terrain(Horizon):
         self.ball(self.base, self.w * 0.73, self.h * 0.37, 0.33 * self.r, BONE)
 
     def land(self, px, t):
-        for i, color in enumerate((0x564075, 0x332952, 0x161836)):
+        colors = (0x564075, 0x332952, 0x161836)
+        if self.raster:
+            self.raster.land(t, *colors)
+            return
+        for i, color in enumerate(colors):
             for x in range(self.w):
                 z = noise(x * 0.05 + t * (i + 1) * 0.08, i * 18)
                 start = self.h * (0.46 + i * 0.13 + z * 0.21)
@@ -253,9 +292,12 @@ class Terrain(Horizon):
         )
         if petals:
             strength = max(0.3, strength)
-        for i in range(
-            int(self.amount * self.detail * strength * self.w * self.h * 0.027)
-        ):
+        count = int(self.amount * self.detail * strength * self.w * self.h * 0.027)
+        if self.raster and not petals:
+            snow = weather == "snow"
+            self.raster.weather(max(0, count), t, wind, snow, BONE if snow else ICE)
+            return
+        for i in range(count):
             z = 1 + i % 3
             x = (chance(i, 22) * self.w + z * (wind * 3 - t * 1.2)) % self.w
             y = (chance(i, 36) * self.h + t * z * (1.6 if petals else 7)) % self.h

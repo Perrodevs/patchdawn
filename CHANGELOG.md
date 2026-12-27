@@ -2,8 +2,9 @@
 
 ## Unreleased · Horizons and chat recovery (local)
 
-- Keep the start and end of long requests in summaries. Recover matching requests from earlier in the same chat for local models. Inspect matches with `/memory recover`.
-- Add twelve terminal worlds, project themes, color and weather controls, scene rotation, an opening transition, CPU-aware detail and a smaller memory footprint. The optional Rust helper now also processes truecolor rows.
+- Keep the start and end of long requests in summaries. Recover matching requests from earlier in the same chat for local models. Prioritize original instructions, corrections and decisions within the context budget. Inspect matches with `/memory recover`. Excluding a request also invalidates earlier summaries that may quote it.
+- Reuse symbol matches and Python map data for unchanged files. Recheck dependencies when files appear or disappear.
+- Add twelve terminal worlds, project themes, color and weather controls, scene rotation, an opening transition, CPU-aware detail and a smaller memory footprint. The optional Rust helper draws particles, lights and geometry with reusable buffers. Covered and unchanged cells need less work. Compatible terminals pause the background on focus loss.
 - Refresh the terminal picker. Show process and model statistics and progress for paired agents. Open the experimental desktop client with `--desktop` for a project tree, local chat with Ollama or LM Studio, session recovery and numbered diffs in English or Spanish.
 
 ## 12.6.0 · Local reviews and browser tours (local)

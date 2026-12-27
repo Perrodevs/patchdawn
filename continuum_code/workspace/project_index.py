@@ -15,7 +15,10 @@ MAX_TOTAL = 80000
 
 
 def python_symbols(text):
-    tree = ast.parse(text)
+    yield from _tree_symbols(ast.parse(text))
+
+
+def _tree_symbols(tree):
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             yield "definition", node.name, node.lineno
@@ -45,8 +48,15 @@ class Index:
         self.entries = {}
         self.skipped = []
         self.changed = 0
+        self._query = None
+        self._rank = {}
+        self.python_facts = {}
 
-    def update(self, files):
+    def update(self, files, *, describe_python=None):
+        # Compare the approved snapshot by content, never by timestamps alone.
+        # Cache derived data only, not source strings, syntax trees or prompts.
+        facts = {}
+        rank = {}
         entries = {}
         skipped = []
         changed = 0
@@ -57,21 +67,23 @@ class Index:
             ext = Path(name).suffix.lower()[1:]
             if ext != "py" and ext not in source_symbols.EXTENSIONS:
                 continue
-            digest = hashlib.sha256(text.encode()).digest()
-            old = self.entries.get(name)
             if not left:
                 skipped.append(name)
                 continue
-            if old and old[0] == digest:
+            digest = hashlib.sha256(text.encode()).digest()
+            old = self.entries.get(name)
+            same = old and old[0] == digest
+            tree = None
+            if same:
                 item = old
             else:
                 changed += 1
                 try:
-                    raw = (
-                        python_symbols(text)
-                        if ext == "py"
-                        else source_symbols.extract(name, text)
-                    )
+                    if ext == "py":
+                        tree = ast.parse(text)
+                        raw = _tree_symbols(tree)
+                    else:
+                        raw = source_symbols.extract(name, text)
                     symbols = sorted(set(raw), key=lambda row: (row[2], row[0], row[1]))
                     item = (digest, symbols[:MAX_FILE], len(symbols) > MAX_FILE)
                 except (SyntaxError, ValueError, RecursionError, OverflowError):
@@ -83,6 +95,18 @@ class Index:
                 continue
             left -= len(item[1])
             entries[name] = item
+            if same and name in self._rank:
+                rank[name] = self._rank[name]
+            if same and name in self.python_facts:
+                facts[name] = self.python_facts[name]
+            elif ext == "py" and describe_python:
+                try:
+                    if same:
+                        tree = ast.parse(text)
+                    facts[name] = describe_python(name, tree) if tree else None
+                except (SyntaxError, ValueError, RecursionError, OverflowError):
+                    facts[name] = None
+        self.python_facts, self._rank = facts, rank
         self.entries, self.skipped, self.changed = entries, skipped, changed
 
     def matches(self, query="", kind=None):
@@ -95,12 +119,22 @@ class Index:
 
     def focus(self, files, task):
         self.update(files)
+        query = hashlib.sha256(task.encode()).digest()
+        if self._query != query:
+            self._rank.clear()
+            self._query = query
         words = {w.casefold() for w in re.findall(r"\w+", task) if len(w) >= 3}
-        hits = {}
-        for path, kind, name, line in self.matches():
-            if name.casefold() in words:
-                hits[path] = min(hits.get(path, (3, 0)), (KINDS.index(kind), line))
-        return hits
+        for path, (_, symbols, _) in self.entries.items():
+            if path not in self._rank:
+                self._rank[path] = min(
+                    (
+                        (KINDS.index(kind), line)
+                        for kind, name, line in symbols
+                        if name.casefold() in words
+                    ),
+                    default=None,
+                )
+        return {path: hit for path, hit in self._rank.items() if hit is not None}
 
     def show(self, session, command, arg):
         session.refresh()
