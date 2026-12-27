@@ -352,6 +352,38 @@ class Engine:
         )
         self.motion = options["motion"] and not os.getenv("CONTINUUM_REDUCE_MOTION")
 
+        self.world = options["theme"]
+        self.next_world = None
+        self.focused = True
+        self.opening = False
+        self.fade_start = self.fade_length = 0
+        self.detail = 0.55 if self.slow else 1.0
+        self.cpu_sample = time.monotonic(), time.process_time()
+
+    def set_focused(self, focused):
+        """Stop the visual clock only. Model work and text can continue."""
+        if self.focused == focused:
+            return
+        self.focused = focused
+        now = time.monotonic()
+        if not focused:
+            self._paused_at = now
+            return
+        paused = max(0, now - self._paused_at)
+        if self.next_world is not None:
+            self.next_world += paused
+        if self.fade_length:
+            self.fade_start += min(paused, max(0, now - self.fade_start))
+        self.react.last = now
+        self.cpu_sample = now, time.process_time()
+        self.invalidate()
+
+    def reveal(self, now, opening=False):
+        if self.motion and not self.slow and self.options["transition"]:
+            self.opening = opening
+            self.fade_start = now
+            self.fade_length = self.options["transition"] * (2 if opening else 1)
+
     def clear(self):
         self.region = None
         self.scene = None
@@ -388,6 +420,14 @@ class Engine:
         self._write_time = 0.0
         self.due = now + 1 / self.hz
 
+    def _text(self, lines, top, left, first, end):
+        runs = [
+            f"\033[{top + row};{left}H" + ink(rgb(tint), self.mode) + text
+            for row, (_, text, tint) in lines.items()
+            if first <= row < end
+        ]
+        return backdrop(self.mode) + "".join(runs) + "\033[0m" if runs else ""
+
     def draw(
         self,
         top,
@@ -413,8 +453,36 @@ class Engine:
         now = time.monotonic() if now is None else now
         region = (top, left, width, height)
         opt = self.options
+        lines = lines or {}
+        first, tail = clip
+        if not self.focused:
+            # A resize or new response may still need text while in the
+            # background. Never construct a scene or advance particles here.
+            if (
+                not force
+                and self.region == region
+                and self.lines == lines
+                and self.clip == clip
+            ):
+                return ""
+            self.lines = lines
+            self.clip = clip
+            return self._text(lines, top, left, first, height - tail)
+
+        interval = opt.get("rotation", 0)
+        if self.motion and not self.slow and interval and self.world in THEMES:
+            if self.next_world is None:
+                self.next_world = now + interval
+            elif now >= self.next_world:
+                worlds = tuple(THEMES)
+                self.world = worlds[(worlds.index(self.world) + 1) % len(worlds)]
+                self.next_world = now + interval
+                self.region = None
+                self.reveal(now)
+        else:
+            self.world = opt["theme"]
         visible = (
-            opt["theme"] in THEMES
+            self.world in THEMES
             and opt["ambient"]
             and not accessibility.light()
             and (
@@ -425,21 +493,30 @@ class Engine:
             )
         )
         new = region != self.region or self.geometry != (inset, aspect, visible)
-        lines = lines or {}
         busy = self.react.state in ("THINKING", "EXECUTING")
         moving = self.motion and not (busy and opt["pause_busy"])
         if (
             not new
             and not self._repaint
             and not force
-            and self.lines == lines
             and self.clip == clip
             and (now < self.due or not moving or not visible)
         ):
-            return ""
+            if self.lines == lines:
+                return ""
+            # Editing the same opaque spans does not expose any pixels. Leave
+            # the animation deadline alone, even during a burst of text.
+            if self.lines.keys() == lines.keys() and all(
+                self.lines[row][0] == run[0] for row, run in lines.items()
+            ):
+                delta = {
+                    row: run for row, run in lines.items() if self.lines[row] != run
+                }
+                self.lines = lines
+                return self._text(delta, top, left, first, height - tail)
         if new:
             self.scene = (
-                THEMES[opt["theme"]](width, height, opt, inset, aspect)
+                THEMES[self.world](width, height, opt, inset, aspect)
                 if visible
                 else None
             )
@@ -452,7 +529,35 @@ class Engine:
             self.lines = {}
         dt = now - self.react.last
         direct = getattr(self.scene, "direct", False)
+        if opt["adaptive"] and now - self.cpu_sample[0] >= 1:
+            cpu = time.process_time()
+            load = (cpu - self.cpu_sample[1]) / (now - self.cpu_sample[0])
+            self.cpu_sample = now, cpu
+            if load > 0.38:
+                self.detail = max(0.35, self.detail - 0.15)
+            elif load < 0.2:
+                self.detail = min(0.55 if self.slow else 1.0, self.detail + 0.05)
+        fade = 1.0
+        if self.fade_length:
+            fade = min(1.0, max(0.0, (now - self.fade_start) / self.fade_length))
+            fade = fade * fade * (3 - 2 * fade)
+            if fade == 1:
+                self.fade_length = 0
+        cover = ()
         if direct:
+            # A paused frame must retain the content underneath overlays.
+            if not opt["pause_busy"] and (lines or first or tail):
+                cover = tuple(
+                    width
+                    if row < first or row >= height - tail
+                    else min(width, lines[row][0])
+                    if row in lines
+                    else 0
+                    for row in range(height)
+                )
+            self.scene.cover = cover
+            self.scene.detail = self.detail if self.motion else 1.0
+            self.scene.fade = fade
             self.scene.advance(dt, not self.motion)
         clock, power, palette, active = self.react.step(now, opt)
         progress = float(chat)
@@ -476,7 +581,9 @@ class Engine:
         if visible:
             if self.mode == "mono":
                 power *= math.sqrt(gain)
-            if moving or new or not self.motion:
+            if cover and all(span == width for span in cover):
+                pass  # The entire scene is covered by text or menus.
+            elif moving or new or not self.motion:
                 self.scene.sample(
                     self.back,
                     clock,
@@ -494,7 +601,20 @@ class Engine:
                 self.samples[:] = self.back
         else:
             self.back[:] = [0] * len(self.back)
-        tones = self.react.tones(palette, gain, dt, moving)
+        if self.fade_length:
+            # Open from the horizon on launch. Later transitions sweep across
+            # the new world. Text overlays are composed after the reveal.
+            if self.opening:
+                border = int((1 - fade) * height / 2) * width
+                if border:
+                    self.back[:border] = self.back[-border:] = [0] * border
+            else:
+                cut = int(fade * width)
+                for row in range(height):
+                    self.back[row * width + cut : (row + 1) * width] = [0] * (
+                        width - cut
+                    )
+        tones = self.react.tones(palette, gain * fade, dt, moving)
         if not direct:
             chars, codes = paints(tones, self.mode, opt["ascii"])
             changes = [
@@ -508,7 +628,7 @@ class Engine:
         for row, (span, _, _) in lines.items():
             index = row * width
             self.back[index : index + span] = [-2] * span
-        first, tail = clip
+        old_first, old_tail = getattr(self, "clip", (0, 0))
         self.clip = clip
         if first:
             self.back[: first * width] = [-2] * (first * width)
@@ -519,7 +639,7 @@ class Engine:
         color = ""
         if direct:
             chunks = encode(
-                self.front, self.back, width, top, left, self.mode, opt["ascii"]
+                self.front, self.back, width, top, left, self.mode, opt["ascii"], cover
             )
             if chunks and self.mode not in ("mono", "16"):
                 # Text rows below rely on the shared dark paper.
@@ -535,7 +655,9 @@ class Engine:
             chunks.append(chars[idx])
             last = n
         for row, run in lines.items():
-            if self.lines.get(row) != run and first <= row < height - tail:
+            if first <= row < height - tail and (
+                self.lines.get(row) != run or not old_first <= row < height - old_tail
+            ):
                 _, text, tint = run
                 chunks.extend(
                     (f"\033[{top + row};{left}H", ink(rgb(tint), self.mode), text)

@@ -125,43 +125,19 @@ def _python_routes(name, tree):
             yield "ANY", "/" + path.lstrip("/"), name, node.lineno, shown
 
 
-def _python(found, files, name, text):
-    tree = ast.parse(text)
-    folder = posixpath.dirname(name)
+def _facts(name, tree):
+    # Keep import names, not resolved edges. A newly created sibling can turn
+    # yesterday's external dependency into an exact local link.
+    imports, scripts = [], []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                target, certain = _find_python(files, alias.name, folder, found.stems)
-                if target:
-                    found.join(name, target, certain)
-                else:
-                    found.outside[name].add(alias.name.partition(".")[0])
-        elif isinstance(node, ast.ImportFrom):
-            module, base = node.module or "", folder
-            if node.level:
-                for _ in range(node.level - 1):
-                    base = posixpath.dirname(base)
-                module = ".".join(filter(None, (base.replace("/", "."), module)))
-            start = "" if node.level else folder
-            whole, certain = _find_python(files, module, start, found.stems)
-            missing = []
-            for alias in node.names:
-                # A name can be a file of the package or something inside it.
-                child = ".".join(filter(None, (module, alias.name)))
-                part, exact = _find_python(files, child, start, found.stems)
-                if part:
-                    found.join(name, part, exact)
-                else:
-                    missing.append(alias.name)
-            if whole and missing:
-                # A name the file never mentions may be a module you excluded.
-                known = all(
-                    n == "*" or re.search(rf"\b{re.escape(n)}\b", files[whole])
-                    for n in missing
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            imports.append(
+                (
+                    getattr(node, "module", None),
+                    getattr(node, "level", None),
+                    tuple(alias.name for alias in node.names),
                 )
-                found.join(name, whole, certain and known)
-            elif missing and module and not node.level:
-                found.outside[name].add(module.partition(".")[0])
+            )
         elif (
             isinstance(node, ast.If)
             and isinstance(node.test, ast.Compare)
@@ -169,8 +145,49 @@ def _python(found, files, name, text):
             and not is_test(name)
             and not name.startswith("tests/")
         ):
-            found.entries.append((name, node.lineno, t("runs as a script")))
-    found.routes += _python_routes(name, tree)
+            scripts.append(node.lineno)
+    return imports, scripts, tuple(_python_routes(name, tree))
+
+
+def _python(found, files, name, facts):
+    imports, scripts, routes = facts
+    folder = posixpath.dirname(name)
+    for module, level, names in imports:
+        if level is None:
+            for alias in names:
+                target, certain = _find_python(files, alias, folder, found.stems)
+                if target:
+                    found.join(name, target, certain)
+                else:
+                    found.outside[name].add(alias.partition(".")[0])
+        else:
+            module, base = module or "", folder
+            if level:
+                for _ in range(level - 1):
+                    base = posixpath.dirname(base)
+                module = ".".join(filter(None, (base.replace("/", "."), module)))
+            start = "" if level else folder
+            whole, certain = _find_python(files, module, start, found.stems)
+            missing = []
+            for alias in names:
+                # A name can be a file of the package or something inside it.
+                child = ".".join(filter(None, (module, alias)))
+                part, exact = _find_python(files, child, start, found.stems)
+                if part:
+                    found.join(name, part, exact)
+                else:
+                    missing.append(alias)
+            if whole and missing:
+                # A name the file never mentions may be a module you excluded.
+                known = all(
+                    n == "*" or re.search(rf"\b{re.escape(n)}\b", files[whole])
+                    for n in missing
+                )
+                found.join(name, whole, certain and known)
+            elif missing and module and not level:
+                found.outside[name].add(module.partition(".")[0])
+    found.entries.extend((name, line, t("runs as a script")) for line in scripts)
+    found.routes.extend(routes)
 
 
 def _near(files, name, target):
@@ -259,7 +276,7 @@ def _rust(found, files, name, text, symbols):
 
 def build(files, index):
     """Read the visible snapshot once. Files you excluded are never in it."""
-    index.update(files)
+    index.update(files, describe_python=_facts)
     found = Map()
     for name in files:
         if name.endswith(".py"):
@@ -275,7 +292,15 @@ def build(files, index):
         symbols = index.entries.get(name, (None, [], False))[1]
         try:
             if ext == "py":
-                _python(found, files, name, text)
+                if name in index.python_facts:
+                    facts = index.python_facts[name]
+                else:
+                    # A full symbol budget must not hide routes in later files.
+                    facts = _facts(name, ast.parse(text))
+                if facts is None:
+                    found.unread.append(name)
+                else:
+                    _python(found, files, name, facts)
             elif ext in source_symbols.WEB:
                 _web(found, files, name, text, symbols)
             elif ext == "go":

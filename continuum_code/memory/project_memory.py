@@ -454,15 +454,23 @@ def _alias(store, action, arg):
         raise ValueError("That phrase already names a topic or alias.")
 
 
+def paused(store):
+    """Read the same opt-out for chat recovery without building an index."""
+    return (
+        store.db.execute(
+            "SELECT 1 FROM decision_opt_out WHERE project=?", (store.key,)
+        ).fetchone()
+        is not None
+    )
+
+
 def records(store, action="", arg="", notes=None):
     """Synchronize and edit the derived index in one short transaction."""
     notes = [] if notes is None else notes
     with store.exclusive(), store.db:
         db = store.db
         project = (store.key,)
-        off = db.execute(
-            "SELECT 1 FROM decision_opt_out WHERE project=?", project
-        ).fetchone()
+        off = paused(store)
         if action == "off":
             if not off:
                 _scan(store)  # What was said before turning it off still counts.

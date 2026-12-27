@@ -179,6 +179,49 @@ def active(history):
     return [note, *pins, *recent]
 
 
+# Keep a small number of recent requests, plus the newest explicit correction,
+# decision and instruction even if the conversation has since changed topics.
+_IMPORTANT = tuple(
+    re.compile(r"\b(?:" + pattern + r")\b", re.IGNORECASE)
+    for pattern in (
+        r"corrijo|correcci[oó]n|rectifico|quise decir|me equivoqu[eé]|en vez de|en lugar de|mejor usa|correction|actually|i meant|instead|scratch that|rather than",
+        r"decisi[oó]n|decidimos|decid[ií]|elegimos|acordamos|quedamos en|optamos|decision|decided|agreed|we chose|settled on",
+        r"instrucci[oó]n|debes|haz|mant[eé]n|nunca|no cambies|sin modificar|usa|instruction|must|keep|never|do not|don't|use",
+    )
+)
+
+
+def recoverable(item):
+    """Only direct user requests can supply additional conversation history."""
+    return (
+        item.get("role") == "user"
+        and item.get("kind") in ("request", "goal_request")
+        and not any(
+            item.get(k) for k in ("excluded", "checkpoint", "pinned", "skip_recovery")
+        )
+        and item["content"] not in ("Retry after failure", "Reintento tras fallo")
+        and not item["content"].lstrip().startswith("/")
+    )
+
+
+def literal_sources(history, end):
+    """Return at most six original message numbers, in retention priority order."""
+    recent = []
+    latest = {}
+    for index in range(end - 1, -1, -1):
+        item = history[index]
+        if not recoverable(item):
+            continue
+        if len(recent) < 3:
+            recent.append(index + 1)
+        for pattern in _IMPORTANT:
+            if pattern not in latest and pattern.search(item["content"]):
+                latest[pattern] = index + 1
+        if len(recent) == 3 and len(latest) == len(_IMPORTANT):
+            break
+    return list(dict.fromkeys([*recent[:1], *latest.values(), *recent[1:]]))
+
+
 def summarize(history, limit, cost, *, originals=False):
     """Build a new view from originals. Source numbers are local metadata only."""
     rules = {}
@@ -189,6 +232,7 @@ def summarize(history, limit, cost, *, originals=False):
     failed_at = tested_at = None
     last_passed = None
     sources = []
+    literal = literal_sources(history, len(history))
 
     def source(number, label, excerpt=None):
         if number is not None:
@@ -207,7 +251,11 @@ def summarize(history, limit, cost, *, originals=False):
             last_passed = item.get("last_passed")
             failed_at = tested_at = None
             continue
-        if item.get("excluded"):
+        if item.get("excluded") or (
+            item.get("kind") in ("request", "goal_request")
+            and not item.get("pinned")
+            and not recoverable(item)
+        ):
             continue
         text = redact(item["content"]).strip()
         update = None
@@ -239,7 +287,7 @@ def summarize(history, limit, cost, *, originals=False):
             "Retry after failure",
             "Reintento tras fallo",
         ):
-            goal = text[:349] + "…" if len(text) > 350 else text
+            goal = text[:225] + "…" + text[-124:] if len(text) > 350 else text
             goals.pop(goal, None)
             goals[goal] = number
             for line in text.splitlines():
@@ -303,27 +351,60 @@ def summarize(history, limit, cost, *, originals=False):
         raise ValueError(
             "Constraints and last failure do not fit. History preserved. Check /memory pins, /history or use /new."
         )
-    if selected and selected[-1] not in rules:
+    complete = {number for number, _, full in sources if full}
+    latest_number = goals[selected[-1]] if selected else None
+    retained = set(rules)
+    # Reserve space by priority, but present goals in conversation order so
+    # that a superseded value never follows the correction that replaced it.
+    goal_lines = []
+    prefix = summary
+    if selected and selected[-1] not in rules and latest_number not in complete:
         latest = selected[-1]
+        if latest_number in literal:
+            original = redact(clean(history[latest_number - 1]["content"]))
+            if cost(summary + "\nRecent goal · " + original) + 16 <= limit:
+                latest = original
         while latest and cost(summary + "\nRecent goal · " + latest) + 16 > limit:
             latest = latest[: len(latest) // 2] + "…" if len(latest) > 2 else ""
         if not latest or len(latest) < min(12, len(selected[-1])):
             raise ValueError(
                 "Recent goal does not fit. Shorten the request or use /new. History preserved."
             )
-        summary += "\nRecent goal · " + latest
-        source(goals[selected[-1]], "recent goal", latest)
-    for label, entries, origins in (
-        ("Earlier goal", selected[:-1], goals),
-        ("Progress", progress, updates),
-    ):
-        for line in reversed(entries):
-            if line in rules:
-                continue
-            extra = f"\n{label} · {line}"
-            if cost(summary + extra) + 16 <= limit:
-                summary += extra
-                source(origins[line], label.lower(), line)
+        goal_lines.append((latest_number or 0, "\nRecent goal · " + latest))
+        summary += goal_lines[-1][1]
+        retained.add(latest)
+        source(latest_number, "recent goal", latest)
+    # Prefer whole instructions over old excerpts or progress. Leave space for
+    # pins, the last failed test and the latest request above in all cases.
+    for number in literal:
+        if number in complete or number == latest_number:
+            continue
+        original = redact(clean(history[number - 1]["content"]))
+        extra = "\nEarlier goal · " + original
+        if original not in retained and cost(summary + extra) + 16 <= limit:
+            summary += extra
+            goal_lines.append((number, extra))
+            retained.add(original)
+            source(number, "earlier goal", original)
+            complete.add(number)
+    for line in reversed(selected[:-1]):
+        if line in retained or goals[line] in complete:
+            continue
+        extra = "\nEarlier goal · " + line
+        if cost(summary + extra) + 16 <= limit:
+            summary += extra
+            goal_lines.append((goals[line] or 0, extra))
+            source(goals[line], "earlier goal", line)
+    summary = prefix + "".join(
+        text for _, text in sorted(goal_lines, key=lambda row: row[0])
+    )
+    for line in reversed(progress):
+        if line in rules:
+            continue
+        extra = "\nProgress · " + line
+        if cost(summary + extra) + 16 <= limit:
+            summary += extra
+            source(updates[line], "progress", line)
     if last_passed and failure:
         previous = "\nFailure before that run · " + failure
         if cost(summary + previous) + 16 <= limit:
@@ -340,6 +421,7 @@ def summarize(history, limit, cost, *, originals=False):
         "failure": failure,
         "last_passed": last_passed,
         "sources": sources,
+        "literal_sources": literal,
     }
 
 
@@ -474,11 +556,20 @@ def omissions(history):
 def memory_view(history, arg):
     """Only inspect the open chat. Never request a model or expose private fields."""
     action, _, value = arg.partition(" ")
+    if action == "recover":
+        from continuum_code.memory.continuity import recall
+
+        print(
+            recall(history, value, Budget(), 512) or t("No matching omitted requests.")
+        )
+        return
     if action == "search":
         return search_history(history, value)
     if action not in ("", "pins", "omitted", "sources"):
         raise ValueError(
-            "Use /memory [sources|omitted|pins|search text|pin N|unpin N]."
+            t(
+                "Use /memory [sources|omitted|pins|search text|recover text|pin N|unpin N]."
+            )
         )
     if value and not re.fullmatch(r"[1-9][0-9]{0,8}", value):
         raise ValueError("Choose a positive page number.")

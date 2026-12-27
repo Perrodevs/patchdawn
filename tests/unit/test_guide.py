@@ -93,7 +93,10 @@ class GuideTests(unittest.TestCase):
         self.assertEqual(len(shown), 20)
         for _, slug in shown:
             self.assertIn(f'PD.worldFrames["{slug}"]', read(f"worlds/{slug}.js"))
-        self.assertLessEqual(set(catalog.WORLDS), {name for name, _ in shown})
+        # Horizons is terminal-only until its previews are published. Keep
+        # checking every other gallery world against the released guide.
+        published = set(catalog.WORLDS) - catalog.HORIZONS.keys()
+        self.assertLessEqual(published, {name for name, _ in shown})
 
     def test_recordings_do_not_carry_private_paths(self):
         for path in SITE.rglob("*.js"):

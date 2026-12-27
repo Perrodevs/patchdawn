@@ -79,7 +79,7 @@ def choose(title, rows, *, actions=None, hint="", search=False, start=0):
                     pass
                 if ui.size != shutil.get_terminal_size():
                     continue
-                k = view.navigation_key(view.key(fd, decoder))
+                k = view.navigation_key(view.key(fd, decoder, pasting=pasting))
                 if k in ("\033[200~", "\033[201~"):
                     pasting = k == "\033[200~"
                 elif k in ("\x1b", "\x04"):

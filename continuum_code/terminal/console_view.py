@@ -21,6 +21,7 @@ from enum import Enum, auto
 from functools import lru_cache
 
 from continuum_code.core import activity
+from continuum_code.core.monitor import Monitor
 from continuum_code.memory import chat_library, observations
 from continuum_code.terminal import accessibility, discovery, sky_ui
 from continuum_code.terminal.language import t
@@ -94,7 +95,10 @@ def configure(options):
         ui = _active
         ui.options = options
         if ui._engine:
-            ui.engine = Engine(ui.options, ui.engine.react)
+            old = ui.engine
+            ui.engine = Engine(ui.options, old.react)
+            if old.options["theme"] != ui.options["theme"]:
+                ui.engine.reveal(time.monotonic())
         ui.badge = None
         ui.size = None
         if ui.session:
@@ -227,7 +231,7 @@ def restore():
         stage(Stage.SHUTDOWN)
         try:
             emit(
-                "\033[?1006l\033[?1000l\033[?2004l\033[0m\033[r\033[?7h\033[?25h\033[?1049l"
+                "\033[?1004l\033[?1006l\033[?1000l\033[?2004l\033[0m\033[r\033[?7h\033[?25h\033[?1049l"
             )
         finally:
             _active = None
@@ -245,7 +249,8 @@ def keys():
         mode[0] &= ~termios.ICRNL  # Keep Return (CR) distinct from Ctrl+J (LF).
         mode[3] |= termios.NOFLSH
         termios.tcsetattr(fd, termios.TCSANOW, mode)
-        emit("\033[?2004h\033[?1000h\033[?1006h")
+        # Ask for focus reports only while a full-screen key reader owns stdin.
+        emit("\033[?2004h\033[?1000h\033[?1006h\033[?1004h")
         yield fd
     except KeyboardInterrupt:
         termios.tcflush(fd, termios.TCIFLUSH)
@@ -254,7 +259,7 @@ def keys():
         # On Linux a closed window has no settings left to restore.
         with suppress(termios.error):
             termios.tcsetattr(fd, termios.TCSANOW, previous)
-        emit("\033[?1006l\033[?1000l\033[?2004l")
+        emit("\033[?1004l\033[?1006l\033[?1000l\033[?2004l")
 
 
 def discard_input(fd):
@@ -268,7 +273,7 @@ def discard_input(fd):
     termios.tcflush(fd, termios.TCIFLUSH)
 
 
-def key(fd, decoder):
+def key(fd, decoder, *, pasting=False):
     chunk = os.read(fd, 1)
     if not chunk:
         raise EOFError
@@ -282,6 +287,12 @@ def key(fd, decoder):
             chunk += more
             if len(chunk) > 2 and (chunk[-1:] in b"~ABCDHF" or chunk[-1:].isalpha()):
                 break
+    if chunk in (b"\x1b[I", b"\x1b[O"):
+        # Pasted control sequences cannot suspend the UI. Leave partial UTF-8
+        # bytes in the decoder until the rest of the glyph arrives.
+        if _active is not None and not pasting:
+            _active.set_focused(chunk == b"\x1b[I")
+        return ""
     if chunk == b"\x1b[M":
         # Older emulators can accept button tracking but ignore SGR encoding.
         # Consume all three X10 bytes so coordinates never enter a draft.
@@ -364,11 +375,13 @@ class Composer:
         self.mark = None
         self.header = 0
         self.intro = 0
+        self._blurred_at = None
         self.last_menu = 0
         self.session = None
         self.started = None
         self.options = (options or DEFAULTS).copy()
         self._engine = None
+        self.meter = Monitor()
         self.stage = Stage.BOOT
         self.from_welcome = False
         self.notice = ""
@@ -394,12 +407,38 @@ class Composer:
     @property
     def engine(self):
         if self._engine is None:
-            self._engine = Engine(self.options)
+            self.engine = Engine(self.options)
+            if self.options.get("cinematic"):
+                self._engine.reveal(time.monotonic(), opening=True)
         return self._engine
 
     @engine.setter
     def engine(self, engine):
         self._engine = engine
+        if not self.focused:
+            engine.set_focused(False)
+
+    @property
+    def focused(self):
+        return self._blurred_at is None
+
+    def set_focused(self, focused):
+        """Pause visual clocks only. Work and approval timers use real time."""
+        if self.focused == focused:
+            return
+        now = time.monotonic()
+        if focused:
+            if self.transition_start is not None:
+                self.transition_start = now - max(
+                    0, self._blurred_at - self.transition_start
+                )
+            if self.intro:
+                self.intro = now - max(0, self._blurred_at - self.intro)
+            self._blurred_at = None
+        else:
+            self._blurred_at = now
+        if self._engine is not None:
+            self._engine.set_focused(focused)
 
     def resize(self):
         size = shutil.get_terminal_size()
@@ -453,7 +492,18 @@ class Composer:
         header = 3 if height >= 8 else 1
         available = max(1, height - header)
         self.log.layout(self.text_width, available)
+        panel = ""
+        if header == 3 and w >= 64 and self.options.get("monitor", True):
+            tokens, speed = observations.latest()
+            panel = self.meter.sample()
+            if tokens is not None:
+                panel += f"   {tokens} tok"
+            if speed is not None:
+                panel += f"   {speed:.1f} tok/s"
+            if observations.active():
+                panel += f"   [{observations.active()} active]"
         badge = (
+            panel,
             state,
             self.label,
             self.log.version,
@@ -497,6 +547,8 @@ class Composer:
                 f"  {state}  {self.label}" + (scroll if header == 1 else ""),
                 color,
             )
+            if panel:
+                row(2, "  " + panel, "87caca")
             for i, (text, tint) in enumerate(self.log.visible(), header):
                 if text:
                     row(i, "  " + text, tint)
@@ -581,7 +633,8 @@ class Composer:
     def refresh_delay(self, limit):
         """Wait for input until the next scene frame or the resize poll."""
         if (
-            self.tiny
+            not self.focused
+            or self.tiny
             or not self.cosmic
             or not self.engine.motion
             or self.engine.react.state == "STREAMING"
@@ -596,7 +649,7 @@ class Composer:
         return max(0.005, min(limit, self.engine.due - time.monotonic()))
 
     def tick(self):
-        if self.engine.react.state == "STREAMING" or self.tiny:
+        if not self.focused or self.engine.react.state == "STREAMING" or self.tiny:
             return
         if self.full:
             delta = self.scene(self.last_menu)
@@ -624,7 +677,9 @@ class Composer:
             and self.header
             and rows >= 4
         ):
-            elapsed = time.monotonic() - self.intro
+            elapsed = (
+                time.monotonic() if self.focused else self._blurred_at
+            ) - self.intro
             frame = 0
             if self.engine.motion and 0.32 < elapsed < 1.76:
                 frame = round((elapsed - 0.32) * 12.5) % 18
@@ -782,6 +837,8 @@ class Composer:
         frame(seq + at(h + 3, self.cursor) + "\033[?25h")
 
     def edit(self, k, working=False):
+        if not k:
+            return
         if self.compact and not self.paste and self.log.scroll(k):
             return
         if k in ("wheel-up", "wheel-down"):
@@ -922,7 +979,7 @@ class Composer:
                     else:
                         self.tick()
                 while True:
-                    if self.edit(key(fd, self.decoder)):
+                    if self.edit(key(fd, self.decoder, pasting=self.paste)):
                         line = self.text.strip()
                         if line.startswith("/"):
                             # Commands take one line. A pasted break is a space.
@@ -1048,12 +1105,12 @@ def ask(question, *, approval=False, pager=False):
                 while not select.select([fd], [], [], ui.refresh_delay(0.09))[0]:
                     if ui.size != shutil.get_terminal_size():
                         break
-                    if not ui.tiny:
+                    if ui.focused and not ui.tiny:
                         delta = ui.conversation(max(0, height - 4))
                         if delta:
                             frame(delta + at(ui.bottom + 4, 3 + cells(visible)))
                 else:
-                    k = key(fd, ui.decoder)
+                    k = key(fd, ui.decoder, pasting=pasting)
                     if k in ("\033[200~", "\033[201~"):
                         pasting = k.endswith("200~")
                     elif pasting:
@@ -1150,7 +1207,7 @@ class StartMenu:
                 self.paint()
                 if not select.select([fd], [], [], 0.05)[0]:
                     continue
-                k = key(fd, _active.decoder)
+                k = key(fd, _active.decoder, pasting=paste)
                 if k in ("\033[200~", "\033[201~"):
                     paste = k.endswith("200~")
                 elif k in ("\r", "\n"):
@@ -1258,7 +1315,7 @@ def working(tool=""):
                 ):
                     changed = True
                     try:
-                        k = key(fd, ui.decoder)
+                        k = key(fd, ui.decoder, pasting=ui.paste)
                     except EOFError:
                         return
                     if (
@@ -1659,7 +1716,7 @@ def pick_chat(store, query=""):
                     pass
                 if ui.size != shutil.get_terminal_size():
                     continue
-                k = navigation_key(key(fd, decoder))
+                k = navigation_key(key(fd, decoder, pasting=pasting))
                 note = "" if k else note
                 if k in ("\033[200~", "\033[201~"):
                     pasting = k == "\033[200~"

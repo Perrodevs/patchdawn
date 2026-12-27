@@ -123,7 +123,13 @@ Run **`/test`** to check all three tests in a temporary copy. Ask **`/explain`**
 
 [![Six ASCII worlds — Winter Wonderland, Neon City, Saturn, Japanese Garden, TON 618 and Pillars of Creation](docs/assets/worlds.png)](https://perrodevs.github.io/patchdawn/#/en/customize/worlds)
 
-Try `/theme Saturn`, browse 21 worlds with `/theme`, or use `/settings` to pause motion, switch palettes or choose plain text.
+Try `/theme Saturn` or browse 33 backgrounds with `/theme`. Set a background for a single folder with `/theme project Sakura`. In `/settings Appearance`, set World rotation, Weather or a custom RGB color with Color strength. Low power disables scene changes and caps playback at six frames per second.
+
+### Horizons branch preview
+
+- The experimental desktop client supports English and Spanish. Launch `python3 continuum.py --desktop /path/to/project` with Python 3.12+ and Tk installed. Choose Ollama or LM Studio, refresh the local model list and review **Changes** before confirming **Apply**. Use the terminal for test execution and agent teams.
+- After a long chat, try `/memory recover Galatea` to preview matches in omitted requests. Keep a critical requirement visible with `/memory pin 7`, where 7 is its history number. [How recovery works](docs/reference.md#chat-recovery).
+- Use `python3 -I install.py --native` with Rust for faster particles, lighting and geometry in the twelve new worlds. The standard Python installation remains supported. Terminals that report focus changes pause the background when you switch away.
 
 <details>
 <summary><strong>What stays on my computer?</strong></summary>

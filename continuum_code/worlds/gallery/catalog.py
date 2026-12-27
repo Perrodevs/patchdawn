@@ -1,6 +1,6 @@
 """Names, facts and options of the gallery worlds."""
 
-from continuum_code.worlds.gallery import nature, originals, places, space
+from continuum_code.worlds.gallery import horizons, nature, originals, places, space
 
 # name: scene, description in the menu, facts in the welcome card
 _ENTRIES = {
@@ -88,6 +88,69 @@ _ENTRIES = {
         ("Large pixels, small cost", "Success feeds the fish"),
     ),
 }
+HORIZONS = {
+    "Supernova": (
+        horizons.Supernova,
+        "A stellar shell expands into glowing filaments.",
+        ("HORIZONS", "Supernova"),
+    ),
+    "Binary Black Hole": (
+        horizons.Binary,
+        "Two luminous disks spiral together.",
+        ("HORIZONS", "Binary Black Hole"),
+    ),
+    "Solar Storm": (
+        horizons.Storm,
+        "Plasma arches above solar granules.",
+        ("HORIZONS", "Solar Storm"),
+    ),
+    "Wormhole": (
+        horizons.Tunnel,
+        "A curved tunnel of receding rings.",
+        ("HORIZONS", "Wormhole"),
+    ),
+    "Eclipse": (
+        horizons.Eclipse,
+        "The Moon crosses a golden corona.",
+        ("HORIZONS", "Eclipse"),
+    ),
+    "Alien Planet": (
+        horizons.Alien,
+        "Two moons above a glowing valley.",
+        ("HORIZONS", "Alien Planet"),
+    ),
+    "Cyberpunk Tokyo": (
+        horizons.Tokyo,
+        "Trains and neon behind a curtain of rain.",
+        ("HORIZONS", "Cyberpunk Tokyo"),
+    ),
+    "Sakura": (
+        horizons.Sakura,
+        "Wind carries blossoms across the valley.",
+        ("HORIZONS", "Sakura"),
+    ),
+    "Volcano": (
+        horizons.Volcano,
+        "Molten rocks follow ballistic arcs.",
+        ("HORIZONS", "Volcano"),
+    ),
+    "Ancient Ruins": (
+        horizons.Ruins,
+        "Vines and mist surround an ancient temple.",
+        ("HORIZONS", "Ancient Ruins"),
+    ),
+    "Space Station": (
+        horizons.Station,
+        "Solar wings over the curved Earth.",
+        ("HORIZONS", "Space Station"),
+    ),
+    "Quantum Core": (
+        horizons.Core,
+        "Six orbits react to model activity.",
+        ("HORIZONS", "Quantum Core"),
+    ),
+}
+_ENTRIES.update(HORIZONS)
 WORLDS = {name: entry[0] for name, entry in _ENTRIES.items()}
 ROWS = tuple(("world:" + name, name, entry[1]) for name, entry in _ENTRIES.items())
 CARDS = {name: (name.upper(), entry[2]) for name, entry in _ENTRIES.items()}
@@ -96,6 +159,27 @@ VALUES = {
     "scene_time": ("real", "dawn", "day", "sunset", "night"),
     "scene_season": ("real", "spring", "summer", "autumn", "winter"),
 }
+
+
+VISUAL = {
+    "rotation": 0,
+    "weather": "auto",
+    "color_mix": 0,
+    "red": 102,
+    "green": 170,
+    "blue": 255,
+    "cinematic": True,
+    "monitor": True,
+}
+DEFAULTS.update(VISUAL)
+VALUES.update(
+    {
+        "rotation": (0, 30, 60, 180, 300, 900),
+        "weather": ("auto", "clear", "rain", "snow"),
+        "color_mix": (0, 8, 16, 24, 32),
+        **{c: tuple(range(0, 256, 17)) for c in ("red", "green", "blue")},
+    }
+)
 
 
 def used(values):

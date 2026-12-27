@@ -143,7 +143,7 @@ def global_options():
     try:
         if not location().exists():
             return BASE.copy()
-        return BASE | read(home() / "settings.json")
+        return BASE | read_layer(home() / "settings.json")
     except (OSError, ValueError, RecursionError):
         return BASE
 
@@ -188,6 +188,34 @@ def write(path, values):
         os.replace(temp, path)
 
 
+def extension(key, value):
+    return key in catalog.VISUAL or (key == "theme" and value in catalog.HORIZONS)
+
+
+def read_layer(path):
+    """Keep new visual keys out of the contract used by earlier clients."""
+    values = read(path)
+    try:
+        visuals = read(path.with_name("horizons-" + path.name))
+    except FileNotFoundError:
+        return values
+    except ValueError as exc:
+        # A broken extension must never quarantine a valid base document.
+        raise Unsupported("Invalid preferences document.") from exc
+    if any(not extension(k, v) for k, v in visuals.items()):
+        raise Unsupported("Unrecognized preferences fields.")
+    # An older client may have picked a different theme since our last save.
+    return visuals | values
+
+
+def write_layer(path, values):
+    visuals = {k: v for k, v in values.items() if extension(k, v)}
+    side = path.with_name("horizons-" + path.name)
+    if visuals or os.path.lexists(side):
+        write(side, visuals)
+    write(path, {k: v for k, v in values.items() if k not in visuals})
+
+
 class Preferences:
     def __init__(self, store):
         self.store = store
@@ -205,7 +233,7 @@ class Preferences:
         with store.exclusive():
             for scope, path in self.paths.items():
                 try:
-                    values = read(path)
+                    values = read_layer(path)
                 except FileNotFoundError:
                     values = {}
                 except (Unsupported, OSError) as exc:
@@ -245,7 +273,7 @@ class Preferences:
             raise ValueError("Preferences unavailable. Existing file preserved.")
         with self.store.exclusive():
             try:
-                latest = read(path)
+                latest = read_layer(path)
             except FileNotFoundError:
                 latest = {}
             if replace and latest != self.layers[self.scope]:
@@ -253,7 +281,7 @@ class Preferences:
                     "Settings changed in another session. Reopen before replacing."
                 )
             new = changes if replace else latest | changes
-            write(path, new)
+            write_layer(path, new)
             self.layers[self.scope] = new
 
     def export(self):

@@ -95,3 +95,70 @@ class ClockTests(unittest.TestCase):
         engine.invalidate()
         self.assertEqual(engine.draw(1, 1, 60, 24), initial)
         self.assertFalse(engine.draw(1, 1, 60, 24))
+
+
+class ExposedPixels(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(
+            patch.dict(os.environ, {"TERM": "xterm-256color"}, clear=True)
+        )
+
+    @staticmethod
+    def engine(**options):
+        return Engine(dict(DEFAULTS, theme="Sakura", scene_time="night", **options))
+
+    def test_covered_rows_and_odd_prefix_reveal_same_image(self):
+        for mode in ("truecolor", "256", "16", "mono"):
+            e = self.engine(color=mode, motion=False)
+            text = {3: (3, "漢a", "ffffff"), 5: (40, " " * 40, "ffffff")}
+            e.draw(1, 1, 40, 12, lines=text, clip=(2, 2))
+            self.assertEqual(e.front[120:123], [-2] * 3)
+            self.assertTrue(all(n == -2 for n in e.front[:80] + e.front[-80:]))
+            self.assertIsNone(e.scene._rows[0])
+            self.assertEqual(len(e.scene._rows[3][0]), 37)
+            self.assertIsNone(e.scene._rows[5])
+            saved = e.scene._rows[4]
+            e.draw(1, 1, 40, 12)
+            self.assertIs(saved, e.scene._rows[4])
+            reference = self.engine(color=mode, motion=False)
+            reference.draw(1, 1, 40, 12)
+            self.assertEqual(e.front, reference.front, mode)
+
+    def test_reveal_previously_clipped_text_and_skip_hidden_scene(self):
+        e = self.engine()
+        line = {2: (4, "text", "ffffff")}
+        e.draw(1, 1, 40, 12, lines=line)
+        with patch.object(e.scene, "sample") as paint:
+            self.assertFalse(e.draw(1, 1, 40, 12, clip=(12, 0), lines=line))
+            paint.assert_not_called()
+        self.assertIn("text", e.draw(1, 1, 40, 12, lines=line))
+
+    def test_edit_before_deadline_does_not_resample(self):
+        e = self.engine()
+        e.draw(1, 1, 40, 12, lines={3: (3, "one", "ffffff")})
+        due = e.due
+        with patch.object(e.scene, "sample") as paint:
+            out = e.draw(1, 1, 40, 12, now=due - 0.01, lines={3: (3, "two", "ffffff")})
+            self.assertIn("two", out)
+            paint.assert_not_called()
+            self.assertEqual(e.due, due)
+
+    def test_suspend_freezes_rotation_fade_and_clock(self):
+        with patch("time.monotonic", return_value=20) as clock:
+            e = self.engine(rotation=30)
+            e.reveal(20)
+            e.draw(1, 1, 40, 12)
+            e.set_focused(False)
+            clock.return_value = 120
+            with patch.object(e.scene, "sample") as paint:
+                self.assertIn(
+                    "txt",
+                    e.draw(1, 1, 40, 12, force=True, lines={1: (3, "txt", "ffffff")}),
+                )
+                paint.assert_not_called()
+            e.set_focused(True)
+            e.draw(1, 1, 40, 12)
+            self.assertEqual(e.world, "Sakura")
+            self.assertEqual(e.next_world, 150)
+            self.assertEqual(e.fade_start, 120)
+            self.assertEqual(e.react.phase, 0)

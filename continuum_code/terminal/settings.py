@@ -98,6 +98,22 @@ PAGES = {
             "Stellar Genesis",
             "Open quality, camera, gas, wind and other options for WR 124.",
         ),
+        ("monitor", "Live metrics", "Process CPU, memory and last model response."),
+        (
+            "rotation",
+            "World rotation",
+            "Seconds between worlds. Zero keeps the selected world.",
+        ),
+        ("cinematic", "Opening animation", "Reveal the scene gradually on launch."),
+        ("weather", "Weather", "Rain, snow or a changing breeze in outdoor scenes."),
+        (
+            "color_mix",
+            "Color strength",
+            "Mix a custom color into gallery worlds. Zero disables it.",
+        ),
+        ("red", "Red", "Red channel of the gallery color."),
+        ("green", "Green", "Green channel of the gallery color."),
+        ("blue", "Blue", "Blue channel of the gallery color."),
         (
             "scene_time",
             "Scene Time",
@@ -952,6 +968,14 @@ class Menu:
         )
 
     def draw(self, ui):
+        focused = getattr(ui, "focused", True)
+        if self.preview and self.preview.focused != focused:
+            before = self.react.last
+            self.preview.set_focused(focused)
+            if self.transition_start is not None:
+                self.transition_start += self.react.last - before
+        if not focused and not self.dirty:
+            return
         rows = self.rows()
         w, h = ui.width, ui.bottom - ui.margin
         y = ui.margin + 1
@@ -1102,6 +1126,7 @@ class Menu:
         if preview:
             if not self.preview:
                 self.preview = Engine(options, self.react)
+                self.preview.set_focused(focused)
                 self.transition_start = (
                     self.preview.react.last if selected_key == "transition" else None
                 )
@@ -1241,7 +1266,9 @@ def select_item(menu, ui):
                     menu.dirty = True
                 menu.draw(ui)
                 if select.select([fd], [], [], 0.08)[0]:
-                    k = view.key(fd, decoder)
+                    k = view.key(fd, decoder, pasting=menu.paste)
+                    if not k:
+                        continue
                     if ui.width < 40 or ui.bottom - ui.margin < 10:
                         if k in ("\033", "\x04"):
                             return "close"
@@ -1354,6 +1381,13 @@ def open_menu(session, tab, confirm, *, focus=None, page=None):
 def shortcut(session, cmd, arg, confirm):
     prefs = session.preferences
     key = {"/theme": "theme", "/ambient": "ambient", "/effects": "reactive"}[cmd]
+    if cmd == "/theme" and arg.startswith("project "):
+        previous = prefs.scope
+        prefs.scope = "project"
+        try:
+            return shortcut(session, cmd, arg[8:].strip(), confirm)
+        finally:
+            prefs.scope = previous
     if not arg:
         if cmd == "/theme":
             return open_menu(session, "Appearance", confirm, page=WORLDS)

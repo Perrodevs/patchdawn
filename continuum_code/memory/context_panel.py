@@ -209,9 +209,11 @@ def _change(session, action, value):
         print(t("  Nothing to change there."))
         return
     covered = window.checkpoint_index(history)
-    if covered >= first - 1:
-        # The summary quotes the old choice. Build a new one when it is needed.
-        history[covered] = dict(history[covered], expanded=True)
+    # Opening only the latest summary could reactivate an earlier one that
+    # still quotes a now-excluded message. Keep unrelated older summaries.
+    for index in range(first - 1, covered + 1):
+        if history[index].get("checkpoint"):
+            history[index] = dict(history[index], expanded=True)
     session.save_memory(history)
     label = t("left out of") if action == "exclude" else t("back in")
     print(
